@@ -3034,7 +3034,14 @@ Synthetic data only; no clinical rule, threshold or clock time added.
   stays REVIEWER-PENDING like the rest of `events_for`.
 - Both show in the doctor summary's visits section, each line labelled on the page, and in the doctor's search.
 - **Timeline search** runs in the browser over the entries already loaded: every word must match the type, date, values as
-  written or ids; Bangla and ASCII digits are the same. It opens no new data, so RBAC, C1 and C2 are unchanged.
+  written, or start an id (4 characters or more); a number must start a number, so "5 December" does not find the 15th or a
+  digit inside an id. Bangla and ASCII digits are the same. It opens no new data, so RBAC, C1 and C2 are unchanged.
 - **Sort:** newest or oldest first by date, then recording time, then id.
+- **Layout (owner's design, 2026-12-14):** `Timeline.tsx` and `base.css` follow the owner's picture: icon, short "Verified" badge,
+  one action per card, type chips with the rest under "More", ids and internal fields under the three-dot button.
+  On the patient's own page only: documents not verified yet appear as waiting cards (type and state, never a value read
+  from them; they are not events, and a doctor or caregiver never gets them here), and older months open on request.
+  Differs from the picture where the record has no data for it: no department, visit time or reason for the visit, and the
+  search hint does not offer diseases, since diagnoses never become events. The 999 bar, language, theme and sign-out stay.
 - **Not built** (`audit/16_TIMELINE_REDESIGN_FULL_PIPELINE.md`): date range filter, details drawer, patient banner, trends,
   and any "normal", "low" or "high" label, which would be a clinical rule nobody has approved.
