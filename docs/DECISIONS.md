@@ -2230,7 +2230,7 @@ caregiver-granted notice, Bangla and English, light and dark: no axe violation, 
 - **Event mapping** (`verification/review.py` `events_for`, REVIEWER-PENDING, owner-approved): prescription: one
   `prescription` (prescriber, registration, facility, advice), one `medication` per row, `follow_up` on its date,
   `allergy` from `allergy_text`; lab report: one `lab_result` per test row; discharge summary: one `visit` (admission,
-  discharge, facility), medications, follow-up and allergy as for a prescription; other: none. All as written, nothing
+  discharge, facility; since 2026-12-13 one `admission` and one `discharge`, see the end of this file), medications, follow-up and allergy as for a prescription; other: none. All as written, nothing
   coded or merged; `diagnosis_text` and `printed_patient_name` never become events (D7 Q4).
 - **`POST /documents/{id}/reject`:** `rejected`, no event, audited. All three routes: the patient for their own document
   (another patient 404, staff 403); the verifier arrives in B4b.
@@ -3025,3 +3025,16 @@ Synthetic data only; no clinical rule, threshold or clock time added.
   reminder; advised tests have no structured field yet. No default clock times: `1+0+1` is shown as written, `times` is empty.
 - **M8 not built:** delivery (push, SMS, quiet hours), advised-test nudges, the end of a written duration, and self-created
   reminders. They wait for the reviewer (times), a quiet-hours policy and S2. The page says that nothing is sent yet.
+
+## Timeline search, sort and hospital stays (2026-12-13)
+
+- **Owner decision:** `admission` and `discharge` are event types (FRD C4 updated). Confirming a discharge summary writes one
+  `admission` on the admission date, only if that date is written, and one `discharge` on the discharge date. Values stay as
+  written. Events are append-only, so a `visit` written from a discharge summary before this stays a `visit`. The mapping
+  stays REVIEWER-PENDING like the rest of `events_for`.
+- Both show in the doctor summary's visits section, each line labelled on the page, and in the doctor's search.
+- **Timeline search** runs in the browser over the entries already loaded: every word must match the type, date, values as
+  written or ids; Bangla and ASCII digits are the same. It opens no new data, so RBAC, C1 and C2 are unchanged.
+- **Sort:** newest or oldest first by date, then recording time, then id.
+- **Not built** (`audit/16_TIMELINE_REDESIGN_FULL_PIPELINE.md`): date range filter, details drawer, patient banner, trends,
+  and any "normal", "low" or "high" label, which would be a clinical rule nobody has approved.

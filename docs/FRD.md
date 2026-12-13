@@ -370,7 +370,7 @@ Bangla by default, quiet hours in Asia/Dhaka (emergency-access alerts and critic
 
 **Mandatory fields on every event:** `event_id, event_type, patient_id, date + date_precision, actor_id, actor_role, source_type, source_document_id, recorded_at, verified_by, verified_at, verification_status, related_record_id, version, supersedes, payload`.
 
-**Event types:** visit, diagnosis, medication, lab_result, allergy, follow_up, prescription, vital_reading. (`dispense`, `referral` and `referral_feedback` were removed with M11 and M9 in v4.)
+**Event types:** visit, diagnosis, medication, lab_result, allergy, follow_up, prescription, vital_reading, admission, discharge. A verified discharge summary gives one `admission` event (only if its admission date is written) and one `discharge` event, each on its own date (owner decision 2026-12-13). (`dispense`, `referral` and `referral_feedback` were removed with M11 and M9 in v4.)
 
 | verification_status | Meaning | Example |
 |---|---|---|
