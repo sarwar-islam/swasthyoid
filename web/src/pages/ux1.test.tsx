@@ -30,6 +30,49 @@ describe("UX-1 timeline", () => {
         }, 15_000); // two axe scans of the whole timeline
   }
 
+  const titles = () => screen.getAllByRole("article").map((a) => a.id);
+
+  for (const [lang, box, queries] of [
+    ["bn", "টাইমলাইনে খুঁজুন", ["ওষুধ synth-drug-003", "নভেম্বর SYNTH-DRUG-003", "৮ নভেম্বর ২০২৬ synth-drug-003"]],
+    ["en", "Search the timeline", ["medicine synth-drug-003", "november  SYNTH-DRUG-003 ", "e-med synth-drug-003"]]] as const) {
+    it(`search finds what the card shows: type, date, values and id, every word (${lang})`, async () => {
+      const { container } = renderApp("/patient/timeline", { lang, signedIn: true });
+      await screen.findAllByRole("article");
+      const input = screen.getByRole("searchbox", { name: box });
+      for (const value of queries) {
+        fireEvent.change(input, { target: { value } });
+        expect(titles()).toEqual(["event-e-med"]);
+      }
+      fireEvent.change(input, { target: { value: "document_verified" } }); // an internal code, not on the card
+      expect(screen.queryAllByRole("article")).toHaveLength(0);
+      fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Show everything" : "সব দেখান" }));
+      expect((input as HTMLInputElement).value).toBe("");
+      expect(titles().length).toBeGreaterThan(1);
+      expect(await axeViolations(container)).toEqual([]);
+    }, 15_000);
+  }
+
+  it("sorts oldest first and back, months and same-day entries included", async () => {
+    renderApp("/patient/timeline", { lang: "en", signedIn: true });
+    await screen.findAllByRole("article");
+    const newest = titles();
+    const months = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    const newestMonths = months();
+    fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), { target: { value: "oldest" } });
+    expect(titles()).toEqual([...newest].reverse());
+    expect(months()).toEqual([...newestMonths].reverse());
+  });
+
+  it("shows a hospital stay as an admission and a discharge, each with its own filter", async () => {
+    renderApp("/patient/timeline", { lang: "en", signedIn: true });
+    await screen.findAllByRole("article");
+    const types = within(screen.getByRole("group", { name: "Show by type" }));
+    fireEvent.click(types.getByLabelText("Admission"));
+    expect(titles()).toEqual(["event-e-adm"]);
+    fireEvent.click(types.getByLabelText("Discharge"));
+    expect(titles()).toEqual(["event-e-dis"]);
+  });
+
   it("a failed load offers a retry that loads again", async () => {
     const real = mockTransport();
     let fail = true;

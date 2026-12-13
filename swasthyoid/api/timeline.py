@@ -13,7 +13,8 @@ from swasthyoid.api.deps import Actor, get_conn, patient_read
 from swasthyoid.core import events_provenance
 
 router = APIRouter()
-EventType = Literal["visit", "diagnosis", "medication", "lab_result", "allergy", "follow_up", "prescription", "vital_reading"]
+EventType = Literal["visit", "diagnosis", "medication", "lab_result", "allergy", "follow_up", "prescription", "vital_reading",
+                    "admission", "discharge"]
 
 
 @router.get("/patients/{patient_id}/timeline")

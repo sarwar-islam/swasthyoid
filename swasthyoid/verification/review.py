@@ -15,7 +15,7 @@ from swasthyoid.capture import documents, extraction, extraction_crypto
 from swasthyoid.core import audit, events_provenance
 from swasthyoid.safety import checks
 
-# The date every event of a document takes. Required at confirm (owner decision: never invent a date from the upload).
+# The document's own date: its events take it, except an admission and a follow-up, which have their own. Required at confirm (owner decision: never invent a date from the upload).
 DATE_FIELD = {"prescription": "prescription_date", "lab_report": "report_date", "discharge_summary": "discharge_date"}
 
 
@@ -142,7 +142,9 @@ def events_for(doc_type, fields):
         out.append(("prescription", date, _present({k: fields.get(k) for k in (
             "prescriber_name", "prescriber_registration", "facility_name", "advice_text")})))
     elif doc_type == "discharge_summary":
-        out.append(("visit", date, _present({k: fields.get(k) for k in ("admission_date", "discharge_date", "facility_name")})))
+        # one event per written date, each on its own day; no admission date written, no admission event
+        out += [(kind, fields[f"{kind}_date"], _present({k: fields.get(k) for k in (f"{kind}_date", "facility_name")}))
+                for kind in ("admission", "discharge") if fields.get(f"{kind}_date")]
     elif doc_type == "lab_report":
         out += [("lab_result", date, _present(row)) for row in fields.get("tests") or []]
     if doc_type in ("prescription", "discharge_summary"):

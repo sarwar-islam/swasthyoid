@@ -136,6 +136,9 @@ function createState() {
     ev("e-allergy", "allergy", "2026-10-02", "document_verified", { allergy_text: "SYNTH-ALLERGEN-01" }, { source_document_id: "d-verified" }),
     ev("e-lab-1", "lab_result", "2026-09-15", "document_verified", { test_name: "SYNTH-TEST-A", result: "5.4", unit: "mg/dL" }),
     ev("e-lab-2", "lab_result", "2026-11-01", "document_verified", { test_name: "SYNTH-TEST-A", result: "5.9", unit: "mg/dL" }),
+    // one verified discharge summary gives both (verification/review.py)
+    ev("e-adm", "admission", "2026-08-20", "document_verified", { admission_date: "2026-08-20", facility_name: "Synthetic Hospital" }),
+    ev("e-dis", "discharge", "2026-08-24", "document_verified", { discharge_date: "2026-08-24", facility_name: "Synthetic Hospital" }),
     // the server's vital_reading payload (P6): the reading as entered
     ev("e-bp-1", "vital_reading", "2026-11-10", "patient_reported", { reading_id: "v-1", vital_type: "bp", value: "150/95", unit: "mmHg",
        context: "home", source: "manual_entry" }),
@@ -371,6 +374,7 @@ function pendingText(en: string, bn: string): ReviewedText {
 const SUMMARY_FIELDS: Partial<Record<TimelineEvent["event_type"], string[]>> = {
   medication: ["name_as_written", "strength", "form", "dose_instruction", "duration"], allergy: ["allergy_text"],
   lab_result: ["test_name", "result", "unit", "reference_range"], visit: ["facility_name", "admission_date", "discharge_date"],
+  admission: ["facility_name", "admission_date"], discharge: ["facility_name", "discharge_date"],
   follow_up: ["follow_up_date"], vital_reading: ["value", "unit", "context"],
 };
 const currentOf = (events: TimelineEvent[]) => events.filter((e) => !events.some((x) => x.supersedes === e.event_id));
@@ -402,7 +406,7 @@ function templateSummary(events: TimelineEvent[]): Summary {
       section("allergies", of("allergy")),
       { id: "diagnoses", note: "not_recorded", sentences: [], truncated: 0 },
       section("labs", labs),
-      section("visits", of("visit")),
+      section("visits", verified.filter((e) => ["visit", "admission", "discharge"].includes(e.event_type))),
       section("follow_ups", of("follow_up").filter((e) => e.date >= today)),
     ],
     patient_reported: newest(current.filter((e) => e.verification_status === "patient_reported")).map((e) => citedLine(e)),

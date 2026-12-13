@@ -131,6 +131,9 @@ describe("M5 summary, timeline and search, filtered by consent", () => {
     for (const s of ["Medications recorded", "Allergies", "Diagnoses", "Lab results, by test and date", "Visits", "Pending follow-ups"]) {
       expect(screen.getByRole("heading", { name: s })).toBeTruthy();
     }
+    // one line each for the hospital stay, and which date is which
+    expect(screen.getByText("Admission:").parentElement!.textContent).toContain("Synthetic Hospital · 2026-08-20");
+    expect(screen.getByText("Discharge:").parentElement!.textContent).toContain("Synthetic Hospital · 2026-08-24");
     const meds = screen.getByRole("heading", { name: "Medications recorded" }).closest("section")!;
     expect(within(meds).getAllByRole("link", { name: "Source event 1" })[0].getAttribute("href")).toBe(`/doctor/patients/${MOCK_PATIENT_ID}/timeline#event-e-med`);
     expect(meds.textContent).not.toMatch(/active/i); // D3: recorded, never "active"

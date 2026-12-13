@@ -25,11 +25,14 @@ FIELDS = {
     "medication": ("name_as_written", "strength", "form", "dose_instruction", "duration"),
     "allergy": ("allergy_text",),
     "lab_result": ("test_name", "result", "unit", "reference_range"),
-    "visit": ("facility_name", "admission_date", "discharge_date"),
+    "visit": ("facility_name", "admission_date", "discharge_date"),  # the dates: discharge summaries before 2026-12-13
+    "admission": ("facility_name", "admission_date"),
+    "discharge": ("facility_name", "discharge_date"),
     "follow_up": ("follow_up_date",),
     "vital_reading": ("value", "unit", "context"),  # M13 (P6): the reading as entered; never a judgement of it
 }
 SECTION_OF = {"medication": "medications_recorded", "allergy": "allergies", "lab_result": "labs", "visit": "visits",
+              "admission": "visits", "discharge": "visits",
               "follow_up": "follow_ups"}
 
 
