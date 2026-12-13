@@ -13,9 +13,11 @@ describe("UX-1 timeline", () => {
   for (const [lang, med, noMatch] of [["bn", "ওষুধ", "এই বাছাইয়ে কিছু মেলেনি।"], ["en", "Medicine", "Nothing matches this filter."]] as const) {
     it(`groups by month on a rail, filters by type, and says when nothing matches (${lang})`, async () => {
       const { container } = renderApp("/patient/timeline", { lang, signedIn: true });
-      const all = (await screen.findAllByRole("article")).length;
+      await screen.findAllByRole("article");
+      fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "More" : "আরও" }));
+      const all = screen.getAllByRole("article").length;
       expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0); // one per month
-      expect(screen.getAllByText(lang === "en" ? "Event" : "ইভেন্ট", { exact: false }).length).toBe(all);
+      expect(screen.getAllByText(lang === "en" ? "Event" : "ইভেন্ট", { exact: false, selector: ".id-chip" }).length).toBe(screen.getAllByRole("article").filter((a) => a.id).length);
       expect(await axeViolations(container)).toEqual([]);
       fireEvent.click(within(screen.getByRole("group", { name: lang === "en" ? "Show by type" : "ধরন অনুযায়ী দেখান" }))
         .getByLabelText(med));
@@ -52,13 +54,38 @@ describe("UX-1 timeline", () => {
     }, 15_000);
   }
 
+  it("a day number finds that day, not the same digit inside an id or another number", async () => {
+    const real = mockTransport();
+    const at = (event_id: string, date: string, allergy_text: string) => ({ event_id, event_type: "allergy", date, date_precision: "day",
+      verification_status: "document_verified", source_document_id: "fb2a9c08-6039-4d06-bee6-c384f99d15cd", recorded_at: `${date}T00:00:00Z`,
+      version: 1, supersedes: null, payload: { allergy_text } });
+    const transport: typeof real = async (r) => (r.path.endsWith("/timeline") ? { status: 200, body: [
+      at("139e75fd-0bdd-4122-8a60-c2949b274404", "2026-12-05", "SYNTH-A"), at("53c5698b-3c8f-42e6-a07b-538b1ab19282", "2026-12-15", "SYNTH-B"),
+      at("ad9c1d8d-48e3-49bf-a680-85222711330b", "2026-12-20", "SYNTH-C 500")] } : real(r));
+    renderApp("/patient/timeline", { lang: "bn", signedIn: true, transport });
+    await screen.findAllByRole("article");
+    const find = (value: string) => {
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value } });
+      return screen.queryAllByRole("article").map((a) => a.id.slice(6, 10));
+    };
+    expect(find("৫ ডিসেম্বর synth-a")).toEqual(["139e"]);
+    expect(find("৫ ডিসেম্বর synth-b")).toEqual([]);
+    expect(find("১৫ ডিসেম্বর")).toEqual(["53c5"]);
+    expect(find("50")).toEqual(["ad9c"]); // a number still being typed
+    expect(find("139e75fd")).toEqual(["139e"]); // an id from its start
+    expect(find("fb2a9c08-6039")).toHaveLength(3);
+  });
+
   it("sorts oldest first and back, months and same-day entries included", async () => {
     renderApp("/patient/timeline", { lang: "en", signedIn: true });
     await screen.findAllByRole("article");
+    while (screen.queryByRole("button", { name: "Show older" })) fireEvent.click(screen.getByRole("button", { name: "Show older" }));
     const newest = titles();
+    expect(newest.filter(Boolean)).toHaveLength(9);
     const months = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     const newestMonths = months();
     fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), { target: { value: "oldest" } });
+    while (screen.queryByRole("button", { name: "Show the next month" })) fireEvent.click(screen.getByRole("button", { name: "Show the next month" }));
     expect(titles()).toEqual([...newest].reverse());
     expect(months()).toEqual([...newestMonths].reverse());
   });
@@ -66,11 +93,50 @@ describe("UX-1 timeline", () => {
   it("shows a hospital stay as an admission and a discharge, each with its own filter", async () => {
     renderApp("/patient/timeline", { lang: "en", signedIn: true });
     await screen.findAllByRole("article");
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
     const types = within(screen.getByRole("group", { name: "Show by type" }));
     fireEvent.click(types.getByLabelText("Admission"));
     expect(titles()).toEqual(["event-e-adm"]);
     fireEvent.click(types.getByLabelText("Discharge"));
     expect(titles()).toEqual(["event-e-dis"]);
+  });
+
+  it("shows the patient's unverified documents as waiting, never as verified and never with what was read from them", async () => {
+    renderApp("/patient/timeline", { lang: "en", signedIn: true });
+    await screen.findAllByRole("article");
+    const cards = screen.getAllByRole("article").filter((a) => !a.id);
+    expect(cards).toHaveLength(3); // d-review, d-failed, d-reading; a verified document is there as its events
+    for (const card of cards) {
+      expect(within(card).getByText("Waiting to be verified")).toBeTruthy();
+      expect(within(card).queryByText("Verified")).toBeNull();
+      expect(card.textContent).not.toMatch(/SYNTH/);
+    }
+    expect(within(cards[1]).getByRole("link", { name: "Check it" }).getAttribute("href")).toBe("/patient/documents/d-review");
+    expect(within(cards[0]).queryByRole("link")).toBeNull(); // still being read: nothing to do yet
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByLabelText("Verified"));
+    expect(titles().every(Boolean)).toBe(true);
+  });
+
+  it("folds older months behind a button that moves focus to the month it opens; a search looks in every month", async () => {
+    renderApp("/patient/timeline", { lang: "en", signedIn: true });
+    await screen.findAllByRole("article");
+    expect(titles()).not.toContain("event-e-adm");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "synthetic hospital" } });
+    expect(titles()).toEqual(["event-e-dis", "event-e-adm"]);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+    const before = screen.getAllByRole("heading", { level: 2 }).length;
+    fireEvent.click(screen.getByRole("button", { name: "Show older" }));
+    expect(document.activeElement?.tagName).toBe("H2");
+    expect(screen.getAllByRole("heading", { level: 2 }).length).toBe(before + 1);
+  });
+
+  it("a failed document list is said, and the verified timeline still shows", async () => {
+    const real = mockTransport();
+    const transport: typeof real = async (r) => (r.path.endsWith("/documents") ? { status: 500, body: { code: "internal", message: "" } } : real(r));
+    renderApp("/patient/timeline", { lang: "en", signedIn: true, transport });
+    expect((await screen.findAllByRole("article")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("a failed load offers a retry that loads again", async () => {

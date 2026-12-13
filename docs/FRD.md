@@ -376,7 +376,7 @@ Bangla by default, quiet hours in Asia/Dhaka (emergency-access alerts and critic
 |---|---|---|
 | `document_verified` | A human verified data extracted from paper | Verified prescription |
 | `patient_reported` | Patient entered it | Home BP |
-| `pending` | Awaiting verification | Not on the timeline |
+| `pending` | Awaiting verification | Not on the timeline as an event. The patient's own page shows the unverified document itself (type and state only) as waiting |
 
 **Rules:** events are never overwritten, a change is a new event linked by `supersedes`. A verified prescription and what the patient reports taking are separate events, so the timeline shows which is current. Duplicates merge on `(type, date, generic, dose)`. Patient-reported events are never used as verified facts in safety rules and appear in their own summary section.
 

@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (853 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (872 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -13,7 +13,7 @@ Generated from `web/src/i18n/strings.ts` (853 strings). Do not edit the strings 
 
 ## Groups
 
-[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (25) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (62) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (17) · [`f`](#f) (24) · [`tl`](#tl) (30) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (2) · [`history`](#history) (5) · [`me`](#me) (6) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (4) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (18) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`th`](#th) (13)
+[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (25) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (62) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (17) · [`f`](#f) (24) · [`tl`](#tl) (49) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (2) · [`history`](#history) (5) · [`me`](#me) (6) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (4) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (18) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`th`](#th) (13)
 
 ## app
 
@@ -494,12 +494,31 @@ Generated from `web/src/i18n/strings.ts` (853 strings). Do not edit the strings 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
 | `tl.title` | টাইমলাইন | Timeline |  |
+| `tl.heading` | চিকিৎসার ইতিহাস | Medical history |  |
+| `tl.intro` | আপনার চিকিৎসার প্রতিটি নথিভুক্ত ঘটনা এখানে দেখতে পারবেন | Every recorded event of your care, in one place |  |
+| `tl.today` | আজ | Today |  |
+| `tl.more` | আরও | More |  |
+| `tl.badgeVerified` | যাচাইকৃত | Verified |  |
+| `tl.badgeWaiting` | যাচাই অপেক্ষমাণ | Waiting to be verified |  |
+| `tl.waiting` | অপেক্ষমাণ | Waiting |  |
+| `tl.newDoc` | নতুন {type} | New: {type} |  |
+| `tl.docReading` | আপনার জমা দেওয়া নথিটি পড়া হচ্ছে… | The document you sent is being read… |  |
+| `tl.docReview` | নথিটি পড়া হয়েছে। মিলিয়ে দেখে নিশ্চিত করুন। | The document has been read. Please check it and confirm. |  |
+| `tl.docFailed` | নথিটি পড়া যায়নি। খুলে দেখুন। | The document couldn't be read. Please open it. |  |
+| `tl.checkNow` | যাচাই করুন | Check it |  |
+| `tl.openPrescription` | প্রেসক্রিপশন দেখুন | View prescription |  |
+| `tl.openReport` | রিপোর্ট দেখুন | View report |  |
+| `tl.openDischarge` | ছাড়পত্র দেখুন | View discharge summary |  |
+| `tl.open` | বিস্তারিত দেখুন | View details |  |
+| `tl.details` | নম্বর ও অন্যান্য তথ্য | IDs and other details |  |
+| `tl.older` | আরও পুরোনো দেখুন | Show older |  |
+| `tl.newer` | পরের মাস দেখুন | Show the next month |  |
+| `tl.foldedNote` | আরও {n} মাসের রেকর্ড আছে। দেখতে ওপরের বোতামটি চাপুন। | There are records for {n} more month(s). Use the button above to show them. |  |
 | `tl.filter` | দেখান | Show |  |
 | `tl.all` | সব | All |  |
 | `tl.verified` | যাচাই করা | Verified |  |
 | `tl.reported` | নিজের দেওয়া | Self-reported |  |
 | `tl.empty` | এখানে এখনো কিছু নেই। | Nothing here yet. |  |
-| `tl.source` | মূল নথি দেখুন | View the source document |  |
 | `tl.corrected` | সংশোধিত (সংস্করণ {n}) | Corrected (version {n}) |  |
 | `tl.history` | সংশোধনের ইতিহাস | Correction history |  |
 | `tl.prescription` | প্রেসক্রিপশন | Prescription |  |
@@ -507,15 +526,15 @@ Generated from `web/src/i18n/strings.ts` (853 strings). Do not edit the strings 
 | `tl.vital_reading` | ভাইটাল রিডিং | Vital reading |  |
 | `tl.visit` | ডাক্তার দেখানো | Visit |  |
 | `tl.diagnosis` | রোগনির্ণয় | Diagnosis |  |
-| `tl.lab_result` | ল্যাবের ফল | Lab result |  |
+| `tl.lab_result` | ল্যাব রিপোর্ট | Lab result |  |
 | `tl.allergy` | অ্যালার্জি | Allergy |  |
 | `tl.follow_up` | ফলো-আপ | Follow-up |  |
 | `tl.admission` | হাসপাতালে ভর্তি | Admission |  |
 | `tl.discharge` | হাসপাতাল থেকে ছাড়া | Discharge |  |
 | `tl.search` | টাইমলাইনে খুঁজুন | Search the timeline |  |
-| `tl.searchHint` | ওষুধ, পরীক্ষা, হাসপাতাল বা তারিখ | Medicine, test, hospital or date |  |
+| `tl.searchHint` | ওষুধ, রিপোর্ট, হাসপাতাল বা তারিখ খুঁজুন… | Medicine, report, hospital or date… |  |
 | `tl.sort` | সাজান | Sort |  |
-| `tl.newest` | নতুন আগে | Newest first |  |
+| `tl.newest` | সর্বশেষ আগে | Newest first |  |
 | `tl.oldest` | পুরোনো আগে | Oldest first |  |
 | `tl.type` | ধরন অনুযায়ী দেখান | Show by type |  |
 | `tl.noMatch` | এই বাছাইয়ে কিছু মেলেনি। | Nothing matches this filter. |  |
