@@ -10,14 +10,10 @@ ROOT = Path(__file__).resolve().parents[2]
 MOCK = ROOT / "web" / "src" / "api" / "mock.ts"
 REPORT = ROOT / "docs" / "ROUTES.md"
 
-# Why each mock route has no server route yet. Every one belongs to a later FRD phase (not B8), and in live mode the web
-# shows the bilingual "not on the server yet" state for it (B8b), never a made-up answer.
-UNBUILT = {
-    ("POST", "/triage/sessions"): "M7 triage (FRD P8). Red-flag rules are REVIEWER-PENDING (FRD Q7).",
-    ("POST", "/triage/sessions/{}/answer"): "M7 triage (FRD P8), next answer in a session; same as above.",
-    ("GET", "/reminders"): "M8 reminders (FRD P8). Proposals from verified prescriptions; not built.",
-    ("POST", "/reminders/{}/log"): "M8 adherence log (FRD P8); not built.",
-}
+# Why each mock route has no server route yet. In live mode the web shows the bilingual "not on the server yet" state for
+# it (B8b), never a made-up answer.
+UNBUILT = {}  # P8: triage and reminders were the last ones
+
 # Server routes the web mock does not answer, and why that is fine.
 SERVER_ONLY = {}  # W2: refresh and the credential document are now on the mock too
 
@@ -35,7 +31,7 @@ def server_routes():
 
 def mock_routes(src=None):
     src = MOCK.read_text(encoding="utf-8") if src is None else src
-    routes = {(m, _norm(p)) for m, p in re.findall(r'\["(GET|POST|PUT|DELETE)", "(/[^"]*)"', src)}
+    routes = {(m, _norm(p)) for m, p in re.findall(r'\["(GET|POST|PUT|PATCH|DELETE)", "(/[^"]*)"', src)}
     # routes made from a list: ...(["approve", "decline"] as const).map((verb) => ["POST", `/x/{id}/${verb}`, ...])
     for items, method, template in re.findall(r'\.\.\.\(\[([^\]]*)\] as const\)\.map\(\(\w+\)[^=]*=>\s*\["(\w+)", (`[^`]*`|\w+)', src):
         for value in re.findall(r'"([^"]*)"', items):

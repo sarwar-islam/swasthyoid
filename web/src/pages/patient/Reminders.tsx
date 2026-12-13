@@ -32,7 +32,7 @@ export function Reminders() {
   const card = (r: Reminder) => (
     <li key={r.id} className="card">
       <p><strong>{t(`rem.kind.${r.kind}` as Key)}</strong> · {r.as_written}</p>
-      <p className="muted">{t("rem.times", { times: localDigits(r.times.join(", "), lang) })}</p>
+      {r.times.length > 0 && <p className="muted">{t("rem.times", { times: localDigits(r.times.join(", "), lang) })}</p>}
       {r.log[0] && <p className="muted">{t("rem.last", { action: t(`rem.${r.log[0].action}` as Key), when: formatDate(r.log[0].at, lang) })}</p>}
       <Link to="/patient/timeline">{t("rem.source")}</Link>
       <div className="actions">
@@ -67,6 +67,7 @@ export function Reminders() {
     <>
       <h1>{t("rem.title")}</h1>
       <p className="notice">{t("rem.intro")}</p>
+      <p className="notice">{t("rem.notSent")}</p>
       <ErrorNote error={error ?? list.error} />
       {list.loading && !list.data ? <Loading /> : <>{group("proposed", "rem.proposed")}{group("active", "rem.active")}{group("paused", "rem.paused")}</>}
       <ConfirmDialog open={!!stopping} title={t("rem.stopAsk")} confirmLabel={t("rem.stopYes")} onCancel={() => setStopping(null)}
