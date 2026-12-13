@@ -40,6 +40,9 @@ QUESTIONS = [
     },
 ]
 
+# REVIEWER-PENDING: which questions ask about warning signs. Only a plain "no" moves past one; anything else is an emergency.
+RED_FLAG_QUESTIONS = {"q2"}
+
 SUGGESTION = {
     "department": {
         "status": "REVIEWER-PENDING",
@@ -144,7 +147,10 @@ def answer_session(conn, session_id: str, patient_id: UUID, answer: str) -> dict
         if session is None:
             raise LookupError("triage session not found")
 
-        if check_red_flag(conn, answer):
+        step = session["step_count"]
+        asked = QUESTIONS[step]["id"] if step < len(QUESTIONS) else None
+        if (session["status"] == "emergency" or check_red_flag(conn, answer)
+                or (asked in RED_FLAG_QUESTIONS and answer.strip().lower() != "no")):
             conn.execute(
                 "UPDATE triage_sessions SET status = 'emergency', updated_at = clock_timestamp() WHERE id = %s",
                 [session_id],
@@ -164,7 +170,7 @@ def answer_session(conn, session_id: str, patient_id: UUID, answer: str) -> dict
                 "suggestion": None,
             }
 
-        next_step = session["step_count"] + 1
+        next_step = step + 1
         if next_step >= len(QUESTIONS):
             conn.execute(
                 "UPDATE triage_sessions SET step_count = %s, status = 'completed', updated_at = clock_timestamp() WHERE id = %s",

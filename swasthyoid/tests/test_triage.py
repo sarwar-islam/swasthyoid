@@ -93,6 +93,25 @@ def test_answer_session_red_flag_escalation(conn, patient_id):
     assert step1["suggestion"] is None
 
 
+@pytest.mark.parametrize("answer", ["yes", "YES ", "হ্যাঁ", "", "not sure"])
+def test_red_flag_question_goes_to_emergency_unless_no(conn, patient_id, answer):
+    """Fail closed: q2 asks about warning symptoms, so only a plain "no" continues to a department."""
+    sid = engine.start_session(conn, patient_id, "Mild fever")["session_id"]
+    assert engine.answer_session(conn, sid, patient_id, "no")["question"]["id"] == "q2"
+    res = engine.answer_session(conn, sid, patient_id, answer)
+    assert (res["state"], res["question"], res["suggestion"]) == ("emergency", None, None)
+
+
+@pytest.mark.parametrize("flagged_at", ["start", "answer"])
+def test_emergency_ends_the_session(conn, patient_id, flagged_at):
+    """A later "no" never turns an emergency back into questions or a department."""
+    sid = engine.start_session(conn, patient_id, "SYNTH-RED-FLAG" if flagged_at == "start" else "Mild fever")["session_id"]
+    if flagged_at == "answer":
+        engine.answer_session(conn, sid, patient_id, "SYNTH-RED-FLAG")
+    for _ in range(3):
+        assert engine.answer_session(conn, sid, patient_id, "no")["state"] == "emergency"
+
+
 def test_answer_session_not_found(conn, patient_id):
     with pytest.raises(LookupError):
         engine.answer_session(conn, "t-nonexistent", patient_id, "yes")
