@@ -66,6 +66,8 @@ describe("verifier/CHW app", () => {
     await startSession();
     await screen.findByRole("region", { name: "Current session" });
     fireEvent.click(screen.getByRole("link", { name: "Verification queue" }));
+    // the start page has the same list: wait for this page's own heading, or the old page's links can pass for the queue
+    expect(await screen.findByRole("heading", { level: 1, name: "Verification queue" })).toBeTruthy();
     expect(await screen.findByRole("region", { name: "Documents to check" })).toBeTruthy();
     await waitFor(() => expect(screen.getAllByRole("link", { name: /Prescription|Lab report/ }).length).toBe(3));
     expect(screen.queryByText("Verified")).toBeNull();
