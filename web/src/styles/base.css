@@ -102,7 +102,7 @@ button:hover { border-color: var(--muted); }
 .field { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-4); }
 .field label, .field .label { font-weight: 700; }
 .field .hint { color: var(--muted); font-size: 0.9em; }
-input[type="text"], input[type="tel"], input[type="date"], input:not([type]), select, textarea {
+input[type="text"], input[type="search"], input[type="tel"], input[type="date"], input:not([type]), select, textarea {
   font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--muted);
   border-radius: var(--radius); min-height: var(--target); padding: var(--space-2) var(--space-3); width: 100%;
 }
@@ -218,6 +218,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-2) 0 0
 .qr-code { font-size: 1.6em; font-weight: 700; letter-spacing: 0.15em; margin: 0; overflow-wrap: anywhere; }
 
 /* UX-1 timeline: month groups on a vertical rail; the date sits beside the marker, the card says the rest in words */
+.tl-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4); }
+.tl-toolbar input { flex: 1 1 240px; width: auto; min-width: 0; }
+.tl-toolbar input::placeholder { color: var(--muted); opacity: 1; }
+.tl-toolbar select { flex: 0 1 auto; width: auto; }
+@media (max-width: 480px) { .tl-toolbar select { flex-basis: 100%; } }
 .tl-month { margin: var(--space-4) 0; }
 .tl-month-title { font-size: 1.1rem; margin: 0 0 var(--space-2); }
 .tl-rail { position: relative; display: grid; gap: var(--space-3); padding-left: var(--space-5, 28px); }
