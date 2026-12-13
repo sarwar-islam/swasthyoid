@@ -162,20 +162,23 @@ describe("M3 verification", () => {
 describe("M4 timeline", () => {
   it("labels every entry's provenance, hides corrected versions under history, and filters self-reported entries", async () => {
     renderApp("/patient/timeline", { lang: "en", signedIn: true });
-    await screen.findAllByRole("article");
-    expect(screen.getAllByRole("article")).toHaveLength(9); // e-bp-1 is shown only inside e-bp-2's history
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByLabelText("Verified"));
+    expect(screen.getAllByRole("article")).toHaveLength(8);
+    fireEvent.click(screen.getByLabelText("Self-reported"));
+    expect(screen.getAllByRole("article")).toHaveLength(1); // e-bp-1 is shown only inside e-bp-2's history
     expect(screen.getByText("Corrected (version 2)")).toBeTruthy();
     expect(screen.getByText("Correction history")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Self-reported"));
     const reported = screen.getAllByRole("article");
     expect(reported).toHaveLength(1);
     expect(within(reported[0]).getByText("Patient-reported · not verified")).toBeTruthy();
-    expect(within(reported[0]).queryByText("Verified from a document")).toBeNull();
+    expect(within(reported[0]).queryByText("Verified", { selector: ".badge" })).toBeNull();
   });
 
   it("a verified entry links to its source document", async () => {
     renderApp("/patient/timeline", { lang: "en", signedIn: true });
-    const links = await screen.findAllByRole("link", { name: "View the source document" });
+    const links = await screen.findAllByRole("link", { name: "View prescription" });
     expect(links[0].getAttribute("href")).toBe("/patient/documents/d-verified");
   });
 });

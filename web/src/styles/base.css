@@ -65,6 +65,7 @@ button:hover { border-color: var(--muted); }
   color: var(--muted); text-decoration: none; border-radius: var(--radius);
 }
 .bottom-nav a { flex-direction: column; justify-content: center; gap: 2px; font-size: 0.8rem; padding: var(--space-2) 0; }
+.bottom-nav a[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--accent); border-radius: 0; }
 .bottom-nav a[aria-current="page"], .side-nav a[aria-current="page"] { color: var(--accent); font-weight: 700; }
 .staff-body { flex: 1; display: grid; grid-template-columns: 240px minmax(0, 1fr); }
 .side-nav { background: var(--surface); border-right: 1px solid var(--line); padding: var(--space-4) var(--space-3); }
@@ -218,33 +219,88 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-2) 0 0
 .qr-code { font-size: 1.6em; font-weight: 700; letter-spacing: 0.15em; margin: 0; overflow-wrap: anywhere; }
 
 /* UX-1 timeline: month groups on a vertical rail; the date sits beside the marker, the card says the rest in words */
-.tl-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4); }
-.tl-toolbar input { flex: 1 1 240px; width: auto; min-width: 0; }
+.tl { container: timeline / inline-size; } /* the doctor's page has a side menu: the layout follows its own width, not the screen's */
+.tl-h1 { display: flex; align-items: center; gap: var(--space-3); font-size: 2rem; font-weight: 700; margin-bottom: var(--space-1); }
+.tl-h1 svg { flex: none; color: var(--muted); }
+.tl-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-4) 0; }
+.tl-search, .tl-sort { position: relative; display: flex; align-items: center; }
+.tl-search { flex: 1 1 260px; }
+.tl-sort { flex: 0 1 auto; }
+.tl-toolbar svg { position: absolute; left: var(--space-4); color: var(--muted); pointer-events: none; }
+.tl-sort svg:last-child { left: auto; right: var(--space-4); }
+.tl-toolbar input[type="search"], .tl-toolbar select { min-height: 52px; border-radius: 18px; border-color: var(--line); background: var(--surface); }
+.tl-toolbar input[type="search"] { padding-left: 52px; }
 .tl-toolbar input::placeholder { color: var(--muted); opacity: 1; }
-.tl-toolbar select { flex: 0 1 auto; width: auto; }
-@media (max-width: 480px) { .tl-toolbar select { flex-basis: 100%; } }
-.tl-month { margin: var(--space-4) 0; }
-.tl-month-title { font-size: 1.1rem; margin: 0 0 var(--space-2); }
-.tl-rail { position: relative; display: grid; gap: var(--space-3); padding-left: var(--space-5, 28px); }
-.tl-rail::before { content: ""; position: absolute; left: 9px; top: 4px; bottom: 4px; border-left: 2px solid var(--line); }
-.tl-rail .event { position: relative; border-radius: var(--radius); }
-.tl-marker { position: absolute; left: calc(-1 * var(--space-5, 28px) + 3px); top: var(--space-4); width: 14px; height: 14px;
-  border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); }
-.event.document_verified .tl-marker { background: var(--verified); border-color: var(--verified); }
+.tl-toolbar select { appearance: none; padding-left: 46px; padding-right: 44px; font-weight: 600; cursor: pointer; }
+.tl-chips label, .tl-more-btn { min-height: 46px; padding: 0 var(--space-4); border-radius: 999px; }
+.tl-chips label { position: relative; background: var(--surface); }
+.tl-chips label svg { color: var(--muted); }
+.tl-chips input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.tl-chips label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
+.tl-chips label:has(input:checked) svg { color: inherit; }
+.tl-chips label:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.tl-more-btn { margin-left: auto; border-color: var(--accent); background: transparent; font-weight: 600; }
+.tl-more-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.tl-month { margin: var(--space-5) 0; }
+.tl-month-title { display: flex; align-items: center; gap: var(--space-3); font-size: 1.35rem; font-weight: 700; margin: 0 0 var(--space-4); }
+.tl-month-title::after { content: ""; flex: 1; border-top: 1px solid var(--line); margin-left: var(--space-3); }
+.tl-rail { position: relative; display: grid; gap: var(--space-4); padding-left: 32px; }
+.tl-rail::before { content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 3px; border-radius: 3px;
+  background: linear-gradient(var(--accent), var(--clinical)); opacity: .6; }
+.event { --tone: var(--clinical); }
+.tone-green { --tone: var(--verified); }
+.tone-red { --tone: var(--danger); }
+.tone-purple { --tone: var(--reported-line); }
+.tone-warn { --tone: var(--warn-line); }
+.tone-warn .tl-icon { background: color-mix(in srgb, var(--tone) 60%, var(--surface)); }
+.tl-rail .event { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
+  gap: var(--space-2) var(--space-4); padding: var(--space-4); padding-right: 52px; border-radius: 18px; background: var(--surface-2); }
+.tl-rail .event.waiting { background: color-mix(in srgb, var(--warn-soft) 60%, var(--surface)); border-color: var(--warn-line); }
+.tl-marker { position: absolute; left: -33px; top: var(--space-4); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); border: 3px solid var(--bg); color: var(--on-fill); }
+.event.document_verified .tl-marker { background: var(--accent); }
+.event.document_verified.tone-blue .tl-marker:has(svg) { background: var(--clinical); }
+.event.waiting .tl-marker { background: var(--warn-line); }
 .event.patient_reported .tl-marker { border: 2px dashed var(--reported-line); }
-.tl-date { margin: 0 0 var(--space-1); font-size: .9rem; }
-.tl-heading { font-size: 1.05rem; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.tl-date { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); margin: 0; }
+.tl-date .muted { font-size: .9rem; }
+.tl-today { background: var(--accent); color: var(--on-fill); border-radius: 999px; padding: 0 var(--space-3); font-weight: 600; }
+.tl-icon { align-self: start; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: var(--ink);
+  background: color-mix(in srgb, var(--tone) 35%, var(--surface)); }
+.tl-heading { font-size: 1.2rem; font-weight: 700; margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
+.tl-meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); margin: 0; overflow-wrap: anywhere; }
+.tl-meta svg { vertical-align: -2px; }
+.tl-meta span + span::before { content: "•"; margin-right: var(--space-2); }
+.badge-waiting { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-line); }
+.tl-open { grid-column: 2; justify-self: start; display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target); padding: 0 var(--space-4);
+  border: 1px solid var(--accent); border-radius: 999px; text-decoration: none; line-height: 1.4; }
+.tl-open svg { flex: none; color: var(--accent); }
+.waiting .tl-open { color: var(--warn); border-color: var(--warn-line); }
+.waiting .tl-open svg { color: inherit; }
+.tl-history, .tl-more { grid-column: 1 / -1; }
+.tl-more > summary { position: absolute; top: var(--space-1); right: var(--space-1); width: var(--target); height: var(--target); display: grid; place-items: center;
+  list-style: none; cursor: pointer; color: var(--muted); }
+.tl-more > summary::-webkit-details-marker { display: none; }
+.tl-next { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); margin-bottom: var(--space-3); }
+.tl-next .tl-month-title { flex: 1; margin: 0; white-space: nowrap; }
+.tl-next-btn { border: 0; background: none; color: var(--accent); padding: 0; font-weight: 600; }
+.tl-note { max-width: none; display: flex; align-items: center; gap: var(--space-4); margin: 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--line);
+  border-radius: 18px; background: var(--surface-2); }
+.tl-note svg { flex: none; color: var(--accent); }
 .tl-category { font-size: .85rem; color: var(--muted); font-weight: 600; }
 .tl-title { overflow-wrap: anywhere; }
-.tl-ids { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 0; font-size: .85rem; }
+.tl-ids { display: flex; flex-wrap: wrap; gap: var(--space-2); font-size: .85rem; }
 .id-chip { border: 1px solid var(--line); border-radius: 999px; padding: 0 var(--space-2); overflow-wrap: anywhere; }
 .chips label { min-height: var(--target); }
 .btn-link { background: none; border: 0; padding: 0; min-height: auto; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
-@media (min-width: 768px) {
-  .tl-rail { padding-left: 0; grid-template-columns: 9rem minmax(0, 1fr); column-gap: var(--space-5, 28px); }
-  .tl-rail::before { left: calc(9rem + 13px); }
-  .tl-rail .event { grid-column: 2; }
-  .tl-rail .tl-date { position: absolute; left: calc(-9rem - var(--space-5, 28px)); width: 9rem; text-align: right; top: var(--space-4); }
+@container timeline (min-width: 700px) {
+  .tl-rail { padding-left: 0; grid-template-columns: 8.5rem minmax(0, 1fr); column-gap: 64px; }
+  .tl-rail::before { left: calc(8.5rem + 30px); }
+  .tl-rail .event { grid-column: 2; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .tl-marker { left: -44px; }
+  .tl-rail .tl-date { position: absolute; left: calc(-8.5rem - 64px); top: var(--space-4); width: 8.5rem; flex-direction: column; align-items: flex-end; text-align: right; }
+  .tl-icon { width: 76px; height: 76px; }
+  .tl-open { grid-column: 3; }
 }
 
 /* UX-1 skeleton loading: shape only, the words are for screen readers; no motion when the user asks for less */

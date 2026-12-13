@@ -59,7 +59,7 @@ describe("W2 session renewal", () => {
     expect(seen.find((r) => r.path === "/auth/otp/verify")!.headers["X-SwasthyoID-CSRF"]).toBe("1");
     refuseNext = true;
     fireEvent.click(screen.getAllByRole("link", { name: "Timeline" })[0]);
-    expect(await screen.findByRole("heading", { level: 1, name: "Timeline" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Medical history" })).toBeTruthy();
     expect(refreshes()).toHaveLength(1);
     expect(refreshes()[0].body).toMatchObject({ account: "patient" });
     expect(screen.queryByText(ENDED.en)).toBeNull();
@@ -94,7 +94,7 @@ describe("W2 session renewal", () => {
     await signInAsPatient();
     old = [...seen].reverse().find((r) => r.headers.Authorization)!.headers.Authorization;
     fireEvent.click(screen.getAllByRole("link", { name: "Timeline" })[0]);
-    await screen.findByRole("heading", { level: 1, name: "Timeline" });
+    await screen.findByRole("heading", { level: 1, name: "Medical history" });
     expect(seen.filter((r) => r.headers.Authorization === old).length).toBeGreaterThan(1); // several were refused...
     expect(refreshes()).toHaveLength(1); // ...and renewed once
     expect(names).toEqual(["swasthyoid-refresh-patient"]);

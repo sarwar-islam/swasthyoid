@@ -164,14 +164,14 @@ describe("M5 summary, timeline and search, filtered by consent", () => {
     expect(tabs.getAllByRole("link").map((a) => a.textContent)).toEqual(["Summary", "Timeline", "Search"]);
     fireEvent.click(tabs.getByRole("link", { name: "Timeline" }));
     await screen.findAllByRole("article");
-    expect(screen.queryByRole("link", { name: "View the source document" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^View (prescription|report|discharge summary|details)$/ })).toBeNull();
   });
 
   it("with the documents category, a source link opens the photos, view only", async () => {
     asDoctor("/doctor", "en");
     await openPatient(["Timeline", "Documents"]);
     fireEvent.click(within(screen.getByRole("navigation", { name: "Record sections" })).getByRole("link", { name: "Timeline" }));
-    fireEvent.click((await screen.findAllByRole("link", { name: "View the source document" }))[0]);
+    fireEvent.click((await screen.findAllByRole("link", { name: "View prescription" }))[0]);
     expect(await screen.findByText(/Document photos \(view only\)/)).toBeTruthy();
     expect(screen.queryByText("Check against the photo")).toBeNull(); // never the unverified extraction
   });
