@@ -1092,7 +1092,7 @@ export function mockTransport(): Transport {
       const home = new Set(s.vitals.map((v) => v.event_id));
       return ok({ format: "swasthyoid-export", exported_at: new Date().toISOString(), profile: s.me,
                   events: (s.records[MOCK_PATIENT_ID]?.timeline ?? []).filter((e) => !home.has(e.event_id)),
-                  patient_reported: { vitals: s.vitals }, consents: s.consents.filter((c) => s.patientOf[c.id] === MOCK_PATIENT_ID),
+                  patient_reported: { vitals: s.vitals }, reminders: s.reminders, consents: s.consents.filter((c) => s.patientOf[c.id] === MOCK_PATIENT_ID),
                   access_history: s.history, not_included: ["document_images"] });
     }],
     // V5: patients only; anyone else signed in is refused by role, as the server

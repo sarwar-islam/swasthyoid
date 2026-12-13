@@ -24,6 +24,7 @@ from swasthyoid.api.deps import (
 from swasthyoid.capture import documents, imaging, storage
 from swasthyoid.core import audit, consent_authz, events_provenance, notification
 from swasthyoid.identity import accounts, otp, sessions
+from swasthyoid.reminders import service as reminders
 from swasthyoid.vitals import readings
 
 router = APIRouter()
@@ -521,7 +522,8 @@ def access_history(conn=Depends(get_conn), a: Actor = Depends(require("patient")
 
 @router.get("/me/export")
 def export(request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
-    """Everything this patient may already see, in one JSON file: profile, timeline events, consents and access history.
+    """Everything this patient may already see, in one JSON file: profile, timeline events, reminders with their log,
+    consents and access history.
     Home vitals are a separate `patient_reported` section, not mixed with verified events (c). Document images are left
     out for now (d); deletion waits for the legal rules (S4). Audited before anything is read, so it fails closed."""
     audit.append(conn, action="patient.export", result="allow", actor_id=a.id, actor_role=a.role, patient_id=a.id,
@@ -534,6 +536,7 @@ def export(request: Request, conn=Depends(get_conn), a: Actor = Depends(require(
         "profile": me(conn, a),
         "events": [timeline.event_view(r) for r in events_provenance.timeline(conn, a.id) if r["id"] not in home],
         "patient_reported": {"vitals": vitals},
+        "reminders": reminders.list_reminders(conn, a.id),
         "consents": list_consents(conn, a),
         "access_history": access_history(conn, a),
         "not_included": ["document_images"],

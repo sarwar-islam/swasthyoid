@@ -3007,3 +3007,21 @@ Web 261 passed twice; type check passes; build passes. Browser pane, axe-core WC
 dialog in Bangla and English at 375 px and desktop, light and dark, 0 violations, no horizontal scroll; the built bundle
 shows the pre-rendered landing at `/` and the sign-in page at `/patient/login`. Docker was not available, so the compose
 stack and nginx config were not run.
+
+## P8: triage fix and M8 reminders (2026-12-13)
+
+Synthetic data only; no clinical rule, threshold or clock time added.
+
+- **M7 fix:** a question that asks about warning signs (`RED_FLAG_QUESTIONS`, now `q2`) moves on only for a plain "no"; any
+  other answer shows the emergency card. An emergency ends the session: a later answer can no longer reach a department.
+  Which questions belong in that set, and all wording, are REVIEWER-PENDING.
+- **M7 open:** with no approved `red_flag` rule in the registry, a first message in free text is matched only against the
+  synthetic marker, so real warning words still go to the questions. Needs the reviewer's list (FRD Q7) before any real use.
+- **M8 built:** `reminders/service.py`, `GET /reminders`, `PATCH /reminders/{id}`, `POST /reminders/{id}/log`. One proposal
+  per current `document_verified` medicine or follow-up event, in its own words. Nothing is active until the patient switches
+  it on. A corrected source, or a follow-up day that has passed, ends the reminder. The log is append-only, changes are
+  audited, and the patient export has a `reminders` section.
+- **M8 differs from the P8 plan, because the FRD decides:** a `lab_result` is a test already done, so it makes no "test"
+  reminder; advised tests have no structured field yet. No default clock times: `1+0+1` is shown as written, `times` is empty.
+- **M8 not built:** delivery (push, SMS, quiet hours), advised-test nudges, the end of a written duration, and self-created
+  reminders. They wait for the reviewer (times), a quiet-hours policy and S2. The page says that nothing is sent yet.

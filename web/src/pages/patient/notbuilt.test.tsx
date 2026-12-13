@@ -4,7 +4,7 @@ import type { Transport } from "../../api/client";
 import { mockTransport } from "../../api/mock";
 import { axeViolations, renderApp } from "../../test-utils";
 
-// B8b: in live mode the M7 and M8 routes are not on the server (docs/ROUTES.md; M13 is since P6); FastAPI answers a bare 404.
+// B8b: the server has the M7 and M8 routes since P8, but a web build can meet an older server, which answers a bare 404.
 // The screen must say so in both languages and never show made-up data or a success.
 const UNBUILT = /^\/(reminders|triage)/;
 function liveLike(): Transport {

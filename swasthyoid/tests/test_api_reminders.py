@@ -1,0 +1,65 @@
+"""M8 reminders API tests (P8; FRD M8): GET /reminders, PATCH /reminders/{id}, POST /reminders/{id}/log. Patient-only."""
+from types import SimpleNamespace
+
+import pytest
+
+from swasthyoid.tests.test_api_m1 import DOCTOR, V1, login
+from swasthyoid.tests.test_api_triage import PATIENT_PHONE, PROFILE, api  # noqa: F401
+from swasthyoid.tests.test_reminders import _ev
+
+AT = "2026-11-18T08:05:00Z"
+
+
+@pytest.fixture
+def me(api):  # noqa: F811
+    headers = login(api, PATIENT_PHONE, profile=PROFILE)
+    pid = api.conn.execute("SELECT id FROM patients").fetchone()[0]
+    _ev(api.conn, pid, "medication", {"name_as_written": "SYNTH-MED-01", "dose_instruction": "1+0+1"})
+    _ev(api.conn, pid, "medication", {"name_as_written": "UNVERIFIED-MED"}, status="patient_reported")
+    return SimpleNamespace(id=pid, headers=headers)
+
+
+def test_the_whole_path_from_proposal_to_log(api, me):  # noqa: F811
+    [r] = api.http.get(f"{V1}/reminders", headers=me.headers).json()
+    assert set(r) == {"id", "kind", "status", "as_written", "times", "source_event_id", "log"}  # web/src/api/types.ts
+    assert (r["kind"], r["status"], r["as_written"], r["log"]) == ("medicine", "proposed", "SYNTH-MED-01 · 1+0+1", [])
+    assert [x["id"] for x in api.http.get(f"{V1}/reminders", headers=me.headers).json()] == [r["id"]]  # no duplicate
+
+    url = f"{V1}/reminders/{r['id']}"
+    early = api.http.post(f"{url}/log", headers=me.headers, json={"action": "taken", "at": AT})
+    assert (early.status_code, early.json()["code"]) == (409, "not_allowed_state")  # never before the patient confirms
+    on = api.http.patch(url, headers=me.headers, json={"status": "active"})
+    assert (on.status_code, on.json()["status"]) == (200, "active")
+    logged = api.http.post(f"{url}/log", headers=me.headers, json={"action": "taken", "at": AT})
+    assert logged.status_code == 200
+    assert [x["action"] for x in logged.json()["log"]] == ["taken"]
+    export = api.http.get(f"{V1}/me/export", headers=me.headers).json()
+    assert [x["id"] for x in export["reminders"]] == [r["id"]]
+
+
+@pytest.mark.parametrize("body", [None, [], {}, {"status": "proposed"}, {"status": "paused"}, {"status": ["active"]}])
+def test_an_illegal_status_is_409(api, me, body):  # noqa: F811
+    rid = api.http.get(f"{V1}/reminders", headers=me.headers).json()[0]["id"]
+    r = api.http.patch(f"{V1}/reminders/{rid}", headers=me.headers, json=body)
+    assert (r.status_code, r.json()["code"]) == (409, "not_allowed_state")
+
+
+@pytest.mark.parametrize("body, code", [({"action": "doubled", "at": AT}, "invalid_action"), (None, "invalid_action"),
+                                        ({"action": "taken"}, "invalid_time")])
+def test_a_bad_log_is_422(api, me, body, code):  # noqa: F811
+    rid = api.http.get(f"{V1}/reminders", headers=me.headers).json()[0]["id"]
+    api.http.patch(f"{V1}/reminders/{rid}", headers=me.headers, json={"status": "active"})
+    r = api.http.post(f"{V1}/reminders/{rid}/log", headers=me.headers, json=body)
+    assert (r.status_code, r.json()["code"]) == (422, code)
+
+
+def test_only_the_patient_reaches_their_reminders(api, me):  # noqa: F811
+    rid = api.http.get(f"{V1}/reminders", headers=me.headers).json()[0]["id"]
+    doctor = login(api, DOCTOR, account="staff", staff={"role": "doctor", "name": "Synthetic Doctor"})
+    stranger = login(api, "+8801700000009", profile=PROFILE)
+    assert api.http.get(f"{V1}/reminders").status_code == 401
+    assert api.http.get(f"{V1}/reminders", headers=doctor).status_code == 403
+    assert api.http.get(f"{V1}/reminders", headers=stranger).json() == []
+    for headers, status in ((doctor, 403), (stranger, 404)):
+        assert api.http.patch(f"{V1}/reminders/{rid}", headers=headers, json={"status": "active"}).status_code == status
+        assert api.http.post(f"{V1}/reminders/{rid}/log", headers=headers, json={"action": "taken", "at": AT}).status_code == status

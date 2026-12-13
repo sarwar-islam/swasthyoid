@@ -162,3 +162,4 @@ from exactly those files.
   it (document moved to `needs_review`, no failed attempts). Reading is English only; Bangla needs Jonaki.
 - **Vercel:** `web/vercel.json` rewrites `/api/*` to `https://sarwarcss-swasthyoid-api.hf.space`. Set
   `VITE_API_MODE=live` in the Vercel project, or the site keeps using the mock and nothing is read.
+  `deploy/hf-space/vercel.json` turns off Vercel's automatic deployments of this folder: it runs only on the Space.

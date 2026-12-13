@@ -1,0 +1,130 @@
+"""M8 reminders: propose from verified events, switch on, pause, stop, and log (P8; FRD M8).
+
+- A proposal comes only from a current `document_verified` event and repeats its words; no dose or time is inferred.
+- Nothing is active until the patient says so. A source that was corrected, or a follow-up day that has passed, ends it.
+- REVIEWER-PENDING: clock times for a written frequency, and when a written duration is over, so a medicine reminder has no
+  times and ends only when the patient stops it.
+- PLACEHOLDER: nothing is delivered yet. Delivery needs those times, quiet hours and an SMS gateway (C3, S2).
+- PLACEHOLDER: no `test` proposals. The verified fields hold test results, not advised tests.
+"""
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from psycopg.rows import dict_row
+
+from swasthyoid.core import audit, events_provenance
+from swasthyoid.vitals.readings import BD, CLOCK_SKEW
+
+ALLOWED = {"proposed": ("active", "ended"), "active": ("paused", "ended"), "paused": ("active", "ended"), "ended": ()}
+ACTIONS = ("taken", "skipped", "snoozed")
+KINDS = {"medication": "medicine", "follow_up": "follow_up"}  # event type -> reminder kind
+_MEDICINE_FIELDS = ("name_as_written", "strength", "form", "dose_instruction", "duration")
+
+
+class Invalid(Exception):
+    """422: invalid_action, invalid_time."""
+
+
+class Conflict(Exception):
+    """409: not_allowed_state."""
+
+
+def _today():
+    return datetime.now(BD).date()
+
+
+def _as_written(event):
+    p = event["payload"]
+    if event["event_type"] == "follow_up":
+        return p.get("follow_up_date")
+    return " · ".join(p[f] for f in _MEDICINE_FIELDS if p.get(f)) if p.get("name_as_written") else None
+
+
+def _record(conn, action, reminder, patient_id, actor_id, actor_role, device_id=None, reason=None):
+    # reminder ids are text and resource_id is a uuid, so the entry points at the verified source event
+    audit.append(conn, action=action, result="allow", actor_id=actor_id, actor_role=actor_role, device_id=device_id,
+                 patient_id=patient_id, resource_type="reminder", resource_id=reminder["source_event_id"], reason=reason)
+
+
+def _end_outdated(conn, patient_id):
+    rows = conn.cursor(row_factory=dict_row).execute(
+        """UPDATE reminders r SET status = 'ended', updated_at = clock_timestamp() FROM events e
+           WHERE e.id = r.source_event_id AND r.patient_id = %s AND r.status <> 'ended'
+             AND ((r.kind = 'follow_up' AND e.event_date < %s) OR EXISTS (SELECT 1 FROM events n WHERE n.supersedes = e.id))
+           RETURNING r.source_event_id""", [patient_id, _today()]).fetchall()
+    for row in rows:
+        # the patient's own request triggers this; without an actor their access history would show an "unknown user"
+        _record(conn, "reminders.source_ended", row, patient_id, patient_id, "patient", reason="automatic")
+
+
+def generate_proposals(conn, patient_id):
+    """End outdated reminders and propose one for each verified event that has none. Returns the new proposals."""
+    new = []
+    with conn.transaction():
+        _end_outdated(conn, patient_id)
+        for e in events_provenance.current_events(conn, patient_id):
+            kind = KINDS.get(e["event_type"])
+            if kind is None or e["verification_status"] != "document_verified":
+                continue
+            text = _as_written(e)
+            if not text or (kind == "follow_up" and e["event_date"] < _today()):
+                continue
+            row = conn.execute(
+                "INSERT INTO reminders (id, patient_id, kind, as_written, source_event_id) VALUES (%s, %s, %s, %s, %s) "
+                "ON CONFLICT (source_event_id) DO NOTHING RETURNING id",
+                [f"r-{uuid4().hex}", patient_id, kind, text, e["id"]]).fetchone()
+            if row:
+                new.append(row[0])
+        return [r for r in list_reminders(conn, patient_id) if r["id"] in new] if new else []
+
+
+def list_reminders(conn, patient_id):
+    """The patient's reminders, newest first, each with its log, newest first."""
+    return conn.cursor(row_factory=dict_row).execute(
+        """SELECT r.id, r.kind, r.status, r.as_written, r.times, r.source_event_id,
+                  coalesce((SELECT jsonb_agg(jsonb_build_object('action', l.action, 'at', l.at) ORDER BY l.at DESC, l.created_at DESC)
+                            FROM reminder_logs l WHERE l.reminder_id = r.id), '[]'::jsonb) AS log
+           FROM reminders r WHERE r.patient_id = %s ORDER BY r.created_at DESC, r.id""", [patient_id]).fetchall()
+
+
+def _locked(conn, reminder_id, patient_id):
+    row = conn.cursor(row_factory=dict_row).execute(
+        "SELECT * FROM reminders WHERE id = %s AND patient_id = %s FOR UPDATE", [reminder_id, patient_id]).fetchone()
+    if row is None:
+        raise LookupError("reminder not found")
+    return row
+
+
+def _view(conn, reminder_id, patient_id):
+    return next(r for r in list_reminders(conn, patient_id) if r["id"] == reminder_id)
+
+
+def update_status(conn, reminder_id, patient_id, next_status, actor):
+    with conn.transaction():
+        _end_outdated(conn, patient_id)
+        row = _locked(conn, reminder_id, patient_id)
+        if next_status not in ALLOWED[row["status"]]:
+            raise Conflict("not_allowed_state")
+        conn.execute("UPDATE reminders SET status = %s, updated_at = clock_timestamp() WHERE id = %s", [next_status, reminder_id])
+        _record(conn, "reminders.status_change", row, patient_id, actor.id, actor.role, actor.device_id,
+               f"{row['status']} -> {next_status}")
+        return _view(conn, reminder_id, patient_id)
+
+
+def log_adherence(conn, reminder_id, patient_id, action, at, actor):
+    with conn.transaction():
+        row = _locked(conn, reminder_id, patient_id)
+        if row["status"] != "active":
+            raise Conflict("not_allowed_state")
+        if action not in ACTIONS:
+            raise Invalid("invalid_action")
+        try:
+            when = datetime.fromisoformat(at)
+        except (TypeError, ValueError):
+            raise Invalid("invalid_time") from None
+        if when.tzinfo is None or when > datetime.now(timezone.utc) + CLOCK_SKEW:
+            raise Invalid("invalid_time")
+        conn.execute("INSERT INTO reminder_logs (reminder_id, patient_id, action, at) VALUES (%s, %s, %s, %s)",
+                     [reminder_id, patient_id, action, when])
+        _record(conn, "reminders.adherence_log", row, patient_id, actor.id, actor.role, actor.device_id, action)
+        return _view(conn, reminder_id, patient_id)

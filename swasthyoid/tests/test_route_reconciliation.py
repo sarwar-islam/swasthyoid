@@ -5,10 +5,10 @@ from swasthyoid.devtools import routes
 
 def test_every_route_difference_is_known_and_explained():
     server, mock = routes.server_routes(), routes.mock_routes()
-    assert mock - server == set(routes.UNBUILT)  # the screens with no server route yet (M5, M7, M8, M13)
+    assert mock - server == set(routes.UNBUILT)
     assert server - mock == set(routes.SERVER_ONLY)
     assert ("GET", "/health") in server & mock
-    assert len(server) == 74 and len(mock) == 78 and len(server & mock) == 74  # UX-3c: +sessions list, +revoke
+    assert len(server) == len(mock) == 79  # P8: +2 triage, +3 reminders
 
 
 def test_the_route_report_is_current():
