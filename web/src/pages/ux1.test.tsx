@@ -52,6 +52,28 @@ describe("UX-1 timeline", () => {
     }, 15_000);
   }
 
+  it("a day number finds that day, not the same digit inside an id or another number", async () => {
+    const real = mockTransport();
+    const at = (event_id: string, date: string, allergy_text: string) => ({ event_id, event_type: "allergy", date, date_precision: "day",
+      verification_status: "document_verified", source_document_id: "fb2a9c08-6039-4d06-bee6-c384f99d15cd", recorded_at: `${date}T00:00:00Z`,
+      version: 1, supersedes: null, payload: { allergy_text } });
+    const transport: typeof real = async (r) => (r.path.endsWith("/timeline") ? { status: 200, body: [
+      at("139e75fd-0bdd-4122-8a60-c2949b274404", "2026-12-05", "SYNTH-A"), at("53c5698b-3c8f-42e6-a07b-538b1ab19282", "2026-12-15", "SYNTH-B"),
+      at("ad9c1d8d-48e3-49bf-a680-85222711330b", "2026-12-20", "SYNTH-C 500")] } : real(r));
+    renderApp("/patient/timeline", { lang: "bn", signedIn: true, transport });
+    await screen.findAllByRole("article");
+    const find = (value: string) => {
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value } });
+      return screen.queryAllByRole("article").map((a) => a.id.slice(6, 10));
+    };
+    expect(find("৫ ডিসেম্বর synth-a")).toEqual(["139e"]);
+    expect(find("৫ ডিসেম্বর synth-b")).toEqual([]);
+    expect(find("১৫ ডিসেম্বর")).toEqual(["53c5"]);
+    expect(find("50")).toEqual(["ad9c"]); // a number still being typed
+    expect(find("139e75fd")).toEqual(["139e"]); // an id from its start
+    expect(find("fb2a9c08-6039")).toHaveLength(3);
+  });
+
   it("sorts oldest first and back, months and same-day entries included", async () => {
     renderApp("/patient/timeline", { lang: "en", signedIn: true });
     await screen.findAllByRole("article");

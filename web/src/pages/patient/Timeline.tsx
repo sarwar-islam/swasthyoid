@@ -108,11 +108,13 @@ export function TimelineView({ patientId, docBase, title = false }: { patientId:
   };
   const current = all.filter((e) => !superseded.has(e.event_id));
   const words = plain(search).split(/\s+/).filter(Boolean);
-  // every word must be on the card: its type, date, values as written or ids (never internal codes)
+  // every word must be on the card: its type, date or values as written (never internal codes), or start one of its ids.
+  // A number must start a number, so "5 December" is not the 15th; 4 characters for an id, as any digit is in some id.
   const matches = (e: TimelineEvent) => {
-    const text = plain([t(`tl.${e.event_type}` as Key), formatDate(e.date, lang), e.date, ...Object.values(e.payload), e.event_id,
-      e.source_document_id ?? ""].join(" "));
-    return words.every((w) => text.includes(w));
+    const text = plain([t(`tl.${e.event_type}` as Key), formatDate(e.date, lang), e.date, ...Object.values(e.payload)].join(" "));
+    const ids = [e.event_id, e.source_document_id ?? ""].map(plain);
+    return words.every((w) => (/^\d+$/.test(w) ? new RegExp(`(^|\\D)${w}`).test(text) : text.includes(w))
+      || (w.length >= 4 && ids.some((id) => id.startsWith(w))));
   };
   const shown = current
     .filter((e) => (filter === "all" || e.verification_status === filter) && (type === "all" || e.event_type === type) && matches(e))
