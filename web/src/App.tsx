@@ -114,7 +114,8 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/portals" element={<PortalChooser />} />
-      <Route path="/patient/login" element={<Login />} />
+      <Route path="/patient/login" element={<Login key="patient" portal="patient" />} />
+      <Route path="/patient/register" element={<Login key="patient-new" portal="patient" signup />} />
       <Route element={<RequireRole role="patient" login="/patient/login" />}>
         <Route path="/patient" element={<PatientShell />}>
           {pages(PATIENT_NAV, "/patient")}
@@ -139,7 +140,8 @@ export function AppRoutes() {
           <Route path="*" element={<Navigate to="/patient" replace />} />
         </Route>
       </Route>
-      <Route path="/doctor/login" element={<Login portal="doctor" />} />
+      <Route path="/doctor/login" element={<Login key="doctor" portal="doctor" />} />
+      <Route path="/doctor/register" element={<Login key="doctor-new" portal="doctor" signup />} />
       <Route element={<RequireRole role="doctor" login="/doctor/login" />}>
         <Route path="/doctor" element={<StaffShell portal="doctor" />}>
           <Route element={<DoctorFrame />}>
@@ -160,7 +162,8 @@ export function AppRoutes() {
           </Route>
         </Route>
       </Route>
-      <Route path="/verifier/login" element={<Login portal="verifier" />} />
+      <Route path="/verifier/login" element={<Login key="verifier" portal="verifier" />} />
+      <Route path="/verifier/register" element={<Login key="verifier-new" portal="verifier" signup />} />
       <Route element={<RequireRole role="verifier" login="/verifier/login" />}>
         <Route path="/verifier" element={<StaffShell portal="verifier" />}>
           <Route element={<VerifierFrame />}>
@@ -172,7 +175,7 @@ export function AppRoutes() {
           </Route>
         </Route>
       </Route>
-      <Route path="/console/login" element={<Login portal="console" />} />
+      <Route path="/console/login" element={<Login key="console" portal="console" />} />
       <Route element={<RequireRole role={["clinical_reviewer", "admin"]} login="/console/login" />}>
         <Route path="/console" element={<StaffShell portal="console" />}>
           <Route index element={<ConsoleIndex />} />

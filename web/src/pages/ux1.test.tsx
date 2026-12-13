@@ -191,7 +191,7 @@ describe("UX-1 landing, profile and records", () => {
       const nav = screen.getByRole("navigation", { name: lang === "en" ? "Page sections" : "পাতার অংশ" });
       expect(within(nav).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["#how", "#patients", "#doctors", "#yours"]);
       expect(screen.getByRole("link", { name: lang === "en" ? "Apply for doctor access" : "ডাক্তার হিসেবে আবেদন করুন" })
-        .getAttribute("href")).toBe("/doctor/login");
+        .getAttribute("href")).toBe("/doctor/register");
       expect(await axeViolations(container)).toEqual([]);
     });
 
