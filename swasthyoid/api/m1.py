@@ -4,8 +4,8 @@ Handlers only orchestrate; the rules live in core/ and identity/.
 """
 import hashlib
 import os
-from datetime import date, timedelta
-from typing import Literal
+from datetime import date, datetime, timedelta, timezone
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import psycopg
@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from swasthyoid import pii
 from swasthyoid.api import timeline
@@ -51,17 +51,28 @@ class PhoneBody(BaseModel):
     phone: str
 
 
+PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
 class PatientProfile(BaseModel):
-    name: str = Field(min_length=1)
+    name: PersonName
     dob: date
-    sex: str = Field(min_length=1)
-    language: str = "bn"
+    sex: Literal["F", "M", "O"]  # DECISION-PENDING: the FRD lists no values; these are the three the web offers
+    language: Literal["bn", "en"] = "bn"
+
+    @field_validator("dob")
+    @classmethod
+    def _possible_dob(cls, dob):
+        """A typing check only: from 1900 to today in Bangladesh (UTC+6, no summer time)."""
+        if not date(1900, 1, 1) <= dob <= datetime.now(timezone(timedelta(hours=6))).date():
+            raise ValueError("date of birth must be between 1900 and today")
+        return dob
 
 
 class StaffProfile(BaseModel):
     # Console roles (clinical_reviewer, admin) never self-register: an admin creates them (owner decision 2026-11-16).
     role: Literal["doctor", "verifier"]
-    name: str = Field(min_length=1)
+    name: PersonName
 
 
 class VerifyBody(BaseModel):
@@ -126,7 +137,10 @@ def otp_request(body: PhoneBody, conn=Depends(get_conn), send=Depends(get_code_s
 
 @router.post("/auth/otp/verify")
 def otp_verify(body: VerifyBody, request: Request, response: Response, conn=Depends(get_conn)):
-    if not otp.verify_code(conn, body.phone, body.code):
+    failed = otp.check_code(conn, body.phone, body.code)
+    if failed == "too_many_attempts":
+        raise ApiError(429, "too_many_attempts", "Too many wrong codes. Request a new code.")
+    if failed:
         raise ApiError(401, "invalid_code", "The code is wrong or has expired.")
     h = pii.phone_hash(body.phone)
     needs_profile = ApiError(409, "registration_required", "Request a new code and send your profile with it.")
