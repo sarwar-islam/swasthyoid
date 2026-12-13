@@ -18,7 +18,8 @@ log = logging.getLogger(__name__)
 LIMIT = 50           # engineering limits, not clinical values
 SEMANTIC_LIMIT = 10
 MAX_QUERY = 200
-TIMELINE_TYPES = ["visit", "diagnosis", "medication", "lab_result", "allergy", "follow_up", "prescription", "vital_reading"]
+TIMELINE_TYPES = ["visit", "diagnosis", "medication", "lab_result", "allergy", "follow_up", "prescription", "vital_reading",
+                  "admission", "discharge"]
 _BN, _ASCII = "০১২৩৪৫৬৭৮৯", "0123456789"
 
 # Values of one event as one text, Bangla digits as ASCII, lower case. Keys are never searched.

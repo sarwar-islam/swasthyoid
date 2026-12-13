@@ -30,6 +30,18 @@ describe("UX-1 timeline", () => {
         }, 15_000); // two axe scans of the whole timeline
   }
 
+  const titles = () => screen.getAllByRole("article").map((a) => a.id);
+
+  it("shows a hospital stay as an admission and a discharge, each with its own filter", async () => {
+    renderApp("/patient/timeline", { lang: "en", signedIn: true });
+    await screen.findAllByRole("article");
+    const types = within(screen.getByRole("group", { name: "Show by type" }));
+    fireEvent.click(types.getByLabelText("Admission"));
+    expect(titles()).toEqual(["event-e-adm"]);
+    fireEvent.click(types.getByLabelText("Discharge"));
+    expect(titles()).toEqual(["event-e-dis"]);
+  });
+
   it("a failed load offers a retry that loads again", async () => {
     const real = mockTransport();
     let fail = true;

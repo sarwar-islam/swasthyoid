@@ -157,7 +157,8 @@ export interface ReviewBody {
 // ---- M4 timeline
 
 export type Provenance = "document_verified" | "patient_reported";
-export type EventType = "visit" | "diagnosis" | "medication" | "lab_result" | "allergy" | "follow_up" | "prescription" | "vital_reading";
+export type EventType = "visit" | "diagnosis" | "medication" | "lab_result" | "allergy" | "follow_up" | "prescription" | "vital_reading"
+  | "admission" | "discharge";
 
 /** An item of GET /patients/{id}/timeline?from&to&type. BUILT (B4a; C4 mandatory fields, trimmed to what the UI shows). */
 export interface TimelineEvent {

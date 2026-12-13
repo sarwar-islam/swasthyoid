@@ -9,7 +9,8 @@ import { useLoad, useSession } from "../../session";
 type Filter = "all" | Provenance;
 // the field that names an entry, first of each type in summary/build.py FIELDS; a type without one has no title line
 const TITLE_KEYS = ["name_as_written", "test_name", "facility_name", "allergy_text", "value", "follow_up_date"];
-const TYPES: EventType[] = ["medication", "lab_result", "visit", "prescription", "vital_reading", "diagnosis", "allergy", "follow_up"];
+const TYPES: EventType[] = ["medication", "lab_result", "visit", "prescription", "vital_reading", "diagnosis", "allergy", "follow_up",
+  "admission", "discharge"];
 
 /** "2026-11" -> "নভেম্বর ২০২৬" / "November 2026": the month heading of a group. */
 function monthLabel(ym: string, lang: "bn" | "en"): string {

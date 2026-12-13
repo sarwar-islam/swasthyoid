@@ -130,6 +130,18 @@ def test_template_summary_states_only_what_its_cited_events_hold(api, p3):
     assert validate.validate(s, events, validate.known_names(events.values())) == []
 
 
+def test_a_hospital_stay_is_in_the_visits_section_and_in_search(api, p3):
+    adm = ev(api, p3.patient_id, "admission", {"facility_name": "Synthetic Hospital", "admission_date": "2026-08-20"}, day="2026-08-20")
+    dis = ev(api, p3.patient_id, "discharge", {"facility_name": "Synthetic Hospital", "discharge_date": "2026-08-24"}, day="2026-08-24")
+    consent(api, p3, ("timeline",))
+    visits = next(x for x in summary_of(api, p3)["sections"] if x["id"] == "visits")["sentences"]
+    assert [(x["citations"], x["text"]) for x in visits] == [([dis], "Synthetic Hospital · 2026-08-24"),
+                                                            ([adm], "Synthetic Hospital · 2026-08-20")]
+    assert [h["event_id"] for h in search(api, p3, "synthetic hospital").json()] == [dis, adm]
+    url = f"{V1}/patients/{p3.patient_id}/timeline"
+    assert [e["event_type"] for e in api.http.get(url, params={"type": "admission"}, headers=p3.doctor).json()] == ["admission"]
+
+
 def test_an_empty_record_has_empty_sections(api, p3):
     consent(api, p3, ("timeline",))
     s = summary_of(api, p3)

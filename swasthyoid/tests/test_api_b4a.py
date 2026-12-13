@@ -136,8 +136,10 @@ def test_lab_and_discharge_mapping_and_other_writes_nothing():
     dis = review.events_for("discharge_summary", {"admission_date": "2026-10-01", "discharge_date": "2026-10-05",
                                                   "facility_name": "Synthetic Hospital", "diagnosis_text": "x",
                                                   "medications": [], "allergy_text": None, "follow_up_date": None})
-    assert dis == [("visit", "2026-10-05", {"admission_date": "2026-10-01", "discharge_date": "2026-10-05",
-                                            "facility_name": "Synthetic Hospital"})]
+    assert dis == [("admission", "2026-10-01", {"admission_date": "2026-10-01", "facility_name": "Synthetic Hospital"}),
+                   ("discharge", "2026-10-05", {"discharge_date": "2026-10-05", "facility_name": "Synthetic Hospital"})]
+    only = review.events_for("discharge_summary", {"discharge_date": "2026-10-05"})
+    assert only == [("discharge", "2026-10-05", {"discharge_date": "2026-10-05"})]  # no admission date written, no admission
     assert review.events_for("other", {}) == []
 
 

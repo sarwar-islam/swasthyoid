@@ -2,7 +2,7 @@ import { AlertOctagon, Clock, Search as SearchIcon, ShieldCheck, UserRound } fro
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, type Client } from "../../api/client";
-import type { DoctorConsent, DocumentView, SafetyAlert, SafetyCheck, SearchHit, Summary as SummaryData, VitalThresholds } from "../../api/types";
+import type { Cited, DoctorConsent, DocumentView, SafetyAlert, SafetyCheck, SearchHit, Summary as SummaryData, VitalThresholds } from "../../api/types";
 import { ErrorNote, Loading, Reviewed, Section } from "../../components/ui";
 import { formatDate, formatDateTime, formatNumber, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
@@ -60,6 +60,13 @@ export function Workspace() {
 
 const useCtx = () => useOutletContext<Ctx>();
 
+/** A hospital stay is two lines with one date each: say which is the admission and which the discharge. */
+function StayLabel({ line }: { line: Cited }) {
+  const { t } = useI18n();
+  const [admitted, discharged] = ["admission_date", "discharge_date"].map((f) => line.facts.some((x) => x.field === f));
+  return admitted === discharged ? null : <strong>{t(admitted ? "tl.admission" : "tl.discharge")}: </strong>;
+}
+
 function Cite({ ids, base }: { ids: string[]; base: string }) {
   const { t, lang } = useI18n();
   return <>{ids.map((id, i) => (
@@ -90,7 +97,7 @@ export function SummaryPage() {
             {section.note === "not_recorded" ? <p className="muted">{t("sum.notRecorded")}</p>
               : section.sentences.length === 0 ? <p className="muted">{t("sum.none")}</p> : (
               // values as written keep their own digits (owner decision 2026-11-17)
-              <ul className="cited">{section.sentences.map((x, i) => <li key={i}><bdi>{x.text}</bdi> <Cite ids={x.citations} base={base} /></li>)}</ul>
+              <ul className="cited">{section.sentences.map((x, i) => <li key={i}><StayLabel line={x} /><bdi>{x.text}</bdi> <Cite ids={x.citations} base={base} /></li>)}</ul>
             )}
             {section.truncated > 0 && <p className="muted">{t("sum.truncated", { n: formatNumber(section.truncated, lang) })}</p>}
           </Section>
