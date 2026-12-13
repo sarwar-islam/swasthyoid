@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (872 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -13,7 +13,7 @@ Generated from `web/src/i18n/strings.ts` (872 strings). Do not edit the strings 
 
 ## Groups
 
-[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (25) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (62) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (17) · [`f`](#f) (24) · [`tl`](#tl) (49) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (2) · [`history`](#history) (5) · [`me`](#me) (6) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (4) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (18) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`th`](#th) (13)
+[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (49) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (65) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (17) · [`f`](#f) (24) · [`tl`](#tl) (49) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (2) · [`history`](#history) (5) · [`me`](#me) (6) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (4) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (18) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`th`](#th) (13)
 
 ## app
 
@@ -97,7 +97,7 @@ Generated from `web/src/i18n/strings.ts` (872 strings). Do not edit the strings 
 | `land.yours.reported` | নিজে মাপা রিডিং সবসময় ‘রোগীর নিজের দেওয়া’ হিসেবে দেখায়। | Readings you measure yourself always show as patient-reported. |  |
 | `land.doctors` | ডাক্তারদের জন্য | For doctors |  |
 | `land.doctors.text` | BMDC যাচাইয়ের পর, রোগীর অনুমতিতে তাঁর টাইমলাইন ও সারাংশ দেখুন। সারাংশের প্রতিটি বাক্যের উৎস দেখা যায়। | Once your BMDC registration is checked, see a patient's timeline and summary with their permission. Every summary sentence shows where it came from. |  |
-| `land.doctors.go` | ডাক্তার হিসেবে লগইন বা নিবন্ধন | Sign in or register as a doctor |  |
+| `land.doctors.go` | ডাক্তার হিসেবে লগইন | Sign in as a doctor |  |
 | `land.prototype` | এটি একটি প্রোটোটাইপ। এখানে শুধু সিনথেটিক (বানানো) তথ্য দিন। এটি রোগনির্ণয় বা চিকিৎসা পরামর্শ নয়। | This is a prototype. Enter synthetic (made-up) data only. It is not a diagnosis or medical advice. |  |
 | `land.staff` | কর্মীদের লগইন | Staff sign-in |  |
 | `land.staff.verifier` | যাচাইকারী / স্বাস্থ্যকর্মী | Verifier / health worker |  |
@@ -266,6 +266,30 @@ Generated from `web/src/i18n/strings.ts` (872 strings). Do not edit the strings 
 | `login.codeExpired` | কোডের মেয়াদ শেষ। নতুন কোড পাঠান। | The code has expired. Send a new one. |  |
 | `login.resend` | আবার কোড পাঠান | Send the code again |  |
 | `login.resent` | নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না। | A new code was sent. The earlier code no longer works. |  |
+| `login.signup.patient` | রোগী অ্যাকাউন্ট খুলুন | Create patient account |  |
+| `login.signup.doctor` | ডাক্তার হিসেবে আবেদন করুন | Apply for doctor access |  |
+| `login.signup.verifier` | যাচাইকারী হিসেবে আবেদন করুন | Apply as a verifier |  |
+| `login.signupIntro.patient` | আপনার তথ্য ও মোবাইল নম্বর দিন। নম্বর যাচাইয়ের জন্য একটি কোড পাঠানো হবে। এই নম্বরে আগে থেকে অ্যাকাউন্ট থাকলে সেটিতেই ঢুকবেন। | Enter your details and mobile number. A code is sent to check the number. If the number already has an account, you are signed in to it. |  |
+| `login.signupIntro.doctor` | নাম ও মোবাইল নম্বর দিন। এরপর BMDC নম্বর জমা দেবেন। অ্যাডমিন অনুমোদন করলে রোগীর অনুমতি চাইতে পারবেন। | Enter your name and mobile number. You then submit your BMDC number. Once an admin approves it, you can ask patients for consent. |  |
+| `login.signupIntro.verifier` | নাম ও মোবাইল নম্বর দিন। অ্যাডমিন অনুমোদন করলে কাজ শুরু করতে পারবেন। | Enter your name and mobile number. You can start once an admin approves you. |  |
+| `login.steps` | ধাপ | Steps |  |
+| `login.step.phone` | মোবাইল নম্বর | Your number |  |
+| `login.step.details` | আপনার তথ্য | Your details |  |
+| `login.step.code` | কোড যাচাই | Check the code |  |
+| `login.create` | অ্যাকাউন্ট খুলুন | Create account |  |
+| `login.sex.choose` | বেছে নিন | Choose |  |
+| `login.haveAccount` | অ্যাকাউন্ট আছে? | Already have an account? |  |
+| `login.noAccount` | নতুন এসেছেন? | New here? |  |
+| `login.otherPortal` | আপনি “{as}” হিসেবে লগইন করা আছেন। এই পাতাটি “{page}” অ্যাকাউন্টের জন্য। | You are signed in as “{as}”. This page is for “{page}” accounts. |  |
+| `login.goOwn` | আমার পাতায় যান | Go to my pages |  |
+| `login.otherNumber` | লগআউট করে অন্য নম্বর দিন | Sign out and use another number |  |
+| `login.help` | কোড পাচ্ছেন না? | Not getting the code? |  |
+| `login.help.wait` | এক-দুই মিনিট অপেক্ষা করুন। নেটওয়ার্ক দুর্বল হলে SMS আসতে দেরি হতে পারে। | Wait a minute or two. An SMS can be slow on a weak network. |  |
+| `login.help.number` | নম্বরটি ঠিক আছে কি না দেখুন। ভুল হলে “নম্বর বদলান” চাপুন। | Check the number. If it is wrong, press “Change number”. |  |
+| `login.help.newest` | কয়েকবার কোড চাইলে শুধু শেষ কোডটি কাজ করে। | If you asked for several codes, only the last one works. |  |
+| `login.help.secret` | লগইনের কোড কাউকে বলবেন না, SwasthyoID-এর কর্মী পরিচয় দিলেও না। | Never tell anyone your sign-in code, even someone who says they work for SwasthyoID. |  |
+| `login.portals` | অন্য লগইন: | Other sign-ins: |  |
+| `login.signedIn` | আপনি এই ব্রাউজারে আগে থেকেই লগইন করা আছেন। অন্য কারও অ্যাকাউন্ট খুলতে চাইলে আগে লগআউট করুন। | You are already signed in on this browser. To open an account for someone else, sign out first. |  |
 
 ## logout
 
@@ -358,6 +382,9 @@ Generated from `web/src/i18n/strings.ts` (872 strings). Do not edit the strings 
 | `err.phone_exists` | এই নম্বরে আগে থেকেই একটি অ্যাকাউন্ট আছে। | This number already has an account. |  |
 | `err.version_conflict` | অন্য কেউ এই সীমা বদলেছেন। আবার লোড করে দেখুন। | Someone else changed these thresholds. Reload and check them. |  |
 | `err.invalid_threshold` | সার্ভার এই মান গ্রহণ করেনি। ক্ষেত্র ও মান আবার দেখুন। | The server did not accept these values. Check the fields and values. |  |
+| `err.too_many_attempts` | অনেকবার ভুল কোড দেওয়া হয়েছে, তাই এই কোড আর কাজ করবে না। “আবার কোড পাঠান” চাপুন। | Too many wrong codes, so this code no longer works. Press “Send the code again”. |  |
+| `err.code_delivery_unavailable` | SMS পাঠানোর ব্যবস্থা এখনো চালু হয়নি, তাই কোড পাঠানো যাচ্ছে না। | SMS is not switched on yet, so a code can't be sent. |  |
+| `err.invalid_dob` | জন্ম তারিখ ঠিক নেই। ১৯০০ সাল থেকে আজকের মধ্যে একটি তারিখ দিন। | That date of birth isn't right. Enter a date from 1900 to today. |  |
 
 ## home
 
