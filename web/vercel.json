@@ -5,7 +5,7 @@
       "destination": "https://sarwarcss-swasthyoid-api.hf.space/api/:path*"
     },
     {
-      "source": "/((?!assets/).*)",
+      "source": "/:portal(portals|patient|doctor|verifier|console)/:path*",
       "destination": "/index.html"
     }
   ],

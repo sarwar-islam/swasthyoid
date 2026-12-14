@@ -139,13 +139,13 @@ export function Reviewed({ text, as: Tag = "p" }: { text: ReviewedText; as?: "p"
   );
 }
 
-/** The emergency card: the 999 call button always works, with no server needed. The message is the reviewer's (or pending). */
+/** The emergency card: the 999 call button always works, with no server needed. The message shows once the reviewer has approved it. */
 export function EmergencyCard({ advice = false }: { advice?: boolean }) {
   const { t } = useI18n();
   return (
     <section className="card emergency-card" role="alert" aria-labelledby="emergency-title">
       <h2 id="emergency-title"><Siren size={24} aria-hidden="true" />{t("emergency.title")}</h2>
-      <Reviewed text={EMERGENCY_MESSAGE} />
+      {EMERGENCY_MESSAGE.status === "approved" && <Reviewed text={EMERGENCY_MESSAGE} />}
       {advice && <p>{t("emergency.seekCare")}</p>}
       <a className="btn btn-emergency" href="tel:999"><Phone size={20} aria-hidden="true" />{t("emergency.call")}</a>
     </section>

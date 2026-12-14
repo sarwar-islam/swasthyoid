@@ -16,7 +16,7 @@ const TILES: Array<{ to: string; title: Key; desc: Key; icon: LucideIcon; flag?:
   { to: "/patient/vitals", title: "more.vitals", desc: "more.vitals.desc", icon: HeartPulse },
   { to: "/patient/reminders", title: "more.reminders", desc: "more.reminders.desc", icon: AlarmClock },
   { to: "/patient/help", title: "more.help", desc: "more.help.desc", icon: LifeBuoy },
-  { to: "/patient/first-aid", title: "more.firstAid", desc: "more.firstAid.desc", icon: BriefcaseMedical },
+  { to: "/patient/first-aid", title: "more.firstAid", desc: "more.firstAid.desc", icon: BriefcaseMedical, flag: "firstAid" },
   { to: "/patient/emergency", title: "more.emergency", desc: "more.emergency.desc", icon: Siren },
   { to: "/patient/caregiving", title: "more.care", desc: "more.care.desc", icon: HeartHandshake },
   { to: "/patient/emergency-profile", title: "more.profile", desc: "more.profile.desc", icon: IdCard, flag: "emergencyAccess" },

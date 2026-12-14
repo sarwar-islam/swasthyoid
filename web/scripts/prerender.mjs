@@ -12,7 +12,9 @@ try {
   // Every other path gets the same file (SPA fallback), and a visitor may have chosen English or dark: then drop the
   // pre-rendered page before it paints and let the app render. Keep this script byte-identical: nginx's CSP pins its hash.
   const clear = `<script>try{if(location.pathname!=="/"||localStorage.getItem("swasthyoid.lang")==="en"||localStorage.getItem("swasthyoid.theme")==="dark")document.getElementById("root").innerHTML=""}catch(e){}</script>`;
-  writeFileSync("dist/index.html", html.replace(marker, `<div id="root">${render()}</div>${clear}`));
+  const page = html.replace(marker, `<div id="root">${render()}</div>${clear}`);
+  writeFileSync("dist/index.html", page);
+  writeFileSync("dist/404.html", page); // the host serves this with status 404 for a path that is not the app's
   console.log("pre-rendered / into dist/index.html");
 } finally {
   rmSync("dist-ssr", { recursive: true, force: true });

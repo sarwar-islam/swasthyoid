@@ -22,6 +22,15 @@ async def lifespan(app):
 
 app = FastAPI(title="SwasthyoID", lifespan=lifespan)
 app.middleware("http")(ratelimit.middleware)
+
+
+@app.middleware("http")  # added last, so it is outermost: refusals and 429s get the header too
+async def no_store(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"  # answers are personal: no browser or CDN may keep one
+    return response
+
+
 app.include_router(m1.router, prefix="/api/v1")
 app.include_router(caregivers.router, prefix="/api/v1")
 app.include_router(documents.router, prefix="/api/v1")

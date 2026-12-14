@@ -107,7 +107,7 @@ const PATIENT_COMMANDS: Command[] = [
   { to: "/patient/profile", label: "me.title" }, { to: "/patient/inbox", label: "nav.inbox" },
   { to: "/patient/vitals", label: "more.vitals" }, { to: "/patient/reminders", label: "more.reminders" },
   { to: "/patient/caregiving", label: "more.care" }, { to: "/patient/help", label: "more.help" },
-  { to: "/patient/first-aid", label: "more.firstAid" }, { to: "/patient/emergency", label: "more.emergency" },
+  ...(flags.firstAid ? [{ to: "/patient/first-aid", label: "more.firstAid" as Key }] : []), { to: "/patient/emergency", label: "more.emergency" },
 ];
 
 /** Patient app: mobile-first, the emergency bar on every screen, a bottom bar of five. */

@@ -21,3 +21,13 @@ def test_no_secret_values_in_the_example_env():
     for line in (ROOT / "deploy/.env.example").read_text(encoding="utf-8").splitlines():
         if line and not line.startswith("#") and line.split("=")[0].endswith(("KEY", "SECRET", "PASSWORD")):
             assert line.endswith("="), line
+
+
+def test_every_web_route_is_served_by_the_hosts():
+    """A path the hosts do not list gets the 404 page, so a new top-level route must be added to all three files."""
+    app = (ROOT / "web/src/App.tsx").read_text(encoding="utf-8")
+    routes = set(re.findall(r'<Route path="/([a-z-]+)', app))
+    assert {"patient", "doctor"} <= routes
+    for name in ("web/vercel.json", "deploy/vercel.json", "deploy/web.conf"):
+        listed = re.search(r"\(([a-z|-]+)\)", (ROOT / name).read_text(encoding="utf-8")).group(1)
+        assert set(listed.split("|")) == routes, name
