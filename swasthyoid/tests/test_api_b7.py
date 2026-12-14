@@ -132,7 +132,7 @@ def test_a_session_shows_the_card_notifies_the_patient_and_audits_first(api, m10
     assert r.json()["card"] is None and r.json()["session_id"]
     span = datetime.fromisoformat(r.json()["expires_at"]) - api.conn.execute("SELECT started_at FROM emergency_sessions"
                                                                              ).fetchone()[0]
-    assert span.total_seconds() == 120 * 60  # FRD default, 2 hours
+    assert 0 <= span.total_seconds() - 120 * 60 < 1  # FRD default, 2 hours; the database reads its clock once for each time
 
     allergy(api, m10, "SYNTH-ALLERGEN-01")
     api.http.put(PROFILE, headers=m10.patient, json={"enabled": True, "contacts": [CONTACT],

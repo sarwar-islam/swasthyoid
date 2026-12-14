@@ -3077,3 +3077,17 @@ Synthetic data only; no clinical rule, threshold or clock time added.
   good as the client address the proxy gives; a client that reaches the demo Space directly may be able to fake it.
 - The numbers are security defaults in `identity/otp.py`, not FRD values. Consent, caregiver and assisted-session codes are
   unchanged: only signed-in, role-checked users can ask for those.
+
+## New-device notice and idle warning (2026-12-14)
+
+- **New-device notice:** when a patient's account is signed in to on a device that never signed in to it before, their inbox
+  gets a `new_device` notice in the same transaction as the sign-in. The very first sign-in gives none. The row holds only the
+  device family ("Chrome · Android"), never the user-agent. It is a security notice: it cannot be switched off.
+- **Staff get none:** they have no inbox. Their account page still lists where they are signed in.
+- **A browser that blocks or clears its storage** counts as a new device at every sign-in, so its owner gets a notice each time.
+- **Idle warning:** the sign-out times are unchanged (30 minutes patient, 15 staff). One minute before, the screen asks "Are you
+  still there?", with "Stay signed in" and "Sign out". While it is open only its buttons (or Escape, which stays) count.
+- **Input now reaches the server:** the server counts only requests as activity, so a person typing in a long form could be
+  signed out with no warning. Input on screen now sends one light request (`GET /auth/sessions`), at most once a minute. A
+  screen nobody touches sends none, so it still ends on time.
+- Web before server, as before: an old web page does not know the `new_device` kind.

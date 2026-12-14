@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Navigate, Outlet, useLocation } from "react-router";
 import { CSRF_HEADER, createClient, type Client, type Transport } from "./api/client";
 import type { TokenPair } from "./api/types";
-import { Loading } from "./components/ui";
+import { ConfirmDialog, Loading } from "./components/ui";
+import { useI18n } from "./i18n/i18n";
 
 export interface Claims {
   sub: string;
@@ -27,6 +28,8 @@ export const accountOf = (role: string): Account => (role === "patient" ? "patie
 // W2 owner decision (a), 2026-11-17, the same values as the server (identity/sessions.py): with no input for this long the
 // screen signs out, so an unattended device stops showing the record. The server also ends the session on its own clock.
 export const IDLE_MS: Record<Account, number> = { patient: 30 * 60_000, staff: 15 * 60_000 };
+export const IDLE_WARNING_MS = 60_000; // the last part of IDLE_MS, with a warning on screen
+const TELL_MS = 60_000; // input reaches the server's clock within this time
 
 // Not secret (the refresh cookie is): the device id ties that cookie to this browser, so every tab shares it.
 const DEVICE_KEY = "swasthyoid.device";
@@ -67,6 +70,7 @@ export function SessionProvider({ transport, initialToken = null, children }:
   const tokenRef = useRef<string | null>(initialToken);
   const [token, setToken] = useState<string | null>(initialToken);
   const [expired, setExpired] = useState(false);
+  const [idle, setIdle] = useState(false); // the warning is open
   const [restored, setRestored] = useState<Record<Account, boolean>>({ patient: false, staff: false });
   const deviceId = useMemo(() => store(DEVICE_KEY) ?? store(DEVICE_KEY, crypto.randomUUID()) ?? crypto.randomUUID(), []);
   const setAccess = useCallback((access: string | null) => {
@@ -127,23 +131,44 @@ export function SessionProvider({ transport, initialToken = null, children }:
     setExpired(false);
   }, [setAccess]);
 
-  // the idle timeout on screen: no pointer, key, touch or scroll input for IDLE_MS
+  // The server counts only requests as activity, so reading or typing without one must be reported, or it would end the
+  // session before the warning. Any light request does; a refusal ends the session here too.
+  const tell = useCallback(() => { api.request("GET", "/auth/sessions").catch(() => {}); }, [api]);
+
+  // the idle timeout on screen: no pointer, key, touch or scroll input for IDLE_MS. While the warning is open only its
+  // buttons count.
   const role = readClaims(token)?.role;
   useEffect(() => {
-    if (!role) return;
-    let timer = 0;
-    const reset = () => {
+    if (!role) {
+      setIdle(false);
+      return;
+    }
+    if (idle) {
+      const last = window.setTimeout(() => end(accountOf(role)), IDLE_WARNING_MS);
+      return () => window.clearTimeout(last);
+    }
+    let timer = 0, telling = 0;
+    const restart = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => end(accountOf(role)), IDLE_MS[accountOf(role)]);
+      timer = window.setTimeout(() => setIdle(true), IDLE_MS[accountOf(role)] - IDLE_WARNING_MS);
+    };
+    const reset = () => {
+      restart();
+      telling ||= window.setTimeout(() => { telling = 0; tell(); }, TELL_MS);
     };
     const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
     events.forEach((e) => window.addEventListener(e, reset, { passive: true, capture: true }));
-    reset();
+    restart();
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(telling);
       events.forEach((e) => window.removeEventListener(e, reset, { capture: true }));
     };
-  }, [role, end]);
+  }, [role, end, idle, tell]);
+  const stay = useCallback(() => {
+    setIdle(false);
+    tell();
+  }, [tell]);
 
   // W2: the server ends the session first (a token that was copied stops working at once) and clears the refresh cookie; the
   // token is dropped here even if that call fails, so signing out never leaves the user signed in on this screen
@@ -165,7 +190,16 @@ export function SessionProvider({ transport, initialToken = null, children }:
   const value = useMemo(() => ({ api, claims: readClaims(token), deviceId, signIn, signOut, signOutEverywhere, expired, restore,
                                  restored }),
     [api, token, deviceId, signIn, signOut, signOutEverywhere, expired, restore, restored]);
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  const { t } = useI18n();
+  return (
+    <SessionContext.Provider value={value}>
+      {children}
+      <ConfirmDialog open={idle && role !== undefined} title={t("idle.title")} cancelLabel={t("idle.stay")}
+                     confirmLabel={t("common.signOut")} onCancel={stay} onConfirm={signOut}>
+        <p>{t("idle.body")}</p>
+      </ConfirmDialog>
+    </SessionContext.Provider>
+  );
 }
 
 export function useSession(): Session {

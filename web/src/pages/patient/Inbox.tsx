@@ -7,8 +7,8 @@ import { formatDateTime, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 
-/** C3 in-app inbox (GAP, F6). Notices only: nothing here grants access. Consent and emergency-access notices are security notices
- * (FRD C3): there is no setting to switch them off, only "mark as read". */
+/** C3 in-app inbox (GAP, F6). Notices only: nothing here grants access. Consent, new-device and emergency-access notices are
+ * security notices (FRD C3): there is no setting to switch them off, only "mark as read". */
 export function Inbox() {
   const { t, lang } = useI18n();
   const { api } = useSession();
@@ -30,11 +30,12 @@ export function Inbox() {
   const TEXT: Record<Exclude<PatientNotification["kind"], "emergency_access">, Key> = {
     consent_request: "inbox.consent", consent_granted: "inbox.consentGranted",
     caregiver_request: "inbox.caregiver", caregiver_granted: "inbox.caregiverGranted",
+    new_device: "inbox.newDevice",
     vital_critical: "vitals.critical", vital_flagged: "vitals.flagged", // M13: the approved rule text follows (P6)
   };
   const text = (n: PatientNotification) => n.kind === "emergency_access"
     ? t("inbox.emergency", { name: someone(n), facility: n.facility ?? "" })
-    : t(TEXT[n.kind], { name: someone(n), what: what(n) });
+    : t(TEXT[n.kind], { name: someone(n), what: what(n), device: n.device ?? t("sessions.unknown") });
   const vital = (n: PatientNotification) => n.kind === "vital_critical" || n.kind === "vital_flagged";
 
   return (
@@ -61,6 +62,7 @@ export function Inbox() {
                 </>
               ) : n.kind === "emergency_access"
                 ? <Link to="/patient/consent#history">{t("inbox.history")}</Link>
+                : n.kind === "new_device" ? <Link to="/patient/more">{t("sessions.title")}</Link>
                 : <Link to="/patient/consent">{t(n.kind === "caregiver_request" ? "inbox.answer" : "pqr.toConsent")}</Link>}
               {!n.read_at && <button type="button" aria-describedby={`note-${n.id}`} onClick={() => markRead(n)}>{t("inbox.read")}</button>}
             </div>

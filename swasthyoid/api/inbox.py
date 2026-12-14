@@ -1,8 +1,9 @@
 """The patient's C3 in-app inbox (B3; FRD 4.3, owner decisions 2026-11-16).
 
-Notices only: nothing here grants access. Rows hold a template and the consent id; names and categories are resolved
-when read, so a notice never stores a name, a code or a token. Consent, caregiver and emergency-access notices cannot be
-switched off; the patient can only mark them read. A notice about a request that later closed stays as history.
+Notices only: nothing here grants access. Rows hold a template and the consent id, or a device family such as "Chrome ·
+Android"; names and categories are resolved when read, so a notice never stores a name, a code or a token. Consent,
+caregiver, emergency-access and new-device notices cannot be switched off; the patient can only mark them read. A notice
+about a request that later closed stays as history.
 """
 from uuid import UUID
 
@@ -36,7 +37,7 @@ def _views(conn, rows):
         out.append({"id": r["id"], "kind": notification.INBOX_KINDS[r["template_id"]], "created_at": r["created_at"],
                     "read_at": r["read_at"], "actor_name": names.get(actor),
                     "categories": c[2] if c else [], "facility": r["payload"].get("facility"),
-                    "reading_id": r["payload"].get("reading_id"),
+                    "reading_id": r["payload"].get("reading_id"), "device": r["payload"].get("device"),
                     "message": messages.get(r["payload"].get("rule_version_id") or "")})
     return out
 

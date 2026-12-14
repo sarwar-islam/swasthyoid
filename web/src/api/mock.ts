@@ -241,6 +241,7 @@ function createState() {
            notifications: [
              note("n-2", "caregiver_request", iso(-1), "সিনথেটিক পরিচর্যাকারী", ["upload_documents", "view_timeline"]),
              note("n-1", "consent_request", iso(-0.2), "ডা. দ্বিতীয় সিনথেটিক", ["timeline"]),
+             { ...note("n-4", "new_device", iso(-24), null, []), device: "Firefox · Windows" }, // the other session in /auth/sessions
              // M10 is conditional: the seeded break-glass notice exists only where the flag is on (the server writes one per session)
              ...(flags.emergencyAccess ? [note("n-3", "emergency_access", iso(-8), "ডা. সিনথেটিক চিকিৎসক", [], "Synthetic General Hospital")] : []),
            ].sort((a, b) => b.created_at.localeCompare(a.created_at)) };

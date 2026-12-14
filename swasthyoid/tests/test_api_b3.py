@@ -71,3 +71,30 @@ def test_staff_never_read_an_inbox(api, cast):  # noqa: F811
         r = api.http.get(f"{V1}/notifications", headers=headers)
         assert (r.status_code, r.json()["code"]) == (403, "role_not_allowed")
     assert api.http.get(f"{V1}/notifications").status_code == 401
+
+
+def test_a_patient_is_told_about_a_sign_in_from_a_new_device_once(api):  # noqa: F811
+    first = login(api, PATIENT, profile=PROFILE)
+    assert inbox(api, first) == []  # the device the account was opened on
+
+    def sign_in(device, agent):
+        body = {"phone": PATIENT, "device_id": device}
+        assert api.http.post(f"{V1}/auth/otp/request", json=body).status_code == 204
+        r = api.http.post(f"{V1}/auth/otp/verify", headers={"User-Agent": agent},
+                          json={**body, "account": "patient", "code": api.codes[PATIENT]})
+        assert r.status_code == 200, r.text
+
+    agent = "Mozilla/5.0 (Linux; Android 14) Chrome/130.0 Mobile Safari/537.36"
+    sign_in("stolen-phone", agent)
+    sign_in("stolen-phone", agent)  # known by now: no second notice
+    assert [(i["kind"], i["device"], i["read_at"]) for i in inbox(api, first)] == [("new_device", "Chrome · Android", None)]
+    sign_in("script", "curl/8")
+    assert [(i["kind"], i["device"]) for i in inbox(api, first)][0] == ("new_device", None)
+    assert agent not in str(api.conn.execute("SELECT payload FROM notifications").fetchall())
+
+
+def test_staff_get_no_new_device_notice(api, cast):  # noqa: F811
+    from swasthyoid.identity import sessions
+    who = api.conn.execute("SELECT id FROM users WHERE role = 'doctor'").fetchone()[0]
+    sessions.issue_tokens(api.conn, subject_id=who, role="doctor", device_id="another-desk")
+    assert api.conn.execute("SELECT count(*) FROM notifications WHERE recipient_id = %s", [who]).fetchone()[0] == 0
