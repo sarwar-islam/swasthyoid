@@ -61,7 +61,9 @@ describe("UX-1 timeline", () => {
       version: 1, supersedes: null, payload: { allergy_text } });
     const transport: typeof real = async (r) => (r.path.endsWith("/timeline") ? { status: 200, body: [
       at("139e75fd-0bdd-4122-8a60-c2949b274404", "2026-12-05", "SYNTH-A"), at("53c5698b-3c8f-42e6-a07b-538b1ab19282", "2026-12-15", "SYNTH-B"),
-      at("ad9c1d8d-48e3-49bf-a680-85222711330b", "2026-12-20", "SYNTH-C 500")] } : real(r));
+      at("ad9c1d8d-48e3-49bf-a680-85222711330b", "2026-12-20", "SYNTH-C 500")] }
+      : r.path.endsWith("/documents") ? { status: 200, body: [] } // the mock's waiting documents are dated from today
+      : real(r));
     renderApp("/patient/timeline", { lang: "bn", signedIn: true, transport });
     await screen.findAllByRole("article");
     const find = (value: string) => {
