@@ -49,6 +49,7 @@ def _consent_hours():
 
 class PhoneBody(BaseModel):
     phone: str
+    device_id: str = Field(min_length=1, max_length=200)  # the code works only with this device_id
 
 
 PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -125,9 +126,9 @@ def _clear(response, account):
 
 
 @router.post("/auth/otp/request", status_code=204)
-def otp_request(body: PhoneBody, conn=Depends(get_conn), send=Depends(get_code_sender)):
+def otp_request(body: PhoneBody, request: Request, conn=Depends(get_conn), send=Depends(get_code_sender)):
     try:
-        otp.request_code(conn, body.phone, send)
+        otp.request_login_code(conn, body.phone, send, device_id=body.device_id, address=client_info(request)["ip"])
     except ValueError:
         raise ApiError(422, "invalid_phone", "Enter a Bangladesh mobile number.")
     except otp.TooManyRequests:
@@ -137,7 +138,7 @@ def otp_request(body: PhoneBody, conn=Depends(get_conn), send=Depends(get_code_s
 
 @router.post("/auth/otp/verify")
 def otp_verify(body: VerifyBody, request: Request, response: Response, conn=Depends(get_conn)):
-    failed = otp.check_code(conn, body.phone, body.code)
+    failed = otp.check_code(conn, body.phone, body.code, ref=body.device_id)
     if failed == "too_many_attempts":
         raise ApiError(429, "too_many_attempts", "Too many wrong codes. Request a new code.")
     if failed:

@@ -3060,5 +3060,20 @@ Synthetic data only; no clinical rule, threshold or clock time added.
 - **Signed in already:** the sign-in page tries the refresh cookie once and sends the user to their page. A staff account on
   another staff portal's page is told which account it is, with a way to its own page or to sign out.
   A sign-up page never redirects an earlier session: it says someone is signed in, as one phone may serve a family.
-- **Not built, needs the owner:** an SMS gateway, account recovery and phone change, a second factor for staff, the terms and
-  privacy policy, and protection against someone else using up a number's five codes in 15 minutes.
+- **Not built, needs the owner:** an SMS gateway, account recovery and phone change, a second factor for staff, and the terms and
+  privacy policy.
+
+## Nobody can block another person's sign-in (2026-12-14)
+
+- **The problem:** codes and limits belonged to the phone number alone. Anyone who knew a number could use up its five codes
+  in 15 minutes, replace a code already sent, or lock it with five wrong guesses.
+- **Codes belong to the device that asked:** `POST /auth/otp/request` now needs `device_id`, and the code works only with the
+  same `device_id` in `/auth/otp/verify`. Others cannot replace, lock or use it.
+- **A device that signed in to the account before** has its own five codes in 15 minutes. Strangers cannot touch them.
+- **All other devices** share five codes per number in 15 minutes, at most three from one network (IPv4 address or IPv6 /64,
+  kept as a keyed hash in `otp_codes.network_hash`). Codes asked for by the owner's known devices do not count here.
+- **What is left:** someone using two or more networks can still hold up a *new* device or a first sign-up for 15 minutes.
+  Raising the shared limit would help them guess codes and send more SMS, so it stays at five. The network limit is only as
+  good as the client address the proxy gives; a client that reaches the demo Space directly may be able to fake it.
+- The numbers are security defaults in `identity/otp.py`, not FRD values. Consent, caregiver and assisted-session codes are
+  unchanged: only signed-in, role-checked users can ask for those.

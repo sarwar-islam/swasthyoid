@@ -69,7 +69,7 @@ def run(out=print):
             return r.json() if r.content else None
 
         def login(phone, **extra):
-            call("POST", "/auth/otp/request", json={"phone": phone})
+            call("POST", "/auth/otp/request", json={"phone": phone, "device_id": "seed"})
             tokens = call("POST", "/auth/otp/verify", json={"phone": phone, "code": codes.pop(phone), "device_id": "seed",
                                                             **extra})
             return {"Authorization": f"Bearer {tokens['access_token']}"}
