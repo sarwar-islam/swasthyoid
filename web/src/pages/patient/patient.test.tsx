@@ -52,9 +52,12 @@ describe("M1 sign-in", () => {
     await screen.findByText(/You're new here/);
     type("Full name", "Synthetic Person");
     type("Date of birth", "1990-01-01");
+    const send = screen.getByRole("button", { name: "Send a new code with these details" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true); // nothing is chosen for them
+    type("Sex", "F");
     click("Send a new code with these details");
     type(await screen.findByLabelText("One-time code") && "One-time code", MOCK_CODE);
-    click("Sign in");
+    click("Create account");
     await screen.findByText("Your Health ID");
     expect(seen.filter((r) => r.path === "/auth/otp/request")).toHaveLength(2);
     expect((seen.filter((r) => r.path === "/auth/otp/verify").at(-1)!.body as { profile: object }).profile)

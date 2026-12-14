@@ -107,7 +107,7 @@ export function Landing() {
             <h1 id="hero">{t("land.hero")}</h1>
             <p className="lead">{t("land.lead")}</p>
             <div className="actions">
-              <Link className="btn btn-primary btn-lg" to="/patient/login">{t("land.create")}<ArrowRight size={18} aria-hidden="true" /></Link>
+              <Link className="btn btn-primary btn-lg" to="/patient/register">{t("land.create")}<ArrowRight size={18} aria-hidden="true" /></Link>
               <a className="btn btn-lg" href="#doctors">{t("land.areDoctor")}</a>
             </div>
             <p className="disclaimer"><Info size={16} aria-hidden="true" /><span>{t("land.prototype")}</span></p>
@@ -166,7 +166,7 @@ export function Landing() {
             <ul className="checks">
               {(["aud.p1", "aud.p2", "aud.p3"] as const).map((k) => <li key={k}><Check size={18} aria-hidden="true" /><span>{t(k)}</span></li>)}
             </ul>
-            <div className="actions"><Link className="btn btn-primary" to="/patient/login">{t("land.create")}</Link></div>
+            <div className="actions"><Link className="btn btn-primary" to="/patient/register">{t("land.create")}</Link></div>
           </section>
           <section id="doctors" className="card audience" aria-labelledby="doctors-title">
             <h2 id="doctors-title"><Stethoscope size={22} aria-hidden="true" /> {t("land.doctors")}</h2>
@@ -175,8 +175,8 @@ export function Landing() {
               {(["aud.d1", "aud.d2", "aud.d3"] as const).map((k) => <li key={k}><Check size={18} aria-hidden="true" /><span>{t(k)}</span></li>)}
             </ul>
             <div className="actions">
-              {/* a new doctor signs in with the phone, then submits the BMDC number for an admin to approve */}
-              <Link className="btn btn-primary" to="/doctor/login">{t("land.doctors.apply")}</Link>
+              {/* a new doctor registers with a name and phone, then submits the BMDC number for an admin to approve */}
+              <Link className="btn btn-primary" to="/doctor/register">{t("land.doctors.apply")}</Link>
               <Link className="btn" to="/doctor/login">{t("land.doctors.go")}</Link>
             </div>
           </section>

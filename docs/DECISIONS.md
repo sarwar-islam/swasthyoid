@@ -3045,3 +3045,20 @@ Synthetic data only; no clinical rule, threshold or clock time added.
   search hint does not offer diseases, since diagnoses never become events. The 999 bar, language, theme and sign-out stay.
 - **Not built** (`audit/16_TIMELINE_REDESIGN_FULL_PIPELINE.md`): date range filter, details drawer, patient banner, trends,
   and any "normal", "low" or "high" label, which would be a clinical rule nobody has approved.
+
+## Sign-in and sign-up pages (2026-12-14)
+
+- **Sign-up has its own pages:** `/patient/register`, `/doctor/register` and `/verifier/register` ask for the details and the
+  number first, so one code opens the account. A number that already has an account is signed in to it and the details typed
+  are ignored; before the code is proven nothing says whether a number has an account. Signing in with a new number still
+  works as before, with a second code. The console has no sign-up.
+- **Profile checks (server and web):** name 1 to 120 characters after trimming, date of birth from 1900 to today in
+  Bangladesh, sex F, M or O, language bn or en. These are typing checks, not clinical rules. The sex values stay
+  DECISION-PENDING (the FRD lists none). Accounts made before this are not changed.
+- **`too_many_attempts` (429)** is a new answer of `/auth/otp/verify`: after five wrong tries the code is dead and only a new
+  one helps. Limits are unchanged. The consent, caregiver and assisted-session codes still answer `invalid_code`.
+- **Signed in already:** the sign-in page tries the refresh cookie once and sends the user to their page. A staff account on
+  another staff portal's page is told which account it is, with a way to its own page or to sign out.
+  A sign-up page never redirects an earlier session: it says someone is signed in, as one phone may serve a family.
+- **Not built, needs the owner:** an SMS gateway, account recovery and phone change, a second factor for staff, the terms and
+  privacy policy, and protection against someone else using up a number's five codes in 15 minutes.

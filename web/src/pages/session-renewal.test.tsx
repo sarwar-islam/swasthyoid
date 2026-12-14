@@ -58,10 +58,11 @@ describe("W2 session renewal", () => {
     await signInAsPatient();
     expect(seen.find((r) => r.path === "/auth/otp/verify")!.headers["X-SwasthyoID-CSRF"]).toBe("1");
     refuseNext = true;
+    const before = refreshes().length; // the sign-in page tried the cookie once
     fireEvent.click(screen.getAllByRole("link", { name: "Timeline" })[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Medical history" })).toBeTruthy();
-    expect(refreshes()).toHaveLength(1);
-    expect(refreshes()[0].body).toMatchObject({ account: "patient" });
+    expect(refreshes()).toHaveLength(before + 1);
+    expect(refreshes().at(-1)!.body).toMatchObject({ account: "patient" });
     expect(screen.queryByText(ENDED.en)).toBeNull();
   });
 
@@ -92,11 +93,13 @@ describe("W2 session renewal", () => {
     const { seen, transport, refreshes } = spy((r) => old !== undefined && r.headers.Authorization === old);
     renderApp("/patient/login", { lang: "en", transport });
     await signInAsPatient();
+    const before = refreshes().length;
+    names.length = 0;
     old = [...seen].reverse().find((r) => r.headers.Authorization)!.headers.Authorization;
     fireEvent.click(screen.getAllByRole("link", { name: "Timeline" })[0]);
     await screen.findByRole("heading", { level: 1, name: "Medical history" });
     expect(seen.filter((r) => r.headers.Authorization === old).length).toBeGreaterThan(1); // several were refused...
-    expect(refreshes()).toHaveLength(1); // ...and renewed once
+    expect(refreshes()).toHaveLength(before + 1); // ...and renewed once
     expect(names).toEqual(["swasthyoid-refresh-patient"]);
     expect(screen.queryByText(ENDED.en)).toBeNull();
   });

@@ -22,7 +22,7 @@ export function readClaims(token: string | null): Claims | null {
 }
 
 export type Account = "patient" | "staff";
-const accountOf = (role: string): Account => (role === "patient" ? "patient" : "staff");
+export const accountOf = (role: string): Account => (role === "patient" ? "patient" : "staff");
 
 // W2 owner decision (a), 2026-11-17, the same values as the server (identity/sessions.py): with no input for this long the
 // screen signs out, so an unattended device stops showing the record. The server also ends the session on its own clock.

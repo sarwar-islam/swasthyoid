@@ -70,7 +70,12 @@ def request_code(conn, phone, send, kind="login", ref=""):
 
 
 def verify_code(conn, phone, code, kind="login", ref="", **who):
-    """True once for the right, unexpired code. Every failure is audited, without the phone or
+    """True once for the right, unexpired code."""
+    return check_code(conn, phone, code, kind, ref, **who) is None
+
+
+def check_code(conn, phone, code, kind="login", ref="", **who):
+    """None once for the right, unexpired code, otherwise why it failed. Every failure is audited, without the phone or
     the code. `who` adds audit context such as actor_id and patient_id."""
     try:
         h = pii.phone_hash(phone)
@@ -96,4 +101,4 @@ def verify_code(conn, phone, code, kind="login", ref="", **who):
             conn.execute("UPDATE otp_codes SET used_at = clock_timestamp() WHERE id = %s", [row[0]])
         if reason:
             audit.append(conn, action="auth.otp_failed", result="deny", reason=reason, **who)
-    return reason is None
+    return reason

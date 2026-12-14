@@ -65,7 +65,7 @@ describe("M1 doctor sign-in and BMDC status", () => {
     expect(screen.queryByLabelText("Date of birth")).toBeNull(); // staff give a name only
     click("Send a new code with these details");
     type(await screen.findByLabelText("One-time code") && "One-time code", MOCK_CODE);
-    click("Sign in");
+    click("Create account");
     expect(await screen.findByText(/Submit your BMDC registration number/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Send consent request" }) as HTMLButtonElement).disabled).toBe(true);
     expect((seen.filter((r) => r.path === "/auth/otp/verify").at(-1)!.body as { staff: object }).staff).toEqual({ role: "doctor", name: "Dr. New Synthetic" });

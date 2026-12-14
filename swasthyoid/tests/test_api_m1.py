@@ -107,6 +107,30 @@ def test_login_failures(api):
     assert api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT}).status_code == 429
 
 
+def test_a_code_locked_by_wrong_guesses_says_so(api):
+    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT})
+    right = api.codes[PATIENT]
+    wrong = "000000" if right != "000000" else "111111"
+
+    def verify(code):
+        r = api.http.post(f"{V1}/auth/otp/verify", json={"phone": PATIENT, "code": code, "device_id": "d"})
+        return r.status_code, r.json()["code"]
+
+    assert [verify(wrong) for _ in range(otp.MAX_ATTEMPTS)] == [(401, "invalid_code")] * otp.MAX_ATTEMPTS
+    assert verify(right) == (429, "too_many_attempts")  # not "wrong code": only a new code helps now
+
+
+@pytest.mark.parametrize("bad", [{"name": "   "}, {"name": "x" * 121}, {"dob": "2999-01-01"}, {"dob": "1899-12-31"},
+                                 {"sex": "xyz"}, {"language": "zz"}])
+def test_an_impossible_profile_is_refused_and_keeps_the_code(api, bad):
+    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT})
+    body = {"phone": PATIENT, "code": api.codes[PATIENT], "device_id": "d"}
+    assert api.http.post(f"{V1}/auth/otp/verify", json={**body, "profile": {**PROFILE, **bad}}).status_code == 422
+    assert api.conn.execute("SELECT count(*) FROM patients").fetchone()[0] == 0
+    ok = api.http.post(f"{V1}/auth/otp/verify", json={**body, "profile": {**PROFILE, "name": " Synthetic Patient 1 "}})
+    assert ok.status_code == 200  # refused before the code was used, so the same code still works
+
+
 def test_requests_without_a_valid_token_are_rejected_and_audited(api):
     for headers in ({}, {"Authorization": "Bearer garbage"}, {"Authorization": "Basic abc"}):
         r = api.http.get(f"{V1}/consents", headers=headers)
