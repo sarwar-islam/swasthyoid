@@ -79,7 +79,7 @@ describe("notifications (API)", () => {
   it("are the patient's own; break-glass notices exist only with M10 and always reach the patient", async () => {
     const t = mockTransport();
     const patient = client(t, PATIENT_TOKEN);
-    expect((await patient.request<PatientNotification[]>("GET", "/notifications")).map((n) => n.kind).sort()).toEqual(["caregiver_request", "consent_request"]);
+    expect((await patient.request<PatientNotification[]>("GET", "/notifications")).map((n) => n.kind).sort()).toEqual(["caregiver_request", "consent_request", "new_device"]);
     expect(await failure(client(t, DOCTOR_TOKEN).request("GET", "/notifications"))).toEqual([403, "role_not_allowed"]);
     expect(await failure(client(t, CAREGIVER_TOKEN).request("GET", "/notifications"))).toEqual([403, "role_not_allowed"]);
 
@@ -191,12 +191,14 @@ describe("F6 screens", () => {
       cleanup();
     }
     renderApp("/patient", { lang: "en", signedIn: true });
-    fireEvent.click(await screen.findByRole("link", { name: "New notifications: 3" }));
+    fireEvent.click(await screen.findByRole("link", { name: "New notifications: 4" }));
     expect(await screen.findByText(/Emergency access: .* opened your emergency card at Synthetic General Hospital\./)).toBeTruthy();
-    expect(screen.getAllByText("Security notice. It can't be switched off.")).toHaveLength(2);
+    expect(screen.getAllByText("Security notice. It can't be switched off.")).toHaveLength(3);
+    expect(screen.getByText(/signed in to on a new device: Firefox · Windows\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Where you're signed in" }).getAttribute("href")).toBe("/patient/more");
     expect(screen.queryByRole("switch")).toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: "Mark as read" })[0]);
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "Mark as read" })).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Mark as read" })).toHaveLength(3));
   });
 
   it("patient: an approved QR request and caregiver show as granted notices (B3)", async () => {

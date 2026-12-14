@@ -598,6 +598,7 @@ export interface QrConsentRequest {
  * BUILT in B3, with `consent_granted` and `caregiver_granted` added (owner decision 2026-11-16). A notice about a request that
  * later closed stays as history. */
 export type NotificationKind = "consent_request" | "consent_granted" | "caregiver_request" | "caregiver_granted" | "emergency_access"
+  | "new_device" // a sign-in from a device new to the account
   | "vital_critical" | "vital_flagged"; // M13 (P6): a home reading an approved threshold rule fired on
 export interface PatientNotification {
   id: string;
@@ -608,6 +609,7 @@ export interface PatientNotification {
   categories: string[]; // what was asked for (consent and caregiver requests)
   facility: string | null; // emergency_access only; never the reason or the card's values
   reading_id?: string | null; // vital notices only
+  device?: string | null; // new_device only: a family such as "Chrome · Android", null when not recognised
   message?: ReviewedText | null; // vital notices only: the approved text of the rule version that fired
 }
 

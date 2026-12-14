@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, Copy, FileCheck2, Phone, Siren, UserRound } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ApiError } from "../api/client";
 import type { DocStatus, Provenance, ReviewedText } from "../api/types";
@@ -82,11 +82,12 @@ export function useScrollLock(locked: boolean) {
 }
 
 /** A confirmation step for actions that cannot be undone (revoke, reject). Focus starts on the safe choice; Escape cancels. */
-export function ConfirmDialog({ open, title, confirmLabel, onConfirm, onCancel, danger = true, children }:
-  { open: boolean; title: string; confirmLabel: string; onConfirm: () => void; onCancel: () => void; danger?: boolean;
+export function ConfirmDialog({ open, title, confirmLabel, cancelLabel, onConfirm, onCancel, danger = true, children }:
+  { open: boolean; title: string; confirmLabel: string; cancelLabel?: string; onConfirm: () => void; onCancel: () => void; danger?: boolean;
     children?: ReactNode }) {
   const { t } = useI18n();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const id = useId(); // the idle warning can open above another dialog
   useScrollLock(open);
   useEffect(() => {
     if (!open) return;
@@ -103,12 +104,12 @@ export function ConfirmDialog({ open, title, confirmLabel, onConfirm, onCancel, 
   // at the root of the page: no header or card around it can clip or stack above the backdrop
   return createPortal(
     <div className="dialog-backdrop">
-      <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby={children ? "confirm-body" : undefined}
+      <div role="alertdialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={children ? `${id}-body` : undefined}
            className="dialog card">
-        <p id="confirm-title" className="dialog-title">{title}</p>
-        {children && <div id="confirm-body">{children}</div>}
+        <p id={`${id}-title`} className="dialog-title">{title}</p>
+        {children && <div id={`${id}-body`}>{children}</div>}
         <div className="actions">
-          <button type="button" ref={cancelRef} onClick={onCancel}>{t("common.cancel")}</button>
+          <button type="button" ref={cancelRef} onClick={onCancel}>{cancelLabel ?? t("common.cancel")}</button>
           <button type="button" className={danger ? "btn-danger" : "btn-primary"} onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>

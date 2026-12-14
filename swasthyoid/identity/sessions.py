@@ -12,7 +12,7 @@ import jwt
 from psycopg.rows import dict_row
 
 from swasthyoid import pii
-from swasthyoid.core import audit
+from swasthyoid.core import audit, notification
 
 ACCESS_TTL = timedelta(minutes=15)
 REFRESH_TTL = timedelta(days=30)
@@ -65,8 +65,14 @@ def _new_tokens(conn, subject_id, role, device_id, last_seen_at=None, session_id
 
 
 def issue_tokens(conn, *, subject_id, role, device_id, ip=None, user_agent=None):
-    """Log a subject in on a device. Call only after their one-time code was verified."""
+    """Log a subject in on a device. Call only after their one-time code was verified. A patient is told in their inbox when
+    the device is new to the account (not for the very first one; staff have no inbox)."""
     with conn.transaction():
+        known = conn.execute("SELECT bool_or(device_id = %s) FROM refresh_tokens WHERE subject_id = %s",
+                             [device_id, subject_id]).fetchone()[0]  # None: the first sign-in ever
+        if role == "patient" and known is False:
+            notification.enqueue(conn, recipient_id=subject_id, template_id="NEW_DEVICE_PLACEHOLDER",
+                                 payload={"device": device_label(user_agent)})
         tokens = _new_tokens(conn, subject_id, role, device_id, label=device_label(user_agent))
         audit.append(conn, action="auth.login", result="allow", actor_id=subject_id, actor_role=role,
                      device_id=device_id, ip=ip, user_agent=user_agent)

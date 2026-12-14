@@ -1,8 +1,8 @@
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiRequest, Transport } from "../api/client";
 import { MOCK_CODE, MOCK_PHONE, mockTransport } from "../api/mock";
-import { IDLE_MS } from "../session";
+import { IDLE_MS, IDLE_WARNING_MS } from "../session";
 import { axeViolations, DOCTOR_TOKEN, PATIENT_TOKEN, renderApp } from "../test-utils";
 
 // W2 (owner decisions a and S8, 2026-11-17): the refresh token is an HttpOnly cookie the page never sees; a refused request
@@ -118,19 +118,78 @@ describe("W2 session renewal", () => {
   });
 });
 
+const WARNING = { bn: "আপনি কি এখনো আছেন?", en: "Are you still there?" };
+
 describe("W2 idle timeout on screen", () => {
   for (const [lang, token, ms] of [["bn", PATIENT_TOKEN, IDLE_MS.patient], ["en", DOCTOR_TOKEN, IDLE_MS.staff]] as const) {
     it(`${token === PATIENT_TOKEN ? "a patient" : "a doctor"} is signed out after ${ms / 60_000} idle minutes, not before (${lang})`,
       async () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         renderApp(token === PATIENT_TOKEN ? "/patient" : "/doctor", { lang, token, transport: cookieFor("none" as "patient", "").transport });
-        await act(() => vi.advanceTimersByTimeAsync(ms - 60_000));
+        const warnAt = ms - IDLE_WARNING_MS;
+        await act(() => vi.advanceTimersByTimeAsync(warnAt - 1000));
         fireEvent.keyDown(window, { key: "Tab" }); // input restarts the clock
-        await act(() => vi.advanceTimersByTimeAsync(ms - 60_000));
+        await act(() => vi.advanceTimersByTimeAsync(warnAt - 1000));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        await act(() => vi.advanceTimersByTimeAsync(1000));
+        expect(screen.getByRole("alertdialog", { name: WARNING[lang] })).toBeTruthy();
         expect(screen.queryByText(ENDED[lang])).toBeNull();
-        await act(() => vi.advanceTimersByTimeAsync(60_000));
+        await act(() => vi.advanceTimersByTimeAsync(IDLE_WARNING_MS));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
         vi.useRealTimers();
         expect(await screen.findByText(ENDED[lang])).toBeTruthy();
       });
   }
+
+  const told = (seen: ApiRequest[]) => seen.filter((r) => r.path === "/auth/sessions").length;
+
+  it("the warning keeps the user signed in on request, and tells the server", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { seen, transport } = spy();
+    renderApp("/patient", { lang: "en", signedIn: true, transport });
+    await act(() => vi.advanceTimersByTimeAsync(IDLE_MS.patient - IDLE_WARNING_MS));
+    expect(told(seen)).toBe(0); // an unattended screen never keeps the session alive
+    const stay = screen.getByRole("button", { name: "Stay signed in" });
+    expect(document.activeElement).toBe(stay);
+    fireEvent.click(stay);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(told(seen)).toBe(1);
+    await act(() => vi.advanceTimersByTimeAsync(IDLE_WARNING_MS * 2));
+    expect(screen.queryByText(ENDED.en)).toBeNull();
+  });
+
+  it("the warning does not pretend: if the server ended the session, staying leads to sign-in", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    renderApp("/patient", { lang: "en", signedIn: true, transport: spy((r) => r.path.startsWith("/auth/")).transport });
+    await act(() => vi.advanceTimersByTimeAsync(IDLE_MS.patient - IDLE_WARNING_MS));
+    fireEvent.click(screen.getByRole("button", { name: "Stay signed in" }));
+    vi.useRealTimers();
+    expect(await screen.findByText(ENDED.en)).toBeTruthy();
+  });
+
+  it("the warning can sign out at once", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { seen, transport } = spy();
+    renderApp("/doctor", { lang: "en", token: DOCTOR_TOKEN, transport });
+    await act(() => vi.advanceTimersByTimeAsync(IDLE_MS.staff - IDLE_WARNING_MS));
+    vi.useRealTimers();
+    expect(await axeViolations(document.body)).toEqual([]);
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Sign out" }));
+    await screen.findByRole("button", { name: /Send code/ });
+    expect(seen.some((r) => r.path === "/auth/logout")).toBe(true);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("typing without any request still reaches the server's clock, at most once a minute", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { seen, transport } = spy();
+    renderApp("/patient", { lang: "en", signedIn: true, transport });
+    for (let i = 0; i < 4; i++) {
+      fireEvent.keyDown(window, { key: "a" });
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+    }
+    expect(told(seen)).toBe(1);
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    expect(told(seen)).toBe(1); // nothing more without input
+  });
 });
