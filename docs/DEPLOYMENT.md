@@ -141,6 +141,7 @@ Check each provider's current free-tier terms before relying on them; they chang
 3. **Vercel:** import the repository with root `web`, build command `npm run build`, output `dist`, environment
    `VITE_API_MODE=live`. Copy `deploy/vercel.json` to `web/vercel.json` and set your Render address. `/api` is rewritten
    to Render, so the browser sees one origin and the refresh cookie (`SameSite=Strict`, path `/api/v1/auth`) works.
+   Set the same long random `PROXY_SECRET` in Vercel (then redeploy) and after that in Render (see the demo backend below).
 4. **Workers:** free plans have no always-on background workers. Without them notifications still appear in the in-app
    inbox (B3), but prescription checks stay queued and nothing is extracted. When you need one, run a worker with
    `--once` by hand (`python -m swasthyoid.workers.deliver --once`) against the same `DATABASE_URL`, or use a paid worker.
@@ -160,6 +161,10 @@ from exactly those files.
 - **Restarts:** the database, uploads and keys start fresh; the synthetic seed runs again.
 - **Checked live:** `/health`, sign-in as the seeded patient, a synthetic English prescription uploaded, PaddleOCR read
   it (document moved to `needs_review`, no failed attempts). Reading is English only; Bangla needs Jonaki.
-- **Vercel:** `web/vercel.json` rewrites `/api/*` to `https://sarwarcss-swasthyoid-api.hf.space`. Set
+- **`PROXY_SECRET`:** without it a caller that skips the web app can fake its address. Make one long random value (for example
+  `python -c "import secrets; print(secrets.token_hex(32))"`) and never commit it. (1) Vercel: Project Settings, Environment
+  Variables, Production; redeploy. (2) The Space: Settings, Variables and secrets, **New secret** (not a public variable).
+  Keep this order: with the secret only on the Space, all web visitors count as one network.
+- **Vercel:** `web/vercel.json` sends `/api/*` to `https://sarwarcss-swasthyoid-api.hf.space`. Set
   `VITE_API_MODE=live` in the Vercel project, or the site keeps using the mock and nothing is read.
   `deploy/hf-space/vercel.json` turns off Vercel's automatic deployments of this folder: it runs only on the Space.

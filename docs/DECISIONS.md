@@ -3074,7 +3074,7 @@ Synthetic data only; no clinical rule, threshold or clock time added.
   kept as a keyed hash in `otp_codes.network_hash`). Codes asked for by the owner's known devices do not count here.
 - **What is left:** someone using two or more networks can still hold up a *new* device or a first sign-up for 15 minutes.
   Raising the shared limit would help them guess codes and send more SMS, so it stays at five. The network limit is only as
-  good as the client address the proxy gives; a client that reaches the demo Space directly may be able to fake it.
+  good as the client address the proxy gives: see "A caller cannot choose its address" below.
 - The numbers are security defaults in `identity/otp.py`, not FRD values. Consent, caregiver and assisted-session codes are
   unchanged: only signed-in, role-checked users can ask for those.
 
@@ -3131,3 +3131,16 @@ Audit finding C-05: a patient can confirm their own document, and the result loo
 - **Not changed, needs the clinical reviewer:** safety checks, the emergency card and reminders still use entries checked by the
   patient as before. The verifier's name and id are not shown.
 - Web before server: until the server is updated the web shows the patient's mark on every checked entry.
+
+## A caller cannot choose its address (2026-12-14)
+
+- **The gap:** the demo backend took the first `X-Forwarded-For` entry as the caller's address. Visitors of the web app were
+  seen correctly (Vercel overwrites the header), but a caller that went straight to the backend could write any address there,
+  and so get around the per-network code limit and the request limit, and put a false address in the audit log.
+- **The fix:** Vercel adds `x-proxy-secret` to every `/api` request (`routes` in `web/vercel.json`; a visitor cannot set it).
+  With `PROXY_SECRET` set, `api/main.py` believes the first entry only when that header matches. Everyone else gets the last
+  entry, which the host adds itself.
+- **The same value must be set in two places by the owner:** the Vercel project and the host of the API. Vercel first. Without
+  it on the API nothing changes from before, and the Space says so in its log. With it only on the API, all web visitors count
+  as one network.
+- Docker Compose does not need it: nginx overwrites the header and the API is not reachable from outside.
