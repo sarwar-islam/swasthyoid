@@ -63,8 +63,8 @@ describe("UX-2 sign-out confirmation", () => {
 
 describe("UX-2 patient health summary", () => {
   for (const [lang, verified, reported, title] of [
-    ["bn", "নথি থেকে, মানুষ যাচাই করেছে", "রোগীর দেওয়া, যাচাই করা নয়", "আমার স্বাস্থ্য সারাংশ"],
-    ["en", "From a document, checked by a person", "Reported by the patient, not verified", "My health summary"]] as const) {
+    ["bn", "রোগী নিজে মিলিয়েছেন", "রোগীর নিজের দেওয়া · যাচাই হয়নি", "আমার স্বাস্থ্য সারাংশ"],
+    ["en", "Checked by the patient", "Patient-reported · not verified", "My health summary"]] as const) {
     it(`shows recorded items with provenance in words and no internal fields (${lang})`, async () => {
       const { container } = renderApp("/patient/summary", { lang, signedIn: true });
       expect(await screen.findByRole("heading", { level: 1, name: title })).toBeTruthy();
@@ -89,7 +89,7 @@ describe("UX-2 patient health summary", () => {
     const paths: string[] = [];
     const spy: Transport = async (r) => (paths.push(r.path), inner(r));
     renderApp("/patient/summary", { lang: "en", signedIn: true, transport: spy });
-    await screen.findAllByText("From a document, checked by a person");
+    await screen.findAllByText("Checked by the patient");
     expect(paths.some((p) => p.includes("alert") || p.includes("summary"))).toBe(false);
   });
 });

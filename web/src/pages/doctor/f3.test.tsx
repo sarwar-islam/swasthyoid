@@ -127,7 +127,7 @@ describe("M5 summary, timeline and search, filtered by consent", () => {
   it("shows the template mode, every section, clickable citations, and patient-reported vitals apart", async () => {
     asDoctor("/doctor", "en");
     await openPatient();
-    expect(await screen.findByText(/Template summary: built straight from verified events, no AI/)).toBeTruthy();
+    expect(await screen.findByText(/Template summary: built straight from entries checked against a document, no AI/)).toBeTruthy();
     for (const s of ["Medications recorded", "Allergies", "Diagnoses", "Lab results, by test and date", "Visits", "Pending follow-ups"]) {
       expect(screen.getByRole("heading", { name: s })).toBeTruthy();
     }
@@ -144,6 +144,10 @@ describe("M5 summary, timeline and search, filtered by consent", () => {
       "SYNTH-TEST-A · 5.4 · mg/dL · 2026-09-15", "SYNTH-TEST-A · 5.9 · mg/dL · 2026-11-01"]); // date order, no trend computed
     const reported = screen.getByRole("heading", { name: "Reported by patient, not verified" }).closest("section")!;
     expect(within(reported).getByText(/130\/85/)).toBeTruthy(); // P6: value, unit and context, each a cited fact as the server
+    // audit C-05: every line says who checked it; the patient's own check never looks like a verifier's
+    expect(meds.querySelectorAll("li").length).toBe(within(meds).getAllByText("Checked by the patient").length);
+    expect(within(meds).queryByText("Checked by a verifier")).toBeNull();
+    expect(within(labs).getAllByText("Checked by a verifier")).toHaveLength(2);
     expect(reported.textContent).toMatch(/mmHg/);
     expect(meds.textContent).not.toMatch(/mmHg/); // vitals never mix into verified sections
     expect(document.body.textContent).not.toMatch("150/95"); // the corrected reading is not summarised
@@ -207,7 +211,7 @@ describe("M6 checks of verified prescriptions (P3)", () => {
     asDoctor("/doctor", "en");
     await openPatient(["Timeline", "Safety information"]);
     fireEvent.click(within(screen.getByRole("navigation", { name: "Record sections" })).getByRole("link", { name: "Safety alerts" }));
-    const checks = (await screen.findByRole("heading", { name: "Safety checks of verified prescriptions" })).closest("section")!;
+    const checks = (await screen.findByRole("heading", { name: "Safety checks of prescriptions" })).closest("section")!;
     expect(await within(checks).findByText("Checked: 2 alerts")).toBeTruthy();
     expect(within(checks).getByText("Not recognised, so not checked:")).toBeTruthy();
     expect(within(checks).getByText("SYNTH-DRUG-UNLISTED 250 mg")).toBeTruthy();
@@ -218,7 +222,7 @@ describe("M6 checks of verified prescriptions (P3)", () => {
     asDoctor("/doctor", "en");
     await openPatient(["Safety information"]);
     fireEvent.click(within(screen.getByRole("navigation", { name: "Record sections" })).getByRole("link", { name: "Safety alerts" }));
-    const checks = (await screen.findByRole("heading", { name: "Safety checks of verified prescriptions" })).closest("section")!;
+    const checks = (await screen.findByRole("heading", { name: "Safety checks of prescriptions" })).closest("section")!;
     expect(await within(checks).findByText(/name hidden: the permission doesn't cover the timeline/)).toBeTruthy();
     expect(checks.textContent).not.toMatch("SYNTH-DRUG-UNLISTED");
   });

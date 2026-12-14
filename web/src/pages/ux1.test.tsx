@@ -108,13 +108,13 @@ describe("UX-1 timeline", () => {
     expect(cards).toHaveLength(3); // d-review, d-failed, d-reading; a verified document is there as its events
     for (const card of cards) {
       expect(within(card).getByText("Waiting to be verified")).toBeTruthy();
-      expect(within(card).queryByText("Verified")).toBeNull();
+      expect(within(card).queryByText(/^Checked by/)).toBeNull();
       expect(card.textContent).not.toMatch(/SYNTH/);
     }
     expect(within(cards[1]).getByRole("link", { name: "Check it" }).getAttribute("href")).toBe("/patient/documents/d-review");
     expect(within(cards[0]).queryByRole("link")).toBeNull(); // still being read: nothing to do yet
     fireEvent.click(screen.getByRole("button", { name: "More" }));
-    fireEvent.click(screen.getByLabelText("Verified"));
+    fireEvent.click(screen.getByLabelText("Checked by the patient"));
     expect(titles().every(Boolean)).toBe(true);
   });
 

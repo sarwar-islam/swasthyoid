@@ -27,5 +27,6 @@ def timeline(patient_id: UUID, date_from: date | None = Query(None, alias="from"
 
 def event_view(r):
     return {"event_id": r["id"], "event_type": r["event_type"], "date": r["event_date"], "date_precision": r["date_precision"],
-            "verification_status": r["verification_status"], "source_document_id": r["source_document_id"],
+            "verification_status": r["verification_status"], "checked_by": events_provenance.checked_by(r),
+            "source_document_id": r["source_document_id"],
             "recorded_at": r["recorded_at"], "version": r["version"], "supersedes": r["supersedes"], "payload": r["payload"]}

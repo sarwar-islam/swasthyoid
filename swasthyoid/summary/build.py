@@ -56,7 +56,8 @@ def sentence(event, fields):
     when = event["event_date"].isoformat()
     if when not in (f["value"] for f in facts):  # a follow-up's own date is its event date: say it once
         facts.append({"event_id": eid, "field": "date", "value": when})
-    return {"text": " · ".join(f["value"] for f in facts), "citations": [eid], "facts": facts}
+    return {"text": " · ".join(f["value"] for f in facts), "citations": [eid], "facts": facts,
+            "checked_by": events_provenance.checked_by(event)}
 
 
 def _newest_first(events):

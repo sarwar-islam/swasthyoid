@@ -12,6 +12,7 @@ import math
 from psycopg.rows import dict_row
 
 from swasthyoid.capture.drugmatch import normalize
+from swasthyoid.core import events_provenance
 from swasthyoid.summary import adapters, build
 
 log = logging.getLogger(__name__)
@@ -64,7 +65,7 @@ def hit(e, match, with_documents):
     return {"event_id": str(e["id"]), "event_type": e["event_type"], "date": e["event_date"].isoformat(),
             # a source document link only under a consent that covers `documents` (owner correction 3)
             "source_document_id": str(e["source_document_id"]) if with_documents and e["source_document_id"] else None,
-            "snippet": _snippet(e), "match": match}
+            "checked_by": events_provenance.checked_by(e), "snippet": _snippet(e), "match": match}
 
 
 def _semantic(conn, patient_id, q, exclude):

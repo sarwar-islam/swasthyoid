@@ -161,7 +161,7 @@ def confirm(conn, document_id, *, actor, context=None):
     with conn.transaction():
         doc = _in_review(conn, document_id)
         review = _latest_review(conn, document_id)
-        if review is None:
+        if review is None or review["reviewed_by"] != actor.id:  # nobody puts their name on another person's check (C-05)
             raise Invalid("review_required", None)
         fields = extraction_crypto.open_fields(review["fields"])
         spec = _spec(doc["doc_type"])

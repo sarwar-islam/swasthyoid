@@ -1,7 +1,6 @@
-import { FileCheck2, UserRound } from "lucide-react";
 import { Link } from "react-router";
 import type { EventType, TimelineEvent } from "../../api/types";
-import { ErrorNote, Loading } from "../../components/ui";
+import { ErrorNote, Loading, markOf, ProvenanceBadge } from "../../components/ui";
 import { formatDate, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
@@ -54,9 +53,7 @@ export function HealthSummary() {
                   </Link>
                   <span className="muted"> · {formatDate(e.date, lang)}</span>
                   <br />
-                  {e.verification_status === "document_verified"
-                    ? <span className="badge badge-document_verified"><FileCheck2 size={16} aria-hidden="true" />{t("hs.verified")}</span>
-                    : <span className="badge badge-patient_reported"><UserRound size={16} aria-hidden="true" />{t("hs.reported")}</span>}
+                  <ProvenanceBadge value={markOf(e)} />
                 </li>
               ))}
             </ul>

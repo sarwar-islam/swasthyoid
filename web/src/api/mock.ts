@@ -127,6 +127,7 @@ function createState() {
   const ev = (event_id: string, event_type: TimelineEvent["event_type"], date: string, status: TimelineEvent["verification_status"],
               payload: Record<string, string>, extra: Partial<TimelineEvent> = {}): TimelineEvent =>
     ({ event_id, event_type, date, date_precision: "day", verification_status: status, source_document_id: null,
+       checked_by: status === "document_verified" ? "patient" : null,
        recorded_at: iso(-48), version: 1, supersedes: null, payload, ...extra });
   const timeline: TimelineEvent[] = [
     ev("e-rx", "prescription", "2026-11-08", "document_verified", { prescriber_name: "Dr. Synthetic Prescriber" }, { source_document_id: "d-verified" }),
@@ -134,11 +135,11 @@ function createState() {
     // not in any catalog: the M6 check lists it as unrecognised (P3), never passes it silently
     ev("e-med-2", "medication", "2026-11-08", "document_verified", { name_as_written: "SYNTH-DRUG-UNLISTED 250 mg" }, { source_document_id: "d-verified" }),
     ev("e-allergy", "allergy", "2026-10-02", "document_verified", { allergy_text: "SYNTH-ALLERGEN-01" }, { source_document_id: "d-verified" }),
-    ev("e-lab-1", "lab_result", "2026-09-15", "document_verified", { test_name: "SYNTH-TEST-A", result: "5.4", unit: "mg/dL" }),
-    ev("e-lab-2", "lab_result", "2026-11-01", "document_verified", { test_name: "SYNTH-TEST-A", result: "5.9", unit: "mg/dL" }),
+    ev("e-lab-1", "lab_result", "2026-09-15", "document_verified", { test_name: "SYNTH-TEST-A", result: "5.4", unit: "mg/dL" }, { checked_by: "staff" }),
+    ev("e-lab-2", "lab_result", "2026-11-01", "document_verified", { test_name: "SYNTH-TEST-A", result: "5.9", unit: "mg/dL" }, { checked_by: "staff" }),
     // one verified discharge summary gives both (verification/review.py)
-    ev("e-adm", "admission", "2026-08-20", "document_verified", { admission_date: "2026-08-20", facility_name: "Synthetic Hospital" }),
-    ev("e-dis", "discharge", "2026-08-24", "document_verified", { discharge_date: "2026-08-24", facility_name: "Synthetic Hospital" }),
+    ev("e-adm", "admission", "2026-08-20", "document_verified", { admission_date: "2026-08-20", facility_name: "Synthetic Hospital" }, { checked_by: "staff" }),
+    ev("e-dis", "discharge", "2026-08-24", "document_verified", { discharge_date: "2026-08-24", facility_name: "Synthetic Hospital" }, { checked_by: "staff" }),
     // the server's vital_reading payload (P6): the reading as entered
     ev("e-bp-1", "vital_reading", "2026-11-10", "patient_reported", { reading_id: "v-1", vital_type: "bp", value: "150/95", unit: "mmHg",
        context: "home", source: "manual_entry" }),
@@ -385,7 +386,7 @@ function citedLine(e: TimelineEvent, fields = SUMMARY_FIELDS[e.event_type] ?? Ob
   const facts = fields.filter((f) => typeof e.payload[f] === "string" && e.payload[f].trim())
     .map((f) => ({ event_id: e.event_id, field: f, value: e.payload[f].trim() }));
   if (!facts.some((f) => f.value === e.date)) facts.push({ event_id: e.event_id, field: "date", value: e.date }); // say a follow-up's date once
-  return { text: facts.map((f) => f.value).join(" · "), citations: [e.event_id], facts };
+  return { text: facts.map((f) => f.value).join(" · "), citations: [e.event_id], facts, checked_by: e.checked_by };
 }
 
 /** The template summary, as the server's (P3): current verified events only, newest first; "medications recorded", never
@@ -868,7 +869,7 @@ export function mockTransport(): Transport {
       const hits: SearchHit[] = currentOf(s.timeline)
         .filter((e) => { const text = toAsciiDigits(Object.values(e.payload).join(" ")).toLowerCase(); return words.every((w) => text.includes(w)); })
         .sort((a, b) => b.date.localeCompare(a.date))
-        .map((e) => ({ event_id: e.event_id, event_type: e.event_type, date: e.date, source_document_id: docs ? e.source_document_id : null,
+        .map((e) => ({ event_id: e.event_id, event_type: e.event_type, date: e.date, source_document_id: docs ? e.source_document_id : null, checked_by: e.checked_by,
                        snippet: citedLine(e).facts.filter((f) => f.field !== "date").map((f) => f.value).join(" · "), match: "keyword" }));
       return ok(hits);
     }],
@@ -1076,6 +1077,7 @@ export function mockTransport(): Transport {
       const date = dmy ? `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}` : new Date().toISOString().slice(0, 10);
       const event = (n: number, type: TimelineEvent["event_type"], payload: Record<string, string>): TimelineEvent => ({
         event_id: `e-${d.id}-${n}`, event_type: type, date, date_precision: "day", verification_status: "document_verified",
+        checked_by: who(r)?.role === "verifier" ? "staff" : "patient",
         source_document_id: d.id, recorded_at: new Date().toISOString(), version: 1, supersedes: null, payload });
       const prescriber = text(reviewed.prescriber_name);
       const rows = Array.isArray(reviewed.medications) ? reviewed.medications : [];
@@ -1149,7 +1151,7 @@ export function mockTransport(): Transport {
       s.vitals.push(reading);
       s.vitalSaved[entry.id] = { fingerprint, evaluation };
       s.records[MOCK_PATIENT_ID].timeline.unshift({ event_id: eventId, event_type: "vital_reading", date: now.slice(0, 10), date_precision: "day",
-        verification_status: "patient_reported", source_document_id: null, recorded_at: now, version: reading.version, supersedes: reading.supersedes,
+        verification_status: "patient_reported", checked_by: null, source_document_id: null, recorded_at: now, version: reading.version, supersedes: reading.supersedes,
         payload: { reading_id: entry.id, vital_type: entry.vital_type, value: entry.value, unit: entry.unit, context: entry.context,
                    source: "manual_entry", ...(reason ? { correction_reason: reason } : {}) } });
       if (evaluation.level === "critical" || evaluation.level === "flagged") {

@@ -1,8 +1,8 @@
-import { AlertTriangle, CheckCircle2, Copy, FileCheck2, Phone, Siren, UserRound } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, FileCheck2, Phone, Siren, UserCheck, UserRound } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ApiError } from "../api/client";
-import type { DocStatus, Provenance, ReviewedText } from "../api/types";
+import type { CheckedBy, DocStatus, Provenance, ReviewedText } from "../api/types";
 import { EMERGENCY_MESSAGE } from "../content/reviewerPending";
 import { useI18n } from "../i18n/i18n";
 import { bn, type Key } from "../i18n/strings";
@@ -59,10 +59,16 @@ export function CopyButton({ value, label, done = "home.copied" }: { value: stri
   );
 }
 
-/** Only the two provenances the timeline has (owner decision 2026-11-15): icon + words + style, never colour alone. */
-export function ProvenanceBadge({ value }: { value: Provenance }) {
+export type Mark = "staff" | "patient" | "patient_reported";
+
+/** An entry's mark. A server that does not say who checked it yet gives the weaker one, never the staff mark. */
+export const markOf = (e: { verification_status?: Provenance; checked_by: CheckedBy }): Mark =>
+  (e.verification_status === "patient_reported" || e.checked_by === null ? "patient_reported" : e.checked_by ?? "patient");
+
+/** Checked by a verifier, checked by the patient, or only reported (audit C-05): icon + words + style, never colour alone. */
+export function ProvenanceBadge({ value }: { value: Mark }) {
   const { t } = useI18n();
-  const Icon = value === "document_verified" ? FileCheck2 : UserRound;
+  const Icon = { staff: FileCheck2, patient: UserCheck, patient_reported: UserRound }[value];
   return <span className={`badge badge-${value}`}><Icon size={16} aria-hidden="true" />{t(`prov.${value}`)}</span>;
 }
 

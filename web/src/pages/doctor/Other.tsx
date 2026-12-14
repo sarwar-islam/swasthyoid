@@ -131,6 +131,7 @@ function Card({ session, onEnd }: { session: EmergencySession; onEnd: () => void
           <div key={k} style={{ display: "contents" }}><dt>{t(k)}</dt><dd>{v || "—"}</dd></div>
         ))}</dl>
       )}
+      {c && <p className="notice">{t("bg.source")}</p>}
       {/* only hides the card: the server has no route to end a break-glass session early; it closes at expires_at (B7) */}
       <button type="button" onClick={onEnd}>{t("bg.end")}</button>
     </section>

@@ -6,6 +6,7 @@ returned: adapter_refused codes, `provider_error`, `invalid_output`, `validation
 import logging
 from datetime import datetime, timezone
 
+from swasthyoid.core import events_provenance
 from swasthyoid.summary import adapters, build, validate
 
 log = logging.getLogger(__name__)
@@ -58,5 +59,8 @@ def summarize(conn, patient_id, *, today, catalog=None):
     if validate.validate(llm, by_id, validate.known_names(events, catalog)):
         out["fallback_reason"] = "validation_failed"
         return out
+    for s in (s for section in llm["sections"] for s in section["sentences"]):  # ours, never the model's: the weakest check cited
+        marks = {events_provenance.checked_by(by_id[str(c)]) for c in s["citations"]}
+        s["checked_by"] = "staff" if marks == {"staff"} else "patient"
     out.update(mode="llm", sections=llm["sections"], model_id=response["model_id"])
     return out
