@@ -1,3 +1,4 @@
+import hmac
 import os
 from contextlib import asynccontextmanager
 
@@ -22,6 +23,18 @@ async def lifespan(app):
 
 app = FastAPI(title="SwasthyoID", lifespan=lifespan)
 app.middleware("http")(ratelimit.middleware)
+
+
+@app.middleware("http")  # added after the rate limit, so it runs before it
+async def caller_address(request, call_next):
+    """With PROXY_SECRET set, whom X-Forwarded-For is believed from. A caller can send any entries of their own and a host only
+    adds to the end, so the first entry counts only with the secret our web proxy adds; otherwise the last one does."""
+    secret = os.environ.get("PROXY_SECRET")
+    entries = [e.strip() for e in ",".join(request.headers.getlist("x-forwarded-for")).split(",") if e.strip()]
+    if secret and entries:
+        ours = hmac.compare_digest(request.headers.get("x-proxy-secret", "").encode(), secret.encode())
+        request.scope["client"] = (entries[0] if ours else entries[-1], 0)
+    return await call_next(request)
 
 
 @app.middleware("http")  # added last, so it is outermost: refusals and 429s get the header too

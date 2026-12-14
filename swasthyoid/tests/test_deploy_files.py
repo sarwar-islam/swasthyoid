@@ -17,6 +17,15 @@ def test_csp_hash_matches_the_prerender_script():
     assert any(pin in h["value"] for rule in vercel["headers"] for h in rule["headers"])
 
 
+def test_the_web_proxy_proves_itself_to_the_api():
+    """api/main.py believes the visitor's address only with this header; the value itself stays in the host's settings."""
+    for name in ("web/vercel.json", "deploy/vercel.json"):
+        route = json.loads((ROOT / name).read_text(encoding="utf-8"))["routes"][0]
+        assert route["src"] == "^/api/(.*)$" and route["dest"].endswith("/api/$1")
+        assert route["transforms"] == [{"type": "request.headers", "op": "set", "target": {"key": "x-proxy-secret"},
+                                        "args": "$PROXY_SECRET", "env": ["PROXY_SECRET"]}]
+
+
 def test_no_secret_values_in_the_example_env():
     for line in (ROOT / "deploy/.env.example").read_text(encoding="utf-8").splitlines():
         if line and not line.startswith("#") and line.split("=")[0].endswith(("KEY", "SECRET", "PASSWORD")):

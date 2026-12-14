@@ -19,6 +19,26 @@ def test_past_the_limit_requests_get_429(monkeypatch):
         assert http.get("/health").status_code == 200
 
 
+def test_a_caller_cannot_choose_its_address(monkeypatch):
+    """Only our web proxy, which knows PROXY_SECRET, is believed about who the visitor is; others get the host's own entry."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "100")
+    monkeypatch.setenv("PROXY_SECRET", "synthetic-proxy-secret")
+    monkeypatch.setattr(ratelimit, "_window", [0, {}])
+
+    def seen(forwarded, **headers):
+        ratelimit._window[1].clear()
+        http.get("/api/v1/nothing-here", headers=[("x-forwarded-for", f) for f in forwarded] + list(headers.items()))
+        return list(ratelimit._window[1])
+
+    with TestClient(app) as http:
+        assert seen(["203.0.113.7, 198.51.100.1"], **{"x-proxy-secret": "synthetic-proxy-secret"}) == ["203.0.113.7"]
+        for wrong in ({}, {"x-proxy-secret": "guess"}, {"x-proxy-secret": "$PROXY_SECRET"}):
+            assert seen(["203.0.113.7, 198.51.100.1"], **wrong) == ["198.51.100.1"]
+        assert seen(["203.0.113.7", "198.51.100.1"]) == ["198.51.100.1"]  # sent as two headers
+        assert seen([]) == ["testclient"]
+
+
 def test_off_by_default_and_bad_values_refuse_to_start(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("RATE_LIMIT_PER_MINUTE", raising=False)
