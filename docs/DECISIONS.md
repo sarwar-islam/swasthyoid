@@ -3112,5 +3112,22 @@ The audit of 14 December 2026 lists 45 findings. These are fixed:
 Not right in the audit: access history does name doctors (H-06), and the cross-origin header (H-02) does not come from this code;
 the sign-in cookies are `SameSite=Strict`, so another site cannot use them.
 
-Still open: a separate mark for what a patient checked and what staff checked (C-05), and everything that waits for the owner, the
+Still open: some medium and small findings, and everything that waits for the owner, the
 clinical reviewer or a lawyer (SMS, hosting and backups, policies, minors, staff second factor).
+
+## Who checked an entry (2026-12-14)
+
+Audit finding C-05: a patient can confirm their own document, and the result looked the same to a doctor as a verifier's check.
+
+- **Three marks:** "Checked by a verifier", "Checked by the patient", "Patient-reported, not verified", in the timeline (also
+  as filters), the health summary, and the doctor's summary and search. Only the verifier's mark is green.
+- **`checked_by`** (`staff`, `patient` or null) is in the timeline, export, summary and search answers. It is worked out in
+  `core/events_provenance.py` from who confirmed, which every event already stores, so old entries get the right mark and no
+  stored event changes. `verification_status` stays `document_verified` for both. Anything not clearly a verifier's is the
+  patient's. An AI summary sentence gets the weakest mark of the events it cites, set by the server.
+- **Own check only:** a confirm needs a check saved by the same person (422 `review_required`). Before, a verifier could confirm
+  what the patient had typed in and it was recorded as the verifier's.
+- **Emergency card:** one sentence says the patient may have checked the data. It does not mark each allergy.
+- **Not changed, needs the clinical reviewer:** safety checks, the emergency card and reminders still use entries checked by the
+  patient as before. The verifier's name and id are not shown.
+- Web before server: until the server is updated the web shows the patient's mark on every checked entry.

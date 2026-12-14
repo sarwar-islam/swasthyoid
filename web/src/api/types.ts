@@ -158,6 +158,8 @@ export interface ReviewBody {
 // ---- M4 timeline
 
 export type Provenance = "document_verified" | "patient_reported";
+/** Who checked an entry against the paper (audit C-05); null: nobody, the patient reported it. */
+export type CheckedBy = "staff" | "patient" | null;
 export type EventType = "visit" | "diagnosis" | "medication" | "lab_result" | "allergy" | "follow_up" | "prescription" | "vital_reading"
   | "admission" | "discharge";
 
@@ -168,6 +170,7 @@ export interface TimelineEvent {
   date: string;
   date_precision: "day" | "month" | "year";
   verification_status: Provenance;
+  checked_by: CheckedBy;
   source_document_id: string | null;
   recorded_at: string;
   version: number;
@@ -318,6 +321,7 @@ export interface DoctorConsent {
 export interface Cited {
   text: string;
   citations: string[];
+  checked_by: CheckedBy; // of several cited events, the weakest check
   facts: Array<{ event_id: string; field: string; value: string }>;
 }
 
@@ -343,6 +347,7 @@ export interface SearchHit {
   event_type: EventType;
   date: string;
   source_document_id: string | null;
+  checked_by: CheckedBy;
   snippet: string;
   match: "keyword" | "semantic";
 }

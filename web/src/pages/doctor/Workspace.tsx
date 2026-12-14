@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, type Client } from "../../api/client";
 import type { Cited, DoctorConsent, DocumentView, SafetyAlert, SafetyCheck, SearchHit, Summary as SummaryData, VitalThresholds } from "../../api/types";
-import { ErrorNote, Loading, Reviewed, Section } from "../../components/ui";
+import { ErrorNote, Loading, markOf, ProvenanceBadge, Reviewed, Section } from "../../components/ui";
 import { formatDate, formatDateTime, formatNumber, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { TimelineView } from "../patient/Timeline";
@@ -97,7 +97,7 @@ export function SummaryPage() {
             {section.note === "not_recorded" ? <p className="muted">{t("sum.notRecorded")}</p>
               : section.sentences.length === 0 ? <p className="muted">{t("sum.none")}</p> : (
               // values as written keep their own digits (owner decision 2026-11-17)
-              <ul className="cited">{section.sentences.map((x, i) => <li key={i}><StayLabel line={x} /><bdi>{x.text}</bdi> <Cite ids={x.citations} base={base} /></li>)}</ul>
+              <ul className="cited">{section.sentences.map((x, i) => <li key={i}><StayLabel line={x} /><bdi>{x.text}</bdi> <Cite ids={x.citations} base={base} /> <ProvenanceBadge value={markOf(x)} /></li>)}</ul>
             )}
             {section.truncated > 0 && <p className="muted">{t("sum.truncated", { n: formatNumber(section.truncated, lang) })}</p>}
           </Section>
@@ -153,6 +153,7 @@ export function SearchPage() {
             <li key={h.event_id} className="card">
               <p><strong>{t(`tl.${h.event_type}` as Key)}</strong> · {formatDate(h.date, lang)}</p>
               <p><bdi>{h.snippet}</bdi></p>
+              <p><ProvenanceBadge value={markOf(h)} /></p>
               <Link to={`${base}/timeline#event-${h.event_id}`}>{t("srch.event")}</Link>
             </li>
           ))}

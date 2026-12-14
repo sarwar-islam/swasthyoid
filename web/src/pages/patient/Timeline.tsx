@@ -1,17 +1,17 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, ArrowDown, ArrowRight, BedDouble, CalendarClock, CalendarDays, ChartColumn, Check, ChevronDown, CircleCheck, ClipboardList,
+import { Activity, ArrowDown, ArrowRight, BedDouble, CalendarClock, CalendarDays, ChartColumn, Check, ChevronDown, ClipboardList,
   Clock, DoorOpen, EllipsisVertical, FileText, FlaskConical, HeartPulse, Info, LayoutGrid, MapPin, Pill, Search, SlidersHorizontal, Stethoscope,
-  TriangleAlert, UserRound } from "lucide-react";
+  TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation } from "react-router";
-import type { DocType, DocumentView, EventType, Provenance, TimelineEvent } from "../../api/types";
-import { ErrorNote, Loading } from "../../components/ui";
+import type { DocType, DocumentView, EventType, TimelineEvent } from "../../api/types";
+import { ErrorNote, Loading, markOf, ProvenanceBadge, type Mark } from "../../components/ui";
 import { formatDate, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import { bn, type Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 
-type Filter = "all" | Provenance;
+type Filter = "all" | Mark;
 // the value that names an entry; an entry without one is named by its type
 const TITLE_KEYS = ["name_as_written", "test_name", "diagnosis_text", "allergy_text", "value"];
 const LOOK: Record<EventType, { icon: LucideIcon; tone: string }> = {
@@ -73,14 +73,11 @@ function EventCard({ event, older, docBase }: { event: TimelineEvent; older: Tim
     : event.event_type === "admission" || event.event_type === "discharge" ? ["tl.openDischarge", FileText] : ["tl.open", FileText];
   return (
     <article id={`event-${event.event_id}`} tabIndex={-1} className={`card event ${event.verification_status} tone-${tone}`} aria-labelledby={`ev-${event.event_id}`}>
-      <span className="tl-marker" aria-hidden="true">{event.event_type === "medication" && verified && <Check size={14} strokeWidth={3} />}</span>
+      <span className="tl-marker" aria-hidden="true">{event.event_type === "medication" && markOf(event) === "staff" && <Check size={14} strokeWidth={3} />}</span>
       <RailDate date={event.date} precision={event.date_precision} />
       <span className="tl-icon" aria-hidden="true"><Icon size={30} /></span>
       <div className="tl-body">
-        <span className={`badge badge-${event.verification_status}`}>
-          {verified ? <CircleCheck size={16} aria-hidden="true" /> : <UserRound size={16} aria-hidden="true" />}
-          {t(verified ? "tl.badgeVerified" : "prov.patient_reported")}
-        </span>
+        <ProvenanceBadge value={markOf(event)} />
         {/* the record's own words, as written; nothing is made up when there is none. Values keep their own digits (owner decision 2026-11-17) */}
         <h3 id={`ev-${event.event_id}`} className="tl-heading">{titleKey ? <bdi>{withUnit(titleKey)}</bdi> : category}</h3>
         <p className="tl-meta muted">
@@ -189,7 +186,7 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
     return words.every((w) => (/^\d+$/.test(w) ? new RegExp(`(^|\\D)${w}`).test(text) : text.includes(w))
       || (w.length >= 4 && ids.some((id) => id.startsWith(w))));
   };
-  const entries = current.filter((e) => (filter === "all" || e.verification_status === filter) && (type === "all" || e.event_type === type)
+  const entries = current.filter((e) => (filter === "all" || markOf(e) === filter) && (type === "all" || e.event_type === type)
     && found([t(`tl.${e.event_type}` as Key), ...Object.values(e.payload)], e.date, [e.event_id, e.source_document_id ?? ""]));
   const waiting = (docs.data ?? []).filter((d) => d.status !== "verified" && d.status !== "rejected")
     .map((doc) => ({ doc, event_id: doc.id, date: dhakaDay(doc.created_at), recorded_at: doc.created_at }));
@@ -248,10 +245,10 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
       {(more || moreActive) && (
         <fieldset className="segmented chips tl-chips">
           <legend className="sr-only">{t("tl.filter")}</legend>
-          {(["all", "document_verified", "patient_reported"] as const).map((f) => (
+          {(["all", "staff", "patient", "patient_reported"] as const).map((f) => (
             <label key={f}>
               <input type="radio" name="provenance" value={f} checked={filter === f} onChange={() => setFilter(f)} />
-              {t(f === "all" ? "tl.all" : f === "document_verified" ? "tl.verified" : "tl.reported")}
+              {t(f === "all" ? "tl.all" : f === "patient_reported" ? "tl.reported" : `prov.${f}`)}
             </label>
           ))}
         </fieldset>

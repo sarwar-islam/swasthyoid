@@ -166,8 +166,17 @@ describe("M4 timeline", () => {
   it("labels every entry's provenance, hides corrected versions under history, and filters self-reported entries", async () => {
     renderApp("/patient/timeline", { lang: "en", signedIn: true });
     fireEvent.click(await screen.findByRole("button", { name: "More" }));
-    fireEvent.click(screen.getByLabelText("Verified"));
-    expect(screen.getAllByRole("article")).toHaveLength(8);
+    // audit C-05: what the patient checked never carries the verifier's mark, and each can be shown alone
+    const [staff, own] = ["Checked by a verifier", "Checked by the patient"];
+    for (const [mark, other] of [[staff, own], [own, staff]]) {
+      fireEvent.click(screen.getByLabelText(mark));
+      const cards = screen.getAllByRole("article");
+      expect(cards).toHaveLength(4);
+      for (const card of cards) {
+        expect(within(card).getByText(mark)).toBeTruthy();
+        expect(within(card).queryByText(other)).toBeNull();
+      }
+    }
     fireEvent.click(screen.getByLabelText("Self-reported"));
     expect(screen.getAllByRole("article")).toHaveLength(1); // e-bp-1 is shown only inside e-bp-2's history
     expect(screen.getByText("Corrected (version 2)")).toBeTruthy();
@@ -176,7 +185,7 @@ describe("M4 timeline", () => {
     const reported = screen.getAllByRole("article");
     expect(reported).toHaveLength(1);
     expect(within(reported[0]).getByText("Patient-reported · not verified")).toBeTruthy();
-    expect(within(reported[0]).queryByText("Verified", { selector: ".badge" })).toBeNull();
+    expect(within(reported[0]).queryByText(/^Checked by/)).toBeNull();
   });
 
   it("a verified entry links to its source document", async () => {

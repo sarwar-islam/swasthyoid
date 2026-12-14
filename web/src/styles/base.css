@@ -114,7 +114,8 @@ legend { font-weight: 700; padding: 0 var(--space-2); }
 
 .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px var(--space-3);
   font-size: 0.85em; font-weight: 700; border: 1px solid; line-height: 1.5; }
-.badge-document_verified { color: var(--verified); background: var(--verified-soft); border-color: var(--verified-line); }
+.badge-staff { color: var(--verified); background: var(--verified-soft); border-color: var(--verified-line); }
+.badge-patient { color: var(--ink); background: var(--surface); border-color: var(--ink); }
 .badge-patient_reported { color: var(--reported); background: var(--reported-soft); border: 1px dashed var(--reported-line); }
 .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 0 var(--space-3);
   font-size: 0.85em; border: 1px solid var(--line); background: var(--surface-2); }

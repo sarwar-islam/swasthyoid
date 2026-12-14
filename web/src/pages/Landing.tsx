@@ -40,12 +40,12 @@ function Preview() {
         <li>
           <span className="tl-category">{t("tl.medication")}</span>
           <strong lang="en">SYNTH-DRUG-003</strong>
-          <ProvenanceBadge value="document_verified" />
+          <ProvenanceBadge value="staff" />
         </li>
         <li>
           <span className="tl-category">{t("tl.lab_result")}</span>
           <strong lang="en">SYNTH-TEST-A</strong>
-          <ProvenanceBadge value="document_verified" />
+          <ProvenanceBadge value="patient" />
         </li>
         <li className="reported">
           <span className="tl-category">{t("tl.vital_reading")}</span>

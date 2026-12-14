@@ -174,7 +174,7 @@ def test_timeline_for_the_patient_with_filters_and_never_pending(b):
                      "'2026-11-13', 'day', %s, 'patient', 'synthetic', 'pending', 1, '{}')", [pid, pid])
     items = b.http.get(f"{V1}/patients/{pid}/timeline", headers=b.patient).json()
     assert len(items) == 4 and all(i["verification_status"] == "document_verified" for i in items)
-    assert all(i["source_document_id"] == doc_id for i in items)
+    assert all(i["source_document_id"] == doc_id and i["checked_by"] == "patient" for i in items)
     assert [i["date"] for i in items] == sorted(i["date"] for i in items)  # stable order by date
     only = b.http.get(f"{V1}/patients/{pid}/timeline?type=medication", headers=b.patient).json()
     assert [i["event_type"] for i in only] == ["medication"]

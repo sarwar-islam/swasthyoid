@@ -40,6 +40,14 @@ def append(conn, *, patient_id, event_type, event_date, date_precision, actor_id
         ).fetchone()
 
 
+def checked_by(event):
+    """Who checked a `document_verified` event against the paper: "staff" or "patient"; None for any other event. Anything
+    not clearly recorded by a verifier counts as the patient's own check, the weaker of the two (audit C-05)."""
+    if event["verification_status"] != "document_verified":
+        return None
+    return "staff" if event["actor_role"] == "verifier" and event["verified_by"] != event["patient_id"] else "patient"
+
+
 TIMELINE_STATUSES = ("document_verified", "patient_reported")  # `pending` never reaches a timeline (FRD 4.4)
 
 

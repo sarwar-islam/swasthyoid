@@ -36,12 +36,12 @@ def doc(api, patient_id):
     return d
 
 
-def ev(api, patient_id, event_type, payload, day="2026-11-12", status="document_verified", supersedes=None, source=None):
+def ev(api, patient_id, event_type, payload, day="2026-11-12", status="document_verified", supersedes=None, source=None, staff=None):
     verified = status == "document_verified"
     return str(events_provenance.append(
-        api.conn, patient_id=patient_id, event_type=event_type, event_date=day, date_precision="day", actor_id=patient_id,
-        actor_role="patient", source_type="document" if verified else "patient", verification_status=status,
-        source_document_id=(source or doc(api, patient_id)) if verified else None, verified_by=patient_id if verified else None,
+        api.conn, patient_id=patient_id, event_type=event_type, event_date=day, date_precision="day", actor_id=staff or patient_id,
+        actor_role="verifier" if staff else "patient", source_type="document" if verified else "patient", verification_status=status,
+        source_document_id=(source or doc(api, patient_id)) if verified else None, verified_by=(staff or patient_id) if verified else None,
         verified_at="2026-11-13T00:00:00Z" if verified else None, payload=payload, supersedes=supersedes)["id"])
 
 
@@ -244,6 +244,26 @@ def test_a_valid_llm_summary_is_returned_with_its_model_id(api, p3, test_mode):
     assert e.med in ids and not ids & {e.theirs, e.old, e.pending, e.vital}  # permitted, verified events only
 
 
+def test_who_checked_an_entry_is_told_in_the_summary_and_in_search(api, p3, test_mode):
+    record(api, p3)
+    ev(api, p3.patient_id, "medication", {"name_as_written": "SYNTH-STAFF-DRUG"}, staff=uuid4())
+    consent(api, p3, ("timeline",))
+    s = summary_of(api, p3)
+    meds = {x["facts"][0]["value"]: x["checked_by"] for x in s["sections"][0]["sentences"]}
+    assert meds["SYNTH-STAFF-DRUG"] == "staff" and meds["SYNTH-DRUG-001 500 mg"] == "patient"
+    assert {x["checked_by"] for x in s["patient_reported"]} == {None}
+    assert search(api, p3, "synth-staff").json()[0]["checked_by"] == "staff"
+    assert search(api, p3, "mmHg").json()[0]["checked_by"] is None
+
+    def claims_staff(request):  # a model cannot raise the mark of what the patient checked
+        out = _llm_output(request)
+        out["sections"][0]["sentences"][0]["checked_by"] = "staff"
+        return out
+    adapters.register_test_adapter("llm", "synthetic-llm", Llm(claims_staff))
+    s = summary_of(api, p3)
+    assert s["mode"] == "llm" and s["sections"][0]["sentences"][0]["checked_by"] == "patient"
+
+
 @pytest.mark.parametrize("make,reason", [
     (lambda r: _llm_output(r, text="Recorded SYNTH-DRUG-001 500 mg (2026-11-12), likely for 30 days"), "validation_failed"),
     (lambda r: _llm_output(r, value="SYNTH-DRUG-999"), "validation_failed"),
@@ -280,7 +300,7 @@ def test_search_finds_only_this_patients_current_events(api, p3):
     consent(api, p3, ("timeline",))
     hits = search(api, p3, "synth-drug-001").json()
     assert [h["event_id"] for h in hits] == [e.med]  # patient B's row shares the words and is never returned
-    assert hits[0] == {"event_id": e.med, "event_type": "medication", "date": "2026-11-12", "source_document_id": None,
+    assert hits[0] == {"event_id": e.med, "event_type": "medication", "date": "2026-11-12", "source_document_id": None, "checked_by": "patient",
                        "snippet": "SYNTH-DRUG-001 500 mg · 1+0+1 · 7 days", "match": "keyword"}
     assert [h["event_id"] for h in search(api, p3, "SYNTH-DRUG 500").json()] == [e.new, e.med]  # ৫০০ is 500
     assert [h["event_id"] for h in search(api, p3, "৫০০ new").json()] == [e.new]

@@ -374,7 +374,7 @@ Bangla by default, quiet hours in Asia/Dhaka (emergency-access alerts and critic
 
 | verification_status | Meaning | Example |
 |---|---|---|
-| `document_verified` | A human verified data extracted from paper | Verified prescription |
+| `document_verified` | A human verified data extracted from paper: the patient or a verifier. Every view says which | Verified prescription |
 | `patient_reported` | Patient entered it | Home BP |
 | `pending` | Awaiting verification | Not on the timeline as an event. The patient's own page shows the unverified document itself (type and state only) as waiting |
 

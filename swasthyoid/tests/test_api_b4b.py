@@ -73,6 +73,9 @@ def test_in_session_a_verifier_uploads_lists_and_checks_but_never_sees_the_recor
     assert [d["id"] for d in v.http.get(f"{V1}/patients/{v.pid}/documents", headers=v.verifier).json()] == [doc_id]
     assert v.http.post(f"{V1}/documents/{doc_id}/manual-entry", headers=v.verifier).status_code == 200
     assert v.http.get(f"{V1}/documents/{doc_id}/extraction", headers=v.verifier).status_code == 200
+    assert put(v, doc_id, RX, v.patient).status_code == 200
+    r = v.http.post(f"{V1}/documents/{doc_id}/confirm", headers=v.verifier)  # the patient's check is not the verifier's
+    assert (r.status_code, r.json()["code"]) == (422, "review_required")
     assert put(v, doc_id, RX, v.verifier).status_code == 200
     r = v.http.post(f"{V1}/documents/{doc_id}/confirm", headers=v.verifier)
     assert r.status_code == 200, r.text
@@ -81,6 +84,8 @@ def test_in_session_a_verifier_uploads_lists_and_checks_but_never_sees_the_recor
         verifier_id = conn.execute("SELECT id FROM users WHERE role = 'verifier'").fetchone()[0]
         by = conn.execute("SELECT DISTINCT verified_by FROM events WHERE source_document_id = %s", [doc_id]).fetchall()
     assert roles == [("verifier",)] and by == [(verifier_id,)]
+    items = v.http.get(f"{V1}/patients/{v.pid}/timeline", headers=v.patient).json()
+    assert items and {i["checked_by"] for i in items} == {"staff"}
     # the verified document is now the record: its status line only, never its content, never the timeline
     assert v.http.get(f"{V1}/documents/{doc_id}", headers=v.verifier).json()["status"] == "verified"
     for path in (f"/documents/{doc_id}/images/1", f"/documents/{doc_id}/extraction"):
