@@ -54,7 +54,7 @@ describe("More menu", () => {
   it("lists the health tools; the emergency profile only when M10's flag is on", async () => {
     open("/patient/more");
     const names = screen.getAllByRole("link").map((a) => a.textContent);
-    expect(names.filter((n) => /Home vitals|Reminders|Feeling unwell|First aid|Emergency card/.test(n ?? ""))).toHaveLength(5);
+    expect(names.filter((n) => /Home vitals|Reminders|Feeling unwell|First aid|Emergency card/.test(n ?? ""))).toHaveLength(4);
     expect(screen.queryByText("Emergency profile")).toBeNull();
     cleanup();
     vi.stubEnv("VITE_FEATURE_EMERGENCY_ACCESS", "1");
@@ -239,13 +239,19 @@ describe("M7 triage, emergency card and first aid", () => {
     expect(within(card).getByText("Contact your nearest health facility.")).toBeTruthy();
   });
 
-  it("first-aid cards and the emergency message are marked as waiting for the reviewer", () => {
+  it("shows no unapproved first-aid card or emergency message, links to none, and always offers 999", () => {
     open("/patient/first-aid");
-    expect(screen.getAllByRole("article")).toHaveLength(3);
-    expect(screen.getAllByText(/\[REVIEWER-PENDING\]/).length).toBeGreaterThan(3);
+    expect(screen.getByText("These cards have not been approved by a clinician yet, so they are not shown.")).toBeTruthy();
+    expect(screen.queryByRole("article")).toBeNull();
+    expect(screen.queryByText(/REVIEWER-PENDING/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Call 999" }).getAttribute("href")).toBe("tel:999");
+    cleanup();
+    open("/patient/more");
+    expect(screen.queryByRole("link", { name: /First aid/ })).toBeNull();
     cleanup();
     open("/patient/emergency", "bn");
-    expect(screen.getByText(/\[রিভিউয়ার-অনুমোদন বাকি\]/)).toBeTruthy();
+    expect(screen.queryByText(/অনুমোদন বাকি/)).toBeNull();
+    expect(document.querySelector('a[href="/patient/first-aid"]')).toBeNull();
     expect(screen.getByRole("link", { name: "৯৯৯-এ ফোন করুন" })).toBeTruthy();
   });
 });

@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /api/
+Disallow: /patient/
+Disallow: /doctor/
+Disallow: /verifier/
+Disallow: /console/

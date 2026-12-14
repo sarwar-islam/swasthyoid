@@ -37,21 +37,29 @@ function asError(status: number, body: unknown): ApiError {
   return new ApiError(status, "unexpected_response", `HTTP ${status}`); // never echo an unknown body
 }
 
+/** How long to wait for a whole answer. Photos on a slow phone connection need longer than the rest. */
+const WAIT_MS = 30_000;
+const FILE_WAIT_MS = 5 * 60_000;
+
 export function fetchTransport(base = "/api/v1"): Transport {
   return async ({ method, path, headers, body, binary }) => {
     const form = body instanceof FormData; // the browser sets the multipart boundary itself
-    let response: Response;
+    let response: Response, text: string;
     try {
       response = await fetch(base + path, {
         method,
         headers: body === undefined || form ? headers : { "Content-Type": "application/json", ...headers },
         body: body === undefined ? undefined : form ? body : JSON.stringify(body),
+        signal: AbortSignal.timeout(form || binary ? FILE_WAIT_MS : WAIT_MS),
       });
-    } catch {
+      if (binary && response.ok) return { status: response.status, body: await response.blob() };
+      text = await response.text();
+    } catch (e) {
+      if ((e as Error | null)?.name === "TimeoutError") {
+        return { status: 0, body: { code: "timeout", message: "The server did not answer in time.", details: {} } };
+      }
       return { status: 0, body: { code: "network_unavailable", message: "The server could not be reached.", details: {} } };
     }
-    if (binary && response.ok) return { status: response.status, body: await response.blob() };
-    const text = await response.text();
     let parsed: unknown = null;
     try {
       parsed = text ? JSON.parse(text) : null;

@@ -15,6 +15,7 @@ def test_past_the_limit_requests_get_429(monkeypatch):
         assert codes[3] == 429
         r = http.get("/api/v1/nothing-here")
         assert r.json()["code"] == "too_many_requests" and 0 < int(r.headers["Retry-After"]) <= 60
+        assert r.headers["Cache-Control"] == "no-store"  # every answer, refusals too
         assert http.get("/health").status_code == 200
 
 

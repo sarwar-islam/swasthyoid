@@ -9,6 +9,7 @@ import type { Key } from "./i18n/strings";
 import { StaffAccount } from "./components/Sessions";
 import { Loading } from "./components/ui";
 import { Landing } from "./pages/Landing";
+import { ErrorBoundary, NotFound } from "./pages/Problem";
 import { CareDocument, CaregiverFrame, CareIndex, CareRoute, CARE_TABS, Caregiving } from "./pages/patient/Caregiver";
 import { ConsentCenter, QrConsentPage } from "./pages/patient/Consent";
 import { Inbox } from "./pages/patient/Inbox";
@@ -110,6 +111,7 @@ const admin = (page: React.ReactNode) => <OnlyRole role="admin">{page}</OnlyRole
 
 export function AppRoutes() {
   return (
+    <ErrorBoundary>
     <Suspense fallback={<Loading lines={3} />}>
     <Routes>
       <Route path="/" element={<Landing />} />
@@ -190,7 +192,9 @@ export function AppRoutes() {
           <Route path="*" element={<Navigate to="/console" replace />} />
         </Route>
       </Route>
+      <Route path="*" element={<NotFound />} />
     </Routes>
     </Suspense>
+    </ErrorBoundary>
   );
 }

@@ -6,7 +6,8 @@ import { MOCK_RED_FLAG } from "../../api/mockConstants";
 import type { TriageState } from "../../api/types";
 import { ApiError } from "../../api/client";
 import { EmergencyCard, ErrorNote, Reviewed } from "../../components/ui";
-import { FIRST_AID_CARDS } from "../../content/reviewerPending";
+import { APPROVED_FIRST_AID } from "../../content/reviewerPending";
+import { flags } from "../../flags";
 import { useI18n } from "../../i18n/i18n";
 import { useSession } from "../../session";
 
@@ -50,7 +51,7 @@ export function Triage() {
         <>
           <ErrorNote error={notBuilt} />
           <EmergencyCard advice={failed} />
-          <div className="actions"><Link className="btn" to="/patient/first-aid"><BriefcaseMedical size={18} aria-hidden="true" />{t("emergency.firstAid")}</Link>
+          <div className="actions">{flags.firstAid && <Link className="btn" to="/patient/first-aid"><BriefcaseMedical size={18} aria-hidden="true" />{t("emergency.firstAid")}</Link>}
             <button type="button" onClick={restart}><RotateCcw size={18} aria-hidden="true" />{t("triage.again")}</button></div>
         </>
       ) : !state ? (
@@ -90,7 +91,7 @@ export function EmergencyPage() {
     <>
       <h1>{t("more.emergency")}</h1>
       <EmergencyCard />
-      <div className="actions"><Link className="btn" to="/patient/first-aid"><BriefcaseMedical size={18} aria-hidden="true" />{t("emergency.firstAid")}</Link></div>
+      {flags.firstAid && <div className="actions"><Link className="btn" to="/patient/first-aid"><BriefcaseMedical size={18} aria-hidden="true" />{t("emergency.firstAid")}</Link></div>}
     </>
   );
 }
@@ -101,9 +102,9 @@ export function FirstAid() {
   return (
     <>
       <h1>{t("firstAid.title")}</h1>
-      <p className="muted">{t("reviewer.pending")}</p>
+      {!flags.firstAid && <><p className="notice">{t("firstAid.none")}</p><EmergencyCard /></>}
       <div className="list">
-        {FIRST_AID_CARDS.map((card) => (
+        {APPROVED_FIRST_AID.map((card) => (
           <article key={card.id} className="card" aria-labelledby={card.id}>
             <h2 id={card.id}><Reviewed text={card.title} as="span" /></h2>
             <ol>{card.steps.map((s, i) => <li key={i}><Reviewed text={s} as="span" /></li>)}</ol>

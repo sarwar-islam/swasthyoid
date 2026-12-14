@@ -158,11 +158,19 @@ def main():
     for path in ("/api/{rest:path}", "/health"):
         server.add_api_route(path, forward, methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
         server.router.routes.insert(0, server.router.routes.pop())  # ahead of Gradio's own routes
+    for path in ("/gradio_api/upload{rest:path}", "/gradio_api/runs{rest:path}"):  # public and unlimited, and nothing here uses them
+        server.add_api_route(path, closed, methods=["GET", "POST"], include_in_schema=False)
+        server.router.routes.insert(0, server.router.routes.pop())
     ui.block_thread()
 
 
 INNER_PORT = 7870  # Gradio uses 7861 itself on ZeroGPU
 _HOP = {"host", "content-length", "connection", "transfer-encoding", "content-encoding", "keep-alive"}
+
+
+async def closed():
+    from starlette.responses import Response
+    return Response(status_code=404)
 
 
 async def forward(request: "Request"):
