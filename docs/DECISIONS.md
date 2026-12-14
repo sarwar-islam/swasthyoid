@@ -3091,3 +3091,26 @@ Synthetic data only; no clinical rule, threshold or clock time added.
   signed out with no warning. Input on screen now sends one light request (`GET /auth/sessions`), at most once a minute. A
   screen nobody touches sends none, so it still ends on time.
 - Web before server, as before: an old web page does not know the `new_device` kind.
+
+## Small fixes from the external audit (2026-12-14)
+
+The audit of 14 December 2026 lists 45 findings. These are fixed:
+
+- **Unknown addresses (H-08):** the web shows "Page not found", and the host answers 404 instead of 200. The hosts now list the
+  app's own top-level paths (`web/vercel.json`, `deploy/vercel.json`, `deploy/web.conf`); a new one must be added to all three
+  (a test checks it). An unknown path inside a portal still goes to that portal's first page.
+- **Crashes and slow servers (H-11):** a page that throws, or whose file no longer loads after a release, shows a message, a
+  reload button and 999. A request waits 30 seconds for the whole answer, uploads and pictures 5 minutes, then says
+  `timeout`. After a timeout the server may still have done the work. The waiting times are engineering defaults.
+- **Unapproved clinical text (C-04):** patients no longer see the placeholders of the first-aid cards and the emergency
+  message. They stay in `content/reviewerPending.ts` for the reviewer and show once their status is `approved`. Until a card
+  is approved nothing links to the page. Calling 999 always works. The triage questions still show their marked placeholders.
+- **Caching (M-11, part of H-02):** every API answer says `Cache-Control: no-store`.
+- **Demo Space (C-03, M-13):** Gradio's public upload and run-history addresses answer 404. Its other addresses stay open.
+- **Fonts (H-10), icon, robots.txt (parts of M-03, L-06) and the clipped theme menu on phones (part of H-12).**
+
+Not right in the audit: access history does name doctors (H-06), and the cross-origin header (H-02) does not come from this code;
+the sign-in cookies are `SameSite=Strict`, so another site cannot use them.
+
+Still open: a separate mark for what a patient checked and what staff checked (C-05), and everything that waits for the owner, the
+clinical reviewer or a lawyer (SMS, hosting and backups, policies, minors, staff second factor).
