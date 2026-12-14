@@ -46,6 +46,9 @@ describe("sign up", () => {
     await enterCode("Create account");
     expect(await screen.findByText("Your Health ID")).toBeTruthy();
     expect(sent("/auth/otp/request")).toHaveLength(1);
+    const devices = [...sent("/auth/otp/request"), ...sent("/auth/otp/verify")].map((r) => (r.body as { device_id: string }).device_id);
+    expect(devices[0]).toBeTruthy();
+    expect(devices[1]).toBe(devices[0]); // the server accepts a code only from the device that asked for it
     expect(sent("/auth/otp/verify").map((r) => (r.body as { profile: object }).profile))
       .toEqual([{ name: "Synthetic Person", dob: "1990-01-01", sex: "M", language: "en" }]);
   });

@@ -60,7 +60,7 @@ def prod(monkeypatch, tmp_path):
 
 
 def patient(prod, phone="+8801700000001"):
-    assert prod.http.post(f"{V1}/auth/otp/request", json={"phone": phone}).status_code == 204
+    assert prod.http.post(f"{V1}/auth/otp/request", json={"phone": phone, "device_id": "dev-1"}).status_code == 204
     r = prod.http.post(f"{V1}/auth/otp/verify", json={
         "phone": phone, "code": prod.codes[phone], "device_id": "dev-1",
         "profile": {"name": "Synthetic Patient", "dob": "1950-01-01", "sex": "F"}})

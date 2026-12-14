@@ -28,7 +28,7 @@ def api(connect, monkeypatch):
 
 
 def login(api, phone, **extra):
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone}).status_code == 204
+    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone, "device_id": "dev-1"}).status_code == 204
     r = api.http.post(f"{V1}/auth/otp/verify",
                       json={"phone": phone, "code": api.codes[pii.normalize_phone(phone)], "device_id": "dev-1", **extra})
     assert r.status_code == 200, r.text
@@ -68,7 +68,7 @@ def request_consent(api, people, **over):
 @pytest.mark.parametrize("role", ["clinical_reviewer", "admin", "pharmacist"])
 def test_console_and_removed_roles_cannot_self_register(api, role):
     phone = "+8801900000030"
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone}).status_code == 204
+    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone, "device_id": "d"}).status_code == 204
     r = api.http.post(f"{V1}/auth/otp/verify", json={"phone": phone, "code": api.codes[phone], "device_id": "d",
                                                      "account": "staff", "staff": {"role": role, "name": "Synthetic"}})
     assert r.status_code == 422
@@ -76,7 +76,7 @@ def test_console_and_removed_roles_cannot_self_register(api, role):
 
 
 def test_patient_registers_logs_in_and_refreshes(api):
-    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT})
+    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT, "device_id": "d"})
     r = api.http.post(f"{V1}/auth/otp/verify", json={"phone": PATIENT, "code": api.codes[PATIENT], "device_id": "d"})
     assert (r.status_code, r.json()["code"]) == (409, "registration_required")
 
@@ -84,7 +84,7 @@ def test_patient_registers_logs_in_and_refreshes(api):
     assert api.http.get(f"{V1}/consents", headers=headers).json() == []
     login(api, "01700000001")  # returning patient needs no profile
 
-    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT})
+    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT, "device_id": "d"})
     tokens = api.http.post(f"{V1}/auth/otp/verify",
                            json={"phone": PATIENT, "code": api.codes[PATIENT], "device_id": "d"}).json()
     again = api.http.post(f"{V1}/auth/refresh", json={"refresh_token": tokens["refresh_token"], "device_id": "d"})
@@ -94,21 +94,21 @@ def test_patient_registers_logs_in_and_refreshes(api):
 
 
 def test_login_failures(api):
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": "12345"}).json()["code"] == "invalid_phone"
-    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT})
+    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": "12345", "device_id": "d"}).json()["code"] == "invalid_phone"
+    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT, "device_id": "d"})
     wrong = "000000" if api.codes[PATIENT] != "000000" else "111111"
     r = api.http.post(f"{V1}/auth/otp/verify", json={"phone": PATIENT, "code": wrong, "device_id": "d"})
     assert r.status_code == 401
     assert r.json() == {"code": "invalid_code", "message": "The code is wrong or has expired.", "details": {}}
     assert audit_reasons(api, "auth.otp_failed") == ["wrong_code"]
 
-    for _ in range(otp.MAX_REQUESTS - 1):
-        api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT})
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT}).status_code == 429
+    for _ in range(otp.MAX_PER_NETWORK - 1):
+        api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT, "device_id": "d"})
+    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT, "device_id": "d"}).status_code == 429
 
 
 def test_a_code_locked_by_wrong_guesses_says_so(api):
-    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT})
+    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT, "device_id": "d"})
     right = api.codes[PATIENT]
     wrong = "000000" if right != "000000" else "111111"
 
@@ -123,12 +123,58 @@ def test_a_code_locked_by_wrong_guesses_says_so(api):
 @pytest.mark.parametrize("bad", [{"name": "   "}, {"name": "x" * 121}, {"dob": "2999-01-01"}, {"dob": "1899-12-31"},
                                  {"sex": "xyz"}, {"language": "zz"}])
 def test_an_impossible_profile_is_refused_and_keeps_the_code(api, bad):
-    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT})
+    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT, "device_id": "d"})
     body = {"phone": PATIENT, "code": api.codes[PATIENT], "device_id": "d"}
     assert api.http.post(f"{V1}/auth/otp/verify", json={**body, "profile": {**PROFILE, **bad}}).status_code == 422
     assert api.conn.execute("SELECT count(*) FROM patients").fetchone()[0] == 0
     ok = api.http.post(f"{V1}/auth/otp/verify", json={**body, "profile": {**PROFILE, "name": " Synthetic Patient 1 "}})
     assert ok.status_code == 200  # refused before the code was used, so the same code still works
+
+
+def stranger(n=9):
+    """Someone on another network, talking to the same API."""
+    return TestClient(app, client=(f"203.0.113.{n}", 50000))
+
+
+def ask(http, device, phone=PATIENT):
+    return http.post(f"{V1}/auth/otp/request", json={"phone": phone, "device_id": device}).status_code
+
+
+def enter(http, device, code, phone=PATIENT, **extra):
+    return http.post(f"{V1}/auth/otp/verify", json={"phone": phone, "code": code, "device_id": device, **extra})
+
+
+def test_a_stranger_cannot_use_up_the_codes_of_a_device_that_signed_in_before(api):
+    login(api, PATIENT, profile=PROFILE)  # on dev-1
+    for n in range(40):
+        ask(stranger(n), f"attacker-{n}")  # many devices and networks, far over every limit
+    assert ask(stranger(99), "attacker-99") == 429
+    assert ask(api.http, "dev-1") == 204
+    assert enter(api.http, "dev-1", api.codes[PATIENT]).status_code == 200
+
+
+def test_one_network_cannot_use_up_a_number_for_a_new_device(api):
+    assert [ask(stranger(), f"attacker-{n}") for n in range(6)] == [204] * 3 + [429] * 3
+    assert ask(api.http, "new-phone") == 204  # a sign-up from elsewhere still gets its code
+    assert enter(api.http, "new-phone", api.codes[PATIENT], profile=PROFILE).status_code == 200
+
+
+def test_an_ipv6_household_counts_as_one_network(api):
+    asked = [ask(TestClient(app, client=(f"2001:db8:1:2::{n}", 50000)), f"attacker-{n}") for n in range(4)]
+    assert asked == [204] * 3 + [429]
+
+
+def test_a_stranger_cannot_replace_or_lock_a_code_already_sent(api):
+    assert ask(api.http, "dev-1") == 204
+    mine = api.codes[PATIENT]
+    assert ask(stranger(), "attacker") == 204  # would have replaced it
+    theirs = api.codes[PATIENT]
+    wrong = next(c for c in ("000000", "111111", "222222") if c not in (mine, theirs))
+    for _ in range(otp.MAX_ATTEMPTS + 1):  # would have locked it
+        assert enter(stranger(), "attacker", wrong).status_code in (401, 429)
+    if mine != theirs:
+        assert enter(stranger(), "attacker-2", mine).status_code == 401  # a code works only on the device that asked
+    assert enter(api.http, "dev-1", mine, profile=PROFILE).status_code == 200
 
 
 def test_requests_without_a_valid_token_are_rejected_and_audited(api):
@@ -139,7 +185,7 @@ def test_requests_without_a_valid_token_are_rejected_and_audited(api):
 
 
 def test_nobody_can_register_as_admin(api):
-    api.http.post(f"{V1}/auth/otp/request", json={"phone": ADMIN})
+    api.http.post(f"{V1}/auth/otp/request", json={"phone": ADMIN, "device_id": "d"})
     r = api.http.post(f"{V1}/auth/otp/verify", json={
         "phone": ADMIN, "code": api.codes[ADMIN], "device_id": "d", "account": "staff",
         "staff": {"role": "admin", "name": "Sneaky"}})
@@ -187,7 +233,7 @@ def test_suspended_user_is_locked_out_at_once(api, people):
     assert (r.status_code, r.json()["code"]) == (401, "unauthenticated")
     assert audit_reasons(api, "auth.token_rejected") == ["account_not_active"]
 
-    api.http.post(f"{V1}/auth/otp/request", json={"phone": DOCTOR})
+    api.http.post(f"{V1}/auth/otp/request", json={"phone": DOCTOR, "device_id": "d"})
     again = api.http.post(f"{V1}/auth/otp/verify", json={
         "phone": DOCTOR, "code": api.codes[DOCTOR], "device_id": "d", "account": "staff"})
     assert (again.status_code, again.json()["code"]) == (403, "user_suspended")
@@ -245,7 +291,7 @@ def test_a_consent_code_cannot_log_in_and_a_login_code_cannot_confirm(api, peopl
     stolen = api.http.post(f"{V1}/auth/otp/verify", json={"phone": PATIENT, "code": consent_code, "device_id": "evil"})
     assert stolen.status_code == 401  # the doctor cannot become the patient
 
-    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT})
+    api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT, "device_id": "d"})
     login_code = api.codes[PATIENT]
     if login_code != consent_code:
         r = api.http.post(f"{V1}/consents/requests/{consent_id}/confirm", headers=people.doctor, json={"code": login_code})

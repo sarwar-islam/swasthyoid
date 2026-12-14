@@ -14,6 +14,7 @@ export interface ApiErrorBody {
 /** POST /auth/otp/request. BUILT (204). */
 export interface OtpRequestBody {
   phone: string;
+  device_id: string; // the code works only with this device_id
 }
 
 export interface PatientProfile {

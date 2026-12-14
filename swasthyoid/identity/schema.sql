@@ -61,13 +61,15 @@ CREATE TABLE IF NOT EXISTS otp_codes (
     id         uuid PRIMARY KEY,
     phone_hash text NOT NULL,
     kind       text NOT NULL,                   -- 'login' or 'consent'
-    ref        text NOT NULL DEFAULT '',        -- what the code confirms, e.g. a consent id
+    ref        text NOT NULL DEFAULT '',        -- what the code confirms: a consent id, a device id
     code_hash  text NOT NULL,
     expires_at timestamptz NOT NULL,
     attempts   int NOT NULL DEFAULT 0,
     used_at    timestamptz,
     created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+-- Login codes only: a keyed hash of the network that asked, to limit one network (identity/otp.py); ref is the device id
+ALTER TABLE otp_codes ADD COLUMN IF NOT EXISTS network_hash text;
 CREATE INDEX IF NOT EXISTS otp_codes_phone ON otp_codes (phone_hash, created_at);
 
 -- Refresh tokens, bound to a device. Only a keyed hash of the token is stored.

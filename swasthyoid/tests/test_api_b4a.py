@@ -53,7 +53,7 @@ def staff(b, phone, role, name):
             accounts.approve_credential(conn, cred["id"], admin_id=admin_id)
         else:
             accounts.create_staff(conn, admin_id=admin_id, role=role, name=name, phone=phone)
-    assert b.http.post(f"{V1}/auth/otp/request", json={"phone": phone}).status_code == 204
+    assert b.http.post(f"{V1}/auth/otp/request", json={"phone": phone, "device_id": "dev-1"}).status_code == 204
     r = b.http.post(f"{V1}/auth/otp/verify", json={"phone": phone, "code": b.codes[pii.normalize_phone(phone)],
                                                    "device_id": "dev-1", "account": "staff"})
     assert r.status_code == 200, r.text

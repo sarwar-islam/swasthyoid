@@ -10,7 +10,7 @@ from swasthyoid.identity import accounts
 
 
 def device(api, phone, device_id):
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone}).status_code == 204
+    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone, "device_id": device_id}).status_code == 204
     r = api.http.post(f"{V1}/auth/otp/verify",
                       json={"phone": phone, "code": api.codes[pii.normalize_phone(phone)], "device_id": device_id})
     assert r.status_code == 200, r.text
@@ -74,7 +74,7 @@ WEB = {"X-SwasthyoID-CSRF": "1"}
 
 
 def web_login(api, phone, device_id, **extra):
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone}).status_code == 204
+    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone, "device_id": device_id}).status_code == 204
     return api.http.post(f"{V1}/auth/otp/verify", headers=WEB, json={
         "phone": phone, "code": api.codes[pii.normalize_phone(phone)], "device_id": device_id, **extra})
 
@@ -159,7 +159,7 @@ def test_a_patient_session_ends_after_30_idle_minutes(api):
 
 def test_staff_sessions_end_after_15_idle_minutes_and_refresh_is_no_activity(api):
     accounts.seed_admin(api.conn, phone=ADMIN, name="Synthetic Admin")
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": ADMIN}).status_code == 204
+    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": ADMIN, "device_id": "desk"}).status_code == 204
     tokens = api.http.post(f"{V1}/auth/otp/verify", json={"phone": ADMIN, "account": "staff", "device_id": "desk",
                                                           "code": api.codes[pii.normalize_phone(ADMIN)]}).json()
     idle_for(api, 14)
@@ -287,7 +287,7 @@ CHROME_ANDROID = "Mozilla/5.0 (Linux; Android 14; SYNTH) AppleWebKit/537.36 (KHT
 
 
 def ua_device(api, phone, device_id, ua):
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone}).status_code == 204
+    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone, "device_id": device_id}).status_code == 204
     r = api.http.post(f"{V1}/auth/otp/verify", headers={"User-Agent": ua},
                       json={"phone": phone, "code": api.codes[pii.normalize_phone(phone)], "device_id": device_id})
     assert r.status_code == 200, r.text

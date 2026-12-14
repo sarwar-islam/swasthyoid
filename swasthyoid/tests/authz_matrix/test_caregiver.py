@@ -600,7 +600,7 @@ def test_dev_code_logging_is_off_by_default_and_refused_outside_development(monk
 
 def test_without_a_gateway_login_codes_are_unavailable_not_logged(w, caplog):
     app.dependency_overrides.pop(deps.get_code_sender)
-    r = w.http.post(f"{V1}/auth/otp/request", json={"phone": OTHER})
+    r = w.http.post(f"{V1}/auth/otp/request", json={"phone": OTHER, "device_id": "d"})
     assert (r.status_code, r.json()["code"]) == (503, "code_delivery_unavailable")
     assert ask(w).status_code == 202  # the caregiver answer stays uniform; delivery failure is logged without the code
     assert "code delivery failed: ApiError" in caplog.text

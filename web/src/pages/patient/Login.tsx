@@ -84,7 +84,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   }
 
   const sendCode = async () => {
-    await api.request("POST", "/auth/otp/request", { body: { phone: toAsciiDigits(phone.trim()) } });
+    await api.request("POST", "/auth/otp/request", { body: { phone: toAsciiDigits(phone.trim()), device_id: deviceId } });
     setSentAt(Date.now());
     setNow(Date.now());
   };
