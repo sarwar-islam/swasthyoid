@@ -74,6 +74,9 @@ function Verify({ doc, data, threshold, onDone }:
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const fields = data.fields as Record<string, unknown>;
+  // the OCR ran but no field got even a raw reading (handwriting, for example); a typed-in ("manual") start is empty on purpose
+  const readNothing = data.engine !== "manual" && Object.values(data.fields).every((f) => Array.isArray(f) ? f.length === 0
+    : !(f as ExtractedField).value && !(f as ExtractedField).raw);
 
   async function act(action: () => Promise<unknown>) {
     setBusy(true);
@@ -116,6 +119,7 @@ function Verify({ doc, data, threshold, onDone }:
       <section aria-labelledby="check-title">
         <h2 id="check-title">{t("verify.title")}</h2>
         <p className="muted">{t("verify.intro")}</p>
+        {readNothing && <p className="notice" role="note">{t("verify.unreadable")}</p>}
         {data.printed_name_check === "not_the_same" && <p className="error-note" role="note">{t("verify.nameMismatch")}</p>}
         <form onSubmit={(e) => { e.preventDefault(); confirm(); }} noValidate>
           {Object.entries(draft).map(([name, value]) => Array.isArray(value) ? (
