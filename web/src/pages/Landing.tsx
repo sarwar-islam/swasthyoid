@@ -212,7 +212,7 @@ export function Landing() {
             <span className="muted"><ScrollText size={16} aria-hidden="true" /> {t("land.staff")}</span>
             <Link to="/verifier/login">{t("land.staff.verifier")}</Link>
             <Link to="/console/login">{t("land.staff.console")}</Link>
-            <Link to="/portals">{t("land.dev")}</Link>
+            {flags.devPortals && <Link to="/portals">{t("land.dev")}</Link>}
           </nav>
         </div>
         <p className="land-wrap muted footer-note">{t("land.policy")}</p>

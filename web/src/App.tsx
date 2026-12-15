@@ -116,7 +116,7 @@ export function AppRoutes() {
     <Suspense fallback={<Loading lines={3} />}>
     <Routes>
       <Route path="/" element={<Landing />} />
-      <Route path="/portals" element={<PortalChooser />} />
+      {flags.devPortals && <Route path="/portals" element={<PortalChooser />} />}
       <Route path="/patient/login" element={<Login key="patient" portal="patient" />} />
       <Route path="/patient/register" element={<Login key="patient-new" portal="patient" signup />} />
       <Route element={<RequireRole role="patient" login="/patient/login" />}>

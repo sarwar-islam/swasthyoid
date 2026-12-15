@@ -8,4 +8,8 @@ export const flags = {
   get emergencyAccess() {
     return import.meta.env.VITE_FEATURE_EMERGENCY_ACCESS === "1";
   },
+  // audit L-01: the developer list of every portal (/portals) exists in development only, not on the public site
+  get devPortals() {
+    return import.meta.env.DEV;
+  },
 };

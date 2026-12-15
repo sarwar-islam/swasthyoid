@@ -1,0 +1,19 @@
+{
+  "name": "SwasthyoID",
+  "short_name": "SwasthyoID",
+  "description": "যাচাই করা, সম্মতি-নিয়ন্ত্রিত স্বাস্থ্য রেকর্ড। শুধু সিনথেটিক ডেটা।",
+  "lang": "bn",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
