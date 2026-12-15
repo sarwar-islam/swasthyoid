@@ -28,14 +28,14 @@ export function useOpenPatients() {
 
 /** Seconds left until `iso` (0 once passed), ticking every second. */
 export function useSecondsLeft(iso: string | null): number {
-  const left = () => (iso ? Math.max(0, Math.floor((Date.parse(iso) - Date.now()) / 1000)) : 0);
-  const [seconds, setSeconds] = useState(left);
+  // worked out on every render, so a consent that arrives later (after a reload) never shows a stale 0 ("ended") first
+  const [, tick] = useState(0);
   useEffect(() => {
-    setSeconds(left());
-    const timer = setInterval(() => setSeconds(left()), 1000);
+    if (!iso) return;
+    const timer = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(timer);
-  }, [iso]); // `left` reads only `iso`
-  return seconds;
+  }, [iso]);
+  return iso ? Math.max(0, Math.floor((Date.parse(iso) - Date.now()) / 1000)) : 0;
 }
 
 export function clock(seconds: number, lang: "bn" | "en"): string {

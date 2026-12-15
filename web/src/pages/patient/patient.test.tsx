@@ -78,6 +78,31 @@ describe("M2 capture", () => {
 });
 
 describe("M3 verification", () => {
+  // a transport where the OCR ran but read nothing (handwriting, for example): every field and row comes back empty
+  const nothingRead = (engine: string): Transport => {
+    const inner = mockTransport();
+    return async (r) => {
+      const res = await inner(r);
+      if (r.method !== "GET" || r.path !== "/documents/d-review/extraction") return res;
+      const body = res.body as { extraction: { fields: Record<string, unknown> } };
+      const fields = Object.fromEntries(Object.entries(body.extraction.fields).map(([k, v]) => [k, Array.isArray(v) ? []
+        : { value: null, raw: null, confidence: 0, source: null, manual_entry: false }]));
+      return { ...res, body: { ...body, extraction: { ...body.extraction, engine, fields } } };
+    };
+  };
+
+  it.each([["en", "Nothing could be read from this photo."], ["bn", "এই ছবি থেকে কোনো লেখা পড়া যায়নি।"]] as const)(
+    "when the OCR read nothing, the page says so and asks the patient to type it in (%s)", async (lang, text) => {
+      renderApp("/patient/documents/d-review", { lang, signedIn: true, transport: nothingRead("paddleocr") });
+      expect((await screen.findByText(new RegExp(text))).getAttribute("role")).toBe("note");
+    });
+
+  it("no such message when the patient chose to type it in themselves", async () => {
+    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport: nothingRead("manual") });
+    await screen.findByLabelText("Doctor's name");
+    expect(screen.queryByText(/Nothing could be read from this photo/)).toBeNull();
+  });
+
   it("highlights low-confidence and unread fields with words, never colour alone, and pre-fills the raw reading", async () => {
     renderApp("/patient/documents/d-review", { lang: "en", signedIn: true });
     const doctor = (await screen.findByLabelText("Doctor's name")) as HTMLInputElement;
