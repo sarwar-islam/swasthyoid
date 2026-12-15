@@ -130,9 +130,10 @@ Names checked against the code: `core/notification.py`, `api/deps.py` `get_email
 | `EMAIL_FROM` | Space variable | The sender address verified in Brevo | Not set: the Space has no variables |
 | `PROXY_SECRET` | Vercel (Production; redeploy), **then** a Space secret | Lets the API trust the visitor address sent by the web proxy | Not set: the Space log says "PROXY_SECRET is not set" |
 
-**Email delivery: not configured.** Reset, email-confirmation and notice emails go only to the Space log, as in local
-development. No delivery test was possible. The owner's steps are in `docs/DEPLOYMENT.md`, "Password reset email" and
-"`PROXY_SECRET`". After setting them, restart the Space, then run item 3 below.
+**Email delivery: not configured, by the owner's decision (2026-12-15).** The owner chose not to set up Brevo for the
+prototype. Reset, email-confirmation and notice emails go only to the Space log, as in local development; the owner reads
+codes there. No delivery test was done. The code for Brevo stays in place; the steps are in `docs/DEPLOYMENT.md`,
+"Password reset email", if this is revisited. `PROXY_SECRET` is still an owner task (same file, "`PROXY_SECRET`").
 
 ## For the owner: signed-in checks on the live site
 
@@ -140,9 +141,9 @@ These need your own sign-in, which Claude does not do on the live site.
 
 1. Patient: sign up with a synthetic name, give a date of birth as day/month/year, upload a synthetic image, verify it,
    and see it on the timeline marked "matched by the patient".
-2. Patient account page: change the password, then sign in again with it; change the email (needs the Brevo key on
-   the Space, else the code is only in the Space log).
-3. Forgot password: the code goes by email (Brevo). Check "Send the code again" waits a minute.
+2. Patient account page: change the password, then sign in again with it; change the email (the code is in the Space
+   log: email is not set up).
+3. Forgot password: read the code from the Space log. Check "Send the code again" waits a minute.
 4. Doctor: sign up, submit a BMDC number. Admin: the approve button stays disabled until the doctor uploads a
    certificate image.
 5. Doctor requests access; the patient approves with the code; the doctor sees only the verified timeline; the

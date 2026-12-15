@@ -67,13 +67,13 @@ requests to the live site. No code, configuration, database, Git history or depl
    - Q15/S6: no integrated OCR model.
 9. **External dependencies:**
    - a clinical reviewer, a lawyer, an SMS provider and a hosting provider;
-   - Brevo (free email, needs an account and a verified sender);
+   - Brevo (free email; not set up, by the owner's decision of 2026-12-15);
    - Hugging Face, Vercel and GitHub.
 10. **The next five actions:**
     1. Name the clinical reviewer (S1). It unblocks safety rules, triage, vitals, reminders and the golden tests.
     2. Choose hosting with a persistent database and key storage (S3/Q4). Deploy outside development mode.
-    3. Configure the email sender (`BREVO_API_KEY`, `EMAIL_FROM`), and decide how staff sign-in codes and consent codes reach
-       people without paid SMS (S2).
+    3. Decide how staff sign-in codes and consent codes reach people without paid SMS (S2). Email is not set up for the
+       prototype (owner decision, 2026-12-15); patient reset codes are read from the Space log.
     4. Commission the privacy policy, terms and Bangla consent wording, and the policy for minors (S4, S10).
     5. Merge the account page, then close the remaining audit gaps that need only code (section 11, P1).
 
@@ -537,7 +537,8 @@ safety, emergency, vitals, triage, reminders. **31 tables:**
   on tab focus; the server already refused every read.
 - **No audit export for admins:** not implemented. The audit page filters and shows entries.
 - **Email and `PROXY_SECRET` are not set on the Space:** checked from its settings and log. Emails go to the log only.
-  Owner action; see `docs/BROWSER_TEST_RESULTS.md`.
+  Email: not set up, by the owner's decision (2026-12-15). `PROXY_SECRET`: still an owner action; see
+  `docs/BROWSER_TEST_RESULTS.md`.
 - **Deferred by prototype scope, with reasons:**
   - PNG touch icon and `og:image`: no approved image.
   - Sitemap: there is one public page.
@@ -563,7 +564,7 @@ safety, emergency, vitals, triage, reminders. **31 tables:**
 | ID | Decision | Current state | Options | Recommended direction | Owner | Blocks |
 |---|---|---|---|---|---|---|
 | D-AUTH | Patient sign-in method | **Decided 2026-12-15:** password, no SMS, no paid service | — | Keep | Product owner | — |
-| D-RESET | Password recovery | **Decided:** email code | — | Configure Brevo | Owner (setup) | Real resets |
+| D-RESET | Password recovery | **Decided:** email code; **email not set up** for the prototype (owner, 2026-12-15), codes read from the Space log | — | Configure Brevo before real patients | Owner | Real resets |
 | D-VERIFY | Email and phone verification at sign-up | Not verified, accepted risk | Email code at sign-up (free) / keep | Optionally prove the email at sign-up with the same code flow as the account page | Owner | Trust in the number |
 | D-RECOV | Account recovery without email | **Open** | Staff-assisted recovery at a clinic / none | Staff-assisted, once verifiers exist in the pilot | Owner | Pilot support |
 | D-PHONE | Changing the mobile number | **Open** | Via password + email code / staff-assisted | Password and email code | Owner | — |
@@ -620,10 +621,10 @@ safety, emergency, vitals, triage, reminders. **31 tables:**
 | P0 | Production hosting with a persistent database, kept keys, backups, restore drill, out of development mode | Data loss on restart; codes in logs | D-HOST | L | Owner decision, external config, code (migration tool) |
 | P0 | Privacy policy, terms, consent wording, minors, retention and deletion | Legal precondition for real patients | Lawyer | M | Legal review, then code |
 | P0 | Delivery of staff sign-in codes and consent codes without paid SMS (or a gateway) | Staff cannot sign in on real hosting; consent by code fails | D-SMS, D-STAFF | M | Owner decision, code |
-| P0 | Configure Brevo (`BREVO_API_KEY`, `EMAIL_FROM`) and verify real delivery | Password reset does not reach anyone | Brevo account | S | External config |
 | P1 | Merge the account page | Built and tested | Owner go-ahead | S | Code (done) |
 | P1 | ~~Require the credential document before approving a doctor~~ Done, PR 12 | Audit H-03 | — | S | Code |
 | P1 | Set `PROXY_SECRET` (Vercel first, then the Space) | Address spoofing | — | S | External config |
+| Deferred | Configure Brevo (`BREVO_API_KEY`, `EMAIL_FROM`) and verify real delivery | Password reset does not reach anyone; owner chose not to set it up for the prototype (2026-12-15) | Brevo account | S | External config |
 | P1 | Database role separation (INSERT/SELECT only on audit and events) | Append-only can be disabled by the owner role | Hosting | S | External config |
 | P1 | ~~Expiry for pending TIMELINE consent; per-user limits for triage and consent~~ Done, PR 12 (numbers provisional) | Audit M-07, M-16 | TIMELINE length decision (S7) | S | Owner decision, code |
 | P1 | Decide whether the pilot uses manual entry only, or integrate the owner's OCR model and run the accuracy gate | M2 production | Q15 | L | Owner, code |
