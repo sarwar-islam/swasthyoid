@@ -22,8 +22,15 @@ def test_the_web_proxy_proves_itself_to_the_api():
     for name in ("web/vercel.json", "deploy/vercel.json"):
         route = json.loads((ROOT / name).read_text(encoding="utf-8"))["routes"][0]
         assert route["src"] == "^/api/(.*)$" and route["dest"].endswith("/api/$1")
-        assert route["transforms"] == [{"type": "request.headers", "op": "set", "target": {"key": "x-proxy-secret"},
-                                        "args": "$PROXY_SECRET", "env": ["PROXY_SECRET"]}]
+        assert route["transforms"][0] == {"type": "request.headers", "op": "set", "target": {"key": "x-proxy-secret"},
+                                          "args": "$PROXY_SECRET", "env": ["PROXY_SECRET"]}
+
+
+def test_the_demo_proxy_hides_the_backend_host():
+    """Audit M-12: the Space's own headers (its address and replica) are not passed on to visitors."""
+    route = json.loads((ROOT / "web/vercel.json").read_text(encoding="utf-8"))["routes"][0]
+    dropped = {t["target"]["key"] for t in route["transforms"] if t["type"] == "response.headers" and t["op"] == "delete"}
+    assert dropped == {"link", "x-proxied-host", "x-proxied-path", "x-proxied-replica"}
 
 
 def test_no_secret_values_in_the_example_env():
