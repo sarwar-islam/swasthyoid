@@ -6,6 +6,7 @@ import { LanguageToggle, ThemeSelect } from "../components/Controls";
 import { ProvenanceBadge, StatusChip } from "../components/ui";
 import { flags } from "../flags";
 import { SkipLink } from "../shells/Shells";
+import { useHome } from "../session";
 import { useI18n } from "../i18n/i18n";
 import type { Key } from "../i18n/strings";
 
@@ -68,7 +69,16 @@ function Preview() {
 /** W1, refined: what a first-time visitor sees at `/`. One page in the app's own design system: header, a calm emergency
  * strip, the hero with a demo preview, how it works, what it does, privacy, the two audiences, footer. Every claim is
  * something the code does today; no numbers, badges, certifications or medical claims (owner plan, 2026-11-17). */
+/** Sign in, or the signed-in user's own home. Nothing while a reload still looks for the session, so the wrong one never shows;
+ * the space stays, so the header does not move. */
+function AccountLink({ home, className }: { home: string | null | undefined; className?: string }) {
+  const { t } = useI18n();
+  if (home === undefined) return <span className={className} style={{ visibility: "hidden" }} aria-hidden="true">{t("land.login")}</span>;
+  return <Link className={className} to={home ?? "/patient/login"}>{t(home ? "land.myPage" : "land.login")}</Link>;
+}
+
 export function Landing() {
+  const home = useHome();
   const { t } = useI18n();
   const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(0);
@@ -86,13 +96,13 @@ export function Landing() {
       <SkipLink />
       <div className="scroll-progress" aria-hidden="true" style={{ "--progress": scrolled } as React.CSSProperties} />
       <header className="topbar land-top">
-        <Link to="/" className="brand"><HeartPulse size={22} aria-hidden="true" />{t("app.name")}</Link>
+        <Link to={home ?? "/"} className="brand"><HeartPulse size={22} aria-hidden="true" />{t("app.name")}</Link>
         <nav id="land-nav" aria-label={t("land.nav")} className={`land-nav${menu ? " open" : ""}`} onClick={() => setMenu(false)}>
           {SECTIONS.map(({ href, label }) => <a key={href} href={href}>{t(label)}</a>)}
         </nav>
         <div className="controls">
           <LanguageToggle /><ThemeSelect />
-          <Link className="btn" to="/patient/login">{t("land.login")}</Link>
+          <AccountLink home={home} className="btn" />
           <button type="button" className="menu-toggle icon-btn" aria-expanded={menu} aria-controls="land-nav"
                   onClick={() => setMenu((m) => !m)}><Menu size={20} aria-hidden="true" /><span className="menu-label">{t("land.menu")}</span></button>
         </div>
@@ -196,7 +206,7 @@ export function Landing() {
           </div>
           <nav aria-label={t("land.footerNav")} className="footer-links">
             {SECTIONS.map(({ href, label }) => <a key={href} href={href}>{t(label)}</a>)}
-            <Link to="/patient/login">{t("land.login")}</Link>
+            <AccountLink home={home} />
           </nav>
           <nav aria-label={t("land.staff")} className="footer-links">
             <span className="muted"><ScrollText size={16} aria-hidden="true" /> {t("land.staff")}</span>

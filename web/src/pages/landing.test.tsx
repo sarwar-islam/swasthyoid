@@ -25,7 +25,7 @@ describe("W1 landing page", () => {
       expect(h1.textContent).toBe(lang === "en" ? "Your prescriptions and reports, in one place, under your control"
         : "আপনার প্রেসক্রিপশন আর রিপোর্ট, এক জায়গায়, আপনার নিয়ন্ত্রণে");
       for (const a of screen.getAllByRole("link", { name: lang === "en" ? /Create patient account/ : /রোগী অ্যাকাউন্ট খুলুন/ })) expect(a.getAttribute("href")).toBe("/patient/register");
-      for (const a of screen.getAllByRole("link", { name: lang === "en" ? "Sign in" : "লগইন" })) expect(a.getAttribute("href")).toBe("/patient/login");
+      for (const a of await screen.findAllByRole("link", { name: lang === "en" ? "Sign in" : "লগইন" })) expect(a.getAttribute("href")).toBe("/patient/login");
       expect(screen.getByRole("link", { name: lang === "en" ? "Sign in as a doctor" : "ডাক্তার হিসেবে লগইন" })
         .getAttribute("href")).toBe("/doctor/login");
       const staff = screen.getByRole("navigation", { name: lang === "en" ? "Staff sign-in" : "কর্মীদের লগইন" });
@@ -70,7 +70,7 @@ describe("W2 sign out", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     fireEvent.click(await screen.findByRole("button", { name: "Yes, sign out" }));
     await waitFor(() => expect(seen.some((r) => r.method === "POST" && r.path === "/auth/logout")).toBe(true));
-    await screen.findByRole("button", { name: /Send code/ });
+    await screen.findByRole("button", { name: "Sign in" });
     await expect(createClient(transport, () => PATIENT_TOKEN).request("GET", "/me")).rejects.toMatchObject({ status: 401 });
   });
 
@@ -91,6 +91,6 @@ describe("W2 sign out", () => {
     renderApp("/patient", { lang: "en", signedIn: true, transport: offline });
     fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     fireEvent.click(await screen.findByRole("button", { name: "Yes, sign out" }));
-    await screen.findByRole("button", { name: /Send code/ });
+    await screen.findByRole("button", { name: "Sign in" });
   });
 });

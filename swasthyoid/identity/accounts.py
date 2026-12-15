@@ -1,6 +1,7 @@
 """Patients, staff users and their credentials (FRD M1, section 2).
 
-Callers must have verified the phone by one-time code before registering anyone.
+Callers must have verified the phone by one-time code before registering staff. A patient who signs up with a password
+(owner decision 2026-12-15) is not checked: whoever opens an account first holds the number.
 Status of a staff user: pending -> verified -> suspended.
 """
 from uuid import uuid4
@@ -13,17 +14,17 @@ from swasthyoid.core import audit, consent_authz
 from swasthyoid.identity import health_id, sessions
 
 
-def register_patient(conn, *, phone, name, dob, sex, language="bn"):
+def register_patient(conn, *, phone, name, dob, sex, language="bn", password_hash=None, email=None):
     """Create a patient with a new Health ID. Raises UniqueViolation if the phone is already registered."""
     phone = pii.normalize_phone(phone)
     for _ in range(5):  # a Health ID collision is retried with a fresh random ID
         try:
             with conn.transaction():
                 return conn.cursor(row_factory=dict_row).execute(
-                    """INSERT INTO patients (id, health_id, phone_hash, phone_enc, name_enc, dob, sex, language)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
+                    """INSERT INTO patients (id, health_id, phone_hash, phone_enc, name_enc, dob, sex, language, password_hash,
+                                         email_enc) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
                     [uuid4(), health_id.generate(), pii.phone_hash(phone), pii.encrypt(phone),
-                     pii.encrypt(name), dob, sex, language],
+                     pii.encrypt(name), dob, sex, language, password_hash, email and pii.encrypt(email)],
                 ).fetchone()
         except psycopg.errors.UniqueViolation as e:
             if e.diag.constraint_name != "patients_health_id_key":

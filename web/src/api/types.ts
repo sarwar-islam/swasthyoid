@@ -33,6 +33,27 @@ export interface OtpVerifyBody {
   profile?: PatientProfile;
 }
 
+/** Patient passwords (owner decision 2026-12-15). BUILT. POST /auth/password/login: 401 `invalid_password` (also when the number
+ * has no account), 429 `too_many_passwords`. POST /auth/password/register (201): 409 `phone_registered`, 422 `weak_password`. */
+export interface PasswordLoginBody {
+  phone: string;
+  password: string;
+  device_id: string;
+}
+
+export interface SignUpBody extends PasswordLoginBody {
+  profile: PatientProfile & { email?: string }; // the email only receives a code when the password is forgotten
+}
+
+/** POST /auth/password/forgot (204 whether or not the account has an email; 503 `email_unavailable`), then
+ * POST /auth/password/reset with the code from the email: signs in, and every other session ends. */
+export interface ResetBody {
+  phone: string;
+  code: string;
+  new_password: string;
+  device_id: string;
+}
+
 /** POST /auth/otp/verify, /auth/refresh. BUILT. The access token is a JWT with `sub` (the user id) and `role`. */
 export interface TokenPair {
   access_token: string;

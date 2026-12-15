@@ -87,7 +87,8 @@ describe("UX-3 landing and sign-in", () => {
     const { container } = renderApp("/patient/login", { lang: "en" });
     const phone = await screen.findByLabelText("Mobile number");
     fireEvent.change(phone, { target: { value: "12" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "synthetic-pass" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(phone.getAttribute("aria-invalid")).toBe("true"));
     expect(phone.getAttribute("aria-describedby")).toContain("phone-error");
     expect(document.getElementById("phone-error")!.textContent).toContain("Enter an 11-digit mobile number");
@@ -110,6 +111,7 @@ describe("W1 landing refinement", () => {
       expect(document.getElementById("patients")).toBeTruthy();
       expect(document.getElementById("doctors")).toBeTruthy();
       const footer = screen.getByRole("navigation", { name: lang === "en" ? "Page links" : "পাতার লিংক" });
+      await within(footer).findByRole("link", { name: lang === "en" ? "Sign in" : "লগইন" }); // after the session lookup
       expect(within(footer).getAllByRole("link").map((a) => a.getAttribute("href")))
         .toEqual(["#how", "#patients", "#doctors", "#yours", "/patient/login"]);
       expect(await axeViolations(container)).toEqual([]);

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MOCK_PHONE, mockTransport } from "../api/mock";
+import { MOCK_DOCTOR_PHONE, MOCK_PHONE, mockTransport } from "../api/mock";
 import { axeViolations, renderApp } from "../test-utils";
 
 afterEach(() => {
@@ -159,12 +159,12 @@ describe("UX-1 sign-in code screen", () => {
     ["bn", "কোড পাঠানো হয়েছে এই নম্বরে:", "আবার কোড পাঠান", "নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না।"],
     ["en", "Code sent to:", "Send the code again", "A new code was sent. The earlier code no longer works."]] as const) {
     it(`shows the masked number, the time left, and resends (${lang})`, async () => {
-      const { container } = renderApp("/patient/login", { lang });
-      fireEvent.change(await screen.findByLabelText(lang === "en" ? "Mobile number" : "মোবাইল নম্বর"), { target: { value: MOCK_PHONE } });
+      const { container } = renderApp("/doctor/login", { lang });
+      fireEvent.change(await screen.findByLabelText(lang === "en" ? "Mobile number" : "মোবাইল নম্বর"), { target: { value: MOCK_DOCTOR_PHONE } });
       fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Send code" : "কোড পাঠান" }));
       expect(await screen.findByText(sent)).toBeTruthy();
-      expect(screen.getByText(`•••••••••${MOCK_PHONE.slice(-4)}`)).toBeTruthy();
-      expect(screen.getByText(sent).parentElement!.textContent).not.toContain(MOCK_PHONE.slice(-8));
+      expect(screen.getByText(`•••••••••${MOCK_DOCTOR_PHONE.slice(-4)}`)).toBeTruthy();
+      expect(screen.getByText(sent).parentElement!.textContent).not.toContain(MOCK_DOCTOR_PHONE.slice(-8));
       expect(screen.getByText(lang === "en" ? /The code works for 5:00 more/ : /কোডের মেয়াদ আছে আর ৫:০০/)).toBeTruthy();
       expect(await axeViolations(container)).toEqual([]);
       fireEvent.click(screen.getByRole("button", { name: resend }));
@@ -173,8 +173,8 @@ describe("UX-1 sign-in code screen", () => {
   }
 
   it("after five minutes the code is expired and sign-in waits for a new one", async () => {
-    renderApp("/patient/login", { lang: "en" });
-    fireEvent.change(await screen.findByLabelText("Mobile number"), { target: { value: MOCK_PHONE } });
+    renderApp("/doctor/login", { lang: "en" });
+    fireEvent.change(await screen.findByLabelText("Mobile number"), { target: { value: MOCK_DOCTOR_PHONE } });
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
     await screen.findByText("Code sent to:");
     const later = Date.now() + 5 * 60_000 + 1000;

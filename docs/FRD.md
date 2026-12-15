@@ -101,7 +101,7 @@ flowchart LR
 
 | Role | Can do | Cannot do |
 |---|---|---|
-| **Patient** (phone OTP) | Upload, verify own extractions, view own timeline and access history, grant/revoke consent, log vitals, reminders, triage, set emergency profile | See other patients, see raw M6 safety alerts (owner decision 2026-11-15) |
+| **Patient** (password; owner decision 2026-12-15, before: phone OTP) | Upload, verify own extractions, view own timeline and access history, grant/revoke consent, log vitals, reminders, triage, set emergency profile | See other patients, see raw M6 safety alerts (owner decision 2026-11-15) |
 | **Doctor** (BMDC verified, admin approved) | Request consent, read summary/timeline under consent, acknowledge or override M6 safety alerts with a reason (the treating doctor, under active consent) | Read without consent, edit verified events |
 | **Emergency-enabled Doctor** | Break-glass access to the minimal emergency card | Full timeline, documents, search |
 | **Verifier** (staff/CHW) | Capture and verify for a present, consenting patient, after the patient reads out the code sent to their own phone (owner decision 2026-11-16) | Read timelines, grant consent for a patient |
@@ -389,6 +389,7 @@ Appointment-Bound Explicit Consent. Their numbers are not reused; doctor access 
 
 ### M1 — Identity, Health ID and Consent Center
 - Patient registration by phone OTP, profile (name, date of birth, sex, language), Health ID issue.
+- Patient password (owner decision 2026-12-15, no SMS and no paid service): a patient signs up with the profile, the number and a password, and an optional email; signs in with the number and the password, with no OTP; a forgotten password is replaced with a code sent to that email. The number is not verified. Staff sign in by OTP only.
 - Doctor and verifier onboarding with credential verification (section 2).
 - Short-lived JWT access and refresh tokens, device binding.
 - **Consent Center:** one list of every consent (who, purpose, categories, expiry), one-tap revoke, access history from the audit log, separate cloud-AI opt-in toggle, emergency profile settings.
@@ -1056,11 +1057,12 @@ erDiagram
 
 ## 7. API summary (`/api/v1`)
 
-All endpoints need a bearer token except OTP request and verify. Errors use `{ "code": "consent_required", "message": "...", "details": {} }`. Every write accepts an `Idempotency-Key` header.
+All endpoints need a bearer token except OTP request and verify and the patient's password sign-up, sign-in and reset. Errors use `{ "code": "consent_required", "message": "...", "details": {} }`. Every write accepts an `Idempotency-Key` header.
 
 | Module | Endpoints | Role |
 |---|---|---|
 | M1 | `POST /auth/otp/request`, `/auth/otp/verify`, `/auth/refresh` | Any |
+| M1 | `POST /auth/password/register`, `/auth/password/login`, `/auth/password/forgot`, `/auth/password/reset` (owner decision 2026-12-15) | Patient |
 | M1 | `GET /me` (approved 2026-11-15 for the patient: own `id`, `health_id`, `name`, `language`, `cloud_ai_opt_in`; approved 2026-11-16 for staff: `id`, `role`, `name`, `status`, `emergency_enabled`, `credential`) | Patient; doctor, verifier, clinical reviewer, admin |
 | M1 | `POST /credentials`, `POST /credentials/{id}/approve` | Doctor; admin |
 | M1/C1 | `POST /consents/requests`, `POST /consents/requests/{id}/confirm` (both responses carry `patient_id` and the echoed `health_id`, approved 2026-11-16) | Doctor |

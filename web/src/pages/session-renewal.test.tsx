@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiRequest, Transport } from "../api/client";
-import { MOCK_CODE, MOCK_PHONE, mockTransport } from "../api/mock";
+import { MOCK_PASSWORD, MOCK_PHONE, mockTransport } from "../api/mock";
 import { IDLE_MS, IDLE_WARNING_MS } from "../session";
 import { axeViolations, DOCTOR_TOKEN, PATIENT_TOKEN, renderApp } from "../test-utils";
 
@@ -44,8 +44,7 @@ function cookieFor(account: "patient" | "staff", token: string) {
 
 async function signInAsPatient() {
   fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: MOCK_PHONE } });
-  fireEvent.click(screen.getByRole("button", { name: "Send code" }));
-  fireEvent.change(await screen.findByLabelText("One-time code"), { target: { value: MOCK_CODE } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: MOCK_PASSWORD } });
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   await screen.findByText("SID-4827190356");
 }
@@ -56,7 +55,7 @@ describe("W2 session renewal", () => {
     const { seen, transport, refreshes } = spy((r) => !!r.headers.Authorization && refuseNext && !(refuseNext = false));
     renderApp("/patient/login", { lang: "en", transport });
     await signInAsPatient();
-    expect(seen.find((r) => r.path === "/auth/otp/verify")!.headers["X-SwasthyoID-CSRF"]).toBe("1");
+    expect(seen.find((r) => r.path === "/auth/password/login")!.headers["X-SwasthyoID-CSRF"]).toBe("1");
     refuseNext = true;
     const before = refreshes().length; // the sign-in page tried the cookie once
     fireEvent.click(screen.getAllByRole("link", { name: "Timeline" })[0]);
@@ -109,11 +108,11 @@ describe("W2 session renewal", () => {
     renderApp("/patient/more", { lang: "en", transport });
     fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     fireEvent.click(await screen.findByRole("button", { name: "Yes, sign out" }));
-    await screen.findByRole("button", { name: /Send code/ });
+    await screen.findByRole("button", { name: "Sign in" });
     cleanup();
     seen.length = 0;
     renderApp("/patient", { lang: "en", transport });
-    await screen.findByRole("button", { name: /Send code/ });
+    await screen.findByRole("button", { name: "Sign in" });
     expect(seen.some((r) => r.path === "/auth/refresh")).toBe(false);
   });
 });

@@ -50,6 +50,7 @@ def test_the_seed_fills_an_empty_database_once_through_the_real_workflow(dev_db)
         assert roles == {"admin:verified": 1, "clinical_reviewer:verified": 2, "verifier:verified": 1, "doctor:verified": 1}
         assert conn.execute("SELECT bool_or(emergency_enabled) FROM users").fetchone()[0] is False  # M10 stays off
         assert conn.execute("SELECT count(*) FROM patients").fetchone()[0] == 2
+        assert conn.execute("SELECT count(*) FROM patients WHERE password_hash IS NOT NULL").fetchone()[0] == 2
         assert sorted(r[0] for r in conn.execute("SELECT status FROM documents")) == ["needs_review", "verified", "verified"]
         assert conn.execute("SELECT count(*) FROM verifications").fetchone()[0] == 2
         types = {r[0] for r in conn.execute("SELECT event_type FROM events WHERE verification_status = 'document_verified'")}

@@ -24,6 +24,9 @@ export function readClaims(token: string | null): Claims | null {
 
 export type Account = "patient" | "staff";
 export const accountOf = (role: string): Account => (role === "patient" ? "patient" : "staff");
+/** The portal a role signs in to, and its home page. Only for links: each portal's RequireRole still checks the role. */
+export const portalOf = (role: string) => (role === "clinical_reviewer" || role === "admin" ? "console" : role);
+export const homeOf = (role: string) => `/${portalOf(role)}`;
 
 // W2 owner decision (a), 2026-11-17, the same values as the server (identity/sessions.py): with no input for this long the
 // screen signs out, so an unattended device stops showing the record. The server also ends the session on its own clock.
@@ -120,7 +123,7 @@ export function SessionProvider({ transport, initialToken = null, children }:
   }, () => tokenRef.current), [transport, renew, end]);
 
   const restore = useCallback((account: Account) => {
-    if (restored[account] || tokenRef.current) return;
+    if (restored[account] || readClaims(tokenRef.current)) return; // a token that cannot be read counts as none
     renew(account).finally(() => settle(account));
   }, [restored, renew, settle]);
 
@@ -221,6 +224,17 @@ export function RequireRole({ role, login }: { role: string | string[]; login: s
   if (claims && roles.includes(claims.role)) return <Outlet />;
   if (!claims && !restored[account]) return <Loading />;
   return <Navigate to={login} replace state={{ from: pathname }} />;
+}
+
+/** The signed-in user's home page; null when signed out; undefined while a reload still looks for a session in the cookie,
+ * the patient's first, then the staff's (a renewal at a time). No new state: the token and `restored` say it all. */
+export function useHome(): string | null | undefined {
+  const { claims, restore, restored } = useSession();
+  const looking = claims ? null : !restored.patient ? "patient" : !restored.staff ? "staff" : null;
+  useEffect(() => {
+    if (looking) restore(looking);
+  }, [looking, restore]);
+  return claims ? homeOf(claims.role) : looking ? undefined : null;
 }
 
 /** Load data on mount and when `deps` change. `reload()` runs the load again. */

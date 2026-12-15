@@ -1,7 +1,7 @@
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
-  EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, NotificationKind, OtpVerifyBody, PatientNotification,
+  EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientNotification, ResetBody, SignUpBody,
   QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
   StaffVerifyBody, Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
@@ -14,8 +14,8 @@ import { toAsciiDigits } from "../i18n/i18n";
 // backend's shapes and error format (types.ts says which routes are BUILT, FRD or GAP). An unknown route answers 501
 // `not_built_in_mock`, never a made-up success. Each mockTransport() call starts from the same fresh synthetic state.
 
-import { MOCK_CODE, MOCK_PHONE, MOCK_DOCTOR_PHONE, MOCK_VERIFIER_PHONE, MOCK_REVIEWER_PHONE, MOCK_ADMIN_PHONE, MOCK_RED_FLAG } from "./mockConstants";
-export { MOCK_CODE, MOCK_PHONE, MOCK_DOCTOR_PHONE, MOCK_VERIFIER_PHONE, MOCK_REVIEWER_PHONE, MOCK_ADMIN_PHONE, MOCK_RED_FLAG };
+import { MOCK_CODE, MOCK_PASSWORD, MOCK_PHONE, MOCK_DOCTOR_PHONE, MOCK_VERIFIER_PHONE, MOCK_REVIEWER_PHONE, MOCK_ADMIN_PHONE, MOCK_RED_FLAG } from "./mockConstants";
+export { MOCK_CODE, MOCK_PASSWORD, MOCK_PHONE, MOCK_DOCTOR_PHONE, MOCK_VERIFIER_PHONE, MOCK_REVIEWER_PHONE, MOCK_ADMIN_PHONE, MOCK_RED_FLAG };
 export const MOCK_PATIENT_ID = "11111111-1111-4111-8111-111111111111";
 export const MOCK_DOCTOR_ID = "22222222-2222-4222-8222-222222222222";
 const DOCTOR_ID = MOCK_DOCTOR_ID;
@@ -194,7 +194,7 @@ function createState() {
     opened_at: iso(hoursAgo - 2), closed_at: iso(hoursAgo), fields_shown: fields, status: "review_pending", note: null, reviewed_at: null,
     capability_suspended: false });
 
-  return { me, consents, history, documents, extractions, timeline, phones: new Set([MOCK_PHONE]), reviews: {} as Record<string, ReviewBody["fields"]>,
+  return { me, consents, history, documents, extractions, timeline, phones: new Set([MOCK_PHONE]), passwords: new Map([[MOCK_PHONE, MOCK_PASSWORD]]), reviews: {} as Record<string, ReviewBody["fields"]>,
            vitals, reminders, emergency, triage: {} as Record<string, number>, records, histories, patientOf, codes,
            // P6: what each reading id was saved with (its fingerprint) and its evaluation, for idempotent retries
            vitalSaved: Object.fromEntries(vitals.map((v) => [v.id, { fingerprint: "", evaluation: notEvaluated("no_applicable_threshold") }])) as
@@ -746,6 +746,31 @@ export function mockTransport(): Transport {
         if (!body.profile) return error(409, "registration_required", "Request a new code and send your profile with it.");
         s.phones.add(phone); // shortcut: every mock registration signs in to the one synthetic patient
       }
+      if (s.passwords.has(phone)) return error(403, "password_required", "This account signs in with its password.");
+      return signedIn(r, MOCK_PATIENT_ID, "patient");
+    }],
+    // patient passwords, as the server (the mock does not count wrong ones, and its email code is MOCK_CODE)
+    ["POST", "/auth/password/login", (r) => {
+      const body = r.body as PasswordLoginBody;
+      const phone = bdMobile(body.phone);
+      if (!phone) return error(422, "invalid_phone", "Enter a phone number.");
+      return s.passwords.get(phone) === body.password ? signedIn(r, MOCK_PATIENT_ID, "patient") : error(401, "invalid_password", "The number or the password is wrong.");
+    }],
+    ["POST", "/auth/password/register", (r) => {
+      const body = r.body as SignUpBody;
+      const phone = bdMobile(body.phone);
+      if (!phone) return error(422, "invalid_phone", "Enter a phone number.");
+      if (s.phones.has(phone)) return error(409, "phone_registered", "This number already has an account.");
+      s.phones.add(phone); // shortcut: every mock registration signs in to the one synthetic patient
+      s.passwords.set(phone, body.password);
+      return signedIn(r, MOCK_PATIENT_ID, "patient");
+    }],
+    ["POST", "/auth/password/forgot", (r) => bdMobile((r.body as { phone?: unknown }).phone) ? ok(null, 204) : error(422, "invalid_phone", "Enter a phone number.")],
+    ["POST", "/auth/password/reset", (r) => {
+      const body = r.body as ResetBody;
+      const phone = bdMobile(body.phone) ?? "";
+      if (body.code !== MOCK_CODE || !s.phones.has(phone)) return error(401, "invalid_code", "The code is wrong or has expired.");
+      s.passwords.set(phone, body.new_password);
       return signedIn(r, MOCK_PATIENT_ID, "patient");
     }],
     ["GET", "/me", (r) => {

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { MOCK_CODE, MOCK_PATIENT_ID, MOCK_PHONE, mockTransport } from "../../api/mock";
+import { MOCK_PATIENT_ID, MOCK_PASSWORD, MOCK_PHONE, mockTransport } from "../../api/mock";
 import type { ApiRequest, Transport } from "../../api/client";
 import { axeViolations, renderApp } from "../../test-utils";
 
@@ -29,48 +29,15 @@ describe("M1 sign-in", () => {
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("লগইন");
   });
 
-  it("a registered patient signs in with a code typed in Bangla digits, and lands home with the Health ID", async () => {
+  it("a registered patient signs in with a number typed in Bangla digits, and lands home with the Health ID", async () => {
     const { seen, transport } = spy();
     renderApp("/patient/login", { transport });
     type("মোবাইল নম্বর", "+৮৮০১৭০০০০০০০১");
-    click("কোড পাঠান");
-    await screen.findByLabelText("এককালীন কোড");
-    type("এককালীন কোড", "১২৩৪৫৬");
+    type("পাসওয়ার্ড", MOCK_PASSWORD);
     click("লগইন করুন");
     expect(await screen.findByText("SID-4827190356")).toBeTruthy();
-    const verify = seen.find((r) => r.path === "/auth/otp/verify")!.body as Record<string, string>;
-    expect([verify.phone, verify.code, verify.account]).toEqual([MOCK_PHONE, MOCK_CODE, "patient"]); // ASCII on the wire
-  });
-
-  it("a new patient is asked for a profile, and a new code is sent with it", async () => {
-    const { seen, transport } = spy();
-    renderApp("/patient/login", { lang: "en", transport });
-    type("Mobile number", "+8801799999999");
-    click("Send code");
-    type(await screen.findByLabelText("One-time code") && "One-time code", MOCK_CODE);
-    click("Sign in");
-    await screen.findByText(/You're new here/);
-    type("Full name", "Synthetic Person");
-    type("Date of birth", "1990-01-01");
-    const send = screen.getByRole("button", { name: "Send a new code with these details" }) as HTMLButtonElement;
-    expect(send.disabled).toBe(true); // nothing is chosen for them
-    type("Sex", "F");
-    click("Send a new code with these details");
-    type(await screen.findByLabelText("One-time code") && "One-time code", MOCK_CODE);
-    click("Create account");
-    await screen.findByText("Your Health ID");
-    expect(seen.filter((r) => r.path === "/auth/otp/request")).toHaveLength(2);
-    expect((seen.filter((r) => r.path === "/auth/otp/verify").at(-1)!.body as { profile: object }).profile)
-      .toMatchObject({ name: "Synthetic Person", dob: "1990-01-01", sex: "F" });
-  });
-
-  it("a wrong code says so, in words, next to the form", async () => {
-    renderApp("/patient/login", { lang: "en" });
-    type("Mobile number", MOCK_PHONE);
-    click("Send code");
-    type(await screen.findByLabelText("One-time code") && "One-time code", "000000");
-    click("Sign in");
-    expect((await screen.findByRole("alert")).textContent).toMatch("That code is wrong or has expired.");
+    const body = seen.find((r) => r.path === "/auth/password/login")!.body as Record<string, string>;
+    expect([body.phone, body.password]).toEqual([MOCK_PHONE, MOCK_PASSWORD]); // ASCII on the wire
   });
 });
 
