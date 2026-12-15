@@ -154,16 +154,22 @@ def attach_credential_document(conn, *, credential_id, user_id, doc_key):
         return row is not None
 
 
+class DocumentRequired(Exception):
+    """The credential has no document yet, so it cannot be approved (audit H-03)."""
+
+
 def approve_credential(conn, credential_id, *, admin_id):
-    """Admin approves a pending credential; its owner becomes `verified`."""
+    """Admin approves a pending credential that has its document; its owner becomes `verified`."""
     with conn.transaction():
         _require_admin(conn, admin_id)
         row = conn.execute(
             "UPDATE credentials SET status = 'verified', reviewed_by = %s, updated_at = clock_timestamp() "
-            "WHERE id = %s AND status = 'pending' RETURNING user_id",
+            "WHERE id = %s AND status = 'pending' AND doc_key IS NOT NULL RETURNING user_id",
             [admin_id, credential_id],
         ).fetchone()
         if row is None:
+            if conn.execute("SELECT 1 FROM credentials WHERE id = %s AND status = 'pending'", [credential_id]).fetchone():
+                raise DocumentRequired()
             raise ValueError("no pending credential with this id")
         conn.execute(
             "UPDATE users SET status = 'verified', updated_at = clock_timestamp() WHERE id = %s AND status = 'pending'",

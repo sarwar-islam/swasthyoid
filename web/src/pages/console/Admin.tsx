@@ -86,7 +86,9 @@ export function CredentialsPage() {
                           .then(after(t("cr.rejected", { name: c.name })))} />
           ) : (
             <div className="actions">
-              <button type="button" className="btn-primary" disabled={act.busy} onClick={() => setApproving(c)}>{t("cr.approve")}</button>
+              <button type="button" className="btn-primary" disabled={act.busy || !c.has_document} onClick={() => setApproving(c)}
+                      aria-describedby={c.has_document ? undefined : `cr-nodoc-${c.id}`}>{t("cr.approve")}</button>
+              {!c.has_document && <p id={`cr-nodoc-${c.id}`} className="muted">{t("cr.needsDoc")}</p>}
               <button type="button" disabled={act.busy} onClick={() => setOpen(`reject:${c.id}`)}>{t("cr.reject")}</button>
             </div>
           )))}

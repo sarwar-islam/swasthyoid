@@ -1,4 +1,5 @@
 """M1 over HTTP: login, credentials, Consent Center. Synthetic people only."""
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -53,7 +54,13 @@ def people(api):
                            health_id=health_id)
 
 
+def give_document(api, credential_id):
+    """The doctor's credential document, stored as uploads store it (an admin approves only with one: audit H-03)."""
+    api.conn.execute("UPDATE credentials SET doc_key = 'credentials/synthetic.jpg' WHERE id = %s", [credential_id])
+
+
 def approve(api, people):
+    give_document(api, people.credential)
     r = api.http.post(f"{V1}/credentials/{people.credential}/approve", headers=people.admin)
     assert r.status_code == 200, r.text
 
@@ -224,6 +231,48 @@ def test_credential_approval_over_http(api, people):
     assert request_consent(api, people).status_code == 201
 
 
+def test_a_pending_timeline_request_expires_with_its_code(api, people):
+    """Audit M-07: once its code and QR are gone a request can never be approved, so the patient's list closes it."""
+    assert c1.TIMELINE_PENDING_TTL - otp.CODE_TTL == timedelta(minutes=1)  # tied to the code lifetime, plus a minute
+    approve(api, people)
+    fresh = request_consent(api, people).json()["id"]
+    old = request_consent(api, people, method="qr").json()["id"]
+    api.conn.execute("UPDATE consents SET created_at = created_at - interval '7 minutes' WHERE id = %s", [old])
+    statuses = {c["id"]: c["status"] for c in api.http.get(f"{V1}/consents", headers=people.patient).json()}
+    assert statuses == {fresh: "pending", old: "expired"}
+    assert api.conn.execute("SELECT action FROM consent_events WHERE consent_id = %s ORDER BY at DESC LIMIT 1",
+                            [old]).fetchone()[0] == "expire"
+
+
+def test_too_many_consent_requests(api, people, monkeypatch):
+    """Audit M-16: a doctor's TIMELINE requests are capped per patient and overall; over a cap the answer is 429 and the
+    patient gets no further request or notice."""
+    approve(api, people)
+    monkeypatch.setattr(c1, "REQUESTS_PER_PATIENT", 2)
+    for _ in range(2):
+        assert request_consent(api, people, method="qr").status_code == 201
+    r = request_consent(api, people, method="qr")
+    assert (r.status_code, r.json()["code"]) == (429, "too_many_requests")
+    assert api.conn.execute("SELECT count(*) FROM consents WHERE purpose = 'TIMELINE'").fetchone()[0] == 2
+
+    monkeypatch.setattr(c1, "REQUESTS_PER_PATIENT", 10)
+    monkeypatch.setattr(c1, "REQUESTS_PER_DOCTOR", 2)
+    r = request_consent(api, people, method="qr")
+    assert (r.status_code, r.json()["code"]) == (429, "too_many_requests")
+
+
+def test_credential_without_document_cannot_be_approved(api, people):
+    other = login(api, "+8801900000004", account="staff", staff={"role": "doctor", "name": "Synthetic Doctor 4"})
+    cred = api.http.post(f"{V1}/credentials", headers=other, json={"type": "BMDC", "number": "SYNTH-BMDC-0004"}).json()
+    r = api.http.post(f"{V1}/credentials/{cred['id']}/approve", headers=people.admin)
+    assert (r.status_code, r.json()["code"]) == (409, "document_required")
+    status = api.conn.execute("SELECT u.status, c.status FROM credentials c JOIN users u ON u.id = c.user_id "
+                              "WHERE c.id = %s", [cred["id"]]).fetchone()
+    assert status == ("pending", "pending")
+    give_document(api, cred["id"])
+    assert api.http.post(f"{V1}/credentials/{cred['id']}/approve", headers=people.admin).status_code == 200
+
+
 def test_suspended_user_is_locked_out_at_once(api, people):
     approve(api, people)
     doctor_id, admin_id = (api.conn.execute("SELECT id FROM users WHERE role = %s", [r]).fetchone()[0]
@@ -307,6 +356,7 @@ def test_consent_requests_are_private_to_their_doctor_and_patient(api, people):
     other_phone = "+8801900000003"
     other = login(api, other_phone, account="staff", staff={"role": "doctor", "name": "Synthetic Doctor 2"})
     cred = api.http.post(f"{V1}/credentials", headers=other, json={"type": "BMDC", "number": "SYNTH-BMDC-0002"}).json()
+    give_document(api, cred["id"])
     api.http.post(f"{V1}/credentials/{cred['id']}/approve", headers=people.admin)
     hijack = api.http.post(f"{V1}/consents/requests/{consent_id}/confirm", headers=other, json={"code": code})
     assert hijack.status_code == 404

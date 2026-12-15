@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (955 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (957 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -13,7 +13,7 @@ Generated from `web/src/i18n/strings.ts` (955 strings). Do not edit the strings 
 
 ## Groups
 
-[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (49) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (65) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (17) · [`f`](#f) (24) · [`tl`](#tl) (49) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (2) · [`history`](#history) (5) · [`me`](#me) (6) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (4) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (18) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`th`](#th) (13)
+[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (49) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (66) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (17) · [`f`](#f) (24) · [`tl`](#tl) (49) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (2) · [`history`](#history) (5) · [`me`](#me) (6) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (4) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`th`](#th) (13)
 
 ## app
 
@@ -366,6 +366,7 @@ Generated from `web/src/i18n/strings.ts` (955 strings). Do not edit the strings 
 | `err.reason_required` | কারণ লিখুন। | Write a reason. |  |
 | `err.not_open` | এই সতর্কতা আগেই দেখা হয়েছে। | This alert was already handled. |  |
 | `err.credential_exists` | এই নম্বর আগেই নিবন্ধিত। | This number is already registered. |  |
+| `err.document_required` | ডাক্তার এখনো সনদের ছবি জমা দেননি, তাই অনুমোদন দেওয়া যাবে না। | The doctor has not uploaded the certificate image yet, so it cannot be approved. |  |
 | `err.invalid_credential` | নিবন্ধন নম্বর লিখুন। | Enter the registration number. |  |
 | `err.emergency_not_enabled` | আপনার জরুরি প্রবেশাধিকার নেই। | You don't have emergency access. |  |
 | `err.role_not_allowed` | আপনার এটি করার অনুমতি নেই। | You're not allowed to do this. |  |
@@ -1086,6 +1087,7 @@ Generated from `web/src/i18n/strings.ts` (955 strings). Do not edit the strings 
 | `cr.showDoc` | সনদের ছবি দেখুন | Show certificate photo |  |
 | `cr.hideDoc` | ছবি লুকান | Hide photo |  |
 | `cr.noDoc` | কোনো ছবি জমা হয়নি | No photo submitted |  |
+| `cr.needsDoc` | সনদের ছবি জমা না হওয়া পর্যন্ত অনুমোদন দেওয়া যাবে না। | Approval is possible only after the certificate image is uploaded. |  |
 | `cr.docAlt` | {name}-এর BMDC সনদের ছবি | BMDC certificate photo of {name} |  |
 | `cr.pending` | অনুমোদন বাকি | Waiting for approval |  |
 | `cr.nonePending` | অনুমোদন বাকি নেই। | Nothing is waiting for approval. |  |

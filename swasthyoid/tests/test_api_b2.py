@@ -54,7 +54,7 @@ def test_me_for_the_patient_and_every_staff_role(api, cast):
     doctor = api.http.get(f"{V1}/me", headers=cast.doctor).json()
     assert (doctor["role"], doctor["status"]) == ("doctor", "verified")
     assert doctor["credential"] == {"id": doctor["credential"]["id"], "type": "BMDC", "number": "SYNTH-BMDC-0001",
-                                    "status": "verified", "has_document": False}
+                                    "status": "verified", "has_document": True}  # approved, so it has one (H-03)
     for headers, role in ((cast.verifier, "verifier"), (cast.reviewer, "clinical_reviewer"), (cast.admin, "admin")):
         body = api.http.get(f"{V1}/me", headers=headers).json()
         assert (body["role"], body["status"], body["credential"]) == (role, "verified", None)

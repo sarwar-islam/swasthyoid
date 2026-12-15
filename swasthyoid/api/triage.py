@@ -12,10 +12,13 @@ from fastapi.encoders import jsonable_encoder
 from fastapi import Depends
 
 from swasthyoid.api.deps import Actor, ApiError, get_conn, require
+from swasthyoid.core import audit
 from swasthyoid.triage import engine
 
 router = APIRouter()
 patient_only = require("patient")
+
+STARTS_PER_HOUR = 30  # audit M-16: a technical cap on new sessions per patient, no clinical meaning (DECISIONS.md)
 
 _TEXT = {
     "not_found": "No triage session with this id.",
@@ -26,7 +29,14 @@ _TEXT = {
 def start(body: Any = Body(None), conn=Depends(get_conn), a: Actor = Depends(patient_only)):
     message = (body or {}).get("message") if isinstance(body, dict) else None
     try:
-        res = engine.start_session(conn, a.id, str(message or ""))
+        started = conn.execute("SELECT count(*) FROM triage_sessions WHERE patient_id = %s "
+                               "AND created_at > clock_timestamp() - interval '1 hour'", [a.id]).fetchone()[0]
+        if started >= STARTS_PER_HOUR:  # over the cap: the fail-safe 999 card, never an error that could block an emergency
+            audit.append(conn, action="triage.limit", result="deny", reason="too_many_sessions", actor_id=a.id,
+                         actor_role=a.role, patient_id=a.id)
+            res = engine.fail_safe_emergency()
+        else:
+            res = engine.start_session(conn, a.id, str(message or ""))
     except Exception:
         # FRD M7 fail-safe: rule engine down -> emergency card, never 500
         res = engine.fail_safe_emergency()

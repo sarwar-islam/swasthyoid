@@ -3199,3 +3199,25 @@ password again, so an unattended signed-in screen cannot change them.
   (409 `password_not_set`).
 - **Database:** one new nullable column, `patients.email_pending_enc`, added by `schema.sql` when the API starts; nothing else
   changes, and older rows need nothing.
+
+## Security and data fixes from the external audit, part 2 (2026-12-15)
+
+Four findings from the audit of 2026-12-14, for the demonstration prototype (synthetic data only).
+
+- **H-03, doctor approval needs the certificate image.** `identity/accounts.py` `approve_credential` refuses a pending
+  credential without a document (`DocumentRequired`); `POST /credentials/{id}/approve` answers 409 `document_required` and
+  the doctor stays pending. The admin page disables the button and says why. The seed now uploads a synthetic image first.
+  A check against the BMDC register is still not done (FRD Q9).
+- **M-07, a pending TIMELINE request closes.** It can only be approved by its code or QR, which last 5 minutes
+  (`identity/otp.py` `CODE_TTL`). After 6 minutes (one minute for the code sent just after the request) the patient's list
+  closes it as `expired`, like caregiver requests (`core/consent_authz.py` `TIMELINE_PENDING_TTL`). This follows the code
+  lifetime that was already decided; it is not a new consent rule. An expired request never becomes consent, and an inbox
+  notice is never consent.
+- **M-16, caps on requests.** PROVISIONAL technical numbers, no clinical meaning; the owner may change them:
+  - A doctor's TIMELINE requests: 5 for one patient in 15 minutes (as many as the codes one number may get) and 30 for all
+    patients in an hour, then 429 `too_many_requests` (`core/consent_authz.py` `too_many_requests`).
+  - New triage sessions: 30 per patient per hour (`api/triage.py` `STARTS_PER_HOUR`). Over the cap the answer is the
+    fail-safe 999 card, never an error, so a real emergency is never blocked; the refusal is audited (`triage.limit`).
+- **M-08, the audit chain is still checked whole.** Not changed: there is no measured problem at demonstration size, and a
+  checkpoint would need a new table whose own integrity must then be proved. The `shortcut:` in `core/audit.py` names when
+  to change it.
