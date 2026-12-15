@@ -1,7 +1,11 @@
 {
   "routes": [
     { "src": "^/api/(.*)$", "dest": "https://sarwarcss-swasthyoid-api.hf.space/api/$1", "transforms": [
-      { "type": "request.headers", "op": "set", "target": { "key": "x-proxy-secret" }, "args": "$PROXY_SECRET", "env": ["PROXY_SECRET"] }
+      { "type": "request.headers", "op": "set", "target": { "key": "x-proxy-secret" }, "args": "$PROXY_SECRET", "env": ["PROXY_SECRET"] },
+      { "type": "response.headers", "op": "delete", "target": { "key": "link" } },
+      { "type": "response.headers", "op": "delete", "target": { "key": "x-proxied-host" } },
+      { "type": "response.headers", "op": "delete", "target": { "key": "x-proxied-path" } },
+      { "type": "response.headers", "op": "delete", "target": { "key": "x-proxied-replica" } }
     ] }
   ],
   "rewrites": [
@@ -29,6 +33,19 @@
         {
           "key": "Referrer-Policy",
           "value": "no-referrer"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://swasthyoid.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
         }
       ]
     }

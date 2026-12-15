@@ -516,3 +516,22 @@ a.btn { text-decoration: none; } /* link-buttons read as buttons everywhere */
 .auth-help summary { cursor: pointer; min-height: var(--target); display: list-item; align-content: center; }
 .auth-portals { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); }
 .auth-portals a { display: inline-flex; align-items: center; min-height: var(--target); }
+
+/* audit L-07: printing a record prints the record, not the app around it */
+@media print {
+  :root { /* dark theme too: paper is white, so the light colours, black text */
+    --bg: #ffffff !important; --surface: #ffffff !important; --surface-2: #ffffff !important; --surface-3: #ffffff !important;
+    --ink: #000000 !important; --muted: #333333 !important; --line: #999999 !important; --primary: #0e7490 !important;
+    --clinical: #1e40af !important; --verified: #047857 !important; --reported: #6b21a8 !important; --warn: #92400e !important;
+    --danger: #b91c1c !important; --low-confidence: #92400e !important; --primary-soft: #e0f2f6 !important;
+    --clinical-soft: #e8edfb !important; --verified-soft: #ecfdf5 !important; --reported-soft: #f3e8ff !important;
+    --warn-soft: #fef3c7 !important; --danger-soft: #fef2f2 !important; --low-confidence-soft: #fffbeb !important;
+    color-scheme: light !important;
+  }
+  .topbar, .emergency-bar, .bottom-nav, .side-nav, .skip-link, .actions, button,
+  .tl-toolbar, .tl-search, .tl-sort, .chips, .tl-open, .tl-more, .tl-next { display: none !important; }
+  body, .shell { background: #ffffff; color: #000000; }
+  .content { max-width: none; padding: 0; }
+  .card, li { break-inside: avoid; box-shadow: none; }
+  a { color: inherit; text-decoration: none; }
+}

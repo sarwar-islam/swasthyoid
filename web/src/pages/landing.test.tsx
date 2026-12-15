@@ -51,6 +51,16 @@ describe("W1 landing page", () => {
     renderApp("/portals", { lang: "en" });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Choose a portal");
   });
+
+  it("a production build has no developer portal list and no link to it (audit L-01)", () => {
+    vi.stubEnv("DEV", false);
+    renderApp("/", { lang: "en" });
+    const staff = screen.getByRole("navigation", { name: "Staff sign-in" });
+    expect(within(staff).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/verifier/login", "/console/login"]);
+    cleanup();
+    renderApp("/portals", { lang: "en" });
+    expect(screen.queryByText("Choose a portal")).toBeNull();
+  });
 });
 
 describe("W2 sign out", () => {
