@@ -40,6 +40,13 @@ describe("portal shells", () => {
     expect(document.documentElement.lang).toBe("bn");
   });
 
+  it("with no saved choice the site is dark, also for a device in light mode; an old saved Device does not count", () => {
+    localStorage.setItem("swasthyoid.theme", "system"); // older builds saved this for everyone
+    renderAt("/doctor", "en");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect((screen.getByRole("combobox", { name: "Theme" }) as HTMLSelectElement).value).toBe("dark");
+  });
+
   it("the theme choice sets data-theme, and Device removes it", () => {
     renderAt("/doctor", "en");
     const select = screen.getByRole("combobox", { name: "Theme" });

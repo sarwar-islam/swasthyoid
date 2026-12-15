@@ -1,14 +1,15 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type Theme = "system" | "light" | "dark";
-const THEME_KEY = "swasthyoid.theme"; // a display preference only
+// a display preference only. A new key: older builds saved "system" for everyone, and dark is now the default (owner, 2026-12-15).
+const THEME_KEY = "swasthyoid.theme.v2";
 
 function readTheme(): Theme {
   try {
     const saved = localStorage.getItem(THEME_KEY);
-    return saved === "light" || saved === "dark" ? saved : "system";
+    return saved === "light" || saved === "system" ? saved : "dark";
   } catch {
-    return "system";
+    return "dark";
   }
 }
 
