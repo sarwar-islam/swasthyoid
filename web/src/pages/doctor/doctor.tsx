@@ -5,9 +5,20 @@ import type { DoctorConsent, StaffMe } from "../../api/types";
 import { localDigits, useI18n } from "../../i18n/i18n";
 import { useLoad, useSession } from "../../session";
 
-/** Consents this doctor confirmed in this session, in memory only (like the token): a reload forgets them. The server stays the
- * judge of every read; this list only remembers which patients to show. */
-const OpenPatients = createContext<{ open: DoctorConsent[]; remember: (c: DoctorConsent) => void } | null>(null);
+/** Consents this doctor confirmed in this tab. Only their ids are kept, in sessionStorage, so a reload asks the server again
+ * and keeps the record open while the consent is active. The server stays the judge of every read; this list only remembers
+ * which patients to show. */
+const OpenPatients = createContext<{ open: DoctorConsent[]; remember: (c: DoctorConsent) => void; restoring: boolean } | null>(null);
+const OPEN_KEY = "swasthyoid.doctor.open"; // consent ids only, this tab only
+
+function storedIds(): string[] {
+  try {
+    const ids: unknown = JSON.parse(sessionStorage.getItem(OPEN_KEY) ?? "[]");
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 export function useOpenPatients() {
   const value = useContext(OpenPatients);
@@ -42,8 +53,26 @@ export function useMe() {
 export function DoctorFrame() {
   const { t } = useI18n();
   const me = useMe();
+  const { api } = useSession();
   const [open, setOpen] = useState<DoctorConsent[]>([]);
+  const [restoring, setRestoring] = useState(() => storedIds().length > 0);
   const remember = (c: DoctorConsent) => setOpen((list) => [c, ...list.filter((x) => x.patient_id !== c.patient_id)]);
+  useEffect(() => { // after a reload: ask the server for each kept consent; only active ones come back
+    const ids = storedIds();
+    if (!ids.length) return;
+    Promise.all(ids.map((id) => api.request<DoctorConsent>("GET", `/consents/requests/${id}`).catch(() => null)))
+      .then((list) => setOpen((now) => [...now, ...list.filter((c): c is DoctorConsent => c?.status === "active"
+        && !now.some((x) => x.patient_id === c.patient_id))]))
+      .finally(() => setRestoring(false));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once per page load
+  useEffect(() => {
+    if (restoring) return; // do not overwrite the kept ids before they are read back
+    try {
+      sessionStorage.setItem(OPEN_KEY, JSON.stringify(open.filter((c) => c.status === "active").map((c) => c.id)));
+    } catch {
+      /* not kept: a reload forgets the open patients */
+    }
+  }, [open, restoring]);
   const status = me.data?.status;
   const banner: ReactNode = !me.data || status === "verified" ? null : (
     <div className={`status-banner ${status}`} role="status">
@@ -53,7 +82,7 @@ export function DoctorFrame() {
     </div>
   );
   return (
-    <OpenPatients.Provider value={{ open, remember }}>
+    <OpenPatients.Provider value={{ open, remember, restoring }}>
       {banner}
       <Outlet />
     </OpenPatients.Provider>

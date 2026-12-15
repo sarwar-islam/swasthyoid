@@ -86,7 +86,7 @@ export function Patients() {
   const navigate = useNavigate();
   const [healthId, setHealthId] = useState("");
   const [categories, setCategories] = useState<string[]>(["timeline"]);
-  const [method, setMethod] = useState<"otp" | "qr">("otp");
+  const [method, setMethod] = useState<"otp" | "qr">("qr"); // no SMS gateway yet: a code by SMS reaches no one
   const [pending, setPending] = useState<DoctorConsent | DoctorQrConsent | null>(null);
   const [code, setCode] = useState("");
   const [badId, setBadId] = useState(false);
@@ -153,7 +153,7 @@ export function Patients() {
             </fieldset>
             <fieldset>
               <legend>{t("req.method")}</legend>
-              {(["otp", "qr"] as const).map((m) => (
+              {(["qr", "otp"] as const).map((m) => (
                 <label key={m} className="check">
                   <input type="radio" name="consent-method" value={m} checked={method === m} onChange={() => setMethod(m)} />
                   {t(`req.method.${m}`)}

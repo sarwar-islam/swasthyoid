@@ -34,7 +34,7 @@ function ContextBar({ consent, left }: { consent: DoctorConsent; left: number })
 export function Workspace() {
   const { pid = "" } = useParams();
   const { t } = useI18n();
-  const { open, remember } = useOpenPatients();
+  const { open, remember, restoring } = useOpenPatients();
   const { api } = useSession();
   const consent = open.find((c) => c.patient_id === pid);
   const active = consent?.status === "active";
@@ -52,7 +52,7 @@ export function Workspace() {
     window.addEventListener("focus", check);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", check); };
   }, [consent?.id, active]); // re-arm only when the consent or its state changes
-  if (!consent) return <><h1>{t("ws.record")}</h1><p className="notice">{t("ws.unknown")}</p></>;
+  if (!consent) return restoring ? <Loading /> : <><h1>{t("ws.record")}</h1><p className="notice">{t("ws.unknown")}</p></>;
   const base = `/doctor/patients/${pid}`;
   const tabs: Array<[string, Key, boolean]> = [
     [base, "ws.summary", allows(consent, "timeline")], [`${base}/timeline`, "tl.title", allows(consent, "timeline")],
