@@ -44,20 +44,41 @@ def send_code_dev(phone, code, context=None):
     logging.getLogger(__name__).warning("DEV one-time code for ...%s: %s", phone[-3:], code)
 
 
-def send_email_code_dev(email, code):
-    """DEV ONLY: writes a password-reset code to the log instead of sending an email (same opt-in as send_code_dev)."""
-    log.warning("DEV password reset code for an email at ...%s: %s", email.rsplit("@", 1)[-1][-6:], code)
+# The patient's emails: a code (reset, or proving a new address) or a security notice with none. Bangla, then English.
+EMAILS = {
+    "reset": ("SwasthyoID password reset code",
+              "SwasthyoID: পাসওয়ার্ড বদলানোর কোড {code}। ৫ মিনিট কাজ করবে। কাউকে বলবেন না।\n\n"
+              "SwasthyoID: your password reset code is {code}. It works for 5 minutes. Do not share it.\n\n"
+              "এই অনুরোধ আপনি না করে থাকলে কিছু করতে হবে না। / If you did not ask for this, do nothing."),
+    "verify": ("SwasthyoID email confirmation code",
+               "SwasthyoID: এই ইমেইল আপনার অ্যাকাউন্টে যোগ করার কোড {code}। ৫ মিনিট কাজ করবে। কাউকে বলবেন না।\n\n"
+               "SwasthyoID: the code to add this email to your account is {code}. It works for 5 minutes. Do not share it.\n\n"
+               "এই অনুরোধ আপনি না করে থাকলে কিছু করতে হবে না। / If you did not ask for this, do nothing."),
+    "password_changed": ("Your SwasthyoID password was changed",
+                         "আপনার SwasthyoID পাসওয়ার্ড বদলানো হয়েছে, আর সব ডিভাইস থেকে লগআউট হয়েছে। আপনি না করে থাকলে "
+                         "“পাসওয়ার্ড ভুলে গেছেন?” দিয়ে এখনই নতুন পাসওয়ার্ড দিন।\n\n"
+                         "Your SwasthyoID password was changed and every device was signed out. If this was not you, set a "
+                         "new one now with “Forgot your password?”."),
+    "email_changed": ("Your SwasthyoID email was changed",
+                      "আপনার SwasthyoID অ্যাকাউন্টের ইমেইল বদলানো হয়েছে। পাসওয়ার্ড ভুলে গেলে কোড এখন নতুন ঠিকানায় যাবে। "
+                      "আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে।\n\n"
+                      "The email of your SwasthyoID account was changed. Reset codes now go to the new address. If this "
+                      "was not you, someone else knows your password."),
+}
 
 
-def send_email_code(email, code):
-    """A password-reset code by email through Brevo's API (owner decision 2026-12-15: no paid service; its free plan is a
-    daily allowance). BREVO_API_KEY and EMAIL_FROM come from the environment (api/deps.py get_email_sender). A failure is
-    logged without the address or the code; the patient asks again."""
+def send_email_dev(email, purpose, code=None):
+    """DEV ONLY: writes the email's purpose and code to the log instead of sending it (same opt-in as send_code_dev)."""
+    log.warning("DEV %s email to an address at ...%s: %s", purpose, email.rsplit("@", 1)[-1][-6:], code or "-")
+
+
+def send_email(email, purpose, code=None):
+    """One of EMAILS through Brevo's API (owner decision 2026-12-15: no paid service; its free plan is a daily allowance).
+    BREVO_API_KEY and EMAIL_FROM come from the environment (api/deps.py get_email_sender). A failure is logged without the
+    address or the code; the patient asks again."""
+    subject, text = EMAILS[purpose]
     body = {"sender": {"name": "SwasthyoID", "email": os.environ["EMAIL_FROM"]}, "to": [{"email": email}],
-            "subject": "SwasthyoID password reset code",
-            "textContent": f"SwasthyoID: পাসওয়ার্ড বদলানোর কোড {code}। ৫ মিনিট কাজ করবে। কাউকে বলবেন না।\n\n"
-                           f"SwasthyoID: your password reset code is {code}. It works for 5 minutes. Do not share it.\n\n"
-                           "এই অনুরোধ আপনি না করে থাকলে কিছু করতে হবে না। / If you did not ask for this, do nothing."}
+            "subject": subject, "textContent": text.format(code=code)}
     request = urllib.request.Request("https://api.brevo.com/v3/smtp/email", data=json.dumps(body).encode(), method="POST",
                                      headers={"api-key": os.environ["BREVO_API_KEY"], "Content-Type": "application/json",
                                               "Accept": "application/json"})
@@ -65,7 +86,7 @@ def send_email_code(email, code):
         with urllib.request.urlopen(request, timeout=15):
             pass
     except (urllib.error.URLError, TimeoutError) as e:
-        log.error("password reset email not sent: %s", getattr(e, "code", type(e).__name__))
+        log.error("%s email not sent: %s", purpose, getattr(e, "code", type(e).__name__))
 
 
 def enqueue(conn, *, recipient_id, template_id, payload):
@@ -165,7 +186,7 @@ def deliver_due(conn, channels, *, max_attempts=3, backoff=timedelta(minutes=1),
 
 
 # The in-app kind of each template the patient's inbox shows (B3; owner decisions 2026-11-16). Consent, caregiver,
-# emergency-access and new-device notices are security notices: there is no setting to switch them off (FRD 4.3). Others stay out.
+# emergency-access, new-device, password and email notices are security notices: there is no setting to switch them off (FRD 4.3). Others stay out.
 INBOX_KINDS = {
     "CONSENT_REQUEST_PLACEHOLDER": "consent_request",
     "CONSENT_GRANTED_PLACEHOLDER": "consent_granted",
@@ -173,6 +194,8 @@ INBOX_KINDS = {
     "CAREGIVER_GRANTED_PLACEHOLDER": "caregiver_granted",
     "EMERGENCY_ACCESS_PLACEHOLDER": "emergency_access",  # written by M10 (B7)
     "NEW_DEVICE_PLACEHOLDER": "new_device",  # a sign-in from a device new to the account (identity/sessions.py)
+    "PASSWORD_CHANGED_PLACEHOLDER": "password_changed",  # from the account page (api/m1.py), not by a reset code
+    "EMAIL_CHANGED_PLACEHOLDER": "email_changed",
     # M13 (P6): a home reading an approved threshold rule called critical or flagged. The text is that rule version's own
     # approved explanation, read when shown. No quiet-hours bypass: there is no approved policy (safeguard 2).
     "VITAL_CRITICAL_PLACEHOLDER": "vital_critical",

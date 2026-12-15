@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (932 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (955 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -353,6 +353,7 @@ Generated from `web/src/i18n/strings.ts` (932 strings). Do not edit the strings 
 | `err.image_undecodable` | এই ফাইলটি পড়া যাচ্ছে না, হয়তো নষ্ট। | This file can't be read; it may be damaged. |  |
 | `err.image_too_large` | এই ছবিতে অনেক বেশি পিক্সেল। | This image has too many pixels. |  |
 | `err.not_active` | এই অনুমতি এখন আর চালু নেই। রোগীর কাছে আবার অনুমতি চান। | This permission is no longer active. Ask the patient again. |  |
+| `err.password_not_set` | এই অ্যাকাউন্টে এখনো পাসওয়ার্ড নেই। লগইন পাতার “পাসওয়ার্ড ভুলে গেছেন?” দিয়ে পাসওয়ার্ড বসান। | This account has no password yet. Set one with “Forgot your password?” on the sign-in page. |  |
 | `err.confirmation_required` | এই মানটি অস্বাভাবিক দেখাচ্ছে। নিশ্চিত করুন। | This value looks unusual. Confirm it. |  |
 | `err.invalid_reading` | মান ও একক আবার দেখুন। | Check the value and the unit. |  |
 | `err.reading_id_conflict` | এই রিডিংটি আগে অন্য মান দিয়ে সংরক্ষিত হয়েছে। পাতাটি আবার খুলুন। | This reading was already saved with different values. Reload the page. |  |
@@ -1301,3 +1302,35 @@ Generated from `web/src/i18n/strings.ts` (932 strings). Do not edit the strings 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
 | `problem.home` | প্রথম পাতায় যান | Go to the first page |  |
+
+## `account`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `account.title` | পাসওয়ার্ড ও ইমেইল | Password and email |  |
+| `account.desc` | পাসওয়ার্ড বদলান, ইমেইল যোগ করুন বা বদলান | Change your password, add or change your email |  |
+| `account.intro` | দুটোর জন্যই এখনকার পাসওয়ার্ড আবার দিতে হবে। | Both need your current password again. |  |
+| `account.password` | পাসওয়ার্ড বদলান | Change password |  |
+| `account.current` | এখনকার পাসওয়ার্ড | Current password |  |
+| `account.signsOut` | পাসওয়ার্ড বদলালে অন্য সব ডিভাইস থেকে লগআউট হবে; এই ডিভাইসে লগইন থাকবে। | Changing the password signs out every other device; this one stays signed in. |  |
+| `account.savePassword` | নতুন পাসওয়ার্ড রাখুন | Save new password |  |
+| `account.passwordDone` | পাসওয়ার্ড বদলানো হয়েছে। অন্য সব ডিভাইস থেকে লগআউট হয়েছে। | Password changed. Every other device was signed out. |  |
+| `account.wrongCurrent` | এখনকার পাসওয়ার্ড ঠিক নয়। | The current password isn't right. |  |
+| `account.email` | ইমেইল | Email |  |
+| `account.emailNow` | এখনকার ইমেইল: | Current email: |  |
+| `account.noEmail` | কোনো ইমেইল নেই। ইমেইল না থাকলে পাসওয়ার্ড ভুলে গেলে অ্যাকাউন্টে আর ঢোকা যাবে না। | No email. Without one, a forgotten password means you can't get back into the account. |  |
+| `account.pending` | {email} ঠিকানাটি এখনো যাচাই হয়নি। সেখানে পাঠানো কোড দেওয়ার আগ পর্যন্ত আগের ইমেইলই চালু থাকবে। | {email} is not confirmed yet. Your old email stays in use until you enter the code sent there. |  |
+| `account.newEmail` | নতুন ইমেইল | New email |  |
+| `account.sendCode` | কোড পাঠান | Send code |  |
+| `account.codeSent` | {email} ঠিকানায় একটি কোড পাঠানো হয়েছে। স্প্যাম ফোল্ডারও দেখুন। | A code was sent to {email}. Check the spam folder too. |  |
+| `account.codeHint` | নতুন ইমেইলে পাওয়া ছয় অঙ্কের কোড | The six-digit code from the new email |  |
+| `account.confirm` | ইমেইল নিশ্চিত করুন | Confirm email |  |
+| `account.otherEmail` | অন্য ইমেইল দিন | Use a different email |  |
+| `account.emailDone` | ইমেইল বদলানো হয়েছে। আগের ঠিকানায় একটি জানানো ইমেইল যাবে। | Email changed. A notice goes to your old address. |  |
+
+## `inbox`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `inbox.passwordChanged` | আপনার পাসওয়ার্ড বদলানো হয়েছে, আর অন্য সব ডিভাইস থেকে লগআউট হয়েছে। আপনি না করে থাকলে এখনই “পাসওয়ার্ড ভুলে গেছেন?” দিয়ে নতুন পাসওয়ার্ড দিন। | Your password was changed and every other device was signed out. If this wasn't you, set a new one now with “Forgot your password?”. |  |
+| `inbox.emailChanged` | আপনার অ্যাকাউন্টের ইমেইল বদলানো হয়েছে। আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে: এখনই পাসওয়ার্ড বদলান। | Your account's email was changed. If this wasn't you, someone knows your password: change it now. |  |

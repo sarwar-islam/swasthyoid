@@ -28,7 +28,7 @@ export function Profile() {
           <dt>{t("me.since")}</dt><dd>{formatDate(p.created_at, lang)}</dd>
         </dl>
       )}
-      <p className="muted">{t("me.readOnly")}</p>
+      <p className="muted">{t("me.readOnly")} <Link to="/patient/account">{t("account.title")}</Link></p>
     </>
   );
 }

@@ -1062,7 +1062,7 @@ All endpoints need a bearer token except OTP request and verify and the patient'
 | Module | Endpoints | Role |
 |---|---|---|
 | M1 | `POST /auth/otp/request`, `/auth/otp/verify`, `/auth/refresh` | Any |
-| M1 | `POST /auth/password/register`, `/auth/password/login`, `/auth/password/forgot`, `/auth/password/reset` (owner decision 2026-12-15) | Patient |
+| M1 | `POST /auth/password/register`, `/auth/password/login`, `/auth/password/forgot`, `/auth/password/reset` (owner decision 2026-12-15); `POST /me/password`, `/me/email`, `/me/email/confirm` (the account page) | Patient |
 | M1 | `GET /me` (approved 2026-11-15 for the patient: own `id`, `health_id`, `name`, `language`, `cloud_ai_opt_in`; approved 2026-11-16 for staff: `id`, `role`, `name`, `status`, `emergency_enabled`, `credential`) | Patient; doctor, verifier, clinical reviewer, admin |
 | M1 | `POST /credentials`, `POST /credentials/{id}/approve` | Doctor; admin |
 | M1/C1 | `POST /consents/requests`, `POST /consents/requests/{id}/confirm` (both responses carry `patient_id` and the echoed `health_id`, approved 2026-11-16) | Doctor |

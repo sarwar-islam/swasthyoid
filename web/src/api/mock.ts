@@ -1,7 +1,7 @@
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
-  EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientNotification, ResetBody, SignUpBody,
+  ChangeEmailBody, ChangePasswordBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientNotification, ResetBody, SignUpBody,
   QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
   StaffVerifyBody, Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
@@ -95,7 +95,8 @@ function createState() {
   const now = Date.now();
   const iso = (offsetHours: number) => new Date(now + offsetHours * 3600_000).toISOString();
   const me: Me = { id: MOCK_PATIENT_ID, health_id: "SID-4827190356", name: "সিনথেটিক রোগী", language: "bn", cloud_ai_opt_in: false,
-                dob: "1990-01-01", sex: "F", phone_tail: MOCK_PHONE.slice(-4), created_at: "2026-11-01T09:00:00Z" };
+                dob: "1990-01-01", sex: "F", phone_tail: MOCK_PHONE.slice(-4), created_at: "2026-11-01T09:00:00Z",
+                email: "synthetic.patient@example.test", email_pending: null, has_password: true };
   const consents: Consent[] = [
     { id: "c-active", grantee_id: DOCTOR_ID, grantee_role: "doctor", purpose: "TIMELINE", allowed_categories: ["timeline", "documents", "safety"],
       status: "active", activated_at: iso(-2), expires_at: iso(22), created_at: iso(-2), grantee_name: "ডা. সিনথেটিক চিকিৎসক",
@@ -194,7 +195,7 @@ function createState() {
     opened_at: iso(hoursAgo - 2), closed_at: iso(hoursAgo), fields_shown: fields, status: "review_pending", note: null, reviewed_at: null,
     capability_suspended: false });
 
-  return { me, consents, history, documents, extractions, timeline, phones: new Set([MOCK_PHONE]), passwords: new Map([[MOCK_PHONE, MOCK_PASSWORD]]), reviews: {} as Record<string, ReviewBody["fields"]>,
+  return { me, consents, history, documents, extractions, timeline, phones: new Set([MOCK_PHONE]), passwords: new Map([[MOCK_PHONE, MOCK_PASSWORD]]), account: MOCK_PHONE /* the number signed in last */, reviews: {} as Record<string, ReviewBody["fields"]>,
            vitals, reminders, emergency, triage: {} as Record<string, number>, records, histories, patientOf, codes,
            // P6: what each reading id was saved with (its fingerprint) and its evaluation, for idempotent retries
            vitalSaved: Object.fromEntries(vitals.map((v) => [v.id, { fingerprint: "", evaluation: notEvaluated("no_applicable_threshold") }])) as
@@ -754,6 +755,7 @@ export function mockTransport(): Transport {
       const body = r.body as PasswordLoginBody;
       const phone = bdMobile(body.phone);
       if (!phone) return error(422, "invalid_phone", "Enter a phone number.");
+      if (s.passwords.get(phone) === body.password) s.account = phone;
       return s.passwords.get(phone) === body.password ? signedIn(r, MOCK_PATIENT_ID, "patient") : error(401, "invalid_password", "The number or the password is wrong.");
     }],
     ["POST", "/auth/password/register", (r) => {
@@ -763,6 +765,7 @@ export function mockTransport(): Transport {
       if (s.phones.has(phone)) return error(409, "phone_registered", "This number already has an account.");
       s.phones.add(phone); // shortcut: every mock registration signs in to the one synthetic patient
       s.passwords.set(phone, body.password);
+      s.account = phone;
       return signedIn(r, MOCK_PATIENT_ID, "patient");
     }],
     ["POST", "/auth/password/forgot", (r) => bdMobile((r.body as { phone?: unknown }).phone) ? ok(null, 204) : error(422, "invalid_phone", "Enter a phone number.")],
@@ -771,7 +774,33 @@ export function mockTransport(): Transport {
       const phone = bdMobile(body.phone) ?? "";
       if (body.code !== MOCK_CODE || !s.phones.has(phone)) return error(401, "invalid_code", "The code is wrong or has expired.");
       s.passwords.set(phone, body.new_password);
+      s.account = phone;
       return signedIn(r, MOCK_PATIENT_ID, "patient");
+    }],
+    // the account page, as the server: the current password again; a new email only after MOCK_CODE (no limits counted here)
+    ["POST", "/me/password", (r) => {
+      if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
+      const body = r.body as ChangePasswordBody;
+      if (s.passwords.get(s.account) !== body.current_password) return error(403, "invalid_password", "The current password is wrong.");
+      if ([...body.new_password].length < 8) return error(422, "weak_password", "Choose a stronger password.");
+      s.passwords.set(s.account, body.new_password);
+      notify("password_changed", null, []);
+      return signedIn(r, MOCK_PATIENT_ID, "patient");
+    }],
+    ["POST", "/me/email", (r) => {
+      if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
+      const body = r.body as ChangeEmailBody;
+      if (s.passwords.get(s.account) !== body.current_password) return error(403, "invalid_password", "The current password is wrong.");
+      s.me.email_pending = body.new_email;
+      return ok(null, 204);
+    }],
+    ["POST", "/me/email/confirm", (r) => {
+      if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
+      if (!s.me.email_pending || (r.body as EmailCodeBody).code !== MOCK_CODE) return error(403, "invalid_code", "The code is wrong or has expired.");
+      s.me.email = s.me.email_pending;
+      s.me.email_pending = null;
+      notify("email_changed", null, []);
+      return ok({ email: s.me.email });
     }],
     ["GET", "/me", (r) => {
       const w = who(r);
