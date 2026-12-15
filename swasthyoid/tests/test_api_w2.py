@@ -2,7 +2,7 @@
 import pytest
 
 from swasthyoid.tests.test_api_m1 import (  # noqa: F401  (fixtures)
-    ADMIN, PATIENT, PROFILE, V1, api, audit_reasons, login, people,
+    ADMIN, PATIENT, PROFILE, V1, api, approve, audit_reasons, login, people,
 )
 from swasthyoid.tests.test_api_b2 import cast  # noqa: F401  (fixture)
 from swasthyoid import pii
@@ -222,7 +222,7 @@ def test_only_the_owner_uploads_and_only_while_pending(api, people, store):  # n
     other = login(api, "+8801700000077", account="staff", staff={"role": "doctor", "name": "Synthetic Doctor 2"})
     assert send(api, people, images.JPEG, headers=other).status_code == 404  # never says whose it is
     assert send(api, people, images.JPEG, headers=people.patient).status_code == 403
-    assert api.http.post(f"{V1}/credentials/{people.credential}/approve", headers=people.admin).status_code == 200
+    approve(api, people)
     assert send(api, people, images.JPEG).status_code == 404  # verified: the reviewed document stays as it was
     assert not list(store.rglob("*.*"))  # nothing left behind by the refused uploads
 

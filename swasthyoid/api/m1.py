@@ -508,6 +508,8 @@ def approve_credential(credential_id: UUID, request: Request, conn=Depends(get_c
     def work():
         try:
             user_id = accounts.approve_credential(conn, credential_id, admin_id=a.id)
+        except accounts.DocumentRequired:
+            raise ApiError(409, "document_required", "The doctor has not uploaded the credential document yet.")
         except ValueError:
             raise ApiError(404, "not_found", "No pending credential with this id.")
         return {"user_id": user_id, "status": "verified"}
@@ -554,6 +556,8 @@ def request_consent(body: ConsentRequestBody, request: Request, conn=Depends(get
         patient = conn.execute("SELECT id, phone_enc FROM patients WHERE health_id = %s", [body.health_id]).fetchone()
         if patient is None:
             raise ApiError(404, "patient_not_found", "No patient has this Health ID.")
+        if consent_authz.too_many_requests(conn, grantee_id=a.id, patient_id=patient[0]):
+            raise ApiError(429, "too_many_requests", "Too many access requests. Try again later.")
         with conn.transaction():
             row = consent_authz.create(
                 conn, patient_id=patient[0], grantee_id=a.id, grantee_role=a.role, purpose="TIMELINE",

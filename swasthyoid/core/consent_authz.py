@@ -399,12 +399,33 @@ def decline(conn, consent_id, *, actor_id):
     return _change(conn, consent_id, "declined", "decline", actor_id, patient_only=True)
 
 
+# Audit M-07: a doctor's pending TIMELINE request can only become active by its code or its QR, and both last
+# identity.otp.CODE_TTL (5 minutes; the test checks they match). After that it can never be approved, so it is closed as
+# expired instead of staying pending forever. One extra minute covers a code sent a moment after the request was made.
+# Not a new policy: the code lifetime already decides it.
+TIMELINE_PENDING_TTL = timedelta(minutes=6)
+
+# Audit M-16: technical caps on doctors' TIMELINE requests (no clinical meaning). PROVISIONAL, docs/DECISIONS.md.
+REQUESTS_PER_PATIENT = 5   # by one doctor for one patient in 15 minutes, the same as the codes one number may get
+REQUESTS_PER_DOCTOR = 30   # by one doctor for all patients in an hour
+
+
+def too_many_requests(conn, *, grantee_id, patient_id):
+    """True when this doctor has reached a cap on new TIMELINE requests (audit M-16).
+    shortcut: counted, then created, without a lock: two requests at the same instant can both pass; fine for a cap."""
+    per_patient, per_doctor = conn.execute(
+        "SELECT count(*) FILTER (WHERE patient_id = %s AND created_at > clock_timestamp() - interval '15 minutes'), "
+        "count(*) FROM consents WHERE purpose = 'TIMELINE' AND grantee_id = %s "
+        "AND created_at > clock_timestamp() - interval '1 hour'", [patient_id, grantee_id]).fetchone()
+    return per_patient >= REQUESTS_PER_PATIENT or per_doctor >= REQUESTS_PER_DOCTOR
+
+
 def expire_stale_requests(conn, patient_id, grantee_id=None):
-    """Close caregiver requests nobody approved in time. Called at request time, so this
-    never depends on a background job."""
-    where = ("purpose = 'CAREGIVER' AND status = 'pending' AND created_at <= clock_timestamp() - %s "
-             "AND patient_id = %s")
-    params = [CAREGIVER_PENDING_TTL, patient_id]
+    """Close requests nobody approved in time: caregiver requests after a day, TIMELINE requests once their code and
+    QR are gone. Called at request time, so this never depends on a background job."""
+    where = ("status = 'pending' AND patient_id = %s AND ((purpose = 'CAREGIVER' AND created_at <= clock_timestamp() - %s) "
+             "OR (purpose = 'TIMELINE' AND created_at <= clock_timestamp() - %s))")
+    params = [patient_id, CAREGIVER_PENDING_TTL, TIMELINE_PENDING_TTL]
     if grantee_id is not None:
         where += " AND grantee_id = %s"
         params.append(grantee_id)

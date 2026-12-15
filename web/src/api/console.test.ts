@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ADMIN_TOKEN, CAREGIVER_TOKEN, DOCTOR_TOKEN, PATIENT_TOKEN, REVIEWER_TOKEN, VERIFIER_TOKEN } from "../test-utils";
+import { ADMIN_TOKEN, CAREGIVER_TOKEN, DOCTOR_TOKEN, PATIENT_TOKEN, PENDING_DOCTOR_TOKEN, REVIEWER_TOKEN, VERIFIER_TOKEN } from "../test-utils";
 import { ApiError, createClient, type Transport } from "./client";
 import { MOCK_CODE, MOCK_DOCTOR_ID, MOCK_HEALTH_ID, MOCK_PATIENT_ID, MOCK_PENDING_VERIFIER_ID, MOCK_PENDING_VERIFIER_PHONE, MOCK_SUBMITTED_DOCTOR_ID,
   MOCK_VERIFIER_ID, mockTransport } from "./mock";
@@ -159,6 +159,13 @@ describe("admin: credentials, catalog, audit, metrics", () => {
     expect(await admin().request("POST", `/credentials/${c.id}/approve`)).toEqual({ user_id: MOCK_SUBMITTED_DOCTOR_ID, status: "verified" });
     expect(await pendingList()).toEqual([]);
     expect(await failure(admin().request("POST", `/credentials/${c.id}/approve`))).toEqual([404, "not_found"]);
+  });
+
+  it("refuses to approve a credential that has no document (audit H-03)", async () => {
+    const pendingDoctor = as(PENDING_DOCTOR_TOKEN);
+    const c = await pendingDoctor.request<{ id: string }>("POST", "/credentials", { body: { type: "BMDC", number: "SYNTH-BMDC-0077" } });
+    expect(await failure(admin().request("POST", `/credentials/${c.id}/approve`))).toEqual([409, "document_required"]);
+    expect((await pendingList()).find((x) => x.id === c.id)).toMatchObject({ status: "pending", has_document: false });
   });
 
   it("rejects only with a reason, and the doctor may submit again", async () => {

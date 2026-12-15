@@ -49,7 +49,8 @@ def staff(b, phone, role, name):
         admin_id = admin[0] if admin else accounts.seed_admin(conn, phone="+8801900000001", name="Synthetic Admin")["id"]
         if role == "doctor":
             user = accounts.register_user(conn, phone=phone, role="doctor", name=name)
-            cred = accounts.submit_credential(conn, user_id=user["id"], type="BMDC", number=f"SYNTH-{phone[-4:]}")
+            cred = accounts.submit_credential(conn, user_id=user["id"], type="BMDC", number=f"SYNTH-{phone[-4:]}",
+                                              doc_key="credentials/synthetic.jpg")
             accounts.approve_credential(conn, cred["id"], admin_id=admin_id)
         else:
             accounts.create_staff(conn, admin_id=admin_id, role=role, name=name, phone=phone)

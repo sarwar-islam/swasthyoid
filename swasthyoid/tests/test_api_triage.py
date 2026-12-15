@@ -90,3 +90,17 @@ def test_engine_error_fails_safe(api, patient, monkeypatch):
     r = api.http.post(f"{V1}/triage/sessions", json={"message": "headache"}, headers=patient)
     assert r.status_code == 201  # never 500
     assert r.json()["state"] == "emergency"
+
+
+def test_too_many_starts_route_to_the_emergency_card(api, patient, monkeypatch):
+    """Audit M-16: a per-patient cap on new triage sessions. Over it the fail-safe answer is the 999 card, never an
+    error, so a real emergency is never blocked; no session is stored and the refusal is audited."""
+    from swasthyoid.api import triage as triage_api
+    monkeypatch.setattr(triage_api, "STARTS_PER_HOUR", 2)
+    for _ in range(2):
+        assert api.http.post(f"{V1}/triage/sessions", json={"message": "Mild headache"}, headers=patient).json()["state"] == "question"
+    r = api.http.post(f"{V1}/triage/sessions", json={"message": "Mild headache"}, headers=patient)
+    assert r.status_code == 201
+    assert r.json() == {"session_id": "emergency", "state": "emergency", "question": None, "suggestion": None}
+    assert api.conn.execute("SELECT count(*) FROM triage_sessions").fetchone()[0] == 2
+    assert api.conn.execute("SELECT reason FROM audit_logs WHERE action = 'triage.limit'").fetchall() == [("too_many_sessions",)]

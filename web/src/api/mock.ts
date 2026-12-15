@@ -212,7 +212,7 @@ function createState() {
                                    credential: null },
              [MOCK_SUBMITTED_DOCTOR_ID]: { id: MOCK_SUBMITTED_DOCTOR_ID, role: "doctor", name: "ডা. তৃতীয় সিনথেটিক", status: "pending",
                                            emergency_enabled: false, credential: { id: `cred-${MOCK_SUBMITTED_DOCTOR_ID.slice(0, 8)}`,
-                                           type: "BMDC", number: "SYNTH-BMDC-0042", status: "pending", has_document: false } },
+                                           type: "BMDC", number: "SYNTH-BMDC-0042", status: "pending", has_document: true } },
              [MOCK_REVIEWER_ID]: { id: MOCK_REVIEWER_ID, role: "clinical_reviewer", name: "সিনথেটিক রিভিউয়ার", status: "verified",
                                    emergency_enabled: false, credential: null },
              [MOCK_ADMIN_ID]: { id: MOCK_ADMIN_ID, role: "admin", name: "সিনথেটিক অ্যাডমিন", status: "verified", emergency_enabled: false, credential: null },
@@ -668,7 +668,8 @@ export function mockTransport(): Transport {
     number: u.credential!.number, status: u.credential!.status, user_status: u.status, has_document: u.credential!.has_document });
   const staffView = (x: StaffMe): StaffAccount => ({ id: x.id, role: x.role as StaffAccount["role"], name: x.name, status: x.status,
     phone_tail: [...s.staffPhones].find(([, id]) => id === x.id)?.[0].slice(-4) ?? null });
-  const credentialDocs = new Map<string, Blob>(); // W2: credential id -> the uploaded image
+  // W2: credential id -> the uploaded image; the submitted doctor starts with a synthetic one so the admin can approve
+  const credentialDocs = new Map<string, Blob>([[`cred-${MOCK_SUBMITTED_DOCTOR_ID.slice(0, 8)}`, new Blob(["SYNTHETIC"], { type: "image/png" })]]);
   const credentialOwner = (id: string) => Object.values(s.staff).find((u) => u.role === "doctor" && u.credential && `cred-${u.id.slice(0, 8)}` === id);
   /** The server's rule (swasthyoid/pii.py normalize_phone): a Bangladesh mobile, returned as +8801XXXXXXXXX, else null. */
   const bdMobile = (raw: unknown) => {
@@ -1350,6 +1351,7 @@ export function mockTransport(): Transport {
       if (!isUser(u)) return u;
       const doctor = credentialOwner(p.id);
       if (!doctor || doctor.credential!.status !== "pending") return error(404, "not_found", "No pending credential with this id.");
+      if (!doctor.credential!.has_document) return error(409, "document_required", "The doctor has not uploaded the credential document yet.");
       doctor.credential!.status = "verified";
       doctor.status = "verified";
       staffAudit(u, "credential.approve", p.id);

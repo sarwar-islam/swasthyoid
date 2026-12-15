@@ -73,7 +73,8 @@ def test_health_id_collision_is_retried(conn, monkeypatch):
 def staff(conn):
     admin = accounts.seed_admin(conn, phone="+8801900000001", name="Synthetic Admin")
     doctor = accounts.register_user(conn, phone="+8801900000002", role="doctor", name="Synthetic Doctor")
-    cred = accounts.submit_credential(conn, user_id=doctor["id"], type="BMDC", number="SYNTH-BMDC-0001")
+    cred = accounts.submit_credential(conn, user_id=doctor["id"], type="BMDC", number="SYNTH-BMDC-0001",
+                                      doc_key="credentials/synthetic.jpg")
     return admin, doctor, cred
 
 
@@ -114,6 +115,22 @@ def test_credential_approval(conn, staff):
         accounts.approve_credential(conn, cred["id"], admin_id=admin["id"])
     with pytest.raises(psycopg.errors.UniqueViolation):  # a credential number belongs to one user
         accounts.submit_credential(conn, user_id=admin["id"], type="BMDC", number="SYNTH-BMDC-0001")
+
+
+def test_credential_approval_needs_the_document(conn, staff):
+    """Audit H-03: an admin cannot approve a doctor whose credential has no document; the doctor stays pending."""
+    admin, _, _ = staff
+    doctor = accounts.register_user(conn, phone="+8801900000009", role="doctor", name="Synthetic Doctor 9")
+    cred = accounts.submit_credential(conn, user_id=doctor["id"], type="BMDC", number="SYNTH-BMDC-0009")
+    with pytest.raises(accounts.DocumentRequired):
+        accounts.approve_credential(conn, cred["id"], admin_id=admin["id"])
+    assert user_status(conn, doctor["id"]) == "pending"
+    assert conn.execute("SELECT status FROM credentials WHERE id = %s", [cred["id"]]).fetchone()[0] == "pending"
+
+    assert accounts.attach_credential_document(conn, credential_id=cred["id"], user_id=doctor["id"],
+                                               doc_key="credentials/synthetic-9.jpg")
+    assert accounts.approve_credential(conn, cred["id"], admin_id=admin["id"]) == doctor["id"]
+    assert user_status(conn, doctor["id"]) == "verified"
 
 
 def test_suspend_stops_grants_and_sessions_and_restore_brings_grants_back(conn, staff):

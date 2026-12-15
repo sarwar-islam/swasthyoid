@@ -82,6 +82,8 @@ def run(out=print):
             call("POST", "/admin/staff", admin, json={"role": role, "name": name, "phone": phone})
         doctor = login(PHONES.doctor, account="staff", staff={"role": "doctor", "name": "Dr. SYNTH Doctor"})
         credential = call("POST", "/credentials", doctor, json={"type": "BMDC", "number": "SYNTH-BMDC-0105"})
+        call("POST", f"/credentials/{credential['id']}/document", doctor,
+             files={"file": ("credential.jpg", _page(), "image/jpeg")})  # approval needs it (audit H-03)
         call("POST", f"/credentials/{credential['id']}/approve", admin)
         password = secrets.token_urlsafe(9)  # patients sign in with a password (2026-12-15); a new one per seed, shown below
 
