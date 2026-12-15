@@ -2932,7 +2932,7 @@ keeping the last data while reloading (`useLoad`), which is the safe form of sta
 across reloads or in shared caches; OTP one-time-code autofill, server-matched expiry, resend, expired state; confirmations
 for revoke, reject and sign-out; reduced-motion handling.
 
-**Not applicable (nothing to build).** Password toggles (no passwords: phone OTP only). Cookie banner: the only cookie is
+**Not applicable (nothing to build).** Password toggles (no passwords then: phone OTP only; patients got one on 2026-12-15, see the last section). Cookie banner: the only cookie is
 the HttpOnly session cookie, strictly necessary; language and theme are in local storage; no analytics (legal review to
 confirm). UTM tracking (no analytics). Swipe sheets and predictive back (no sheets; the browser's back works). Optimistic
 updates and undo: every write is consent, clinical, safety or account data, or not safely reversible, so all wait for the
@@ -3144,3 +3144,35 @@ Audit finding C-05: a patient can confirm their own document, and the result loo
   it on the API nothing changes from before, and the Space says so in its log. With it only on the API, all web visitors count
   as one network.
 - Docker Compose does not need it: nginx overwrites the header and the API is not reachable from outside.
+
+## Patients sign in with a password (2026-12-15)
+
+Owner decisions the same day: a new patient signs up with their details and a password, and later signs in with the number and
+that password. No SMS and no paid service, so no code to sign up or sign in; a forgotten password is reset with a code by email.
+Staff keep signing in with a phone code.
+
+- **Sign-up** (`POST /auth/password/register`): profile, number, password and an optional email; the patient is signed in at
+  once. 409 `phone_registered` if the number has an account.
+- **Sign-in** (`POST /auth/password/login`): number and password, on any device. A number without an account gets the same 401
+  `invalid_password` as a wrong password.
+- **Forgotten** (`POST /auth/password/forgot`, then `/auth/password/reset`): a six-digit code goes to the account's email; with it
+  and a new password the patient is signed in, and every other session ends. The answer is 204 whether or not the account or an
+  email exists. 503 `email_unavailable` when nothing can send email.
+- **Email:** Brevo's API when `BREVO_API_KEY` and `EMAIL_FROM` are set (its free plan has a daily allowance; the sender address
+  must be verified in Brevo); in the demo, without them, the code is in the Space's log like the staff codes. SMTP is not used:
+  Hugging Face Spaces do not allow it. The email is stored encrypted and used for nothing else; it is not shown anywhere yet.
+- **Limits** (security defaults in `identity/passwords.py`, not FRD values): 8 to 128 characters, at least four different ones,
+  not digits in order, not the patient's own number. Five wrong ones per number within 15 minutes pause password sign-in,
+  counted apart for devices that signed in to the account before, so a stranger who guesses locks only strangers out. Reset
+  codes: five per number in 15 minutes, five wrong tries per code, five minutes each. nginx limits `/auth/password/`.
+- **Stored:** a salted scrypt hash on the patient row. The password and the email are never logged or audited. Audit actions:
+  `auth.password_set`, `auth.password_failed`.
+- **The phone code no longer signs in a patient who has a password** (403 `password_required`): one way in, not two. Patients
+  without a password (older accounts) still can, where codes are delivered.
+- **Known gaps:** the number and the email are not proved. Whoever opens an account first holds the number; an email typed
+  wrong sends the reset codes to someone else; without an email a forgotten password cannot be reset. A stranger can use up the
+  five reset codes of a number for 15 minutes. There is no page to change the password or the email while signed in; the reset
+  page changes the password. Codes from a doctor's or a verifier's consent request still go by phone, which has no SMS yet; the
+  QR route works without one.
+- **The demo seed** gives its two synthetic patients a new random password on each seed, printed in the Space's log.
+- **Order:** the server must be updated first: the new sign-in page calls endpoints the older server does not have.

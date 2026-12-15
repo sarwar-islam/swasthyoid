@@ -157,7 +157,11 @@ and serves the API. Gradio must own port 7860 on ZeroGPU, with SSR off, and forw
 from exactly those files.
 
 - **Update it:** `python deploy/hf-space/push.py sarwarcss/swasthyoid-api` (needs your own `huggingface_hub` login).
-- **Sign-in codes:** in the Space's Logs tab (`DEV one-time code for ...`). There is no SMS gateway until S2.
+- **Sign-in codes:** in the Space's Logs tab (`DEV one-time code for ...`). There is no SMS gateway until S2. Patients sign in
+  with a password: the seed prints the synthetic patients' password in the same log.
+- **Password reset email:** without settings the reset code is in the Logs tab (`DEV password reset code ...`). To send real
+  email: make a free Brevo account, verify the sender address there, create an API key, and add `BREVO_API_KEY` as a Space
+  **secret** and `EMAIL_FROM` (the verified address) as a variable; then restart the Space.
 - **Restarts:** the database, uploads and keys start fresh; the synthetic seed runs again.
 - **Checked live:** `/health`, sign-in as the seeded patient, a synthetic English prescription uploaded, PaddleOCR read
   it (document moved to `needs_review`, no failed attempts). Reading is English only; Bangla needs Jonaki.

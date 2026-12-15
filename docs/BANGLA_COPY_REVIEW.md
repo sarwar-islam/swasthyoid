@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (931 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -82,7 +82,7 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | `land.areDoctor` | আপনি কি ডাক্তার? | Are you a doctor? |  |
 | `land.how` | কীভাবে কাজ করে | How it works |  |
 | `land.step1` | প্রেসক্রিপশন বা রিপোর্টের ছবি তুলুন। | Take a photo of a prescription or report. |  |
-| `land.step2` | একজন মানুষ লেখাগুলো মিলিয়ে দেখেন। যাচাই ছাড়া কিছুই টাইমলাইনে যায় না। | A person checks what was read. Nothing reaches your timeline unchecked. |  |
+| `land.step2` | আপনি বা একজন যাচাইকারী লেখাগুলো মিলিয়ে দেখেন। না মিলিয়ে কিছুই টাইমলাইনে যায় না। | You or a verifier check what was read. Nothing reaches your timeline unchecked. |  |
 | `land.step3` | আপনি কোড বা QR দিয়ে অনুমতি দিলে ডাক্তার আপনার সারাংশ দেখেন। | When you allow it with a code or QR, the doctor sees your summary. |  |
 | `land.can` | আপনি যা করতে পারবেন | What you can do |  |
 | `land.can.timeline` | সব প্রেসক্রিপশন ও রিপোর্ট তারিখ অনুযায়ী এক টাইমলাইনে। | Every prescription and report on one timeline, by date. |  |
@@ -108,7 +108,7 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | `land.step2.t` | একজন মানুষ যাচাই করেন | A person checks it |  |
 | `land.step3.t` | আপনি অনুমতি দেন | You allow access |  |
 | `land.trust.lead` | আপনার রেকর্ড কে দেখবে, তা আপনি ঠিক করেন। সিস্টেম সেই নিয়মেই চলে। | You decide who sees your record. The system follows that rule. |  |
-| `land.trust.verify` | আপলোড করা নথি একজন মানুষ যাচাই করার পরেই যাচাই করা টাইমলাইনে যায়। | Uploaded documents reach your verified timeline only after a person checks them. |  |
+| `land.trust.verify` | আপলোড করা নথি আপনি বা একজন যাচাইকারী মিলিয়ে দেখার পরেই টাইমলাইনে যায়। কে মিলিয়েছেন তা লেখা থাকে। | Uploaded documents reach your timeline only after you or a verifier check them. Each entry says who did. |  |
 | `land.trust.audit` | প্রতিবার দেখা আপনার অনুমতি মেনে হয়, আর তার রেকর্ড রাখা হয়। | Every view follows your permission and is recorded. |  |
 | `land.preview` | নমুনা (ডেমো) · বানানো তথ্য | Preview (demo) · made-up data |  |
 | `land.preview.doctor` | ডা. সিনথেটিক চিকিৎসক | Dr. Synthetic Physician |  |
@@ -243,14 +243,29 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 |---|---|---|---|
 | `login.fixPhone` | ১১ অঙ্কের মোবাইল নম্বর লিখুন, যেমন ০১৭০০০০০০০১। | Enter an 11-digit mobile number, for example 01700000001. |  |
 | `login.fixCode` | SMS-এ পাওয়া ছয় অঙ্কের কোডটি লিখুন, অথবা নতুন কোড পাঠান। | Enter the six-digit code from the SMS, or send a new code. |  |
+| `login.fixCode.email` | ইমেইলে পাওয়া ছয় অঙ্কের কোডটি লিখুন, অথবা নতুন কোড পাঠান। | Enter the six-digit code from the email, or send a new code. |  |
 | `login.title` | লগইন | Sign in |  |
 | `login.intro` | আপনার মোবাইলে একটি এককালীন কোড পাঠানো হবে। | A one-time code will be sent to your mobile. |  |
+| `login.intro.patient` | মোবাইল নম্বর ও পাসওয়ার্ড দিন। | Enter your mobile number and password. |  |
+| `login.password` | পাসওয়ার্ড | Password |  |
+| `login.newPassword` | নতুন পাসওয়ার্ড | New password |  |
+| `login.passwordHint` | কমপক্ষে ৮ অক্ষর। সহজে অনুমান করা যায় এমন কিছু দেবেন না। | At least 8 characters, and not easy to guess. |  |
+| `login.email` | ইমেইল (ঐচ্ছিক) | Email (optional) |  |
+| `login.emailHint` | পাসওয়ার্ড ভুলে গেলে এখানে কোড যাবে। না দিলে পাসওয়ার্ড ভুলে গেলে অ্যাকাউন্টে আর ঢোকা যাবে না। | If you forget your password, a code is sent here. Without an email, a forgotten password cannot be reset. |  |
+| `login.showPassword` | পাসওয়ার্ড দেখান | Show password |  |
+| `login.forgot` | পাসওয়ার্ড ভুলে গেছেন? | Forgot your password? |  |
+| `login.reset` | নতুন পাসওয়ার্ড দিন | Set a new password |  |
+| `login.resetIntro` | আপনার মোবাইল নম্বর দিন। এই নম্বরের অ্যাকাউন্টে ইমেইল দেওয়া থাকলে সেখানে একটি কোড যাবে। | Enter your mobile number. If its account has an email, a code is sent there. |  |
+| `login.resetDone` | পাসওয়ার্ড বদলে লগইন করুন | Save password and sign in |  |
+| `login.backToLogin` | লগইনে ফিরে যান | Back to sign in |  |
+| `login.whyCode` | এই নম্বরের অ্যাকাউন্টে ইমেইল থাকলে সেখানে কোড পাঠানো হয়েছে। স্প্যাম ফোল্ডারও দেখুন। | If this number's account has an email, a code was sent there. Check the spam folder too. |  |
 | `login.expired` | আপনার সেশন শেষ হয়ে গেছে। আবার লগইন করুন। | Your session has ended. Please sign in again. |  |
 | `login.phone` | মোবাইল নম্বর | Mobile number |  |
 | `login.phoneHint` | যেমন ০১৭০০০০০০০১ | For example 01700000001 |  |
 | `login.send` | কোড পাঠান | Send code |  |
 | `login.code` | এককালীন কোড | One-time code |  |
 | `login.codeHint` | SMS-এ পাওয়া ছয় অঙ্কের কোড | The six-digit code from the SMS |  |
+| `login.codeHint.email` | ইমেইলে পাওয়া ছয় অঙ্কের কোড | The six-digit code from the email |  |
 | `login.verify` | লগইন করুন | Sign in |  |
 | `login.changePhone` | নম্বর বদলান | Change number |  |
 | `login.newHere` | আপনি নতুন। নিচের তথ্য দিন, তারপর নতুন কোড পাঠানো হবে। | You're new here. Fill in the details below, then a new code is sent. |  |
@@ -269,11 +284,12 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | `login.signup.patient` | রোগী অ্যাকাউন্ট খুলুন | Create patient account |  |
 | `login.signup.doctor` | ডাক্তার হিসেবে আবেদন করুন | Apply for doctor access |  |
 | `login.signup.verifier` | যাচাইকারী হিসেবে আবেদন করুন | Apply as a verifier |  |
-| `login.signupIntro.patient` | আপনার তথ্য ও মোবাইল নম্বর দিন। নম্বর যাচাইয়ের জন্য একটি কোড পাঠানো হবে। এই নম্বরে আগে থেকে অ্যাকাউন্ট থাকলে সেটিতেই ঢুকবেন। | Enter your details and mobile number. A code is sent to check the number. If the number already has an account, you are signed in to it. |  |
+| `login.signupIntro.patient` | আপনার তথ্য, মোবাইল নম্বর ও একটি পাসওয়ার্ড দিন। কোনো কোড লাগবে না। | Enter your details, mobile number and a password. No code is needed. |  |
 | `login.signupIntro.doctor` | নাম ও মোবাইল নম্বর দিন। এরপর BMDC নম্বর জমা দেবেন। অ্যাডমিন অনুমোদন করলে রোগীর অনুমতি চাইতে পারবেন। | Enter your name and mobile number. You then submit your BMDC number. Once an admin approves it, you can ask patients for consent. |  |
 | `login.signupIntro.verifier` | নাম ও মোবাইল নম্বর দিন। অ্যাডমিন অনুমোদন করলে কাজ শুরু করতে পারবেন। | Enter your name and mobile number. You can start once an admin approves you. |  |
 | `login.steps` | ধাপ | Steps |  |
 | `login.step.phone` | মোবাইল নম্বর | Your number |  |
+| `login.step.codeNew` | ইমেইলের কোড | Code from the email |  |
 | `login.step.details` | আপনার তথ্য | Your details |  |
 | `login.step.code` | কোড যাচাই | Check the code |  |
 | `login.create` | অ্যাকাউন্ট খুলুন | Create account |  |
@@ -313,8 +329,6 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | `hs.vitals` | বাসায় মাপা সাম্প্রতিক রিডিং | Recent home readings |  |
 | `hs.follow` | সামনের ফলো-আপ | Upcoming follow-ups |  |
 | `hs.none` | কোনো তথ্য রেকর্ড করা নেই | Not recorded yet |  |
-| `hs.verified` | নথি থেকে, মানুষ যাচাই করেছে | From a document, checked by a person |  |
-| `hs.reported` | রোগীর দেওয়া, যাচাই করা নয় | Reported by the patient, not verified |  |
 
 ## err
 
@@ -324,6 +338,7 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | `err.invalid_phone` | সঠিক মোবাইল নম্বর লিখুন। | Enter a valid mobile number. |  |
 | `err.too_many_requests` | অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন। | Too many tries. Wait a little and try again. |  |
 | `err.network_unavailable` | সার্ভারে পৌঁছানো যাচ্ছে না। ইন্টারনেট সংযোগ দেখুন। | The server can't be reached. Check your internet connection. |  |
+| `err.timeout` | সার্ভার সময়মতো উত্তর দেয়নি। একটু পরে আবার চেষ্টা করুন। | The server did not answer in time. Try again in a little while. |  |
 | `err.not_built` | এই অংশটি এখনো সার্ভারে চালু হয়নি। তাই এখানে কোনো তথ্য দেখানো হচ্ছে না। | This part isn't on the server yet, so nothing is shown here. |  |
 | `err.not_revocable` | এই সম্মতি এখন সক্রিয় নয়। | This consent isn't active now. |  |
 | `err.not_pending` | এই অনুরোধ আর খোলা নেই। | This request is no longer open. |  |
@@ -383,6 +398,12 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | `err.version_conflict` | অন্য কেউ এই সীমা বদলেছেন। আবার লোড করে দেখুন। | Someone else changed these thresholds. Reload and check them. |  |
 | `err.invalid_threshold` | সার্ভার এই মান গ্রহণ করেনি। ক্ষেত্র ও মান আবার দেখুন। | The server did not accept these values. Check the fields and values. |  |
 | `err.too_many_attempts` | অনেকবার ভুল কোড দেওয়া হয়েছে, তাই এই কোড আর কাজ করবে না। “আবার কোড পাঠান” চাপুন। | Too many wrong codes, so this code no longer works. Press “Send the code again”. |  |
+| `err.invalid_password` | নম্বর বা পাসওয়ার্ড ঠিক নয়। আবার দিন, অথবা “পাসওয়ার্ড ভুলে গেছেন?” চাপুন। | The number or the password isn't right. Try again, or press “Forgot your password?”. |  |
+| `err.weak_password` | এই পাসওয়ার্ড খুব ছোট বা সহজ। কমপক্ষে ৮ অক্ষরের অন্য একটি দিন, নিজের মোবাইল নম্বর নয়। | That password is too short or too easy. Choose another of at least 8 characters, not your mobile number. |  |
+| `err.too_many_passwords` | অনেকবার ভুল পাসওয়ার্ড দেওয়া হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন, অথবা ইমেইলের কোড দিয়ে নতুন পাসওয়ার্ড বসান। | Too many wrong passwords. Try again in 15 minutes, or set a new password with a code by email. |  |
+| `err.phone_registered` | এই নম্বরে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন, অথবা পাসওয়ার্ড ভুলে গেলে নতুন বসান। | This number already has an account. Sign in, or set a new password if you forgot it. |  |
+| `err.email_unavailable` | এই সার্ভারে এখনো ইমেইল চালু হয়নি, তাই পাসওয়ার্ড বদলানো যাচ্ছে না। | Email is not set up on this server yet, so the password cannot be reset. |  |
+| `err.invalid_email` | ইমেইল ঠিকানাটি ঠিক নেই। যেমন name@example.com | That email address isn't right, for example name@example.com |  |
 | `err.code_delivery_unavailable` | SMS পাঠানোর ব্যবস্থা এখনো চালু হয়নি, তাই কোড পাঠানো যাচ্ছে না। | SMS is not switched on yet, so a code can't be sent. |  |
 | `err.invalid_dob` | জন্ম তারিখ ঠিক নেই। ১৯০০ সাল থেকে আজকের মধ্যে একটি তারিখ দিন। | That date of birth isn't right. Enter a date from 1900 to today. |  |
 
@@ -456,8 +477,8 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
-| `docpage.uploaded` | স্বয়ংক্রিয়ভাবে পড়ার ব্যবস্থা এখনো চালু হয়নি। আপনি নিজে তথ্যগুলো লিখে দিতে পারেন। | Automatic reading isn't switched on yet. You can enter the details yourself. |  |
-| `docpage.extracting` | নথিটি পড়া হচ্ছে। একটু পরে আবার দেখুন। | The document is being read. Check back shortly. |  |
+| `docpage.uploaded` | নথিটি পড়ার অপেক্ষায় আছে। এই পাতা নিজে থেকে আপডেট হবে। চাইলে নিজে তথ্যগুলো লিখে দিতে পারেন। | Waiting to be read. This page updates by itself. You can also enter the details yourself. |  |
+| `docpage.extracting` | নথিটি পড়া হচ্ছে। এই পাতা নিজে থেকে আপডেট হবে। | The document is being read. This page updates by itself. |  |
 | `docpage.failed` | নথিটি পড়া যায়নি। আবার চেষ্টা করুন, অথবা নিজে লিখে দিন। | The document couldn't be read. Try again, or enter it yourself. |  |
 | `docpage.verified` | এই নথি যাচাই হয়েছে এবং আপনার টাইমলাইনে আছে। | This document is verified and on your timeline. |  |
 | `docpage.rejected` | এই নথি বাতিল করা হয়েছে। এটি টাইমলাইনে নেই। | This document was rejected. It isn't on your timeline. |  |
@@ -525,7 +546,6 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | `tl.intro` | আপনার চিকিৎসার প্রতিটি নথিভুক্ত ঘটনা এখানে দেখতে পারবেন | Every recorded event of your care, in one place |  |
 | `tl.today` | আজ | Today |  |
 | `tl.more` | আরও | More |  |
-| `tl.badgeVerified` | যাচাইকৃত | Verified |  |
 | `tl.badgeWaiting` | যাচাই অপেক্ষমাণ | Waiting to be verified |  |
 | `tl.waiting` | অপেক্ষমাণ | Waiting |  |
 | `tl.newDoc` | নতুন {type} | New: {type} |  |
@@ -543,7 +563,6 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | `tl.foldedNote` | আরও {n} মাসের রেকর্ড আছে। দেখতে ওপরের বোতামটি চাপুন। | There are records for {n} more month(s). Use the button above to show them. |  |
 | `tl.filter` | দেখান | Show |  |
 | `tl.all` | সব | All |  |
-| `tl.verified` | যাচাই করা | Verified |  |
 | `tl.reported` | নিজের দেওয়া | Self-reported |  |
 | `tl.empty` | এখানে এখনো কিছু নেই। | Nothing here yet. |  |
 | `tl.corrected` | সংশোধিত (সংস্করণ {n}) | Corrected (version {n}) |  |
@@ -574,7 +593,6 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
-| `prov.document_verified` | নথি থেকে যাচাইকৃত | Verified from a document |  |
 | `prov.patient_reported` | রোগীর নিজের দেওয়া · যাচাই হয়নি | Patient-reported · not verified |  |
 
 ## consent
@@ -714,6 +732,7 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
 | `firstAid.title` | প্রাথমিক চিকিৎসা | First aid |  |
+| `firstAid.none` | এই কার্ডগুলো এখনো চিকিৎসকের অনুমোদন পায়নি, তাই দেখানো হচ্ছে না। | These cards have not been approved by a clinician yet, so they are not shown. |  |
 
 ## rem
 
@@ -832,7 +851,7 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
-| `sum.template` | টেমপ্লেট সারাংশ: AI ছাড়া, যাচাই করা ঘটনা থেকে সরাসরি তৈরি | Template summary: built straight from verified events, no AI |  |
+| `sum.template` | টেমপ্লেট সারাংশ: AI ছাড়া, নথির সাথে মেলানো তথ্য থেকে সরাসরি তৈরি | Template summary: built straight from entries checked against a document, no AI |  |
 | `sum.llm` | AI লেখা সারাংশ: প্রতিটি বাক্য উৎস ঘটনার সাথে যাচাই করা | AI-written summary: every sentence checked against its source events |  |
 | `sum.generated` | তৈরি: {date} | Generated: {date} |  |
 | `sum.s.medications_recorded` | নথিভুক্ত ওষুধ | Medications recorded |  |
@@ -854,7 +873,7 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
-| `chk.title` | যাচাই করা প্রেসক্রিপশনের নিরাপত্তা পরীক্ষা | Safety checks of verified prescriptions |  |
+| `chk.title` | প্রেসক্রিপশনের নিরাপত্তা পরীক্ষা | Safety checks of prescriptions |  |
 | `chk.none` | এখনো কোনো প্রেসক্রিপশন পরীক্ষা হয়নি। | No prescription has been checked yet. |  |
 | `chk.status.queued` | পরীক্ষার অপেক্ষায় | Waiting to be checked |  |
 | `chk.status.retrying` | কারিগরি কারণে পরীক্ষা হয়নি, আবার চেষ্টা চলছে | Not checked yet for a technical reason; trying again |  |
@@ -895,7 +914,7 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | `al.sev.moderate` | মাঝারি | Moderate |  |
 | `al.sev.minor` | সামান্য | Minor |  |
 | `al.evidence` | যে ঘটনা থেকে | Triggering events |  |
-| `al.source` | যাচাই করা প্রেসক্রিপশন দেখুন | View the verified prescription |  |
+| `al.source` | মূল প্রেসক্রিপশন দেখুন | View the source prescription |  |
 | `al.ack` | স্বীকার করুন | Acknowledge |  |
 | `al.override` | কারণসহ উপেক্ষা করুন | Override with a reason |  |
 | `al.reason` | উপেক্ষার কারণ (বাধ্যতামূলক) | Reason for the override (required) |  |
@@ -931,6 +950,7 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | `bg.facility` | প্রতিষ্ঠান | Facility |  |
 | `bg.open` | জরুরি কার্ড খুলুন | Open the emergency card |  |
 | `bg.required` | কারণ ও প্রতিষ্ঠান দুটোই লিখুন। | Write both a reason and a facility. |  |
+| `bg.source` | তথ্যগুলো রোগীর নথি থেকে নেওয়া। রোগী নিজেই মিলিয়ে থাকতে পারেন, যাচাইকারী নয়। | This comes from the patient's documents. The patient may have checked it, not a verifier. |  |
 | `bg.cardTitle` | জরুরি কার্ড | Emergency card |  |
 | `bg.expires` | সেশন শেষ হতে বাকি {time} | Session ends in {time} |  |
 | `bg.expired` | সেশন শেষ। কার্ড আর দেখানো হচ্ছে না। | The session has ended. The card is no longer shown. |  |
@@ -1220,6 +1240,7 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | `inbox.caregiver` | {name} আপনার পরিচর্যাকারী হতে চান ({what})। | {name} asked to be your caregiver ({what}). |  |
 | `inbox.consentGranted` | আপনার অনুমতিতে {name} এখন আপনার রেকর্ড দেখতে পারেন ({what})। | With your permission, {name} can now see your record ({what}). |  |
 | `inbox.caregiverGranted` | আপনার অনুমতিতে {name} এখন আপনার পরিচর্যাকারী ({what})। | With your permission, {name} is now your caregiver ({what}). |  |
+| `inbox.newDevice` | নতুন ডিভাইস থেকে আপনার অ্যাকাউন্টে লগইন হয়েছে: {device}। আপনি না করে থাকলে “আরও” পাতায় গিয়ে ওই সেশন এখনই বন্ধ করুন। | Your account was signed in to on a new device: {device}. If this wasn't you, go to the More page and end that session now. |  |
 | `inbox.emergency` | জরুরি প্রবেশ: {name} {facility}-এ আপনার জরুরি কার্ড খুলেছেন। | Emergency access: {name} opened your emergency card at {facility}. |  |
 | `inbox.security` | নিরাপত্তা বিজ্ঞপ্তি। এটি বন্ধ করা যায় না। | Security notice. It can't be switched off. |  |
 | `inbox.answer` | সম্মতি পাতায় উত্তর দিন | Answer on the Consent page |  |
@@ -1243,3 +1264,39 @@ Generated from `web/src/i18n/strings.ts` (899 strings). Do not edit the strings 
 | `th.saved` | সংরক্ষিত হয়েছে, সংস্করণ {v}। | Saved as version {v}. |  |
 | `th.reload` | আবার লোড করুন | Reload |  |
 | `th.noRules` | এখনো কোনো অনুমোদিত সীমার নিয়ম নেই। ক্লিনিক্যাল রিভিউয়ার নিয়ম অনুমোদন করলে এখানে ঘর দেখা যাবে। | No approved threshold rules yet. Fields appear here once the clinical reviewer approves a rule. |  |
+
+## `idle`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `idle.title` | আপনি কি এখনো আছেন? | Are you still there? |  |
+| `idle.body` | কিছুক্ষণ ধরে এখানে কোনো কাজ হয়নি। আপনার তথ্যের নিরাপত্তায় এক মিনিটের মধ্যে লগআউট হয়ে যাবে। | Nothing has happened here for a while. To keep your information safe, you will be signed out within a minute. |  |
+| `idle.stay` | লগইন রাখুন | Stay signed in |  |
+
+## `prov`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `prov.staff` | যাচাইকারী মিলিয়েছেন | Checked by a verifier |  |
+| `prov.patient` | রোগী নিজে মিলিয়েছেন | Checked by the patient |  |
+
+## `notFound`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `notFound.title` | পাতাটি পাওয়া যায়নি | Page not found |  |
+| `notFound.body` | ঠিকানাটি ভুল হতে পারে, অথবা পাতাটি আর নেই। | The address may be wrong, or the page is no longer here. |  |
+
+## `crash`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `crash.title` | পাতাটি খোলা গেল না | This page could not be opened |  |
+| `crash.body` | আমাদের দিকে একটি সমস্যা হয়েছে। পাতাটি আবার খুলে দেখুন। | Something went wrong on our side. Try opening the page again. |  |
+| `crash.reload` | পাতাটি আবার খুলুন | Reload the page |  |
+
+## `problem`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `problem.home` | প্রথম পাতায় যান | Go to the first page |  |
