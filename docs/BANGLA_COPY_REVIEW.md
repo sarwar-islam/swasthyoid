@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (931 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (932 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -79,6 +79,7 @@ Generated from `web/src/i18n/strings.ts` (931 strings). Do not edit the strings 
 | `land.lead` | কাগজের প্রেসক্রিপশন ও রিপোর্টের ছবি তুলুন। যাচাইয়ের পর সেগুলো আপনার টাইমলাইনে থাকে, আর আপনি অনুমতি দিলে তবেই ডাক্তার দেখতে পান। | Take photos of your paper prescriptions and reports. Once checked, they stay on your timeline, and a doctor sees them only when you allow it. |  |
 | `land.start` | শুরু করুন | Get started |  |
 | `land.login` | লগইন | Sign in |  |
+| `land.myPage` | আমার পাতা | My page |  |
 | `land.areDoctor` | আপনি কি ডাক্তার? | Are you a doctor? |  |
 | `land.how` | কীভাবে কাজ করে | How it works |  |
 | `land.step1` | প্রেসক্রিপশন বা রিপোর্টের ছবি তুলুন। | Take a photo of a prescription or report. |  |
