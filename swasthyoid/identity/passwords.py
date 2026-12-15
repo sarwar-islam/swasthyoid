@@ -50,7 +50,8 @@ def _matches(password, stored):
 
 
 def set_password(conn, patient_id, password, **context):
-    """Call only after a code sent to the patient's email was verified. Every session on every device ends."""
+    """Call only after a code sent to the patient's email was verified, or the current password was checked. Every session
+    on every device ends."""
     with conn.transaction():
         row = conn.execute("UPDATE patients SET password_hash = %s, updated_at = clock_timestamp() WHERE id = %s "
                            "RETURNING phone_hash", [hashed(password), patient_id]).fetchone()

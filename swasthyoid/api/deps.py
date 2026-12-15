@@ -69,12 +69,12 @@ def get_code_sender():
 
 
 def get_email_sender():
-    """send(email, code) for password-reset codes, or None when nothing can send them: Brevo when BREVO_API_KEY and
+    """send(email, purpose, code=None) for the patient's emails (core/notification.py EMAILS), or None when nothing can send them: Brevo when BREVO_API_KEY and
     EMAIL_FROM are set, else the log in an explicit development setup (as get_code_sender)."""
     if os.environ.get("BREVO_API_KEY") and os.environ.get("EMAIL_FROM"):
-        return notification.send_email_code
+        return notification.send_email
     if dev_codes_enabled() and os.environ.get("APP_ENV") == "development":
-        return notification.send_email_code_dev
+        return notification.send_email_dev
     return None
 
 

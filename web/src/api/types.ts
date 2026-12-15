@@ -72,6 +72,9 @@ export interface Me {
   sex: string;
   phone_tail: string; // the last four digits only (UX-1)
   created_at: string;
+  email: string | null; // the patient's own; gets reset codes
+  email_pending: string | null; // asked for, not confirmed by its code yet: never used until then
+  has_password: boolean; // false only for an account from before passwords
 }
 
 // ---- C1 consent (M1 Consent Center)
@@ -625,6 +628,7 @@ export interface QrConsentRequest {
  * later closed stays as history. */
 export type NotificationKind = "consent_request" | "consent_granted" | "caregiver_request" | "caregiver_granted" | "emergency_access"
   | "new_device" // a sign-in from a device new to the account
+  | "password_changed" | "email_changed" // from the account page; security notices
   | "vital_critical" | "vital_flagged"; // M13 (P6): a home reading an approved threshold rule fired on
 export interface PatientNotification {
   id: string;
@@ -672,3 +676,8 @@ export interface WorkerMetrics {
     failed_no_retry_last_hour: number; due_over_15_minutes: number;
   };
 }
+
+// ---- the patient's account page (POST /me/password, /me/email, /me/email/confirm)
+export interface ChangePasswordBody { current_password: string; new_password: string } // answer: a TokenPair, as at sign-in
+export interface ChangeEmailBody { current_password: string; new_email: string } // 204; a code goes to new_email
+export interface EmailCodeBody { code: string }

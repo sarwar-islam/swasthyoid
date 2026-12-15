@@ -20,6 +20,7 @@ import { EmergencyProfile } from "./pages/patient/EmergencyProfile";
 import { Login } from "./pages/patient/Login";
 import { More } from "./pages/patient/More";
 import { Profile, Records } from "./pages/patient/Profile";
+import { Account } from "./pages/patient/Account";
 import { HealthSummary } from "./pages/patient/HealthSummary";
 import { Reminders } from "./pages/patient/Reminders";
 import { Timeline } from "./pages/patient/Timeline";
@@ -124,6 +125,7 @@ export function AppRoutes() {
           <Route path="documents/:id" element={<DocumentPage />} />
           <Route path="inbox" element={<Inbox />} />
           <Route path="profile" element={<Profile />} />
+          <Route path="account" element={<Account />} />
           <Route path="records" element={<Records />} />
           <Route path="summary" element={<HealthSummary />} />
           <Route path="consent/qr/:ref" element={<QrConsentPage />} />

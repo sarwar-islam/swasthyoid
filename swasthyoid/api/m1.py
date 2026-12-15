@@ -92,9 +92,26 @@ class PasswordBody(BaseModel):
     device_id: str = Field(min_length=1, max_length=200)
 
 
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
 class SignUpProfile(PatientProfile):
     # only receives a code when the password is forgotten; a typing check, the address is not proved
-    email: str | None = Field(None, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    email: str | None = Field(None, max_length=254, pattern=EMAIL_PATTERN)
+
+
+class ChangePasswordBody(BaseModel):
+    current_password: str = Field(max_length=200)
+    new_password: str = Field(max_length=200)
+
+
+class ChangeEmailBody(BaseModel):
+    current_password: str = Field(max_length=200)
+    new_email: str = Field(max_length=254, pattern=EMAIL_PATTERN)
+
+
+class EmailCodeBody(BaseModel):
+    code: str = Field(max_length=20)
 
 
 class SignUpBody(PasswordBody):
@@ -249,7 +266,7 @@ def password_forgot(body: PhoneBody, background: BackgroundTasks, conn=Depends(g
         raise ApiError(429, "too_many_requests", "Too many codes requested. Try again later.")
     row = conn.execute("SELECT email_enc FROM patients WHERE phone_hash = %s", [pii.phone_hash(phone)]).fetchone()
     if row and row[0]:
-        background.add_task(send, pii.decrypt(row[0]), code)
+        background.add_task(send, pii.decrypt(row[0]), "reset", code)
     return Response(status_code=204)
 
 
@@ -266,6 +283,92 @@ def password_reset(body: ResetBody, request: Request, response: Response, conn=D
         raise ApiError(401, "invalid_code", "The code is wrong or has expired.")
     passwords.set_password(conn, row[0], body.new_password, device_id=body.device_id, **client_info(request))
     return _signed_in(conn, request, response, row[0], body.device_id)
+
+
+def _recheck(conn, request, a, password):
+    """The signed-in patient's phone, once their current password is right: the account page asks for it again, so an
+    unattended screen cannot change the password or the email. Wrong tries count as at sign-in (this device's own count)."""
+    phone_enc, stored = conn.execute("SELECT phone_enc, password_hash FROM patients WHERE id = %s", [a.id]).fetchone()
+    if stored is None:
+        raise ApiError(409, "password_not_set", "This account has no password yet. Use “Forgot your password?”.")
+    phone = pii.decrypt(phone_enc)
+    _, failed = passwords.check(conn, phone, password, device_id=a.device_id, **client_info(request))
+    if failed == "too_many_passwords":
+        raise ApiError(429, "too_many_passwords", "Too many wrong passwords. Try again in 15 minutes.")
+    if failed:
+        # 403, as for a wrong code on any signed-in request: a 401 would say the session ended
+        raise ApiError(403, "invalid_password", "The current password is wrong.")
+    return phone
+
+
+def _email_ref(email):
+    return pii.secret_hash(f"email:{email.strip().lower()}")  # the code works only for the address it was sent to
+
+
+def _email_of(conn, patient_id):
+    row = conn.execute("SELECT email_enc FROM patients WHERE id = %s", [patient_id]).fetchone()
+    return row and row[0] and pii.decrypt(row[0])
+
+
+@router.post("/me/password")
+def change_password(body: ChangePasswordBody, request: Request, response: Response, background: BackgroundTasks,
+                    conn=Depends(get_conn), a: Actor = Depends(require("patient")), send=Depends(get_email_sender)):
+    """A new password, with the current one. Every session ends, this device's too, and it is signed in again; the patient
+    is told in the inbox and, when the account has an email, by email."""
+    phone = _recheck(conn, request, a, body.current_password)
+    _strong_enough(body.new_password, phone)
+    passwords.set_password(conn, a.id, body.new_password, device_id=a.device_id, **client_info(request))
+    notification.enqueue(conn, recipient_id=a.id, template_id="PASSWORD_CHANGED_PLACEHOLDER", payload={})
+    email = _email_of(conn, a.id)
+    if email and send:
+        background.add_task(send, email, "password_changed")
+    return _signed_in(conn, request, response, a.id, a.device_id)
+
+
+@router.post("/me/email", status_code=204)
+def change_email(body: ChangeEmailBody, request: Request, background: BackgroundTasks, conn=Depends(get_conn),
+                 a: Actor = Depends(require("patient")), send=Depends(get_email_sender)):
+    """Ask to use a new email, with the current password: a code goes to the new address. Until it comes back the account
+    keeps its old email; a newer request replaces this one."""
+    if send is None:
+        raise ApiError(503, "email_unavailable", "Email is not set up on this server.")
+    phone = _recheck(conn, request, a, body.current_password)
+    new = body.new_email.strip()
+    try:
+        _, code = otp.create_code(conn, phone, "email", _email_ref(new))
+    except otp.TooManyRequests:
+        raise ApiError(429, "too_many_requests", "Too many codes requested. Try again later.")
+    conn.execute("UPDATE patients SET email_pending_enc = %s, updated_at = clock_timestamp() WHERE id = %s",
+                 [pii.encrypt(new), a.id])
+    audit.append(conn, action="auth.email_change_requested", result="allow", actor_id=a.id, actor_role="patient",
+                 device_id=a.device_id, **client_info(request))
+    background.add_task(send, new, "verify", code)
+    return Response(status_code=204)
+
+
+@router.post("/me/email/confirm")
+def confirm_email(body: EmailCodeBody, request: Request, background: BackgroundTasks, conn=Depends(get_conn),
+                  a: Actor = Depends(require("patient")), send=Depends(get_email_sender)):
+    """The code sent to the new address: only then does it replace the old one, which is told."""
+    phone_enc, pending = conn.execute("SELECT phone_enc, email_pending_enc FROM patients WHERE id = %s",
+                                      [a.id]).fetchone()
+    new = pending and pii.decrypt(pending)
+    failed = otp.check_code(conn, pii.decrypt(phone_enc), body.code, "email", _email_ref(new), actor_id=a.id,
+                            actor_role="patient", device_id=a.device_id) if new else "no_valid_code"
+    if failed == "too_many_attempts":
+        raise ApiError(429, "too_many_attempts", "Too many wrong codes. Request a new code.")
+    if failed:
+        raise ApiError(403, "invalid_code", "The code is wrong or has expired.")
+    old = _email_of(conn, a.id)
+    with conn.transaction():
+        conn.execute("UPDATE patients SET email_enc = email_pending_enc, email_pending_enc = NULL, "
+                     "updated_at = clock_timestamp() WHERE id = %s", [a.id])
+        notification.enqueue(conn, recipient_id=a.id, template_id="EMAIL_CHANGED_PLACEHOLDER", payload={})
+        audit.append(conn, action="auth.email_changed", result="allow", actor_id=a.id, actor_role="patient",
+                     device_id=a.device_id, **client_info(request))
+    if old and send:
+        background.add_task(send, old, "email_changed")
+    return {"email": new}
 
 
 @router.post("/auth/refresh")
@@ -595,12 +698,17 @@ def me(conn=Depends(get_conn),
        a: Actor = Depends(require("patient", "doctor", "verifier", "clinical_reviewer", "admin", verified=False))):
     if a.role == "patient":
         p = conn.cursor(row_factory=dict_row).execute(
-            "SELECT id, health_id, name_enc, phone_enc, dob, sex, language, cloud_ai_opt_in, created_at FROM patients WHERE id = %s",
+            "SELECT id, health_id, name_enc, phone_enc, dob, sex, language, cloud_ai_opt_in, created_at, email_enc, "
+            "email_pending_enc, password_hash IS NOT NULL AS has_password FROM patients WHERE id = %s",
             [a.id]).fetchone()
         # UX-1 profile: the phone leaves the server only as its last four digits
         return {"id": p["id"], "health_id": p["health_id"], "name": pii.decrypt(p["name_enc"]), "language": p["language"],
                 "cloud_ai_opt_in": p["cloud_ai_opt_in"], "dob": p["dob"], "sex": p["sex"],
-                "phone_tail": pii.decrypt(p["phone_enc"])[-4:], "created_at": p["created_at"]}
+                "phone_tail": pii.decrypt(p["phone_enc"])[-4:], "created_at": p["created_at"],
+                # their own email, and one still waiting for its code (never counted as theirs until then)
+                "email": p["email_enc"] and pii.decrypt(p["email_enc"]),
+                "email_pending": p["email_pending_enc"] and pii.decrypt(p["email_pending_enc"]),
+                "has_password": p["has_password"]}
     u = conn.cursor(row_factory=dict_row).execute(
         "SELECT id, role, name, status, emergency_enabled FROM users WHERE id = %s", [a.id]).fetchone()
     cred = accounts.current_credential(conn, a.id)

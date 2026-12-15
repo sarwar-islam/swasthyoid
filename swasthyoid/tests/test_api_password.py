@@ -12,7 +12,7 @@ GOOD, OTHER, EMAIL = "synthetic pass 1", "another synthetic 2", "synthetic.patie
 @pytest.fixture
 def mail(api):  # noqa: F811
     sent = []
-    app.dependency_overrides[deps.get_email_sender] = lambda: lambda email, code: sent.append((email, code))
+    app.dependency_overrides[deps.get_email_sender] = lambda: lambda email, purpose, code=None: sent.append((email, purpose, code))
     return sent
 
 
@@ -89,8 +89,8 @@ def test_a_stranger_guessing_does_not_lock_out_the_owner_s_own_device(api):  # n
 def test_a_forgotten_password_is_reset_by_email_and_ends_every_session(api, mail):  # noqa: F811
     old = {"Authorization": f"Bearer {sign_up(api).json()['access_token']}"}
     assert forgot(api) == 204
-    [(email, code)] = mail
-    assert email == EMAIL and api.codes == {}
+    [(email, purpose, code)] = mail
+    assert (email, purpose) == (EMAIL, "reset") and api.codes == {}
     assert reset(api, code, "short") == (422, "weak_password")  # the code is not spent
     wrong = next(c for c in ("000000", "111111") if c != code)
     assert reset(api, wrong) == (401, "invalid_code")
@@ -122,7 +122,7 @@ def test_the_email_sender_is_chosen_from_the_environment(monkeypatch):
     monkeypatch.setenv("BREVO_API_KEY", "synthetic")
     assert deps.get_email_sender() is None  # both are needed
     monkeypatch.setenv("EMAIL_FROM", "sender@example.test")
-    assert deps.get_email_sender().__name__ == "send_email_code"
+    assert deps.get_email_sender().__name__ == "send_email"
 
 
 @pytest.mark.parametrize("weak", ["short 1", "x" * 129, "aaaaaaaa", "12345678", "01700000001", "+8801700000001"])
@@ -150,7 +150,7 @@ def test_the_email_carries_the_code_and_a_failure_is_logged_without_it(monkeypat
         def __exit__(self, *a): return False
 
     monkeypatch.setattr(notification.urllib.request, "urlopen", lambda r, timeout: seen.append(r) or Answer())
-    notification.send_email_code(EMAIL, "123456")
+    notification.send_email(EMAIL, "reset", "123456")
     body = json.loads(seen[0].data)
     assert seen[0].full_url == "https://api.brevo.com/v3/smtp/email" and seen[0].get_header("Api-key") == "synthetic-key"
     assert body["to"] == [{"email": EMAIL}] and "123456" in body["textContent"]
@@ -158,5 +158,5 @@ def test_the_email_carries_the_code_and_a_failure_is_logged_without_it(monkeypat
     def refuse(r, timeout):
         raise urllib.error.HTTPError(r.full_url, 401, "no", {}, None)
     monkeypatch.setattr(notification.urllib.request, "urlopen", refuse)
-    notification.send_email_code(EMAIL, "654321")
-    assert "not sent: 401" in caplog.text and "654321" not in caplog.text and EMAIL not in caplog.text
+    notification.send_email(EMAIL, "reset", "654321")
+    assert "reset email not sent: 401" in caplog.text and "654321" not in caplog.text and EMAIL not in caplog.text

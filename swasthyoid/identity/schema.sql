@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS patients (
 -- A patient's password (identity/passwords.py): salt and scrypt hash. The email, encrypted, only receives a code to reset it.
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS password_hash text;
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS email_enc text;
+-- a new email waiting for its code; the email above stays in use until then
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS email_pending_enc text;
 -- Wrong passwords of the last 15 minutes per number, also for numbers without an account; known_device: the device had signed
 -- in to the account before
 CREATE TABLE IF NOT EXISTS password_failures (
@@ -72,7 +74,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS status_reason text;
 CREATE TABLE IF NOT EXISTS otp_codes (
     id         uuid PRIMARY KEY,
     phone_hash text NOT NULL,
-    kind       text NOT NULL,                   -- 'login' or 'consent'
+    kind       text NOT NULL,                   -- 'login', 'consent', 'caregiver', 'reset' or 'email'
     ref        text NOT NULL DEFAULT '',        -- what the code confirms: a consent id, a device id
     code_hash  text NOT NULL,
     expires_at timestamptz NOT NULL,
