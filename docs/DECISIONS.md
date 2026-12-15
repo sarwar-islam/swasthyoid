@@ -3171,8 +3171,31 @@ Staff keep signing in with a phone code.
   without a password (older accounts) still can, where codes are delivered.
 - **Known gaps:** the number and the email are not proved. Whoever opens an account first holds the number; an email typed
   wrong sends the reset codes to someone else; without an email a forgotten password cannot be reset. A stranger can use up the
-  five reset codes of a number for 15 minutes. There is no page to change the password or the email while signed in; the reset
-  page changes the password. Codes from a doctor's or a verifier's consent request still go by phone, which has no SMS yet; the
+  five reset codes of a number for 15 minutes. Codes from a doctor's or a verifier's consent request still go by phone, which has no SMS yet; the
   QR route works without one.
 - **The demo seed** gives its two synthetic patients a new random password on each seed, printed in the Space's log.
 - **Order:** the server must be updated first: the new sign-in page calls endpoints the older server does not have.
+
+### The patient's account page (2026-12-15)
+
+`/patient/account` (from More, the profile and the command menu): a new password and a new email, each with the current
+password again, so an unattended signed-in screen cannot change them.
+
+- **Password** (`POST /me/password`): the current and a new password (the same rules as at sign-up). Every session ends and
+  this device is signed in again with new tokens. Sessions are per device, so a token this device held before also works
+  again until it runs out (15 minutes at most), as after any sign-in on the same device.
+- **Email** (`POST /me/email`, then `/me/email/confirm`): a six-digit code goes to the new address; only that code moves the
+  address into use. Until then the old email stays in use and the new one is kept apart (`patients.email_pending_enc`) and
+  shown as not confirmed. The code is bound to the address it was sent to: asking for another address makes the earlier code
+  useless. Sessions go on.
+- **Limits:** wrong current passwords count with the sign-in ones for this device (five per 15 minutes); codes as reset codes
+  (five per number in 15 minutes, five wrong tries each, five minutes each).
+- **Told:** an inbox notice (`password_changed`, `email_changed`, security notices that cannot be switched off), and an email:
+  to the account's email for a new password, to the old address for a new email. Audit: `auth.password_set`,
+  `auth.email_change_requested`, `auth.email_changed`; wrong tries as `auth.password_failed` and `auth.otp_failed`.
+- **403, not 401,** for a wrong current password or code: the web reads a 401 on a signed-in request as an ended session.
+- **Not here:** staff have no password or email (they sign in by phone code), so the page is the patient's; staff passwords,
+  a second factor and account recovery wait for the owner. An account from before passwords is told to use the reset
+  (409 `password_not_set`).
+- **Database:** one new nullable column, `patients.email_pending_enc`, added by `schema.sql` when the API starts; nothing else
+  changes, and older rows need nothing.
