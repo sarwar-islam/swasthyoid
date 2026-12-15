@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
 import { apiMode } from "../../api";
-import { MOCK_ADMIN_PHONE, MOCK_CODE, MOCK_DOCTOR_PHONE, MOCK_PHONE, MOCK_REVIEWER_PHONE, MOCK_VERIFIER_PHONE } from "../../api/mockConstants";
+import { MOCK_ADMIN_PHONE, MOCK_CODE, MOCK_DOCTOR_PHONE, MOCK_PASSWORD, MOCK_PHONE, MOCK_REVIEWER_PHONE, MOCK_VERIFIER_PHONE } from "../../api/mockConstants";
 import type { PatientProfile, TokenPair } from "../../api/types";
 import { LanguageToggle, ThemeSelect } from "../../components/Controls";
 import { SkipLink } from "../../shells/Shells";
@@ -12,7 +12,7 @@ import { localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { accountOf, useSession } from "../../session";
 
-type Step = "phone" | "code" | "profile";
+type Step = "phone" | "code" | "profile" | "reset";
 
 // the server's code lifetime (identity/otp.py CODE_TTL); the server alone decides, this only tells the user how long is left
 const CODE_TTL_S = 5 * 60;
@@ -23,6 +23,16 @@ export const maskPhone = (phone: string): string => {
   return digits.length > 4 ? "•".repeat(digits.length - 4) + digits.slice(-4) : digits;
 };
 
+/** The same check as the server (identity/passwords.py acceptable), so the form says it at once; the server decides. */
+export const weakPassword = (password: string, phone: string): boolean => {
+  const p = password.normalize("NFKC");
+  const { length } = [...p];
+  return length < 8 || length > 128 || new Set(p).size < 4 || "01234567890123456789".includes(p)
+    || p.replace(/^\+?(88)?/, "") === toAsciiDigits(phone).replace(/[\s-]/g, "").replace(/^\+?88/, "");
+};
+const PASSWORD_ERRORS = ["weak_password", "invalid_password", "too_many_passwords"];
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/; // the server's typing check (api/m1.py SignUpProfile)
+
 type Portal = "patient" | "doctor" | "verifier" | "console";
 const PORTALS: Portal[] = ["patient", "doctor", "verifier", "console"];
 /** The portal a role works in (the console holds two roles). */
@@ -32,8 +42,9 @@ const portalOf = (role: string) => (role === "clinical_reviewer" || role === "ad
 const DOB_MIN = "1900-01-01";
 const dobMax = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
 
-/** M1: phone OTP sign-in for the patient app, or for staff (`account: "staff"`): the doctor portal, the verifier/CHW app and the
- * reviewer/admin console. A new user's first verify answers 409 registration_required; the code is spent, so the profile is
+/** M1 sign-in. Patients (owner decision 2026-12-15): sign up with their details and a password, sign in with the number and the
+ * password, no code; a forgotten password is replaced with a code sent to the email given at sign-up. Staff sign in by phone
+ * OTP (`account: "staff"`): the doctor portal, the verifier/CHW app and the reviewer/admin console. A new user's first verify answers 409 registration_required; the code is spent, so the profile is
  * collected and a NEW code is sent with it (the backend's contract). New doctors and verifiers give only a name: registration
  * starts unverified (a doctor then submits the BMDC credential; an admin approves). Console accounts are never self-registered.
  * `signup` (the /register pages) asks for the details and the number first, so one code is enough; a number that already has an
@@ -48,6 +59,9 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const [step, setStep] = useState<Step>(signup ? "profile" : "phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [shown, setShown] = useState(false);
+  const [email, setEmail] = useState("");
   const [profile, setProfile] = useState<PatientProfile | null>(null);
   const [draft, setDraft] = useState<PatientProfile>({ name: "", dob: "", sex: "", language: lang });
   const [error, setError] = useState<unknown>(null);
@@ -63,7 +77,8 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   }, [step]);
   useEffect(() => restore(staff ? "staff" : "patient"), [restore, staff]); // signed in already: no need to ask again
   const creating = signup || step === "profile" || profile !== null;
-  const title = t(creating ? `login.signup.${portal}` as Key : "login.title");
+  const resetting = !staff && (step === "reset" || step === "code"); // a patient gets a code only to reset the password
+  const title = t(creating ? `login.signup.${portal}` as Key : resetting ? "login.reset" : "login.title");
   useEffect(() => {
     document.title = `${title} · ${t(`portal.${portal}`)} · SwasthyoID`;
     return () => { document.title = "SwasthyoID"; };
@@ -84,7 +99,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   }
 
   const sendCode = async () => {
-    await api.request("POST", "/auth/otp/request", { body: { phone: toAsciiDigits(phone.trim()), device_id: deviceId } });
+    await api.request("POST", staff ? "/auth/otp/request" : "/auth/password/forgot", { body: { phone: toAsciiDigits(phone.trim()), device_id: deviceId } });
     setSentAt(Date.now());
     setNow(Date.now());
   };
@@ -96,7 +111,25 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     setResent(true);
   });
 
+  const enter = (tokens: TokenPair) => {
+    setEntered(true);
+    signIn(tokens); // the render below then leaves this page
+  };
+  const strongEnough = () => {
+    if (weakPassword(password, phone)) throw new ApiError(422, "weak_password", "");
+  };
+
   const onPhone = (e: FormEvent) => {
+    e.preventDefault();
+    run(async () => {
+      if (!staff) return enter(await api.request<TokenPair>("POST", "/auth/password/login", { body: {
+        phone: toAsciiDigits(phone.trim()), password, device_id: deviceId } }));
+      await sendCode();
+      setStep("code");
+    });
+  };
+
+  const onReset = (e: FormEvent) => {
     e.preventDefault();
     run(async () => {
       await sendCode();
@@ -107,13 +140,17 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const onCode = (e: FormEvent) => {
     e.preventDefault();
     run(async () => {
+      if (!staff) {
+        strongEnough();
+        return enter(await api.request<TokenPair>("POST", "/auth/password/reset", { body: {
+          phone: toAsciiDigits(phone.trim()), code: toAsciiDigits(code.trim()), new_password: password, device_id: deviceId } }));
+      }
       try {
         const tokens = await api.request<TokenPair>("POST", "/auth/otp/verify", { body: {
           phone: toAsciiDigits(phone.trim()), code: toAsciiDigits(code.trim()), device_id: deviceId,
           ...(staff ? { account: "staff", ...(profile ? { staff: { role: portal, name: profile.name } } : {}) }
             : { account: "patient", ...(profile ? { profile } : {}) }) } });
-        setEntered(true);
-        signIn(tokens); // the render below then leaves this page
+        enter(tokens);
       } catch (e) {
         if (e instanceof ApiError && e.code === "registration_required") {
           setCode("");
@@ -133,6 +170,13 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     e.preventDefault();
     run(async () => {
       if (!staff && (draft.dob < DOB_MIN || draft.dob > dobMax())) throw new ApiError(422, "invalid_dob", "");
+      if (!staff) {
+        if (email.trim() && !EMAIL.test(email.trim())) throw new ApiError(422, "invalid_email", "");
+        strongEnough();
+        return enter(await api.request<TokenPair>("POST", "/auth/password/register", { body: {
+          phone: toAsciiDigits(phone.trim()), password, device_id: deviceId,
+          profile: { ...draft, name: draft.name.trim(), language: lang, ...(email.trim() ? { email: email.trim() } : {}) } } }));
+      }
       setProfile({ ...draft, name: draft.name.trim(), language: lang });
       await sendCode();
       setStep("code");
@@ -147,18 +191,34 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   }
 
   const errorCode = error instanceof ApiError ? error.code : "";
+  const passwordError = PASSWORD_ERRORS.includes(errorCode);
+  const phoneError = Boolean(error) && !["invalid_dob", "invalid_email"].includes(errorCode) && !passwordError;
+  const passwordField = (fresh: boolean) => (
+    <div className="field">
+      <label htmlFor="password">{t(resetting ? "login.newPassword" : "login.password")}</label>
+      <input id="password" type={shown ? "text" : "password"} autoComplete={fresh ? "new-password" : "current-password"} required
+             maxLength={128} value={password} aria-invalid={passwordError}
+             aria-describedby={[passwordError && "password-error", fresh && "password-hint"].filter(Boolean).join(" ") || undefined}
+             onChange={(e) => setPassword(e.target.value)} />
+      {fresh && <span id="password-hint" className="hint">{t("login.passwordHint")}</span>}
+      {passwordError && <div id="password-error"><ErrorNote error={error} /></div>}
+      <label className="check"><input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} /> {t("login.showPassword")}</label>
+    </div>
+  );
   const phoneField = (
     <div className="field">
       <label htmlFor="phone">{t("login.phone")}</label>
-      <input id="phone" type="tel" inputMode="tel" autoComplete="tel" required value={phone}
-             aria-describedby={error && errorCode !== "invalid_dob" ? "phone-error phone-hint" : "phone-hint"}
+      <input id="phone" type="tel" inputMode="tel" autoComplete={staff ? "tel" : "username"} required value={phone} autoFocus={step === "reset"}
+             aria-describedby={phoneError ? "phone-error phone-hint" : "phone-hint"}
              aria-invalid={errorCode === "invalid_phone"} onChange={(e) => setPhone(e.target.value)} />
       <span id="phone-hint" className="hint">{t("login.phoneHint")}</span>
-      {Boolean(error) && errorCode !== "invalid_dob" && <div id="phone-error"><ErrorNote error={error} />
+      {phoneError && <div id="phone-error"><ErrorNote error={error} />
         {errorCode === "invalid_phone" && <p className="hint">{t("login.fixPhone")}</p>}</div>}
     </div>
   );
-  const steps: [Step, Key][] = [creating ? ["profile", "login.step.details"] : ["phone", "login.step.phone"], ["code", "login.step.code"]];
+  // a patient's sign-up and sign-in are one step each: no list
+  const steps: [Step, Key][] = !staff && !resetting ? [] : [creating ? ["profile", "login.step.details"] : [resetting ? "reset" : "phone",
+    "login.step.phone"], ["code", resetting ? "login.step.codeNew" : "login.step.code"]];
 
   return (
     <div className="shell" data-portal={staff ? "staff" : "patient"}>
@@ -177,30 +237,43 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
             {/* the form is gone, so focus comes here and the message is read with it */}
             <button type="button" className="btn-primary" autoFocus aria-describedby="signed-in" onClick={() => navigate(`/${here}`)}>{t("login.goOwn")}</button>
             <button type="button" onClick={() => {
-              setStep(signup ? "profile" : "phone"); setPhone(""); setCode(""); setProfile(null); setEntered(false); signOut();
+              setStep(signup ? "profile" : "phone"); setPhone(""); setPassword(""); setCode(""); setProfile(null); setEntered(false); signOut();
             }}>{t("login.otherNumber")}</button>
           </div>
         </> : <>
-        <ol className="auth-steps" aria-label={t("login.steps")}>
+        {steps.length > 0 && <ol className="auth-steps" aria-label={t("login.steps")}>
           {steps.map(([key, label], i) => (
             <li key={key} aria-current={step === key ? "step" : undefined}><span aria-hidden="true">{localDigits(String(i + 1), lang)}</span>{t(label)}</li>))}
-        </ol>
+        </ol>}
         {expired && <p className="notice" role="status">{t("login.expired")}</p>}
-        {step !== "code" && <p>{t(creating ? `login.signupIntro.${portal}` as Key : "login.intro")}</p>}
+        {step !== "code" && <p>{t(creating ? `login.signupIntro.${portal}` as Key : resetting ? "login.resetIntro" : staff ? "login.intro" : "login.intro.patient")}</p>}
         {apiMode === "mock" && <p className="notice">{t("common.mockMode", { code: localDigits(MOCK_CODE, lang) })}<br />
-          <span lang="en" className="mono">{{ patient: MOCK_PHONE, doctor: MOCK_DOCTOR_PHONE, verifier: MOCK_VERIFIER_PHONE,
+          <span lang="en" className="mono">{{ patient: `${MOCK_PHONE} · ${MOCK_PASSWORD}`, doctor: MOCK_DOCTOR_PHONE, verifier: MOCK_VERIFIER_PHONE,
             console: `${MOCK_REVIEWER_PHONE} (reviewer) · ${MOCK_ADMIN_PHONE} (admin)` }[portal]}</span></p>}
 
         {step === "phone" && (
           <form onSubmit={onPhone} noValidate>
             {phoneField}
-            <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy || !phone.trim()}>{t("login.send")}</button>
+            {!staff && passwordField(false)}
+            <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy || !phone.trim() || (!staff && !password)}>{t(staff ? "login.send" : "login.verify")}</button>
+            {!staff && <p className="auth-switch"><button type="button" className="btn-link" disabled={busy}
+              onClick={() => { setPassword(""); setError(null); setStep("reset"); }}>{t("login.forgot")}</button></p>}
+          </form>
+        )}
+
+        {step === "reset" && (
+          <form onSubmit={onReset} noValidate>
+            {phoneField}
+            <div className="actions">
+              <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy || !phone.trim()}>{t("login.send")}</button>
+              <button type="button" disabled={busy} onClick={() => { setError(null); setStep("phone"); }}>{t("login.backToLogin")}</button>
+            </div>
           </form>
         )}
 
         {step === "code" && (
           <form onSubmit={onCode} noValidate>
-            <p>{t("login.sentTo")} <bdi className="mono" lang="en">{maskPhone(phone)}</bdi></p>
+            {staff ? <p>{t("login.sentTo")} <bdi className="mono" lang="en">{maskPhone(phone)}</bdi></p> : <p>{t("login.whyCode")}</p>}
             {resent && <p className="notice" role="status">{t("login.resent")}</p>}
             {left > 0
               ? <p className="muted" aria-live="off">{t("login.expiresIn", { time: clock })}</p>
@@ -211,14 +284,15 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
               <input id="code" inputMode="numeric" autoComplete="one-time-code" required value={code} autoFocus
                      aria-describedby={error ? "code-error code-hint" : "code-hint"} aria-invalid={errorCode === "invalid_code"}
                      onChange={(e) => setCode(e.target.value)} />
-              <span id="code-hint" className="hint">{t("login.codeHint")}</span>
-              {Boolean(error) && <div id="code-error"><ErrorNote error={error} />
-                {errorCode === "invalid_code" && <p className="hint">{t("login.fixCode")}</p>}</div>}
+              <span id="code-hint" className="hint">{t(staff ? "login.codeHint" : "login.codeHint.email")}</span>
+              {Boolean(error) && !passwordError && <div id="code-error"><ErrorNote error={error} />
+                {errorCode === "invalid_code" && <p className="hint">{t(staff ? "login.fixCode" : "login.fixCode.email")}</p>}</div>}
             </div>
+            {!staff && passwordField(true)}
             <div className="actions">
-              <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy || !code.trim() || left === 0}>{t(creating ? "login.create" : "login.verify")}</button>
+              <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy || !code.trim() || left === 0 || (!staff && !password)}>{t(creating ? "login.create" : resetting ? "login.resetDone" : "login.verify")}</button>
               <button type="button" disabled={busy} onClick={onResend}>{t("login.resend")}</button>
-              <button type="button" onClick={() => { setStep(signup ? "profile" : "phone"); setCode(""); setProfile(null); setResent(false); setError(null); }}>{t("login.changePhone")}</button>
+              <button type="button" onClick={() => { setStep(resetting ? "reset" : signup ? "profile" : "phone"); setCode(""); setProfile(null); setResent(false); setError(null); }}>{t("login.changePhone")}</button>
             </div>
           </form>
         )}
@@ -250,9 +324,20 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
             </div>
             </>}
             {signup && phoneField}
+            {!staff && <>
+            <div className="field">
+              <label htmlFor="email">{t("login.email")}</label>
+              <input id="email" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)}
+                     aria-invalid={errorCode === "invalid_email"}
+                     aria-describedby={errorCode === "invalid_email" ? "email-error email-hint" : "email-hint"} />
+              <span id="email-hint" className="hint">{t("login.emailHint")}</span>
+              {errorCode === "invalid_email" && <div id="email-error"><ErrorNote error={error} /></div>}
+            </div>
+            {passwordField(true)}
+            </>}
             <button type="submit" className="btn-primary" aria-busy={busy}
-                    disabled={busy || !draft.name.trim() || (!staff && (!draft.dob || !draft.sex)) || (signup && !phone.trim())}>
-              {t(signup ? "login.send" : "login.register")}</button>
+                    disabled={busy || !draft.name.trim() || (!staff && (!draft.dob || !draft.sex || !password)) || (signup && !phone.trim())}>
+              {t(signup ? (staff ? "login.send" : "login.create") : "login.register")}</button>
           </form>
         )}
         {portal !== "console" && (signup || !creating) && <p className="auth-switch">{t(signup ? "login.haveAccount" : "login.noAccount")}{" "}
@@ -260,10 +345,10 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
         </>}
         </div>
 
-        <details className="auth-help">
+        {staff && <details className="auth-help">
           <summary>{t("login.help")}</summary>
           <ul>{(["login.help.wait", "login.help.number", "login.help.newest", "login.help.secret"] as const).map((k) => <li key={k}>{t(k)}</li>)}</ul>
-        </details>
+        </details>}
         <nav className="auth-portals" aria-label={t("login.portals")}>
           <span className="muted">{t("login.portals")}</span>
           {PORTALS.filter((p) => p !== portal).map((p) => <Link key={p} to={`/${p}/login`}>{t(`portal.${p}`)}</Link>)}

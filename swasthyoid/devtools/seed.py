@@ -13,6 +13,7 @@ review. No clinical rule is seeded (FRD Q7): alert and threshold screens show th
 captured in memory here and never printed or stored.
 """
 import os
+import secrets
 import sys
 from types import SimpleNamespace
 
@@ -82,8 +83,15 @@ def run(out=print):
         doctor = login(PHONES.doctor, account="staff", staff={"role": "doctor", "name": "Dr. SYNTH Doctor"})
         credential = call("POST", "/credentials", doctor, json={"type": "BMDC", "number": "SYNTH-BMDC-0105"})
         call("POST", f"/credentials/{credential['id']}/approve", admin)
-        patient = login(PHONES.patient, profile={"name": "SYNTH Patient One", "dob": "1958-03-14", "sex": "F"})
-        login(PHONES.caregiver, profile={"name": "SYNTH Caregiver", "dob": "1985-07-01", "sex": "M"})
+        password = secrets.token_urlsafe(9)  # patients sign in with a password (2026-12-15); a new one per seed, shown below
+
+        def sign_up(phone, **profile):
+            tokens = call("POST", "/auth/password/register", json={"phone": phone, "password": password, "device_id": "seed",
+                                                                   "profile": profile})
+            return {"Authorization": f"Bearer {tokens['access_token']}"}
+
+        patient = sign_up(PHONES.patient, name="SYNTH Patient One", dob="1958-03-14", sex="F")
+        sign_up(PHONES.caregiver, name="SYNTH Caregiver", dob="1985-07-01", sex="M")
 
         def document(doc_type, fields=None):
             doc = call("POST", "/documents", patient, data={"doc_type": doc_type},
@@ -100,11 +108,12 @@ def run(out=print):
     finally:
         app.dependency_overrides.pop(deps.get_code_sender, None)
 
-    summary = {"health_id": me["health_id"], "phones": vars(PHONES), "confirmed_documents": confirmed,
+    summary = {"health_id": me["health_id"], "phones": vars(PHONES), "patient_password": password, "confirmed_documents": confirmed,
                "document_in_review": waiting}
-    out("seed: synthetic accounts created (log in with these phones; codes appear in the API log with DEV_LOG_CODES=1)")
+    out("seed: synthetic accounts created (staff sign in with a code, which appears in the API log with DEV_LOG_CODES=1; patients with the password below)")
     for role, phone in vars(PHONES).items():
         out(f"  {role:10} {phone}")
+    out(f"  patient and caregiver password {password} (synthetic accounts only; staff sign in with a code)")
     out(f"  patient Health ID {me['health_id']}; 2 documents confirmed, 1 waiting in review; no rules seeded")
     return summary
 

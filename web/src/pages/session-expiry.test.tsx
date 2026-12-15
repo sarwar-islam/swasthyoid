@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Transport } from "../api/client";
-import { mockTransport } from "../api/mock";
+import { MOCK_PASSWORD, mockTransport } from "../api/mock";
 import { axeViolations, DOCTOR_TOKEN, renderApp } from "../test-utils";
 
 // B8c, with W2: when the server refuses the token (401) and it cannot be renewed from the refresh cookie (none here), the user is
@@ -33,13 +33,12 @@ describe("an expired session", () => {
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sign in"));
   });
 
-  it("a wrong sign-in code (401 without a token) is not an expired session", async () => {
+  it("a wrong password (401 without a token) is not an expired session", async () => {
     renderApp("/patient/login", { lang: "en", transport: expiresAfter(0) });
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "01700000001" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
-    fireEvent.change(await screen.findByLabelText("One-time code"), { target: { value: "000000" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: `${MOCK_PASSWORD}-wrong` } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByText("That code is wrong or has expired.")).toBeTruthy();
+    expect(await screen.findByText(/The number or the password isn't right/)).toBeTruthy();
     expect(screen.queryByText("Your session has ended. Please sign in again.")).toBeNull();
   });
 });

@@ -101,8 +101,9 @@ button:hover { border-color: var(--muted); }
 
 .field { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-4); }
 .field label, .field .label { font-weight: 700; }
+.field .check { font-weight: 400; }
 .field .hint { color: var(--muted); font-size: 0.9em; }
-input[type="text"], input[type="search"], input[type="tel"], input[type="date"], input:not([type]), select, textarea {
+input[type="text"], input[type="search"], input[type="tel"], input[type="password"], input[type="email"], input[type="date"], input:not([type]), select, textarea {
   font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--muted);
   border-radius: var(--radius); min-height: var(--target); padding: var(--space-2) var(--space-3); width: 100%;
 }

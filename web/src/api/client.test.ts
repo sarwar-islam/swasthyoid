@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, createClient, type ApiRequest, type Transport } from "./client";
-import { MOCK_CODE, mockTransport } from "./mock";
+import { MOCK_CODE, MOCK_PASSWORD, mockTransport } from "./mock";
 import type { TokenPair } from "./types";
 
 const failed = (p: Promise<unknown>) => p.then(() => { throw new Error("expected a failure"); }, (e: ApiError) => e);
@@ -62,13 +62,18 @@ describe("client", () => {
 describe("mock transport", () => {
   const client = createClient(mockTransport());
 
-  it("answers the built OTP routes with the backend's shapes", async () => {
-    await expect(client.request("POST", "/auth/otp/request", { body: { phone: "+8801700000001" } })).resolves.toBeNull();
+  it("answers the built sign-in routes with the backend's shapes", async () => {
+    await expect(client.request("POST", "/auth/otp/request", { body: { phone: "+8801900000002" } })).resolves.toBeNull();
     const tokens = await client.request<TokenPair>("POST", "/auth/otp/verify",
-      { body: { phone: "+8801700000001", code: MOCK_CODE, device_id: "web" } });
+      { body: { phone: "+8801900000002", code: MOCK_CODE, device_id: "web", account: "staff" } });
     expect(Object.keys(tokens)).toEqual(["access_token"]); // W2: the web client's refresh token is an HttpOnly cookie
     const wrong = await failed(client.request("POST", "/auth/otp/verify", { body: { code: "000000" } }));
     expect([wrong.status, wrong.code]).toEqual([401, "invalid_code"]);
+    const patient = await client.request<TokenPair>("POST", "/auth/password/login",
+      { body: { phone: "+8801700000001", password: MOCK_PASSWORD, device_id: "web" } });
+    expect(Object.keys(patient)).toEqual(["access_token"]);
+    const refused = await failed(client.request("POST", "/auth/password/login", { body: { phone: "+8801700000001", password: "x" } }));
+    expect([refused.status, refused.code]).toEqual([401, "invalid_password"]);
   });
 
   it("answers 501 for any route it does not know, never a made-up success", async () => {

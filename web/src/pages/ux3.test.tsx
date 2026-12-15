@@ -87,7 +87,8 @@ describe("UX-3 landing and sign-in", () => {
     const { container } = renderApp("/patient/login", { lang: "en" });
     const phone = await screen.findByLabelText("Mobile number");
     fireEvent.change(phone, { target: { value: "12" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "synthetic-pass" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(phone.getAttribute("aria-invalid")).toBe("true"));
     expect(phone.getAttribute("aria-describedby")).toContain("phone-error");
     expect(document.getElementById("phone-error")!.textContent).toContain("Enter an 11-digit mobile number");

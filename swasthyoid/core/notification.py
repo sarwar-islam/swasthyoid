@@ -16,7 +16,11 @@ attempt number and pushes the row out of reach for CLAIM_LEASE, the gateway is c
 recorded only if this worker's claim still stands. The attempt key (notification id : attempt) goes to the gateway so it
 can drop a repeat; a worker that dies after sending leaves the row due again once the lease ends (at-least-once).
 """
+import json
 import logging
+import os
+import urllib.error
+import urllib.request
 from datetime import timedelta
 from uuid import uuid4
 
@@ -38,6 +42,30 @@ def send_code_dev(phone, code, context=None):
     below, because a queued row would store the code and a new phone has no recipient id yet.
     """
     logging.getLogger(__name__).warning("DEV one-time code for ...%s: %s", phone[-3:], code)
+
+
+def send_email_code_dev(email, code):
+    """DEV ONLY: writes a password-reset code to the log instead of sending an email (same opt-in as send_code_dev)."""
+    log.warning("DEV password reset code for an email at ...%s: %s", email.rsplit("@", 1)[-1][-6:], code)
+
+
+def send_email_code(email, code):
+    """A password-reset code by email through Brevo's API (owner decision 2026-12-15: no paid service; its free plan is a
+    daily allowance). BREVO_API_KEY and EMAIL_FROM come from the environment (api/deps.py get_email_sender). A failure is
+    logged without the address or the code; the patient asks again."""
+    body = {"sender": {"name": "SwasthyoID", "email": os.environ["EMAIL_FROM"]}, "to": [{"email": email}],
+            "subject": "SwasthyoID password reset code",
+            "textContent": f"SwasthyoID: পাসওয়ার্ড বদলানোর কোড {code}। ৫ মিনিট কাজ করবে। কাউকে বলবেন না।\n\n"
+                           f"SwasthyoID: your password reset code is {code}. It works for 5 minutes. Do not share it.\n\n"
+                           "এই অনুরোধ আপনি না করে থাকলে কিছু করতে হবে না। / If you did not ask for this, do nothing."}
+    request = urllib.request.Request("https://api.brevo.com/v3/smtp/email", data=json.dumps(body).encode(), method="POST",
+                                     headers={"api-key": os.environ["BREVO_API_KEY"], "Content-Type": "application/json",
+                                              "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=15):
+            pass
+    except (urllib.error.URLError, TimeoutError) as e:
+        log.error("password reset email not sent: %s", getattr(e, "code", type(e).__name__))
 
 
 def enqueue(conn, *, recipient_id, template_id, payload):

@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import psycopg
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
@@ -19,11 +19,11 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
 from swasthyoid import pii
 from swasthyoid.api import timeline
 from swasthyoid.api.deps import (
-    Actor, ApiError, actor, client_info, get_code_sender, get_conn, idempotent, person_labels, require,
+    Actor, ApiError, actor, client_info, get_code_sender, get_conn, get_email_sender, idempotent, person_labels, require,
 )
 from swasthyoid.capture import documents, imaging, storage
 from swasthyoid.core import audit, consent_authz, events_provenance, notification
-from swasthyoid.identity import accounts, otp, sessions
+from swasthyoid.identity import accounts, otp, passwords, sessions
 from swasthyoid.reminders import service as reminders
 from swasthyoid.vitals import readings
 
@@ -84,6 +84,28 @@ class VerifyBody(BaseModel):
     account: Literal["patient", "staff"] = "patient"
     profile: PatientProfile | None = None   # needed the first time a patient logs in
     staff: StaffProfile | None = None       # needed the first time a staff member logs in
+
+
+class PasswordBody(BaseModel):
+    phone: str
+    password: str = Field(max_length=200)
+    device_id: str = Field(min_length=1, max_length=200)
+
+
+class SignUpProfile(PatientProfile):
+    # only receives a code when the password is forgotten; a typing check, the address is not proved
+    email: str | None = Field(None, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class SignUpBody(PasswordBody):
+    profile: SignUpProfile
+
+
+class ResetBody(BaseModel):
+    phone: str
+    code: str
+    new_password: str = Field(max_length=200)
+    device_id: str = Field(min_length=1, max_length=200)
 
 
 class RefreshBody(BaseModel):
@@ -152,6 +174,8 @@ def otp_verify(body: VerifyBody, request: Request, response: Response, conn=Depe
                 raise needs_profile
             row = (accounts.register_patient(conn, phone=body.phone, **body.profile.model_dump())["id"],)
         who, role = row[0], "patient"
+        if conn.execute("SELECT password_hash IS NOT NULL FROM patients WHERE id = %s", [who]).fetchone()[0]:
+            raise ApiError(403, "password_required", "This account signs in with its password.")  # one way in, not two
     else:
         row = conn.execute("SELECT id, role, status FROM users WHERE phone_hash = %s", [h]).fetchone()
         if row is None:
@@ -166,6 +190,82 @@ def otp_verify(body: VerifyBody, request: Request, response: Response, conn=Depe
             raise ApiError(403, "user_suspended", "This account is suspended.")
     tokens = sessions.issue_tokens(conn, subject_id=who, role=role, device_id=body.device_id, **client_info(request))
     return _hand_over(request, response, tokens, body.account)
+
+
+# ---- patient passwords (owner decision 2026-12-15): no code to sign up or sign in; a forgotten one is reset by email
+
+def _strong_enough(password, phone):
+    try:
+        good = passwords.acceptable(password, phone)
+    except ValueError:
+        raise ApiError(422, "invalid_phone", "Enter a Bangladesh mobile number.")
+    if not good:
+        raise ApiError(422, "weak_password", "Choose a password of 8 characters or more that is not easy to guess.")
+
+
+def _signed_in(conn, request, response, who, device_id):
+    tokens = sessions.issue_tokens(conn, subject_id=who, role="patient", device_id=device_id, **client_info(request))
+    return _hand_over(request, response, tokens, "patient")
+
+
+@router.post("/auth/password/register", status_code=201)
+def password_register(body: SignUpBody, request: Request, response: Response, conn=Depends(get_conn)):
+    """A new patient: profile, number and password. The number is not checked (there is no SMS); 409 if it has an account."""
+    _strong_enough(body.password, body.phone)
+    try:
+        row = accounts.register_patient(conn, phone=body.phone, password_hash=passwords.hashed(body.password),
+                                        **body.profile.model_dump())
+    except psycopg.errors.UniqueViolation:
+        raise ApiError(409, "phone_registered", "This number already has an account. Sign in, or reset the password.")
+    return _signed_in(conn, request, response, row["id"], body.device_id)
+
+
+@router.post("/auth/password/login")
+def password_login(body: PasswordBody, request: Request, response: Response, conn=Depends(get_conn)):
+    """A patient's number and password, on any device. A number without an account is answered as a wrong password."""
+    try:
+        who, failed = passwords.check(conn, body.phone, body.password, device_id=body.device_id, **client_info(request))
+    except ValueError:
+        raise ApiError(422, "invalid_phone", "Enter a Bangladesh mobile number.")
+    if failed == "too_many_passwords":
+        raise ApiError(429, failed, "Too many wrong passwords. Try again in 15 minutes, or reset the password.")
+    if failed:
+        raise ApiError(401, failed, "The number or the password is wrong.")
+    return _signed_in(conn, request, response, who, body.device_id)
+
+
+@router.post("/auth/password/forgot", status_code=204)
+def password_forgot(body: PhoneBody, background: BackgroundTasks, conn=Depends(get_conn),
+                    send=Depends(get_email_sender)):
+    """Send a reset code to the email of this number's account. The answer is the same whether there is an account or an
+    email: the code is made either way, and sent after the answer."""
+    if send is None:
+        raise ApiError(503, "email_unavailable", "Email is not set up on this server.")
+    try:
+        phone, code = otp.create_code(conn, body.phone, "reset")
+    except ValueError:
+        raise ApiError(422, "invalid_phone", "Enter a Bangladesh mobile number.")
+    except otp.TooManyRequests:
+        raise ApiError(429, "too_many_requests", "Too many codes requested. Try again later.")
+    row = conn.execute("SELECT email_enc FROM patients WHERE phone_hash = %s", [pii.phone_hash(phone)]).fetchone()
+    if row and row[0]:
+        background.add_task(send, pii.decrypt(row[0]), code)
+    return Response(status_code=204)
+
+
+@router.post("/auth/password/reset")
+def password_reset(body: ResetBody, request: Request, response: Response, conn=Depends(get_conn)):
+    """The code from the email and a new password. Every other session ends; this device is signed in."""
+    _strong_enough(body.new_password, body.phone)  # before the code is spent
+    failed = otp.check_code(conn, body.phone, body.code, "reset", device_id=body.device_id)
+    if failed == "too_many_attempts":
+        raise ApiError(429, "too_many_attempts", "Too many wrong codes. Request a new code.")
+    row = None if failed else conn.execute("SELECT id FROM patients WHERE phone_hash = %s",
+                                           [pii.phone_hash(body.phone)]).fetchone()
+    if row is None:
+        raise ApiError(401, "invalid_code", "The code is wrong or has expired.")
+    passwords.set_password(conn, row[0], body.new_password, device_id=body.device_id, **client_info(request))
+    return _signed_in(conn, request, response, row[0], body.device_id)
 
 
 @router.post("/auth/refresh")

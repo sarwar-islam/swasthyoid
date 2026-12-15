@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, createClient, type ApiRequest, type Transport } from "../api/client";
-import { MOCK_CODE, MOCK_HEALTH_ID, MOCK_PATIENT_ID, mockTransport } from "../api/mock";
+import { MOCK_CODE, MOCK_HEALTH_ID, MOCK_PASSWORD, MOCK_PATIENT_ID, mockTransport } from "../api/mock";
 import type { AccessEntry, DoctorConsent, DoctorQrConsent, PatientNotification, QrConsentRequest, VitalThresholds } from "../api/types";
 import { axeViolations, CAREGIVER_TOKEN, DOCTOR_TOKEN, PATIENT_TOKEN, renderApp, VERIFIER_TOKEN } from "../test-utils";
 
@@ -176,8 +176,7 @@ describe("F6 screens", () => {
     cleanup();
     renderApp(`/patient/consent/qr/${req.qr.token}`, { lang: "en", transport: t });
     fireEvent.change(await screen.findByLabelText("Mobile number"), { target: { value: "+8801700000001" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
-    fireEvent.change(await screen.findByLabelText("One-time code"), { target: { value: MOCK_CODE } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: MOCK_PASSWORD } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Doctor's request" })).toBeTruthy();
   });
