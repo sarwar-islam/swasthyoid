@@ -4,11 +4,30 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ApiError } from "../../api/client";
 import type { AccessEntry, Consent, QrConsentRequest } from "../../api/types";
 import { ConfirmDialog, ErrorNote, Loading, Section } from "../../components/ui";
-import { formatDate, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
+import { formatDate, formatDateTime, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 
 const CLOSED = ["expired", "revoked", "declined"];
+
+/** Which part of the record an audit entry touched, from its action (the server writes the route, e.g.
+ * "GET /patients/{patient_id}/timeline"); null when it is not a part of the record. */
+const PARTS: Array<[RegExp, Key]> = [[/summary/, "history.part.summary"], [/timeline/, "history.part.timeline"],
+  [/search/, "history.part.search"], [/safety/, "history.part.safety"], [/vital-thresholds/, "history.part.thresholds"],
+  [/document/, "history.part.documents"]];
+const partOf = (action: string): Key | null => PARTS.find(([re]) => re.test(action))?.[1] ?? null;
+
+/** Repeated entries in a row (same person, same part, same answer, same day) become one line with a count. */
+function fold(entries: AccessEntry[]) {
+  const lines: Array<{ entry: AccessEntry; count: number }> = [];
+  for (const e of entries) {
+    const last = lines[lines.length - 1];
+    if (last && last.entry.actor_id === e.actor_id && last.entry.result === e.result && partOf(last.entry.action) === partOf(e.action)
+        && last.entry.at.slice(0, 10) === e.at.slice(0, 10)) last.count += 1;
+    else lines.push({ entry: e, count: 1 });
+  }
+  return lines;
+}
 
 /** A doctor's QR request (GAP, F6), opened from the QR link or the typed short code. The patient sees who asks and for what, and
  * answers here, in their own signed-in app. Any closed, used, foreign or unknown request reads the same. */
@@ -103,23 +122,26 @@ export function ConsentCenter() {
   const consents = useLoad(() => api.request<Consent[]>("GET", "/consents"), []);
   // "who saw your information" is about other people: the patient's own actions (uploads, approvals) are left out
   const history = useLoad(async () => (await api.request<AccessEntry[]>("GET", "/me/access-history")).filter((h) => h.actor_id !== claims?.sub), []);
-  const [revoking, setRevoking] = useState<Consent | null>(null);
+  const [revoking, setRevoking] = useState<Consent[] | null>(null); // every active consent of one doctor
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState<string | null>(null);
 
   const what = (c: Consent) => c.allowed_categories.map((k) => t(`cat.${k}` as Key)).join(", ");
   const name = (c: Consent) => c.grantee_name ?? t("history.someone");
   const all = consents.data ?? [];
-  const doctors = all.filter((c) => c.purpose === "TIMELINE" && c.status === "active");
+  // one card per doctor: a doctor who asked twice has two active consents, shown together and stopped together
+  const byDoctor = new Map<string, Consent[]>();
+  for (const c of all) if (c.purpose === "TIMELINE" && c.status === "active") byDoctor.set(c.grantee_id, [...(byDoctor.get(c.grantee_id) ?? []), c]);
+  const doctors = [...byDoctor.values()];
   const pendingDoctors = all.filter((c) => c.purpose === "TIMELINE" && c.status === "pending");
   const caregivers = all.filter((c) => c.purpose === "CAREGIVER" && (c.status === "pending" || c.status === "active"));
   const past = all.filter((c) => CLOSED.includes(c.status));
 
-  async function act(path: string, message: string | null = null) {
+  async function act(path: string | string[], message: string | null = null) {
     setError(null);
     setDone(null);
     try {
-      await api.request("POST", path);
+      for (const p of Array.isArray(path) ? path : [path]) await api.request("POST", p);
       setDone(message);
       consents.reload();
       history.reload();
@@ -128,7 +150,7 @@ export function ConsentCenter() {
     }
   }
 
-  const revokeButton = (c: Consent) => (
+  const revokeButton = (c: Consent[]) => (
     <button type="button" className="btn-danger" onClick={() => setRevoking(c)}><ShieldOff size={18} aria-hidden="true" />{t("consent.revoke")}</button>
   );
 
@@ -144,14 +166,19 @@ export function ConsentCenter() {
       <Section id="doctors" title={t("consent.doctors")}>
         {!consents.loading && doctors.length === 0 && <p className="muted">{t("consent.noDoctors")}</p>}
         <ul className="list">
-          {doctors.map((c) => (
-            <li key={c.id} className="card">
-              <p><strong>{name(c)}</strong></p>
-              <p className="muted">{t("consent.sees", { what: what(c) })}</p>
-              {c.expires_at && <p className="muted">{t("consent.expires", { date: formatDate(c.expires_at, lang) })}</p>}
-              {revokeButton(c)}
-            </li>
-          ))}
+          {doctors.map((group) => {
+            const c = group[0];
+            const parts = [...new Set(group.flatMap((g) => g.allowed_categories))];
+            const ends = group.map((g) => g.expires_at).filter((e): e is string => !!e).sort().at(-1);
+            return (
+              <li key={c.grantee_id} className="card">
+                <p><strong>{name(c)}</strong></p>
+                <p className="muted">{t("consent.sees", { what: what({ ...c, allowed_categories: parts }) })}</p>
+                {ends && <p className="muted">{t("consent.expires", { date: formatDate(ends, lang) })}</p>}
+                {revokeButton(group)}
+              </li>
+            );
+          })}
         </ul>
       </Section>
 
@@ -180,7 +207,7 @@ export function ConsentCenter() {
                 ) : (
                   <>
                     {c.expires_at && <p className="muted">{t("consent.expires", { date: formatDate(c.expires_at, lang) })}</p>}
-                    {revokeButton(c)}
+                    {revokeButton([c])}
                   </>
                 )}
               </li>
@@ -201,9 +228,11 @@ export function ConsentCenter() {
         {history.loading ? <Loading /> : <ErrorNote error={history.error} />}
         {history.data?.length === 0 && <p className="muted">{t("history.empty")}</p>}
         <ul className="list">
-          {history.data?.map((h, i) => (
+          {history.data && fold(history.data).map(({ entry: h, count }, i) => (
             <li key={`${h.at}-${i}`} className="card row">
-              <span><strong>{h.actor_name ?? t("history.someone")}</strong><br /><span className="muted">{formatDate(h.at, lang)}</span></span>
+              <span><strong>{h.actor_name ?? t("history.someone")}</strong><br />
+                {partOf(h.action) && <>{t(partOf(h.action)!)}{count > 1 && <> · {t("history.times", { n: formatNumber(count, lang) })}</>}<br /></>}
+                <span className="muted">{formatDateTime(h.at, lang)}</span></span>
               <span className={`chip ${h.result === "allow" ? "chip-verified" : "chip-extraction_failed"}`}>
                 {h.result === "allow" ? <CheckCircle2 size={14} aria-hidden="true" /> : <Ban size={14} aria-hidden="true" />}
                 {t(h.result === "allow" ? "history.allow" : "history.deny")}
@@ -222,9 +251,9 @@ export function ConsentCenter() {
         </details>
       )}
 
-      <ConfirmDialog open={!!revoking} title={revoking ? t("consent.revokeAsk", { name: name(revoking) }) : ""}
+      <ConfirmDialog open={!!revoking} title={revoking ? t("consent.revokeAsk", { name: name(revoking[0]) }) : ""}
                      confirmLabel={t("consent.revokeYes")} onCancel={() => setRevoking(null)}
-                     onConfirm={() => { const c = revoking!; setRevoking(null); act(`/consents/${c.id}/revoke`, t("consent.revoked")); }} />
+                     onConfirm={() => { const group = revoking!; setRevoking(null); act(group.map((c) => `/consents/${c.id}/revoke`), t("consent.revoked")); }} />
     </>
   );
 }

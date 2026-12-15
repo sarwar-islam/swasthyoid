@@ -208,6 +208,29 @@ describe("M1/C1 Consent Center", () => {
     await waitFor(() => expect(screen.getByText("No doctor has access right now.")).toBeTruthy());
   });
 
+  it("a doctor with two active consents is listed once; Stop access ends both", async () => {
+    const inner = mockTransport();
+    const seen: ApiRequest[] = [];
+    const transport: Transport = async (r) => {
+      seen.push(r);
+      if (r.method === "POST" && r.path === "/consents/c-active-2/revoke") return { status: 200, body: {} }; // unknown to the mock
+      const res = await inner(r);
+      if (r.method !== "GET" || r.path !== "/consents") return res;
+      const list = res.body as Array<Record<string, unknown>>;
+      const first = list.find((c) => c.id === "c-active");
+      return first?.status === "active" ? { ...res, body: [...list, { ...first, id: "c-active-2", allowed_categories: ["timeline"] }] } : res;
+    };
+    renderApp("/patient/consent", { lang: "en", signedIn: true, transport });
+    const doctors = within((await screen.findByText("Doctors who can see your record")).closest("section")!);
+    expect(await doctors.findAllByRole("button", { name: "Stop access" })).toHaveLength(1);
+    expect(doctors.getAllByText("ডা. সিনথেটিক চিকিৎসক")).toHaveLength(1);
+    click("Stop access");
+    click("Yes, stop it");
+    expect(await screen.findByText("Access stopped.")).toBeTruthy();
+    const revoked = seen.filter((r) => r.method === "POST" && r.path.endsWith("/revoke")).map((r) => r.path);
+    expect(revoked).toEqual(["/consents/c-active/revoke", "/consents/c-active-2/revoke"]);
+  });
+
   it("a revocation the server did not accept is not shown as done; the doctor stays listed (D-08)", async () => {
     const inner = mockTransport();
     const transport: Transport = async (r) => r.method === "POST" && r.path.endsWith("/revoke")
@@ -249,6 +272,28 @@ describe("M1/C1 Consent Center", () => {
     expect((await history.findAllByText("Allowed")).length).toBeGreaterThan(0); // allowed, not "viewed": a request or an edit is not a view
     expect(history.getByText("Blocked")).toBeTruthy();
     expect(history.queryByText("Unknown user")).toBeNull();
+  });
+
+  it("access history says what was opened and when, and folds repeated opens of the same part into one line", async () => {
+    const inner = mockTransport();
+    const at = (min: number) => new Date(Date.UTC(2026, 11, 15, 10, min)).toISOString();
+    const entry = (min: number, action: string) => ({ at: at(min), actor_id: "d-x", actor_role: "doctor", action, purpose: "TIMELINE",
+      result: "allow", reason: null, consent_id: "c-x", actor_name: "Dr. SYNTH Reader" });
+    const rows = [entry(40, "GET /patients/{patient_id}/timeline"), entry(35, "GET /patients/{patient_id}/timeline"),
+                  entry(30, "GET /patients/{patient_id}/timeline"), entry(20, "GET /patients/{patient_id}/summary"),
+                  entry(10, "GET /documents/{document_id}/images/{n}")]; // newest first, as the server sends them
+    const transport: Transport = async (r) => {
+      const res = await inner(r);
+      return r.path === "/me/access-history" ? { ...res, body: rows } : res;
+    };
+    renderApp("/patient/consent", { lang: "en", signedIn: true, transport });
+    const history = within((await screen.findByText("Who saw your information, and when")).closest("section")!);
+    const items = await history.findAllByRole("listitem");
+    expect(items).toHaveLength(3); // three timeline opens in a row are one line
+    expect(items[0].textContent).toMatch("Timeline · 3 times");
+    expect(items[0].textContent).toMatch(/15 Dec 2026, \d\d:\d\d/); // the time, not only the day
+    expect(items[1].textContent).toMatch("Summary");
+    expect(items[2].textContent).toMatch("Documents");
   });
 });
 
