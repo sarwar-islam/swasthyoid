@@ -14,6 +14,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 function spy() {
@@ -33,6 +34,7 @@ async function openPatient(categories: Array<"Timeline" | "Documents" | "Safety 
   type("Patient's Health ID", MOCK_HEALTH_ID.toLowerCase()); // case does not matter
   for (const c of ["Documents", "Safety information"] as const) if (categories.includes(c)) fireEvent.click(screen.getByLabelText(c.toLowerCase())); // English category labels are lowercase
   if (!categories.includes("Timeline")) fireEvent.click(screen.getByLabelText("timeline"));
+  fireEvent.click(screen.getByLabelText("Code by SMS, read out to you")); // QR is the default; this test uses the code
   await waitFor(() => expect((screen.getByRole("button", { name: "Send consent request" }) as HTMLButtonElement).disabled).toBe(false));
   click("Send consent request");
   type(await screen.findByLabelText("Code from the patient") && "Code from the patient", MOCK_CODE);
@@ -94,6 +96,7 @@ describe("M1/C1 consent request and the patient context bar", () => {
     asDoctor("/doctor", "en", transport);
     await screen.findByText("Request patient consent");
     await waitFor(() => expect((screen.getByRole("button", { name: "Send consent request" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByLabelText("Code by SMS, read out to you")); // QR is the default; this test uses the code
     type("Patient's Health ID", "SID-123");
     click("Send consent request");
     expect(screen.getByText("A Health ID is SID- followed by ten digits.")).toBeTruthy();
@@ -114,6 +117,23 @@ describe("M1/C1 consent request and the patient context bar", () => {
     expect(bar.textContent).toMatch("Allowed: timeline, safety information");
     expect(bar.textContent).toMatch(/Consent ends in 2[34]:\d\d:\d\d/);
     expect(seen.find((r) => r.path === "/consents/requests")!.body).toEqual({ health_id: MOCK_HEALTH_ID, categories: ["timeline", "safety"] });
+  });
+
+  it("the request form starts on QR: a code by SMS reaches no one while there is no SMS gateway", async () => {
+    asDoctor("/doctor");
+    await screen.findByText("Request patient consent");
+    expect((screen.getByLabelText("QR on this screen, approved in the patient's own app") as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText("Code by SMS, read out to you") as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("a reload keeps the open patient: the record asks the server again and opens while the consent is active", async () => {
+    const transport = mockTransport(); // one mock server for both page loads
+    asDoctor("/doctor", "en", transport);
+    await openPatient(["Timeline"]);
+    cleanup(); // the reload: memory is gone, the tab's sessionStorage stays
+    asDoctor(`/doctor/patients/${MOCK_PATIENT_ID}`, "en", transport);
+    const bar = await screen.findByRole("region", { name: "Patient record" });
+    expect(bar.textContent).toMatch(/Consent ends in 2[34]:\d\d:\d\d/);
   });
 
   // D-08: the bar asks the server again (every 15 s, and when the tab gets focus); the server decides, not the old countdown

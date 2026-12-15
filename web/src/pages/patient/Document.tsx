@@ -214,6 +214,12 @@ export function DocumentPage({ toTimeline = "/patient/timeline" }: { toTimeline?
       )}
       {d.status === "verified" && !done && <p className="ok-note">{t("docpage.verified")}</p>}
       {d.status === "rejected" && <p className="notice">{t("docpage.rejected")}</p>}
+      {d.status !== "needs_review" && d.images.length > 0 && ( // in review the photos sit beside the form instead
+        <section className="paper" aria-labelledby="paper-title">
+          <h2 id="paper-title">{t("verify.image")}</h2>
+          {d.images.map((img) => <PageImage key={img.n} api={api} id={d.id} n={img.n} />)}
+        </section>
+      )}
       {d.status === "needs_review" && (extraction.data?.extraction
         ? <Verify doc={d} data={extraction.data.extraction} threshold={extraction.data.threshold} onDone={() => { setDone(true); reload(); }} />
         : extraction.loading ? <Loading /> : <ErrorNote error={extraction.error} />)}

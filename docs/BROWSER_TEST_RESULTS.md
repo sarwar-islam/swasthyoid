@@ -48,6 +48,11 @@ A local result is never reported as a live result.
 | P-18 | Back, forward, reload | Right page, still signed in | Timeline → consent → back: timeline; forward: consent; reload on consent: same page, signed in | PASS |
 | P-19 | Vitals, empty then one reading | Empty state, then the reading marked as the patient's own | "এখনো কোনো রিডিং নেই।"; after saving 120/80: "120/80 mmHg · বাসায়", "রোগীর নিজের দেওয়া · যাচাই হয়নি". The loading state was too quick to see | PASS |
 | P-20 | Failed revocation | Not shown as done | Automated test only (the server refuses with 503): error shown, "Access stopped." not shown, the doctor still listed | PASS (test) |
+| P-21 | Patient: sign in, profile, upload a synthetic prescription, enter it by hand, confirm, see it on the timeline | Works end to end | Profile shown (no editing); upload opened the document; manual entry beside the photo; confirmed; the medicine and prescription on the timeline as "রোগী নিজে মিলিয়েছেন" | PASS |
+| P-22 | Patient: "View prescription" from the timeline | The paper is shown | Before: only "যাচাই হয়েছে", no photo. After the fix (PR 21): the page photo shows in every state | FAIL → PASS after fix |
+| D-09 | Doctor: QR request, patient opens the QR link and approves, doctor reads summary, timeline and the document photo | Works end to end | The record opened by itself after approval; summary, timeline and the photo (view only) shown | PASS |
+| D-10 | Doctor: reload or open the record in a new tab | Record stays open while the consent is active | Before: "এই সেশনে এই রোগীর সম্মতি নেই". After the fix (PR 21): the record and countdown come back after a reload | FAIL → PASS after fix |
+| D-11 | Doctor: request form method | Starts on the way that works | Before: started on "code by SMS", which reaches no one. After the fix (PR 21): starts on QR | FAIL → PASS after fix |
 
 ## Doctor (local)
 

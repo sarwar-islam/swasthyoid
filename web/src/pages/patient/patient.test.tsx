@@ -160,6 +160,15 @@ describe("M4 timeline", () => {
     const links = await screen.findAllByRole("link", { name: "View prescription" });
     expect(links[0].getAttribute("href")).toBe("/patient/documents/d-verified");
   });
+
+  it("a verified document still shows its page photos, so View prescription shows the paper", async () => {
+    const inner = mockTransport();
+    const seen: string[] = [];
+    renderApp("/patient/documents/d-verified", { lang: "en", signedIn: true, transport: (r) => { seen.push(`${r.method} ${r.path}`); return inner(r); } });
+    expect(await screen.findByText("This document is verified and on your timeline.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Document photo" })).toBeTruthy();
+    await waitFor(() => expect(seen).toContain("GET /documents/d-verified/images/1"));
+  });
 });
 
 describe("M1/C1 Consent Center", () => {
