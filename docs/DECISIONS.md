@@ -3221,3 +3221,19 @@ Four findings from the audit of 2026-12-14, for the demonstration prototype (syn
 - **M-08, the audit chain is still checked whole.** Not changed: there is no measured problem at demonstration size, and a
   checkpoint would need a new table whose own integrity must then be proved. The `shortcut:` in `core/audit.py` names when
   to change it.
+
+## Smaller fixes from the external audit, part 3 (2026-12-15)
+
+- **M-05, date of birth is typed day/month/year.** The sign-up field was a browser date picker, whose order follows the
+  browser's locale (a Bangla page could show `mm/dd/yyyy`). It is now a text field with the same "day/month/year" hint
+  as the review form; Bangla digits work. A date that does not exist (31/02) or is out of range is refused before
+  anything is sent. Browser birthday autofill is off, because it may fill month first.
+- **M-06, resend waits a minute.** "Send the code again" is disabled for 60 seconds after a code is sent and shows the
+  time left. This is a UI pause, not a security limit: the server's 5 codes per 15 minutes stays the real one. Without
+  it, a few impatient taps use up those 5 and lock the person out.
+- **L-04, the landing preview's access chip is neutral.** Access with permission is not a verification, so it no longer
+  uses the green "verified" style next to a document that still needs review.
+- **L-03, Python dependencies have upper bounds.** `pyproject.toml` and `deploy/hf-space/requirements.txt` now name the
+  versions the tests ran with as lower bounds and stop before the next major version (for 0.x packages, the next
+  minor). Exact pins were not used: the test environment and the OCR environment have different numpy versions, and
+  the versions the Space resolves are not visible from here. The web app is already locked by `package-lock.json`.

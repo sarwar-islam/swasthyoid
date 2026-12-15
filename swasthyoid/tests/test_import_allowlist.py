@@ -6,6 +6,7 @@ pydantic and starlette are listed because existing code imports them directly al
 arrive only through fastapi; they are not declared in pyproject.toml.
 """
 import ast
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -26,7 +27,7 @@ def declared(groups):
     out = set()
     for name in names:
         name = name.lower().split(";")[0].strip()
-        base = name.split("[")[0].split("=")[0].split(">")[0].split("<")[0].strip()
+        base = re.match(r"[a-z0-9_.-]+", name).group(0)  # the name before any [extra] or version bound
         out.add(IMPORT_NAMES.get(name, IMPORT_NAMES.get(base, base.replace("-", "_"))))
     return out
 

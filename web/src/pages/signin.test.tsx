@@ -38,7 +38,7 @@ describe("sign up", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Create patient account");
     expect((screen.getByLabelText("Sex") as HTMLSelectElement).value).toBe("");
     type("Full name", "Synthetic Person");
-    type("Date of birth", "1990-01-01");
+    type("Date of birth", "01/01/1990");
     type("Mobile number", "+8801799999999");
     type("Password", "01799999999"); // their own number
     expect((screen.getByRole("button", { name: "Create account" }) as HTMLButtonElement).disabled).toBe(true);
@@ -64,7 +64,7 @@ describe("sign up", () => {
   it("a number that has an account already is told so, under the number", async () => {
     renderApp("/patient/register", { lang: "en" });
     type("Full name", "Synthetic Person");
-    type("Date of birth", "1990-01-01");
+    type("Date of birth", "01/01/1990");
     type("Sex", "F");
     type("Mobile number", MOCK_PHONE);
     type("Password", "a synthetic one");
@@ -74,7 +74,8 @@ describe("sign up", () => {
     expect(screen.getByLabelText("Mobile number").getAttribute("aria-describedby")).toContain("phone-error");
   });
 
-  it.each(["2999-01-01", "1899-12-31"])("a date of birth of %s is stopped before a code is sent", async (dob) => {
+  // audit M-05: typed day first in every browser, never the browser's own date order
+  it.each(["01/01/2999", "31/12/1899", "31/02/1990", "1990-01-01", "13/13/1990"])("a date of birth of %s is stopped before a code is sent", async (dob) => {
     const { sent, transport } = server();
     renderApp("/patient/register", { lang: "en", transport });
     type("Full name", "Synthetic Person");
@@ -146,7 +147,7 @@ describe("who is signed in already", () => {
     expect(await axeViolations(container)).toEqual([]);
     click("Sign out and use another number");
     expect((await screen.findByLabelText("Full name") as HTMLInputElement).value).toBe("Synthetic Mother");
-    type("Date of birth", "1960-01-01");
+    type("Date of birth", "1/1/1960");
     type("Sex", "F");
     type("Mobile number", "01799999999");
     type("Password", "a synthetic one");

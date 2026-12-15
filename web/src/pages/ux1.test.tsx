@@ -155,9 +155,9 @@ describe("UX-1 timeline", () => {
 });
 
 describe("UX-1 sign-in code screen", () => {
-  for (const [lang, sent, resend, resent] of [
-    ["bn", "কোড পাঠানো হয়েছে এই নম্বরে:", "আবার কোড পাঠান", "নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না।"],
-    ["en", "Code sent to:", "Send the code again", "A new code was sent. The earlier code no longer works."]] as const) {
+  for (const [lang, sent, resend, wait, resent] of [
+    ["bn", "কোড পাঠানো হয়েছে এই নম্বরে:", "আবার কোড পাঠান", "১:০০ পরে আবার কোড পাঠান", "নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না।"],
+    ["en", "Code sent to:", "Send the code again", "Send the code again in 1:00", "A new code was sent. The earlier code no longer works."]] as const) {
     it(`shows the masked number, the time left, and resends (${lang})`, async () => {
       const { container } = renderApp("/doctor/login", { lang });
       fireEvent.change(await screen.findByLabelText(lang === "en" ? "Mobile number" : "মোবাইল নম্বর"), { target: { value: MOCK_DOCTOR_PHONE } });
@@ -167,8 +167,12 @@ describe("UX-1 sign-in code screen", () => {
       expect(screen.getByText(sent).parentElement!.textContent).not.toContain(MOCK_DOCTOR_PHONE.slice(-8));
       expect(screen.getByText(lang === "en" ? /The code works for 5:00 more/ : /কোডের মেয়াদ আছে আর ৫:০০/)).toBeTruthy();
       expect(await axeViolations(container)).toEqual([]);
-      fireEvent.click(screen.getByRole("button", { name: resend }));
+      // audit M-06: no resend for a minute, so taps do not use up the 5 codes the server allows in 15 minutes
+      expect((screen.getByRole("button", { name: wait }) as HTMLButtonElement).disabled).toBe(true);
+      vi.spyOn(Date, "now").mockReturnValue(Date.now() + 61_000);
+      fireEvent.click(await screen.findByRole("button", { name: resend }, { timeout: 3000 }));
       expect(await screen.findByText(resent)).toBeTruthy();
+      vi.restoreAllMocks();
     });
   }
 
