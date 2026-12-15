@@ -19,6 +19,12 @@ requests to the live site. No code, configuration, database, Git history or depl
 - **The uncommitted account page** on branch `account-settings`: password change and email change. It is local only, not
   committed and not deployed. Where this report means that work, it says "account page (uncommitted)".
 
+> **Update, later on 2026-12-15.** The account page was merged (PR 11) and deployed. PRs 12, 13 and 14 then closed or
+> re-checked audit findings. The findings table in section 8 is updated with evidence from those PRs, the local browser
+> tests (`docs/BROWSER_TEST_RESULTS.md`) and read-only live requests. The rest of this report still describes `1a38f5f`.
+> **This is a demonstration prototype on synthetic data.** "Fixed" means fixed for the prototype; section 12 lists what a
+> real-patient pilot would still need.
+
 ---
 
 ## 0. Executive summary
@@ -463,7 +469,7 @@ safety, emergency, vitals, triage, reminders. **31 tables:**
 - Source: `SwasthyoID_Audit_Report_English.docx`, repository root, untracked.
 - Status was judged from code, live headers and `docs/DECISIONS.md` ("Small fixes from the external audit" and later
   sections).
-- "Not re-checked" means no evidence was gathered in this audit; it is not assumed fixed.
+- "Not reproduced" means it was looked for and not seen. "Deferred" means a recorded decision not to change it now.
 
 | ID | Finding (short) | Status | Evidence |
 |---|---|---|---|
@@ -473,56 +479,57 @@ safety, emergency, vitals, triage, reminders. **31 tables:**
 | C-04 | Unapproved clinical text shown | Partly fixed | First-aid and emergency message hidden; triage questions still show marked placeholders (DECISIONS) |
 | C-05 | Patients verify their own documents | Fixed | `checked_by` marks, PR 8 `b54dc66` |
 | C-06 | No privacy policy, terms, consent; minors | **Open** (S4, S10) | No pages |
-| H-01 | SMS unavailable | Partly | Patients now use passwords; staff and consent codes still need SMS. Login wording not re-checked |
-| H-02 | CORS and public caching | Partly | API `no-store` VERIFIED live; Vercel's static files send `Access-Control-Allow-Origin: *` (live header on `/`); cookies are `SameSite=Strict` |
-| H-03 | BMDC document and registry not required | **Open** | `identity/accounts.py:157` |
-| H-04 | Break-glass bypasses consent; landing claim | Not re-checked | M10 off by flag |
+| H-01 | SMS unavailable | Partly | Patients use passwords. Staff sign-in and consent codes still need SMS (development mode shows codes in the log). Consent stays QR or on-screen code; an inbox notice is never consent |
+| H-02 | CORS and public caching | **Fixed** | Live after PR 13 (2026-12-15): `/` and `/assets/*` send `Access-Control-Allow-Origin: https://swasthyoid.vercel.app`; API `no-store`; cookies `SameSite=Strict` |
+| H-03 | BMDC document and registry not required | Mostly fixed | Document now required: server answers 409 `document_required` (PR 12, `identity/accounts.py` `approve_credential`); local browser A-02. Registry check still open (FRD Q9, owner) |
+| H-04 | Break-glass bypasses consent; landing claim | Mitigated | Code read: M10 is off by flag; when on, it needs a verified doctor, a reason and a facility, tells the patient, and is reviewed by an admin; the landing text changes with the flag (tested). No per-doctor limit on break-glass |
 | H-05 | No per-patient limit on code endpoints | Fixed | Per-number and per-device limits, PR 5 `5e0fbf8` |
 | H-06 | Access history does not name doctors | Disputed | DECISIONS: it does name them |
 | H-07 | No deletion or retention; export incomplete | **Open** (S4) | Export exists; no deletion |
 | H-08 | No 404 route | Fixed | Live unknown path 404 |
-| H-09 | Wrong pre-rendered content on deep links without JS | Not re-checked | `web/scripts/prerender.mjs` clears it only with JS |
+| H-09 | Wrong pre-rendered content on deep links without JS | Partly fixed | Live `<noscript>` message (PR 13). Without JS a deep link still shows the landing page under it |
 | H-10 | CSP blocks fonts | Fixed | DECISIONS |
 | H-11 | No fetch timeout or error boundary | Fixed | DECISIONS; `ErrorBoundary` in `App.tsx` |
-| H-12 | Bottom bar on desktop; clipped header | Partly | Theme menu fixed (DECISIONS); bottom bar not re-checked |
-| M-01 | Assets lack immutable caching | Partly | `deploy/web.conf` has it; `web/vercel.json` does not |
+| H-12 | Bottom bar on desktop; clipped header | Not reproduced | Local browser 1280 × 800: the bottom bar does not cover content; no change |
+| M-01 | Assets lack immutable caching | **Fixed** | Live: `/assets/*` `Cache-Control: public, max-age=31536000, immutable` (PR 13) |
 | M-02 | Incomplete security headers | Mostly fixed | Live: CSP, HSTS, nosniff, Referrer-Policy; `frame-ancestors 'none'` |
-| M-03 | SEO, OG, favicon, manifest | Partly | Icon and robots fixed; no manifest (`web/index.html`) |
-| M-04 | English or dark pre-render blank | Not re-checked | — |
-| M-05 | Date input shows mm/dd/yyyy | Not re-checked | — |
-| M-06 | Resend has no cooldown | Not re-checked | A resend button and a code timer exist |
-| M-07 | Pending TIMELINE consent never expires | **Open** | No pending expiry for TIMELINE (`core/consent_authz.py`; caregiver has 24 h) |
-| M-08 | Whole audit chain verified on every read | **Open** | `core/audit.py:106` `shortcut:` |
-| M-09 | Raw reason in access history | Not re-checked | — |
+| M-03 | SEO, OG, favicon, manifest | Mostly fixed | Live: `manifest.webmanifest` (200), theme-color, OG title, description, locale (PR 13). No `og:image` or `og:url`: no approved image or final domain |
+| M-04 | English or dark pre-render blank | By design | `web/scripts/prerender.mjs` clears the Bangla light pre-render for English or dark readers, so they see a blank page until JS loads, instead of the wrong language or theme |
+| M-05 | Date input shows mm/dd/yyyy | **Fixed** | Day/month/year text field (PR 14); local browser: 31/02 refused, ৩১/১২/১৯৯০ saved as 31 December 1990 |
+| M-06 | Resend has no cooldown | **Fixed** | 60-second wait with the time shown (PR 14); local browser: "০:৫৮ পরে আবার কোড পাঠান", enabled after a minute |
+| M-07 | Pending TIMELINE consent never expires | **Fixed** | Closes as `expired` after 6 minutes, when its code is gone (PR 12, `core/consent_authz.py`; test) |
+| M-08 | Whole audit chain verified on every read | Deferred | No measured problem at demo size; reason in DECISIONS (2026-12-15) |
+| M-09 | Raw reason in access history | Not reproduced | Code read: the doctor's free text is stored as `reason_given`; the patient sees reason codes |
 | M-10 | No FK, RLS, role separation | Partly | 40 FKs; no RLS; role separation DEPLOYMENT-PENDING |
 | M-11 | API `Cache-Control: public` | Fixed | Live GET and POST: `no-store` |
-| M-12 | Link header leaks backend information | Not re-checked | — |
+| M-12 | Link header leaks backend information | **Fixed** | Live after PR 13: proxied API answers carry no `Link` or `X-Proxied-*` header |
 | M-13 | Gradio run history public | Fixed | DECISIONS |
 | M-14 | No CAPTCHA | **Open** | Owner: no paid services |
 | M-15 | Code spent before profile checks | Fixed | PR 4 `6d7229f` (sign-up pages send the profile first) |
-| M-16 | No per-user limit for triage and consent | **Open** | Only per-address limit |
+| M-16 | No per-user limit for triage and consent | **Fixed** | PR 12: TIMELINE requests 5 per patient in 15 min and 30 per doctor per hour (429); triage starts 30 per patient per hour, then the fail-safe 999 card. Provisional numbers (DECISIONS) |
 | M-17 | No staff MFA | **Open** | — |
 | M-18 | No safety rules | **Open** (S1) | `tests/test_seed.py` |
 | M-19 | 503 when settings missing | By design | Fails closed (invariant 8) |
-| L-01 | Public portals and development portal | **Open** | `/portals` route (`App.tsx:119`), linked from the landing footer |
+| L-01 | Public portals and development portal | **Fixed** | Live: `/portals` shows "page not found"; no footer link (PR 13) |
 | L-02 | No monitoring or error reporting | **Open** | — |
-| L-03 | Dependencies not pinned | **Open** | `pyproject.toml` lower bounds |
-| L-04 | Landing preview contradiction | Not re-checked | — |
-| L-05 | theme-color, touch icon, manifest | **Open** | none in `web/index.html` |
+| L-03 | Dependencies not pinned | **Fixed** | Upper bounds below the next major version in `pyproject.toml` and the Space requirements (PR 14); web locked by `package-lock.json` |
+| L-04 | Landing preview contradiction | **Fixed** | The access chip is neutral, not the verified green (PR 14; test; live class `chip`) |
+| L-05 | theme-color, touch icon, manifest | Mostly fixed | theme-color and manifest live (PR 13); no PNG touch icon (none approved) |
 | L-06 | security.txt and robots.txt | Partly | robots fixed (DECISIONS) |
-| L-07 | No print stylesheet | Not re-checked | — |
+| L-07 | No print stylesheet | **Fixed** | `@media print` (PR 13): light colours in every theme, no navigation or controls; checked in the browser by applying the print rules |
 | L-08 | No accessibility statement | **Open** | — |
 
 **Totals:**
 
 | Status | Count |
 |---|---:|
-| Fixed | 8 |
-| Mostly or partly fixed | 10 |
-| Open | 16 |
+| Fixed | 19 |
+| Mostly or partly fixed, or mitigated | 11 |
+| Open | 9 |
+| Deferred | 1 |
 | Disputed | 1 |
-| By design | 1 |
-| Not re-checked | 9 |
+| By design | 2 |
+| Not reproduced | 2 |
 | **Total** | **45** |
 
 **Other known gaps**
@@ -602,18 +609,18 @@ safety, emergency, vitals, triage, reminders. **31 tables:**
 | P0 | Delivery of staff sign-in codes and consent codes without paid SMS (or a gateway) | Staff cannot sign in on real hosting; consent by code fails | D-SMS, D-STAFF | M | Owner decision, code |
 | P0 | Configure Brevo (`BREVO_API_KEY`, `EMAIL_FROM`) and verify real delivery | Password reset does not reach anyone | Brevo account | S | External config |
 | P1 | Merge the account page | Built and tested | Owner go-ahead | S | Code (done) |
-| P1 | Require the credential document before approving a doctor | Audit H-03 | — | S | Code |
+| P1 | ~~Require the credential document before approving a doctor~~ Done, PR 12 | Audit H-03 | — | S | Code |
 | P1 | Set `PROXY_SECRET` (Vercel first, then the Space) | Address spoofing | — | S | External config |
 | P1 | Database role separation (INSERT/SELECT only on audit and events) | Append-only can be disabled by the owner role | Hosting | S | External config |
-| P1 | Expiry for pending TIMELINE consent; per-user limits for triage and consent | Audit M-07, M-16 | TIMELINE length decision (S7) | S | Owner decision, code |
+| P1 | ~~Expiry for pending TIMELINE consent; per-user limits for triage and consent~~ Done, PR 12 (numbers provisional) | Audit M-07, M-16 | TIMELINE length decision (S7) | S | Owner decision, code |
 | P1 | Decide whether the pilot uses manual entry only, or integrate the owner's OCR model and run the accuracy gate | M2 production | Q15 | L | Owner, code |
 | P1 | Admin page for the emergency-doctor flag (if M10 is approved) | Endpoint without UI | D-M10 | S | Code |
 | P2 | Timeline redesign (date range, drawer, banner, trends) | Product | Stash review | M | Code |
 | P2 | PDF upload | Many reports are PDFs | — | M | Code |
 | P2 | Profile editing; phone change; account recovery | Account self-service | D-PHONE, D-RECOV | M | Owner decision, code |
-| P2 | Remove or hide `/portals` in production; manifest, theme-color, accessibility statement | Audit L-01, L-05, L-08 | — | S | Code, owner text |
+| P2 | ~~Remove or hide `/portals` in production; manifest, theme-color~~ Done, PR 13; accessibility statement still open | Audit L-01, L-05, L-08 | — | S | Code, owner text |
 | P2 | Automated browser tests of the main journeys against a real server | No end-to-end automation | — | M | Code |
-| P2 | Error monitoring (free tier) and pinned dependencies | Audit L-02, L-03 | — | S | External config, code |
+| P2 | Error monitoring (free tier); ~~pinned dependencies~~ done, PR 14 | Audit L-02, L-03 | — | S | External config, code |
 | P3 | Staff TOTP second factor | Audit M-17 | D-MFA | M | Code |
 | P3 | Audit chain head caching; shared rate-limit store | Scale | Load | S | Code |
 | P3 | AI summary or search adapters (cloud or local) | Product | Q5 | L | Owner, code |
