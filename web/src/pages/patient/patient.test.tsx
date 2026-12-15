@@ -174,6 +174,18 @@ describe("M1/C1 Consent Center", () => {
     await waitFor(() => expect(screen.getByText("No doctor has access right now.")).toBeTruthy());
   });
 
+  it("a revocation the server did not accept is not shown as done; the doctor stays listed (D-08)", async () => {
+    const inner = mockTransport();
+    const transport: Transport = async (r) => r.method === "POST" && r.path.endsWith("/revoke")
+      ? { status: 503, body: { error: { code: "service_unavailable", message: "Try again." } } } : inner(r);
+    renderApp("/patient/consent", { lang: "en", signedIn: true, transport });
+    click(await screen.findByRole("button", { name: "Stop access" }) && "Stop access");
+    click("Yes, stop it");
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText("Access stopped.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Stop access" })).toBeTruthy();
+  });
+
   it("a pending doctor request explains the code, and caregiver requests can be approved", async () => {
     renderApp("/patient/consent", { lang: "en", signedIn: true });
     expect(await screen.findByText(/wants to see your record\. If you agree, tell only them the code/)).toBeTruthy();
