@@ -132,6 +132,8 @@ def main():
     # the API process: development mode writes sign-in codes to this log (demo only; no SMS gateway)
     os.environ.update(APP_ENV="development", DEV_LOG_CODES="1")
     os.environ.setdefault("RATE_LIMIT_PER_MINUTE", "300")
+    if not os.environ.get("PROXY_SECRET"):
+        say("PROXY_SECRET is not set: a caller that skips the web app can fake its address")
     if run("-m", "swasthyoid.devtools.seed").returncode:
         say("seed skipped (the database is not empty)")
     keep("safety", "swasthyoid.workers.safety", SAFETY_POLL_SECONDS="10")
@@ -149,7 +151,7 @@ def main():
     # On the Space, Gradio's own launch() must own port 7860 (ZeroGPU requires it). The API runs inside on INNER_PORT and
     # Gradio's server forwards /api and /health to it unchanged, cookies and client address included.
     threading.Thread(target=uvicorn.run, args=(app,), daemon=True,
-                     kwargs={"host": "127.0.0.1", "port": INNER_PORT, "proxy_headers": True}).start()
+                     kwargs={"host": "127.0.0.1", "port": INNER_PORT, "proxy_headers": True, "forwarded_allow_ips": "*"}).start()
     with gr.Blocks(title="SwasthyoID demo API") as ui:
         gr.Markdown("## SwasthyoID demo API\nSynthetic data only, not for real patients. The web app calls `/api/v1`; "
                     "health: `/health`. Sign-in codes are in this Space's logs.")
@@ -177,9 +179,7 @@ async def forward(request: "Request"):
     """Pass one request to the API on INNER_PORT and its answer back, unchanged (the API does every check itself)."""
     import httpx
     from starlette.responses import Response
-    headers = [(k, v) for k, v in request.headers.items() if k.lower() not in _HOP and k.lower() != "x-forwarded-for"]
-    client = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "")
-    headers.append(("x-forwarded-for", client))
+    headers = [(k, v) for k, v in request.headers.items() if k.lower() not in _HOP]
     async with httpx.AsyncClient(timeout=120) as http:
         got = await http.request(request.method, f"http://127.0.0.1:{INNER_PORT}{request.url.path}",
                                  params=request.url.query, headers=headers, content=await request.body())
