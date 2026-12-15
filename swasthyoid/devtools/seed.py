@@ -41,10 +41,19 @@ class Refused(Exception):
 
 
 def _page():
-    # shortcut: borrows the test suite's synthetic page renderer (it passes the upload quality checks); move it out of
-    # tests/ if a non-test caller ever needs more than this seed.
-    from swasthyoid.tests import images
-    return images.JPEG
+    """A synthetic certificate page as JPEG, drawn here: the Space ships without tests/. Same paper, size and print as the
+    test pages (tests/evaluation/generate.py render), so it passes the upload quality checks."""
+    import io
+
+    from PIL import Image, ImageDraw, ImageFont
+    image = Image.new("L", (1000, 1400), 225)
+    draw, font = ImageDraw.Draw(image), ImageFont.load_default(size=34)
+    for y, text in enumerate(("SYNTHETIC CERTIFICATE (DEMO)", "Name: Dr. SYNTH Doctor", "BMDC: SYNTH-BMDC-0105",
+                              "Not a real registration", "Issued for the demo seed only")):
+        draw.text((60, 80 + 90 * y), text, fill=20, font=font)
+    out = io.BytesIO()
+    image.save(out, format="JPEG", quality=92)
+    return out.getvalue()
 
 
 def run(out=print):

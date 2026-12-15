@@ -47,3 +47,12 @@ def test_every_web_route_is_served_by_the_hosts():
     for name in ("web/vercel.json", "deploy/vercel.json", "deploy/web.conf"):
         listed = re.search(r"\(([a-z|-]+)\)", (ROOT / name).read_text(encoding="utf-8")).group(1)
         assert set(listed.split("|")) == routes, name
+
+
+def test_code_the_space_runs_never_imports_the_tests():
+    # deploy/hf-space/push.py leaves tests/ out, so such an import fails only on the Space (the seed did, 2026-12-15)
+    package = pathlib.Path(__file__).resolve().parents[1]
+    found = [str(path.relative_to(package)) for path in package.rglob("*.py") if "tests" not in path.relative_to(package).parts
+             and re.search(r"^\s*(from swasthyoid\.tests\b|import swasthyoid\.tests\b|from swasthyoid import tests\b)",
+                       path.read_text(encoding="utf-8"), re.M)]
+    assert found == []
