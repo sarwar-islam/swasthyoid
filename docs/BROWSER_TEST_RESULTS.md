@@ -45,8 +45,9 @@ A local result is never reported as a live result.
 | P-15 | Sign out | Confirm, then signed out; protected pages closed | "এখন লগআউট করবেন?" dialog; then sign-in page; `/patient/timeline` redirects to sign-in | PASS |
 | P-16 | Forgot password: code by email, new password | Signed in with the new password | Reset code from the API log; signed in and returned to the timeline. The resend button waited a minute | PASS |
 | P-17 | English, dark theme, 375 × 812 mobile | Readable, no sideways scroll | Timeline in English and dark; page width 375 = screen width | PASS |
-| P-18 | Back and forward, reload | — | Reload kept the session (profile after a full load); back/forward not tried | PARTLY TESTED |
-| P-19 | Vitals | — | — | NOT TESTED in the browser this round (automated tests pass) |
+| P-18 | Back, forward, reload | Right page, still signed in | Timeline → consent → back: timeline; forward: consent; reload on consent: same page, signed in | PASS |
+| P-19 | Vitals, empty then one reading | Empty state, then the reading marked as the patient's own | "এখনো কোনো রিডিং নেই।"; after saving 120/80: "120/80 mmHg · বাসায়", "রোগীর নিজের দেওয়া · যাচাই হয়নি". The loading state was too quick to see | PASS |
+| P-20 | Failed revocation | Not shown as done | Automated test only (the server refuses with 503): error shown, "Access stopped." not shown, the doctor still listed | PASS (test) |
 
 ## Doctor (local)
 
@@ -59,7 +60,7 @@ A local result is never reported as a live result.
 | D-05 | Request access by Health ID with a QR | QR and short code, 5-minute timer | As expected | PASS |
 | D-06 | After the patient approves | The patient opens, timeline scope only | Summary with the verified drug, "matched by the patient"; time left 24 h | PASS |
 | D-07 | After the patient revokes | Next request refused | "This permission is no longer active. Ask the patient again." | PASS |
-| D-08 | Header after revocation | Shows access ended | Still shows the countdown until reload | FAIL (minor, open) |
+| D-08 | Header after revocation | Shows access ended | Before: the countdown kept running until reload. After the fix (PR 16): the workspace asks the server every 15 s and on tab focus; about 16 s after the patient revoked, the bar read "রোগী এই অনুমতি বন্ধ করেছেন।" and the record sections were gone, with no reload | FAIL → PASS after fix |
 
 ## Admin (local)
 
@@ -69,7 +70,12 @@ A local result is never reported as a live result.
 | A-02 | Approve a doctor with no certificate image (audit H-03) | Refused | Button disabled with the reason; a direct API call answers 409 `document_required` | PASS (after PR A) |
 | A-03 | View the image, then approve | Doctor verified | Image shown; "approved"; listed under verified doctors | PASS |
 | A-04 | A signed-in account opens another portal's sign-in | Says who is signed in | "You are signed in as a doctor; this page is for…" with "log out and use another number" | PASS |
-| A-05 | Add staff, suspend, audit view and export | — | — | NOT TESTED in the browser this round (automated tests pass) |
+| A-05 | Add staff (verifier "SYNTH E2E Verifier") | Account made | "SYNTH E2E Verifier-এর অ্যাকাউন্ট খোলা হয়েছে।"; listed as active | PASS |
+| A-06 | Suspend that staff member, with a reason | Suspended, sessions ended | "SYNTH E2E Verifier স্থগিত। তাঁর চলমান সেশনও বন্ধ।" | PASS |
+| A-07 | Revoke a doctor's approval (suspend "Dr. SYNTH E2E Doctor") | Suspended, consents suspended | "Dr. SYNTH E2E Doctor স্থগিত। তাঁর সব সক্রিয় সম্মতিও স্থগিত।" There is no separate "revoke approval": suspension is how approval is taken back | PASS |
+| A-08 | Reject a pending credential (new doctor, BMDC A-99077, no image) | Rejected; doctor can resubmit | Approve was disabled ("সনদের ছবি জমা না হওয়া পর্যন্ত…"); reject with a reason: "…নিবন্ধন বাতিল হয়েছে। তিনি আবার জমা দিতে পারবেন।"; the doctor's page shows the form again | PASS |
+| A-09 | Audit log | Every action above, hash chain checked | staff.create, two suspensions, credential.reject, logins, each with previous → own hash; "হ্যাশ চেইন অক্ষত: ৩০৭টি এন্ট্রি যাচাই". Both suspensions are logged as `credential.suspend`, also for the verifier | PASS |
+| A-10 | Export audit records | — | No export for admins: the audit page filters and shows; only a patient's own data export exists | NOT IMPLEMENTED |
 
 ## Verifier (local)
 
@@ -86,7 +92,8 @@ A local result is never reported as a live result.
 |---|---|---|---|---|
 | R-01 | Rule registry | Empty, with the placeholder notice | "No rules of this kind"; only approved rules run | PASS |
 | R-02 | Save a synthetic draft rule, try to approve it as its author | Draft saved, approval refused | "You cannot approve your own draft. Another reviewer must." | PASS |
-| R-03 | Approval by a second reviewer | — | Not done, to keep the local database free of an active synthetic rule; covered by automated tests | NOT TESTED |
+| R-03 | Approval by a second reviewer | Approved, author and reviewer both named | SYNTH Reviewer Two approved RULE-EA03019C after a confirmation: "নিয়ম অনুমোদিত", "লিখেছেন SYNTH Reviewer One … পর্যালোচনা SYNTH Reviewer Two". Only the local database (`swasthyoid_dev`) changed; the live Space has its own database | PASS |
+| R-04 | A reviewer opens an admin page by URL (`/console/staff`) | Not shown | Sent to `/console/rules` | PASS |
 
 ## Layout and other checks (local)
 
@@ -111,6 +118,21 @@ A local result is never reported as a live result.
 | W-09 | After PR 14: sign-up date of birth (M-05) | Text field with the "দিন/মাস/বছর" hint (no account made) | PASS |
 | W-10 | Console on `/` after PR 14 | Only two 401s from the signed-out session check (expected) | PASS |
 | W-07 | PR 13's preview deployment | Behind Vercel sign-in (302 to `vercel.com/sso-api`); headers could only be checked live | BLOCKED |
+
+## Space settings for email and the proxy (checked 2026-12-15)
+
+Names checked against the code: `core/notification.py`, `api/deps.py` `get_email_sender`, `api/main.py`, and
+`deploy/hf-space/app.py`.
+
+| Setting | Where | What it does | Live state |
+|---|---|---|---|
+| `BREVO_API_KEY` | Space secret | Brevo key; email is sent only when this and `EMAIL_FROM` are both set | Not set |
+| `EMAIL_FROM` | Space variable | The sender address verified in Brevo | Not set: the Space has no variables |
+| `PROXY_SECRET` | Vercel (Production; redeploy), **then** a Space secret | Lets the API trust the visitor address sent by the web proxy | Not set: the Space log says "PROXY_SECRET is not set" |
+
+**Email delivery: not configured.** Reset, email-confirmation and notice emails go only to the Space log, as in local
+development. No delivery test was possible. The owner's steps are in `docs/DEPLOYMENT.md`, "Password reset email" and
+"`PROXY_SECRET`". After setting them, restart the Space, then run item 3 below.
 
 ## For the owner: signed-in checks on the live site
 

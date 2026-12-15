@@ -532,6 +532,19 @@ safety, emergency, vitals, triage, reminders. **31 tables:**
 | Not reproduced | 2 |
 | **Total** | **45** |
 
+**Found in this round's browser tests (2026-12-15)**
+- **D-08, the doctor's bar kept counting after a revocation:** fixed in PR 16. The workspace asks the server every 15 s and
+  on tab focus; the server already refused every read.
+- **No audit export for admins:** not implemented. The audit page filters and shows entries.
+- **Email and `PROXY_SECRET` are not set on the Space:** checked from its settings and log. Emails go to the log only.
+  Owner action; see `docs/BROWSER_TEST_RESULTS.md`.
+- **Deferred by prototype scope, with reasons:**
+  - PNG touch icon and `og:image`: no approved image.
+  - Sitemap: there is one public page.
+  - CAPTCHA, MFA, SMS, Sentry: no paid or extra services.
+  - L-06, L-08: need the owner's contact and statement.
+  - Clinical rules: need a clinical reviewer.
+
 **Other known gaps**
 - **Authentication and accounts:**
   - phone change and account recovery;
