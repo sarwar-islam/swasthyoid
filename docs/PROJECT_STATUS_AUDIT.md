@@ -69,13 +69,14 @@ requests to the live site. No code, configuration, database, Git history or depl
    - a clinical reviewer, a lawyer, an SMS provider and a hosting provider;
    - Brevo (free email; not set up, by the owner's decision of 2026-12-15);
    - Hugging Face, Vercel and GitHub.
-10. **The next five actions:**
+10. **The next five actions:** the owner deferred actions 1 to 4 on 2026-12-15 as later work for the prototype. They are
+    still required before any real patient.
     1. Name the clinical reviewer (S1). It unblocks safety rules, triage, vitals, reminders and the golden tests.
     2. Choose hosting with a persistent database and key storage (S3/Q4). Deploy outside development mode.
     3. Decide how staff sign-in codes and consent codes reach people without paid SMS (S2). Email is not set up for the
        prototype (owner decision, 2026-12-15); patient reset codes are read from the Space log.
     4. Commission the privacy policy, terms and Bangla consent wording, and the policy for minors (S4, S10).
-    5. Merge the account page, then close the remaining audit gaps that need only code (section 11, P1).
+    5. Close the remaining audit gaps that need only code (section 11, P1). The account page is merged (PR 11).
 
 ---
 
@@ -617,11 +618,11 @@ safety, emergency, vitals, triage, reminders. **31 tables:**
 
 | Priority | Task | Why | Depends on | Size | Needs |
 |---|---|---|---|---|---|
-| P0 | Name the clinical reviewer; write and approve rules, red flags, thresholds, first-aid cards, golden cases | Safety modules are empty | — | L | Owner, clinical review, then code to load |
-| P0 | Production hosting with a persistent database, kept keys, backups, restore drill, out of development mode | Data loss on restart; codes in logs | D-HOST | L | Owner decision, external config, code (migration tool) |
-| P0 | Privacy policy, terms, consent wording, minors, retention and deletion | Legal precondition for real patients | Lawyer | M | Legal review, then code |
-| P0 | Delivery of staff sign-in codes and consent codes without paid SMS (or a gateway) | Staff cannot sign in on real hosting; consent by code fails | D-SMS, D-STAFF | M | Owner decision, code |
-| P1 | Merge the account page | Built and tested | Owner go-ahead | S | Code (done) |
+| Deferred (owner) | Name the clinical reviewer; write and approve rules, red flags, thresholds, first-aid cards, golden cases | Safety modules are empty. Deferred by the owner (2026-12-15) for the prototype; still required before real patients. | — | L | Owner, clinical review, then code to load |
+| Deferred (owner) | Production hosting with a persistent database, kept keys, backups, restore drill, out of development mode | Data loss on restart; codes in logs. Deferred by the owner (2026-12-15) for the prototype; still required before real patients. | D-HOST | L | Owner decision, external config, code (migration tool) |
+| Deferred (owner) | Privacy policy, terms, consent wording, minors, retention and deletion | Legal precondition for real patients. Deferred by the owner (2026-12-15) for the prototype; still required before real patients. | Lawyer | M | Legal review, then code |
+| Deferred (owner) | Delivery of staff sign-in codes and consent codes without paid SMS (or a gateway) | Staff cannot sign in on real hosting; consent by code fails. Deferred by the owner (2026-12-15) for the prototype; still required before real patients. | D-SMS, D-STAFF | M | Owner decision, code |
+| P1 | ~~Merge the account page~~ Done, PR 11 | Built and tested | — | S | Code |
 | P1 | ~~Require the credential document before approving a doctor~~ Done, PR 12 | Audit H-03 | — | S | Code |
 | P1 | Set `PROXY_SECRET` (Vercel first, then the Space) | Address spoofing | — | S | External config |
 | Deferred | Configure Brevo (`BREVO_API_KEY`, `EMAIL_FROM`) and verify real delivery | Password reset does not reach anyone; owner chose not to set it up for the prototype (2026-12-15) | Brevo account | S | External config |
