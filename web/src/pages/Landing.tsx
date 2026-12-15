@@ -60,7 +60,7 @@ function Preview() {
       </div>
       <div className="preview-row">
         <span><Stethoscope size={18} aria-hidden="true" /> {t("land.preview.doctor")}</span>
-        <span className="chip chip-verified"><Eye size={14} aria-hidden="true" />{t("land.preview.allowed")}</span>
+        <span className="chip"><Eye size={14} aria-hidden="true" />{t("land.preview.allowed")}</span>{/* audit L-04: access is not a verification, so no green */}
       </div>
     </figure>
   );

@@ -47,6 +47,11 @@ describe("W1 landing page", () => {
     expect(screen.getByText(/only the emergency card you set up may be seen, and you are told/)).toBeTruthy();
   });
 
+  it("the preview's access chip is not coloured as a verification (audit L-04)", () => {
+    renderApp("/", { lang: "en" });
+    expect(screen.getByText("Viewing with your permission").closest(".chip")!.className).toBe("chip");
+  });
+
   it("the developer portal list moved to /portals", () => {
     renderApp("/portals", { lang: "en" });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Choose a portal");

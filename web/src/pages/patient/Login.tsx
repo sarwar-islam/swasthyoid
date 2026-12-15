@@ -16,6 +16,7 @@ type Step = "phone" | "code" | "profile" | "reset";
 
 // the server's code lifetime (identity/otp.py CODE_TTL); the server alone decides, this only tells the user how long is left
 const CODE_TTL_S = 5 * 60;
+const RESEND_AFTER_S = 60; // audit M-06: a UI pause only; the server's limit (5 codes in 15 minutes) is the real one
 
 /** "01700000101" -> "•••••••0101": enough to recognise the number on a shared screen. */
 export const maskPhone = (phone: string): string => {
@@ -39,6 +40,14 @@ const PORTALS: Portal[] = ["patient", "doctor", "verifier", "console"];
 
 // the same bounds as the server (api/m1.py): a typing check, from 1900 to today in Bangladesh (UTC+6)
 const DOB_MIN = "1900-01-01";
+// audit M-05: typed day/month/year (Bangla or English digits), so the order never depends on the browser's locale
+function isoFromDayFirst(text: string): string | null {
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(toAsciiDigits(text.trim()));
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) ? iso : null; // 31/02 is not a date
+}
 const dobMax = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
 
 /** M1 sign-in. Patients (owner decision 2026-12-15): sign up with their details and a password, sign in with the number and the
@@ -83,7 +92,9 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     return () => { document.title = "SwasthyoID"; };
   }, [title, portal, t]);
   const left = Math.max(0, CODE_TTL_S - Math.floor((now - sentAt) / 1000));
-  const clock = localDigits(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`, lang);
+  const mmss = (s: number) => localDigits(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, lang);
+  const clock = mmss(left);
+  const wait = Math.max(0, RESEND_AFTER_S - Math.floor((now - sentAt) / 1000));
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -168,13 +179,14 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const onProfile = (e: FormEvent) => {
     e.preventDefault();
     run(async () => {
-      if (!staff && (draft.dob < DOB_MIN || draft.dob > dobMax())) throw new ApiError(422, "invalid_dob", "");
+      const dob = staff ? "" : isoFromDayFirst(draft.dob);
+      if (!staff && (!dob || dob < DOB_MIN || dob > dobMax())) throw new ApiError(422, "invalid_dob", "");
       if (!staff) {
         if (email.trim() && !EMAIL.test(email.trim())) throw new ApiError(422, "invalid_email", "");
         strongEnough();
         return enter(await api.request<TokenPair>("POST", "/auth/password/register", { body: {
           phone: toAsciiDigits(phone.trim()), password, device_id: deviceId,
-          profile: { ...draft, name: draft.name.trim(), language: lang, ...(email.trim() ? { email: email.trim() } : {}) } } }));
+          profile: { ...draft, dob: dob!, name: draft.name.trim(), language: lang, ...(email.trim() ? { email: email.trim() } : {}) } } }));
       }
       setProfile({ ...draft, name: draft.name.trim(), language: lang });
       await sendCode();
@@ -290,7 +302,9 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
             {!staff && passwordField(true)}
             <div className="actions">
               <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy || !code.trim() || left === 0 || (!staff && !password)}>{t(creating ? "login.create" : resetting ? "login.resetDone" : "login.verify")}</button>
-              <button type="button" disabled={busy} onClick={onResend}>{t("login.resend")}</button>
+              <button type="button" disabled={busy || wait > 0} onClick={onResend}>
+                {wait > 0 ? t("login.resendIn", { time: mmss(wait) }) : t("login.resend")}
+              </button>
               <button type="button" onClick={() => { setStep(resetting ? "reset" : signup ? "profile" : "phone"); setCode(""); setProfile(null); setResent(false); setError(null); }}>{t("login.changePhone")}</button>
             </div>
           </form>
@@ -307,9 +321,10 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
             {!staff && <>
             <div className="field">
               <label htmlFor="dob">{t("login.dob")}</label>
-              <input id="dob" type="date" autoComplete="bday" required min={DOB_MIN} max={dobMax()} value={draft.dob}
-                     aria-invalid={errorCode === "invalid_dob"} aria-describedby={errorCode === "invalid_dob" ? "dob-error" : undefined}
+              <input id="dob" inputMode="numeric" autoComplete="off" required value={draft.dob}
+                     aria-invalid={errorCode === "invalid_dob"} aria-describedby={errorCode === "invalid_dob" ? "dob-hint dob-error" : "dob-hint"}
                      onChange={(e) => setDraft({ ...draft, dob: e.target.value })} />
+              <span id="dob-hint" className="hint">{t("f.dateHint")}</span>
               {errorCode === "invalid_dob" && <div id="dob-error"><ErrorNote error={error} /></div>}
             </div>
             <div className="field">
