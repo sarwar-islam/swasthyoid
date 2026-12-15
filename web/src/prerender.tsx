@@ -1,4 +1,4 @@
-// UX-3b: the build renders the landing page to HTML (Bangla, light theme) so `/` paints before the JS arrives. The client
+// UX-3b: the build renders the landing page to HTML (Bangla; index.html starts it dark) so `/` paints before the JS arrives. The client
 // still renders from scratch with createRoot; this is only the first paint. No session, no patient data, only `/`.
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
