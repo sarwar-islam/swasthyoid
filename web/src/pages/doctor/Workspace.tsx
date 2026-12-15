@@ -23,7 +23,8 @@ function ContextBar({ consent, left }: { consent: DoctorConsent; left: number })
     <div className={`context-bar${left ? "" : " expired"}`} role="region" aria-label={t("ws.record")}>
       <span><UserRound size={18} aria-hidden="true" /> {t("bar.patient")} <strong className="mono" lang="en">{consent.health_id}</strong></span>
       <span><ShieldCheck size={18} aria-hidden="true" /> {t("bar.allowed", { what: consent.allowed_categories.map((c) => t(`cat.${c}` as Key)).join(", ") })}</span>
-      <span aria-live="off"><Clock size={18} aria-hidden="true" /> {left ? t("bar.expires", { time: clock(left, lang) }) : t("bar.expired")}</span>
+      <span aria-live="off"><Clock size={18} aria-hidden="true" /> {left ? t("bar.expires", { time: clock(left, lang) })
+        : t(consent.status === "revoked" ? "bar.revoked" : "bar.expired")}</span>
     </div>
   );
 }
@@ -33,8 +34,24 @@ function ContextBar({ consent, left }: { consent: DoctorConsent; left: number })
 export function Workspace() {
   const { pid = "" } = useParams();
   const { t } = useI18n();
-  const consent = useOpenPatients().open.find((c) => c.patient_id === pid);
-  const left = useSecondsLeft(consent?.expires_at ?? null);
+  const { open, remember } = useOpenPatients();
+  const { api } = useSession();
+  const consent = open.find((c) => c.patient_id === pid);
+  const active = consent?.status === "active";
+  const left = useSecondsLeft(active ? consent.expires_at : null);
+  // D-08: ask the server again every 15 s and when the tab gets focus, so a revocation closes the record without a reload.
+  // A failed check changes nothing here; the server refuses every read of a revoked consent on its own.
+  useEffect(() => {
+    if (!consent || !active) return;
+    const check = () => {
+      api.request<DoctorConsent>("GET", `/consents/requests/${consent.id}`)
+        .then((now) => { if (now.status !== "active") remember({ ...consent, status: now.status }); })
+        .catch((e) => { if (e instanceof ApiError && e.status === 404) remember({ ...consent, status: "revoked" }); });
+    };
+    const timer = window.setInterval(check, 15_000);
+    window.addEventListener("focus", check);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", check); };
+  }, [consent?.id, active]); // re-arm only when the consent or its state changes
   if (!consent) return <><h1>{t("ws.record")}</h1><p className="notice">{t("ws.unknown")}</p></>;
   const base = `/doctor/patients/${pid}`;
   const tabs: Array<[string, Key, boolean]> = [

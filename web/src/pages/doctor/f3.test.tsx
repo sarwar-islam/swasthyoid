@@ -116,6 +116,48 @@ describe("M1/C1 consent request and the patient context bar", () => {
     expect(seen.find((r) => r.path === "/consents/requests")!.body).toEqual({ health_id: MOCK_HEALTH_ID, categories: ["timeline", "safety"] });
   });
 
+  // D-08: the bar asks the server again (every 15 s, and when the tab gets focus); the server decides, not the old countdown
+  it("when the patient revokes, the bar says so and the record closes, without a reload", async () => {
+    const inner = mockTransport();
+    let revoked = false;
+    const checks: string[] = [];
+    const transport: Transport = async (r) => {
+      const res = await inner(r);
+      if (r.method === "GET" && /^\/consents\/requests\/[^/]+$/.test(r.path)) {
+        checks.push(r.path);
+        if (revoked) return { ...res, body: { ...(res.body as object), status: "revoked" } };
+      }
+      return res;
+    };
+    asDoctor("/doctor", "en", transport);
+    await openPatient(["Timeline"]);
+    expect(screen.getByRole("navigation", { name: "Record sections" })).toBeTruthy();
+    fireEvent(window, new Event("focus")); // still active: nothing changes
+    await waitFor(() => expect(checks.length).toBeGreaterThan(0));
+    expect(screen.getByRole("region", { name: "Patient record" }).textContent).toMatch(/Consent ends in/);
+    revoked = true;
+    fireEvent(window, new Event("focus"));
+    const bar = screen.getByRole("region", { name: "Patient record" });
+    await waitFor(() => expect(bar.textContent).toMatch("The patient ended this access."));
+    expect(bar.textContent).not.toMatch(/Consent ends in/);
+    expect(screen.queryByRole("navigation", { name: "Record sections" })).toBeNull();
+  });
+
+  it("a failed check keeps the bar as it was; the server still refuses reads on its own", async () => {
+    const inner = mockTransport();
+    let failing = false;
+    const transport: Transport = async (r) => {
+      if (failing && r.method === "GET" && /^\/consents\/requests\/[^/]+$/.test(r.path)) throw new TypeError("network down");
+      return inner(r);
+    };
+    asDoctor("/doctor", "en", transport);
+    await openPatient(["Timeline"]);
+    failing = true;
+    fireEvent(window, new Event("focus"));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByRole("region", { name: "Patient record" }).textContent).toMatch(/Consent ends in/);
+  });
+
   it("the countdown is hours:minutes:seconds, in Bangla digits in Bangla", () => {
     expect(clock(3661, "en")).toBe("01:01:01");
     expect(clock(86399, "bn")).toBe("২৩:৫৯:৫৯");
