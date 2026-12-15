@@ -9,7 +9,7 @@ import { leaveReasons } from "../leave";
 import { LanguageToggle, ThemeSelect } from "../components/Controls";
 import { flags } from "../flags";
 import { useI18n } from "../i18n/i18n";
-import { useSession } from "../session";
+import { homeOf, useSession } from "../session";
 import type { Key } from "../i18n/strings";
 
 export interface NavItem {
@@ -83,7 +83,7 @@ function TopBar({ subtitle, commands }: { subtitle: Key; commands: Command[] }) 
   const [ask, setAsk] = useState<{ assist: boolean; unsaved: boolean } | null>(null);
   return (<>
     <header className="topbar">
-      <Link to="/" className="brand"><HeartPulse size={22} aria-hidden="true" />{t("app.name")} <small>{t(subtitle)}</small></Link>
+      <Link to={claims ? homeOf(claims.role) : "/"} className="brand"><HeartPulse size={22} aria-hidden="true" />{t("app.name")} <small>{t(subtitle)}</small></Link>
       <div className="controls">{claims && <CommandMenu items={commands} />}<LanguageToggle /><ThemeSelect />{claims && <button type="button" onClick={() => setAsk({ assist: leaveReasons().includes("assist"), unsaved: dirty.current })}>
         {t("common.signOut")}</button>}</div>
     </header>

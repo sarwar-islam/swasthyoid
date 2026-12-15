@@ -10,7 +10,7 @@ import { SkipLink } from "../../shells/Shells";
 import { ErrorNote } from "../../components/ui";
 import { localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
-import { accountOf, useSession } from "../../session";
+import { accountOf, homeOf, portalOf, useSession } from "../../session";
 
 type Step = "phone" | "code" | "profile" | "reset";
 
@@ -36,7 +36,6 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/; // the server's typing check (api/m1
 type Portal = "patient" | "doctor" | "verifier" | "console";
 const PORTALS: Portal[] = ["patient", "doctor", "verifier", "console"];
 /** The portal a role works in (the console holds two roles). */
-const portalOf = (role: string) => (role === "clinical_reviewer" || role === "admin" ? "console" : role);
 
 // the same bounds as the server (api/m1.py): a typing check, from 1900 to today in Bangladesh (UTC+6)
 const DOB_MIN = "1900-01-01";
@@ -224,7 +223,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     <div className="shell" data-portal={staff ? "staff" : "patient"}>
       <SkipLink />
       <header className="topbar">
-        <Link to="/" className="brand"><HeartPulse size={22} aria-hidden="true" />{t("app.name")} <small>{t(`portal.${portal}`)}</small></Link>
+        <Link to={claims ? homeOf(claims.role) : "/"} className="brand"><HeartPulse size={22} aria-hidden="true" />{t("app.name")} <small>{t(`portal.${portal}`)}</small></Link>
         <div className="controls"><LanguageToggle /><ThemeSelect /></div>
       </header>
       <main id="main" className="content auth" tabIndex={-1}>

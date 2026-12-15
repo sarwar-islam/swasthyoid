@@ -25,7 +25,7 @@ describe("W1 landing page", () => {
       expect(h1.textContent).toBe(lang === "en" ? "Your prescriptions and reports, in one place, under your control"
         : "আপনার প্রেসক্রিপশন আর রিপোর্ট, এক জায়গায়, আপনার নিয়ন্ত্রণে");
       for (const a of screen.getAllByRole("link", { name: lang === "en" ? /Create patient account/ : /রোগী অ্যাকাউন্ট খুলুন/ })) expect(a.getAttribute("href")).toBe("/patient/register");
-      for (const a of screen.getAllByRole("link", { name: lang === "en" ? "Sign in" : "লগইন" })) expect(a.getAttribute("href")).toBe("/patient/login");
+      for (const a of await screen.findAllByRole("link", { name: lang === "en" ? "Sign in" : "লগইন" })) expect(a.getAttribute("href")).toBe("/patient/login");
       expect(screen.getByRole("link", { name: lang === "en" ? "Sign in as a doctor" : "ডাক্তার হিসেবে লগইন" })
         .getAttribute("href")).toBe("/doctor/login");
       const staff = screen.getByRole("navigation", { name: lang === "en" ? "Staff sign-in" : "কর্মীদের লগইন" });
