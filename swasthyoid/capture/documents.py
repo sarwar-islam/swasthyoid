@@ -10,9 +10,11 @@ caller passed upload_anyway, in which case the warnings are stored with the imag
 (decision D5, docs/DECISIONS.md "Phase 5"). The original bytes are stored exactly as received.
 """
 import hashlib
+import io
 import threading
 from uuid import uuid4
 
+import pypdfium2
 from psycopg.rows import dict_row
 
 from swasthyoid.capture import imaging, storage
@@ -35,6 +37,10 @@ TRANSITIONS = {
 _SIGNATURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")
 # decoding and measuring a large page takes a lot of memory: only this many pages are checked at the same time
 _CHECKS = threading.BoundedSemaphore(2)
+_PDF = b"%PDF-"
+_PDFIUM = threading.Lock()  # pdfium is not thread-safe, and uploads run in a thread pool
+PDF_SCALE = 200 / 72  # 200 dots per inch: small print stays readable for the OCR
+PDF_MAX_PIXELS = 12_000_000  # a very large page is rendered smaller, well under imaging.MAX_PIXELS
 
 
 class Corrupted(Exception):
@@ -59,7 +65,41 @@ class QualityWarning(Exception):
         self.pages = pages
 
 
-def inspect_images(images, *, upload_anyway=False):
+def pdf_pages(files):
+    """Each PDF in `files` replaced by its pages as JPEG pictures; other files unchanged. Returns (images, rendered), where
+    rendered is the set of 0-based positions that came from a PDF: they are not photos, so the photo-quality checks (glare,
+    blur, skew) do not apply to them. The PDF itself is not kept. UploadRejected (pdf_unreadable, image_file_too_large)
+    names the file's 1-based position; ValueError when the pages come to more than MAX_IMAGES."""
+    images, rendered = [], set()
+    for position, data in enumerate(files, 1):
+        if not data or not data.startswith(_PDF):
+            images.append(data)
+            continue
+        if len(data) > MAX_IMAGE_BYTES:
+            raise UploadRejected("image_file_too_large", position)
+        try:
+            with _PDFIUM:
+                document = pypdfium2.PdfDocument(data)  # no form or script support is started: nothing in it runs
+                try:
+                    if len(document) + len(images) > MAX_IMAGES:
+                        raise ValueError(f"a document needs 1 to {MAX_IMAGES} pages")
+                    for page in document:
+                        width, height = page.get_size()
+                        scale = min(PDF_SCALE, (PDF_MAX_PIXELS / max(width * height, 1)) ** 0.5)
+                        out = io.BytesIO()
+                        page.render(scale=scale, grayscale=True).to_pil().save(out, "JPEG", quality=90)
+                        rendered.add(len(images))
+                        images.append(out.getvalue())
+                finally:
+                    document.close()
+        except ValueError:
+            raise
+        except Exception:  # a damaged, encrypted or otherwise unreadable PDF
+            raise UploadRejected("pdf_unreadable", position) from None
+    return images, rendered
+
+
+def inspect_images(images, *, upload_anyway=False, rendered=frozenset()):
     """Validate every image and return [{content_type, ext, warnings}] in order, or raise. Touches no database and no file.
     ValueError for the number of images or an empty one; UploadRejected for a file that cannot be used; QualityWarning
     (unless upload_anyway) for decodable but poor pages. The cheap checks for every page run before any decoding."""
@@ -79,7 +119,7 @@ def inspect_images(images, *, upload_anyway=False):
                 grey, kind = imaging.load(data, exif=True)  # the one decode of this image
             except imaging.ImageRejected as e:
                 raise UploadRejected(e.args[0], page) from None
-            reasons = imaging.check_measures(imaging.measure_grey(grey))
+            reasons = [] if page - 1 in rendered else imaging.check_measures(imaging.measure_grey(grey))
             del grey
         content_type, ext = imaging.CONTENT_TYPES[kind]
         checked.append({"content_type": content_type, "ext": ext, "warnings": reasons})
@@ -95,7 +135,8 @@ def create(conn, *, patient_id, doc_type, uploaded_by, images, upload_anyway=Fal
     The caller must already have authorised uploaded_by to upload for patient_id. See the module note for what is refused;
     when warnings are overridden the audit entry `document.upload_override` is written in the same transaction (actor and
     context as extraction.start_manual_entry takes them)."""
-    kinds = inspect_images(images, upload_anyway=upload_anyway)
+    images, rendered = pdf_pages(images)
+    kinds = inspect_images(images, upload_anyway=upload_anyway, rendered=rendered)
     document_id, written = uuid4(), []
     try:
         with conn.transaction():

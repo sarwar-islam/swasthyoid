@@ -87,7 +87,7 @@ def test_schema_rules_are_applied_to_what_is_stored_and_missing_required_is_repo
 def test_a_page_that_cannot_be_decoded_fails_the_attempt_and_the_original_survives(c, tmp_path, monkeypatch):
     bad = b"\x89PNG\r\n\x1a\n" + b"not really a png"  # upload now refuses this (image_undecodable): see test_documents.py
     # so the stored page is planted by switching the upload check off: the worker must still survive a bad stored page
-    monkeypatch.setattr(documents, "inspect_images", lambda images, upload_anyway=False: [
+    monkeypatch.setattr(documents, "inspect_images", lambda images, upload_anyway=False, rendered=frozenset(): [
         {"content_type": "image/png", "ext": "png", "warnings": []} for _ in images])
     doc_id = upload_png(c, bad)
     with c.connect() as conn:

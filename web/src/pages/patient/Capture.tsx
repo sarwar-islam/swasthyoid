@@ -25,8 +25,10 @@ export function Capture({ patientId, docBase = "/patient/documents", listTitle }
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  const previews = useMemo(() => (typeof URL.createObjectURL === "function" ? files.map((f) => URL.createObjectURL(f)) : []), [files]);
-  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
+  // a photo gets a thumbnail; a PDF (the server turns its pages into pictures) is shown by its name
+  const canPreview = typeof URL.createObjectURL === "function";
+  const previews = useMemo(() => files.map((f) => (canPreview && f.type !== "application/pdf" ? URL.createObjectURL(f) : null)), [files, canPreview]);
+  useEffect(() => () => previews.forEach((u) => u && URL.revokeObjectURL(u)), [previews]);
 
   async function upload(anyway: boolean) {
     if (!files.length) {
@@ -81,13 +83,17 @@ export function Capture({ patientId, docBase = "/patient/documents", listTitle }
         </div>
         <div className="field">
           <label htmlFor="pages">{t("capture.files")}</label>
-          <input id="pages" ref={input} type="file" accept="image/jpeg,image/png" multiple aria-describedby="pages-tip"
+          <input id="pages" ref={input} type="file" accept="image/jpeg,image/png,application/pdf" multiple aria-describedby="pages-tip"
                  onChange={(e) => { setFiles(Array.from(e.target.files ?? []).slice(0, 10)); setWarning(null); setError(null); }} />
           <span id="pages-tip" className="hint">{t("capture.tip")}</span>
         </div>
-        {previews.length > 0 && (
+        {previews.some((p, i) => p || files[i].type === "application/pdf") && (
           <ul className="thumbs">
-            {previews.map((src, i) => <li key={src}><img src={src} alt={t("verify.imageAlt", { n: formatNumber(i + 1, lang) })} /></li>)}
+            {files.map((f, i) => (
+              <li key={`${i}-${f.name}`}>
+                {previews[i] ? <img src={previews[i]!} alt={t("verify.imageAlt", { n: formatNumber(i + 1, lang) })} /> : <span className="chip">{f.name}</span>}
+              </li>
+            ))}
           </ul>
         )}
         <ErrorNote error={error} />
