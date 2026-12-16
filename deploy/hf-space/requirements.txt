@@ -7,6 +7,7 @@ cryptography>=50.0.2,<51
 python-multipart~=0.0.33
 pillow>=13.0.0,<14
 numpy>=2.3.5,<3
+pypdfium2~=5.15
 httpx~=0.28.1
 paddleocr==3.7.0
 paddlepaddle==3.3.1

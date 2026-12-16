@@ -40,6 +40,7 @@ _HARD_MESSAGES = {
     "image_unsupported": "Only JPEG and PNG images are accepted.",
     "image_undecodable": "This file is not a readable image (it may be damaged).",
     "image_too_large": "This image has too many pixels.",
+    "pdf_unreadable": "This PDF cannot be opened (it may be damaged or password-protected).",
 }
 
 
