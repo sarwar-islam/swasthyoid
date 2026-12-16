@@ -56,3 +56,11 @@ def test_code_the_space_runs_never_imports_the_tests():
              and re.search(r"^\s*(from swasthyoid\.tests\b|import swasthyoid\.tests\b|from swasthyoid import tests\b)",
                        path.read_text(encoding="utf-8"), re.M)]
     assert found == []
+
+
+def test_on_the_space_the_workers_start_only_after_the_api_has_applied_the_schema():
+    # 2026-12-16: the API applied the schema (DDL) while the safety worker held a row lock: deadlock, the API never started
+    main = (ROOT / "deploy/hf-space/app.py").read_text(encoding="utf-8").split("def main():")[1]
+    after_api_start = main.split("target=uvicorn.run")[1]  # the Space path: the API thread is started here
+    assert after_api_start.index("wait_healthy(") < after_api_start.index("start_workers(")
+    assert "keep(" not in main.split("import gradio as gr")[0]  # nothing starts a worker before the API is up
