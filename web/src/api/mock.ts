@@ -1,7 +1,7 @@
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
-  ChangeEmailBody, ChangePasswordBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientNotification, ResetBody, SignUpBody,
+  ChangeEmailBody, ChangePasswordBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientProfile, PatientNotification, ResetBody, SignUpBody,
   QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
   StaffVerifyBody, Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
@@ -802,6 +802,13 @@ export function mockTransport(): Transport {
       s.me.email_pending = null;
       notify("email_changed", null, []);
       return ok({ email: s.me.email });
+    }],
+    ["PUT", "/me/profile", (r) => {
+      if (!authed(r)) return unauthenticated;
+      const b = r.body as PatientProfile;
+      if (!b?.name?.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(b.dob ?? "") || !["F", "M", "O"].includes(b.sex)) return error(422, "invalid_profile", "Check the details.");
+      Object.assign(s.me, { name: b.name, dob: b.dob, sex: b.sex, language: b.language ?? s.me.language });
+      return ok(s.me);
     }],
     ["GET", "/me", (r) => {
       const w = who(r);

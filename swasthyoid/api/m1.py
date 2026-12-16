@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from swasthyoid import pii
 from swasthyoid.api import timeline
@@ -68,6 +68,10 @@ class PatientProfile(BaseModel):
         if not date(1900, 1, 1) <= dob <= datetime.now(timezone(timedelta(hours=6))).date():
             raise ValueError("date of birth must be between 1900 and today")
         return dob
+
+
+class ProfileEdit(PatientProfile):
+    model_config = ConfigDict(extra="forbid")  # the Health ID and the phone are not part of it, and are refused if sent
 
 
 class StaffProfile(BaseModel):
@@ -323,6 +327,16 @@ def change_password(body: ChangePasswordBody, request: Request, response: Respon
     if email and send:
         background.add_task(send, email, "password_changed")
     return _signed_in(conn, request, response, a.id, a.device_id)
+
+
+@router.put("/me/profile")
+def edit_profile(body: ProfileEdit, request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
+    """The patient's own name, date of birth, sex and language. Audited in the same transaction."""
+    with conn.transaction():
+        accounts.update_patient_profile(conn, a.id, name=body.name, dob=body.dob, sex=body.sex, language=body.language)
+        audit.append(conn, action="patient.profile_update", result="allow", actor_id=a.id, actor_role=a.role,
+                     patient_id=a.id, device_id=a.device_id, **client_info(request))
+    return me(conn, a)
 
 
 @router.post("/me/email", status_code=204)

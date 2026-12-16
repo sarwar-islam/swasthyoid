@@ -1,23 +1,94 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import type { DocType, DocumentView, Me } from "../../api/types";
+import { ApiError } from "../../api/client";
+import type { DocType, DocumentView, Me, PatientProfile } from "../../api/types";
 import { CopyButton, ErrorNote, Loading, StatusChip } from "../../components/ui";
 import { formatDate, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
+import { DOB_MIN, dobMax, isoFromDayFirst } from "./Login";
 
-/** UX-1: the patient's own details, read only. The phone shows only its last four digits; nothing here can be edited yet. */
+/** UX-1: the patient's own details. The phone shows only its last four digits. Name, date of birth, sex and language can be
+ * edited; the Health ID and the phone cannot. */
 export function Profile() {
   const { t, lang } = useI18n();
   const { api } = useSession();
   const me = useLoad(() => api.request<Me>("GET", "/me"), []);
+  const [draft, setDraft] = useState<PatientProfile | null>(null); // the form is open while this is set
+  const [error, setError] = useState<unknown>(null);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
   const p = me.data;
   const sex = p && (["F", "M", "O"].includes(p.sex) ? t(`login.sex.${p.sex}` as Key) : p.sex);
+
+  const open = () => {
+    if (!p) return;
+    const [y, m, d] = p.dob.split("-");
+    setDraft({ name: p.name, dob: `${d}/${m}/${y}`, sex: p.sex, language: p.language });
+    setSaved(false);
+    setError(null);
+  };
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!draft) return;
+    const dob = isoFromDayFirst(draft.dob);
+    if (!dob || dob < DOB_MIN || dob > dobMax()) {
+      setError(new ApiError(422, "invalid_dob", ""));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.request("PUT", "/me/profile", { body: { ...draft, name: draft.name.trim(), dob } });
+      setDraft(null);
+      setSaved(true);
+      me.reload();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <h1>{t("me.title")}</h1>
       {me.loading ? <Loading lines={2} /> : <ErrorNote error={me.error} onRetry={me.reload} />}
-      {p && (
+      {saved && <p className="ok-note" role="status">{t("me.saved")}</p>}
+      {draft && (
+        <form className="card" onSubmit={save} noValidate>
+          <ErrorNote error={error} />
+          <div className="field">
+            <label htmlFor="name">{t("login.name")}</label>
+            <input id="name" autoComplete="name" required maxLength={120} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          </div>
+          <div className="field">
+            <label htmlFor="dob">{t("login.dob")}</label>
+            <input id="dob" inputMode="numeric" autoComplete="off" required value={draft.dob} aria-describedby="dob-hint"
+                   onChange={(e) => setDraft({ ...draft, dob: e.target.value })} />
+            <span id="dob-hint" className="hint">{t("f.dateHint")}</span>
+          </div>
+          <div className="field">
+            <label htmlFor="sex">{t("login.sex")}</label>
+            <select id="sex" value={draft.sex} onChange={(e) => setDraft({ ...draft, sex: e.target.value })}>
+              {(["F", "M", "O"] as const).map((s) => <option key={s} value={s}>{t(`login.sex.${s}`)}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="language">{t("me.language")}</label>
+            <select id="language" value={draft.language} onChange={(e) => setDraft({ ...draft, language: e.target.value as "bn" | "en" })}>
+              <option value="bn">বাংলা</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div className="actions">
+            <button type="submit" className="btn-primary" disabled={busy || !draft.name.trim()}>{t("me.save")}</button>
+            <button type="button" onClick={() => setDraft(null)}>{t("me.cancel")}</button>
+          </div>
+        </form>
+      )}
+      {p && !draft && (
         <dl className="card profile">
           <dt>{t("me.healthId")}</dt><dd><bdi className="mono" lang="en">{p.health_id}</bdi> <CopyButton value={p.health_id} label="home.copy" /></dd>
           <dt>{t("login.name")}</dt><dd><bdi>{p.name}</bdi></dd>
@@ -28,6 +99,7 @@ export function Profile() {
           <dt>{t("me.since")}</dt><dd>{formatDate(p.created_at, lang)}</dd>
         </dl>
       )}
+      {p && !draft && <button type="button" onClick={open}>{t("me.edit")}</button>}
       <p className="muted">{t("me.readOnly")} <Link to="/patient/account">{t("account.title")}</Link></p>
     </>
   );

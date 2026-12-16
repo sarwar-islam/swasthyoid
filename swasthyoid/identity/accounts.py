@@ -32,6 +32,12 @@ def register_patient(conn, *, phone, name, dob, sex, language="bn", password_has
     raise RuntimeError("could not allocate a unique Health ID")
 
 
+def update_patient_profile(conn, patient_id, *, name, dob, sex, language):
+    """A patient's own details. The Health ID and the phone are never changed here."""
+    conn.execute("UPDATE patients SET name_enc = %s, dob = %s, sex = %s, language = %s WHERE id = %s",
+                 [pii.encrypt(name), dob, sex, language, patient_id])
+
+
 def _insert_user(conn, phone, role, name, status):
     phone = pii.normalize_phone(phone)
     return conn.cursor(row_factory=dict_row).execute(
