@@ -317,7 +317,7 @@ def main(argv=None):
             _say("schema_unavailable", missing=",".join(missing))
             return EXIT_INFRASTRUCTURE
         cloud = cloud_ai_options()
-        _say("runner_started", mode="once" if args.once else "loop", cloud_ai="on" if cloud else "off")
+        _say("runner_started", mode="once" if args.once else "loop", cloud_ai=cloud_ai.name() if cloud else "off")
         stop = Stop()
         install_handlers(stop)
         poll = None if args.once else parse_poll_seconds(os.environ.get(POLL_VARIABLE))
