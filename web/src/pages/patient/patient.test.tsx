@@ -297,7 +297,7 @@ describe("M1/C1 Consent Center", () => {
       return r.method === "GET" && r.path === "/me" ? { ...res, body: { ...(res.body as object), cloud_ai_available: true } } : res;
     };
     renderApp("/patient/consent", { lang: "en", signedIn: true, transport });
-    expect(await screen.findByText(/sent to Google Gemini/)).toBeTruthy();
+    expect(await screen.findByText(/sent to a cloud AI service \(Groq or Google Gemini\)/)).toBeTruthy();
     const toggle = (await screen.findAllByRole("switch"))[0] as HTMLInputElement;
     await waitFor(() => expect(toggle.disabled).toBe(false));
     fireEvent.click(toggle);

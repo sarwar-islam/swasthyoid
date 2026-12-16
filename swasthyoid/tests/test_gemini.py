@@ -67,6 +67,7 @@ def test_the_runner_sends_to_gemini_only_with_a_key_and_reuses_the_review_thresh
     from swasthyoid.capture import extraction
     from swasthyoid.workers import extract
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     assert extract.cloud_ai_options() == {}
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     options = extract.cloud_ai_options()

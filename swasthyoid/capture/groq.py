@@ -1,0 +1,101 @@
+"""Groq as the cloud-AI provider for extraction (owner decision 2026-12-16, DECISIONS.md Q5): the Gemini free tier refused
+the owner's project, and Groq's free plan reads images without billing.
+
+Same contract as gemini.provider: extraction._cloud_ai calls it only for a patient who opted in, only after the OCR, only
+for fields the OCR could not read well, after writing the `cloud_ai.send` audit entry; every answer is checked like an OCR
+reading and confirmed by the patient. Off unless GROQ_API_KEY is set; GROQ_MODEL picks the model (default
+qwen/qwen3.8-27b). The key travels only in the Authorization header, never in a URL or a log line. Synthetic documents only.
+"""
+import base64
+import io
+import json
+import logging
+import os
+
+import httpx
+from PIL import Image, ImageOps
+
+from swasthyoid.capture.gemini import PROMPT, ProviderError, _pick
+
+log = logging.getLogger(__name__)
+
+URL = "https://api.groq.com/openai/v1/chat/completions"
+TIMEOUT = 90.0  # seconds; well inside the extraction lease (5 minutes)
+MAX_IMAGES = 3  # shortcut: the model takes at most 3 images per request, so pages after the third are not sent; batch if needed
+MAX_SIDE = 2000  # pixels; keeps a phone photo well under the request size limit and still sharp enough for handwriting
+_LEAF = {"value": "text as written, or null", "confidence": 0.0}
+
+
+def _shape(spec):
+    """The JSON the model must answer with: every field as {value, confidence}; a list field as a list of such rows."""
+    return {name: [{sub: _LEAF for sub in kind[0]}] if isinstance(kind, list) else _LEAF for name, kind in spec.items()}
+
+
+def _jpeg(page):
+    image = ImageOps.exif_transpose(Image.open(io.BytesIO(page))).convert("RGB")
+    image.thumbnail((MAX_SIDE, MAX_SIDE))
+    out = io.BytesIO()
+    image.save(out, "JPEG", quality=90)
+    return base64.b64encode(out.getvalue()).decode()
+
+
+def _reason(response):
+    """Groq's error as one line: type, code, message. Falls back to the raw body."""
+    try:
+        error = response.json()["error"]
+        return " ".join(str(error[k]) for k in ("type", "code", "message") if error.get(k))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return response.text.replace("\n", " ")
+
+
+def _answer(text):
+    """The JSON object in the model's reply, even if it is wrapped in a code fence or preceded by its reasoning."""
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        raise ProviderError("unreadable_answer")
+    try:
+        answer = json.loads(text[start:end + 1])
+    except ValueError:
+        raise ProviderError("unreadable_answer") from None
+    if not isinstance(answer, dict):
+        raise ProviderError("unreadable_answer")
+    return answer
+
+
+def provider(*, client=None, schemas=None):
+    """ai(pages, doc_type, paths) -> {path: answer} for extraction._cloud_ai, or None when GROQ_API_KEY is not set.
+    Raises ProviderError for any failure; the caller then leaves the fields for the patient to type."""
+    key = os.environ.get("GROQ_API_KEY", "").strip()
+    if not key:
+        return None
+    model = os.environ.get("GROQ_MODEL", "").strip() or "qwen/qwen3.8-27b"
+    if schemas is None:
+        from swasthyoid.capture.extraction import SCHEMAS as schemas  # imported here: extraction imports nothing from us
+
+    def ai(pages, doc_type, paths):
+        text = (PROMPT + " Answer with one JSON object only, shaped exactly like this: "
+                + json.dumps(_shape(schemas[doc_type])))
+        parts = [{"type": "text", "text": text}] + [
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + _jpeg(p)}} for p in pages[:MAX_IMAGES]]
+        body = {"model": model, "temperature": 0, "response_format": {"type": "json_object"},
+                "messages": [{"role": "user", "content": parts}]}
+        http = client or httpx.Client(timeout=TIMEOUT)
+        try:
+            r = http.post(URL, headers={"Authorization": f"Bearer {key}"}, json=body)
+        except httpx.HTTPError as e:
+            raise ProviderError(type(e).__name__) from None
+        finally:
+            if client is None:
+                http.close()
+        if r.status_code != 200:
+            # 429 is the free plan's limit; 401 a wrong key. Groq's error says which; the key is masked, the line capped.
+            log.warning("groq refused: status=%d %s", r.status_code, _reason(r).replace(key, "***")[:600])
+            raise ProviderError(f"status_{r.status_code}")
+        try:
+            content = r.json()["choices"][0]["message"]["content"]
+        except (ValueError, KeyError, IndexError, TypeError):
+            raise ProviderError("unreadable_answer") from None
+        answer = _answer(content if isinstance(content, str) else "")
+        return {path: got for path in paths if (got := _pick(answer, path)) is not None}
+
+    return ai

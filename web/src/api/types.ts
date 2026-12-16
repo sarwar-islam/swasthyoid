@@ -75,7 +75,7 @@ export interface Me {
   email: string | null; // the patient's own; gets reset codes
   email_pending: string | null; // asked for, not confirmed by its code yet: never used until then
   has_password: boolean; // false only for an account from before passwords
-  cloud_ai_available?: boolean; // the server has a cloud AI (Gemini) set up; only then can cloud_ai_opt_in be turned on
+  cloud_ai_available?: boolean; // the server has a cloud AI (Groq or Gemini) set up; only then can cloud_ai_opt_in be turned on
 }
 
 // ---- C1 consent (M1 Consent Center)
