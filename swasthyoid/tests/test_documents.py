@@ -445,3 +445,36 @@ def test_when_the_copy_cannot_be_made_nothing_is_served_to_others_and_the_patien
     r = d.http.get(f"{V1}/documents/{doc_id}/images/1", headers=d.caregiver.h)
     assert (r.status_code, r.json()["code"]) == (500, "image_unavailable") and JPEG[:32] not in r.content
     assert d.http.get(f"{V1}/documents/{doc_id}/images/1", headers=d.patient.h).content == JPEG
+
+
+# ---- PDF: each page is stored as a picture, so OCR, review and the doctor's view work as for photos
+
+def pdf(pages):
+    first, *rest = [img.page(11 + i) for i in range(pages)]
+    return img.encode(first, "PDF", resolution=150, save_all=True, append_images=rest)
+
+
+def test_a_pdf_is_stored_as_one_picture_per_page(d):
+    r = upload(d, images=[pdf(2), JPEG])
+    assert r.status_code == 201, r.text
+    assert [(i["n"], i["content_type"]) for i in r.json()["images"]] == [(1, "image/jpeg"), (2, "image/jpeg"), (3, "image/jpeg")]
+    assert counts(d) == (1, 3) and len(files_in(d)) == 3
+    assert not any(p.suffix == ".pdf" for p in files_in(d))
+
+
+def test_a_damaged_pdf_is_refused(d):
+    r = upload(d, images=[JPEG, b"%PDF-1.7\nnot really a pdf"], extra={"upload_anyway": "true"})
+    assert (r.status_code, r.json()["code"], r.json()["details"]) == (422, "pdf_unreadable", {"page": 2})
+    assert counts(d) == (0, 0) and files_in(d) == []
+
+
+def test_more_than_ten_pages_in_all_is_refused(d):
+    r = upload(d, images=[pdf(6), pdf(5)])
+    assert (r.status_code, r.json()["code"]) == (422, "invalid_document")
+    assert counts(d) == (0, 0) and files_in(d) == []
+
+
+def test_a_large_pdf_is_refused_before_it_is_opened(d, monkeypatch):
+    monkeypatch.setattr(documents, "MAX_IMAGE_BYTES", 100)
+    r = upload(d, images=[pdf(1)])
+    assert (r.status_code, r.json()["code"]) == (422, "image_file_too_large")

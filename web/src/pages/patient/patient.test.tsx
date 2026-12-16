@@ -59,6 +59,19 @@ describe("M2 capture", () => {
     expect(uploads.every((r) => r.headers["Idempotency-Key"])).toBe(true);
   });
 
+  it("a PDF can be picked; one the server cannot open gets a plain message, and the PDF is shown by its name", async () => {
+    const inner = mockTransport();
+    const transport: Transport = async (r) => r.method === "POST" && r.path === "/documents"
+      ? { status: 422, body: { code: "pdf_unreadable", message: "x", details: { page: 1 } } } : inner(r);
+    renderApp("/patient/capture", { lang: "en", signedIn: true, transport });
+    const input = screen.getByLabelText(/Page photos/) as HTMLInputElement;
+    expect(input.accept.split(",")).toContain("application/pdf");
+    fireEvent.change(input, { target: { files: [new File(["%PDF-"], "lab-report.pdf", { type: "application/pdf" })] } });
+    expect(screen.getByText("lab-report.pdf")).toBeTruthy();
+    click(/Upload/);
+    expect((await screen.findByRole("alert")).textContent).toMatch("This PDF cannot be opened");
+  });
+
   it("retake clears the photos instead of uploading", async () => {
     renderApp("/patient/capture", { lang: "en", signedIn: true });
     pick(["blur.png"]);
