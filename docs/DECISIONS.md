@@ -40,6 +40,9 @@ Questions are copied from FRD section 12. Options are listed only where the FRD 
   project"; Google's only fix is billing). Groq is added on the same terms: free plan, model `qwen/qwen3.8-27b`, on when
   `GROQ_API_KEY` is set, and used instead of Gemini when both keys are set (`capture/cloud_ai.py`). It sends at most 3
   pages per document. How well either model reads Bangla handwriting is unmeasured.
+  Amended again 2026-12-16: the owner could not use Groq. OpenRouter is added on the same terms: a free `:free` model
+  (default `google/gemma-4-31b-it:free`, `OPENROUTER_MODEL` overrides), on when `OPENROUTER_API_KEY` is set. Order when
+  several keys are set: OpenRouter, Groq, Gemini. Free models' providers may log what is sent: synthetic data only.
 - **Owner:** project owner
 - **Date:** 2026-12-16
 

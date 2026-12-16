@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 
 URL = "https://api.groq.com/openai/v1/chat/completions"
 TIMEOUT = 90.0  # seconds; well inside the extraction lease (5 minutes)
-MAX_IMAGES = 3  # shortcut: the model takes at most 3 images per request, so pages after the third are not sent; batch if needed
+MAX_IMAGES = 3  # shortcut: Groq's model takes at most 3 images per request (kept for every provider); batch if needed
 MAX_SIDE = 2000  # pixels; keeps a phone photo well under the request size limit and still sharp enough for handwriting
 _LEAF = {"value": "text as written, or null", "confidence": 0.0}
 
@@ -40,7 +40,7 @@ def _jpeg(page):
 
 
 def _reason(response):
-    """Groq's error as one line: type, code, message. Falls back to the raw body."""
+    """The provider's error as one line: type, code, message. Falls back to the raw body."""
     try:
         error = response.json()["error"]
         return " ".join(str(error[k]) for k in ("type", "code", "message") if error.get(k))
@@ -63,12 +63,17 @@ def _answer(text):
 
 
 def provider(*, client=None, schemas=None):
-    """ai(pages, doc_type, paths) -> {path: answer} for extraction._cloud_ai, or None when GROQ_API_KEY is not set.
+    """ai(pages, doc_type, paths) -> {path: answer} for extraction._cloud_ai, or None when GROQ_API_KEY is not set."""
+    return chat_provider("groq", URL, "GROQ_API_KEY", "GROQ_MODEL", "qwen/qwen3.8-27b", client=client, schemas=schemas)
+
+
+def chat_provider(name, url, key_variable, model_variable, default_model, *, client=None, schemas=None):
+    """The cloud-AI step over an OpenAI-style chat-completions API (Groq, OpenRouter): None when key_variable is not set.
     Raises ProviderError for any failure; the caller then leaves the fields for the patient to type."""
-    key = os.environ.get("GROQ_API_KEY", "").strip()
+    key = os.environ.get(key_variable, "").strip()
     if not key:
         return None
-    model = os.environ.get("GROQ_MODEL", "").strip() or "qwen/qwen3.8-27b"
+    model = os.environ.get(model_variable, "").strip() or default_model
     if schemas is None:
         from swasthyoid.capture.extraction import SCHEMAS as schemas  # imported here: extraction imports nothing from us
 
@@ -81,15 +86,15 @@ def provider(*, client=None, schemas=None):
                 "messages": [{"role": "user", "content": parts}]}
         http = client or httpx.Client(timeout=TIMEOUT)
         try:
-            r = http.post(URL, headers={"Authorization": f"Bearer {key}"}, json=body)
+            r = http.post(url, headers={"Authorization": f"Bearer {key}"}, json=body)
         except httpx.HTTPError as e:
             raise ProviderError(type(e).__name__) from None
         finally:
             if client is None:
                 http.close()
         if r.status_code != 200:
-            # 429 is the free plan's limit; 401 a wrong key. Groq's error says which; the key is masked, the line capped.
-            log.warning("groq refused: status=%d %s", r.status_code, _reason(r).replace(key, "***")[:600])
+            # 429 is the free plan's limit; 401 a wrong key. The error says which; the key is masked, the line capped.
+            log.warning("%s refused: status=%d %s", name, r.status_code, _reason(r).replace(key, "***")[:600])
             raise ProviderError(f"status_{r.status_code}")
         try:
             content = r.json()["choices"][0]["message"]["content"]
