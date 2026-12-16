@@ -125,6 +125,30 @@ def extract_worker():
          PADDLEOCR_MODEL_REVISION="space-download", PADDLEOCR_DETECTOR_REVISION="space-download")
 
 
+def start_workers():
+    keep("safety", "swasthyoid.workers.safety", SAFETY_POLL_SECONDS="10")
+    keep("deliver", "swasthyoid.workers.deliver", NOTIFY_POLL_SECONDS="5", NOTIFY_CHANNEL="in_app")
+    threading.Thread(target=extract_worker, name="extract-setup", daemon=True).start()
+
+
+def wait_healthy(port, seconds=120):
+    """Until the API answers /health, so its start-up schema step is over before any worker takes a lock (a worker
+    holding a row lock while the API runs DDL deadlocked the start on 2026-12-16). After `seconds` the workers start
+    anyway: they do not need the API."""
+    import urllib.request
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as r:
+                if r.status == 200:
+                    return True
+        except OSError:
+            pass
+        time.sleep(0.5)
+    say("API not healthy yet; starting the workers anyway")
+    return False
+
+
 def main():
     DATA.mkdir(parents=True, exist_ok=True)
     keys()
@@ -136,15 +160,13 @@ def main():
         say("PROXY_SECRET is not set: a caller that skips the web app can fake its address")
     if run("-m", "swasthyoid.devtools.seed").returncode:
         say("seed skipped (the database is not empty)")
-    keep("safety", "swasthyoid.workers.safety", SAFETY_POLL_SECONDS="10")
-    keep("deliver", "swasthyoid.workers.deliver", NOTIFY_POLL_SECONDS="5", NOTIFY_CHANNEL="in_app")
-    threading.Thread(target=extract_worker, name="extract-setup", daemon=True).start()
 
     import uvicorn
     from swasthyoid.api.main import app
     try:
         import gradio as gr
     except ImportError:  # local smoke run: the API serves the port itself
+        start_workers()  # shortcut: may race the API's schema step as before; local smoke runs only
         uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "7860")), proxy_headers=True,
                     forwarded_allow_ips="*")
         return
@@ -152,6 +174,8 @@ def main():
     # Gradio's server forwards /api and /health to it unchanged, cookies and client address included.
     threading.Thread(target=uvicorn.run, args=(app,), daemon=True,
                      kwargs={"host": "127.0.0.1", "port": INNER_PORT, "proxy_headers": True, "forwarded_allow_ips": "*"}).start()
+    wait_healthy(INNER_PORT)
+    start_workers()
     with gr.Blocks(title="SwasthyoID demo API") as ui:
         gr.Markdown("## SwasthyoID demo API\nSynthetic data only, not for real patients. The web app calls `/api/v1`; "
                     "health: `/health`. Sign-in codes are in this Space's logs.")
