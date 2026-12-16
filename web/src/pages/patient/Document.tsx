@@ -51,16 +51,18 @@ function FieldInput({ id, name, value, source, threshold, onChange }:
   const key = label(name);
   const low = !!source && source.raw !== null && !source.error && source.confidence < threshold;
   const unread = !!source?.error;
+  const byAi = !low && !unread && source?.source === "cloud_ai" && source.value !== null; // filled by the cloud AI: check it
   const note = `${id}-note`;
   return (
     <div className={`field${low || unread ? " low" : ""}`}>
       <label htmlFor={id}>{key ? t(key) : name}</label>
-      <input id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={low || unread || DATE_FIELDS.test(name) ? note : undefined} />
+      <input id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={low || unread || byAi || DATE_FIELDS.test(name) ? note : undefined} />
       {(low || unread) ? (
         <span id={note} className="flag"><AlertTriangle size={16} aria-hidden="true" />
           {unread ? t("verify.unread") : t("verify.low", { value: formatNumber(source!.confidence, lang, { maximumFractionDigits: 2 }) })}
         </span>
-      ) : DATE_FIELDS.test(name) && <span id={note} className="hint">{t("f.dateHint")}</span>}
+      ) : byAi ? <span id={note} className="hint">{t("verify.byAi")}{DATE_FIELDS.test(name) && ` · ${t("f.dateHint")}`}</span>
+        : DATE_FIELDS.test(name) && <span id={note} className="hint">{t("f.dateHint")}</span>}
     </div>
   );
 }

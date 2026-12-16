@@ -78,6 +78,21 @@ describe("M2 capture", () => {
 });
 
 describe("M3 verification", () => {
+  it("a field the cloud AI read says so, to be checked against the paper", async () => {
+    const inner = mockTransport();
+    const transport: Transport = async (r) => {
+      const res = await inner(r);
+      if (r.method !== "GET" || r.path !== "/documents/d-review/extraction") return res;
+      const body = res.body as { extraction: { fields: Record<string, unknown> } };
+      const fields = { ...body.extraction.fields,
+        prescriber_name: { value: "Dr. SYNTH AI", raw: "Dr. SYNTH AI", confidence: 0.95, source: "cloud_ai", manual_entry: false } };
+      return { ...res, body: { ...body, extraction: { ...body.extraction, fields } } };
+    };
+    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport });
+    const input = await screen.findByDisplayValue("Dr. SYNTH AI");
+    expect(document.getElementById(input.getAttribute("aria-describedby")!)!.textContent).toMatch("Read by AI");
+  });
+
   // a transport where the OCR ran but read nothing (handwriting, for example): every field and row comes back empty
   const nothingRead = (engine: string): Transport => {
     const inner = mockTransport();
@@ -252,11 +267,29 @@ describe("M1/C1 Consent Center", () => {
     expect(screen.getAllByRole("button", { name: "Stop access" })).toHaveLength(2); // doctor + the now-active caregiver
   });
 
-  it("cloud AI cannot be switched on, and says why", async () => {
+  it("cloud AI cannot be switched on where the server has none, and says why", async () => {
     renderApp("/patient/consent", { lang: "en", signedIn: true });
     const toggle = (await screen.findAllByRole("switch"))[0] as HTMLInputElement;
+    await waitFor(() => expect(screen.getByText(/not set up on this server/)).toBeTruthy());
     expect([toggle.checked, toggle.disabled]).toEqual([false, true]);
-    expect(screen.getByText(/this decision is still open/)).toBeTruthy();
+  });
+
+  it("where the server has cloud AI, the patient reads what it means and switches it on", async () => {
+    const inner = mockTransport();
+    const seen: ApiRequest[] = [];
+    const transport: Transport = async (r) => {
+      seen.push(r);
+      if (r.method === "PUT" && r.path === "/me/cloud-ai") return { status: 200, body: { cloud_ai_opt_in: true } }; // as the server, with a key set
+      const res = await inner(r);
+      return r.method === "GET" && r.path === "/me" ? { ...res, body: { ...(res.body as object), cloud_ai_available: true } } : res;
+    };
+    renderApp("/patient/consent", { lang: "en", signedIn: true, transport });
+    expect(await screen.findByText(/sent to Google Gemini/)).toBeTruthy();
+    const toggle = (await screen.findAllByRole("switch"))[0] as HTMLInputElement;
+    await waitFor(() => expect(toggle.disabled).toBe(false));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.checked).toBe(true));
+    expect(seen.find((r) => r.method === "PUT" && r.path === "/me/cloud-ai")?.body).toEqual({ opt_in: true });
   });
 
   it("access history shows allowed and blocked access by others, never the patient's own actions", async () => {

@@ -15,8 +15,10 @@ engine(pages, doc_type) -> {"engine": name, "raw_text": str, "fields": {...}}, w
 shortcut: legacy engine path, test-only; remove after 6B parsers replace engine-supplied fields.
 
 A cloud AI provider is ai(pages, doc_type, paths) -> {path: {"value", "confidence"}}. It is
-called only for a patient who opted in, and only for the low-confidence fields.
-PLACEHOLDER: no provider is chosen (DECISIONS.md Q5), so callers pass none.
+called only for a patient who opted in, and only for the low-confidence fields. A repeated group
+the OCR found no rows for at all is asked for by its name ("medications") and answered with a
+list of rows, {sub_field: {"value", "confidence"}} each. The worker passes the Gemini provider
+(capture/gemini.py) when GEMINI_API_KEY is set (owner decision 2026-12-16, DECISIONS.md Q5).
 
 How a job runs (worker reliability, docs/DECISIONS.md):
   1. claim   short transaction: take a due document other workers are not holding
@@ -258,17 +260,26 @@ def _cloud_ai(conn, doc, pages, spec, fields, ai, threshold, ai_threshold):
         return
     low = [s for s in _slots(spec, fields)
            if s[2][s[3]]["confidence"] < ai_threshold and "error" not in s[2][s[3]]]
+    # a group with no rows has no slots: ask for it whole (handwriting usually gives no rows at all)
+    empty = [name for name, kind in spec.items() if isinstance(kind, list) and not fields[name]]
     opted_in = conn.execute("SELECT cloud_ai_opt_in FROM patients WHERE id = %s", [doc["patient_id"]]).fetchone()[0]
-    if opted_in is not True or not low:
+    if opted_in is not True or not (low or empty):
         return
     audit.append(conn, action="cloud_ai.send", result="allow", patient_id=doc["patient_id"], purpose="CLOUD_AI",
                  resource_type="document", resource_id=doc["id"])
     try:
-        answers = ai(pages, doc["doc_type"], [s[0] for s in low])
+        answers = ai(pages, doc["doc_type"], empty + [s[0] for s in low])
     except Exception:
         return  # provider error: those fields simply stay for manual entry
+    if not isinstance(answers, dict):
+        return
+    for name in empty:
+        rows = answers.get(name)
+        if isinstance(rows, list):
+            fields[name] = [{sub: _field(k, row.get(sub), threshold, source="cloud_ai") for sub, k in spec[name][0].items()}
+                            for row in rows if isinstance(row, dict)]
     for path, kind, holder, key in low:
-        if isinstance(answers, dict) and path in answers:
+        if path in answers:
             answer = _field(kind, answers[path], threshold, source="cloud_ai")
             if holder[key]["manual_entry"] or not answer["manual_entry"]:
                 holder[key] = answer

@@ -141,3 +141,23 @@ def test_no_code_to_confirm_and_no_email_service(api, patient):  # noqa: F811
     assert confirm(api, patient, "123456") == (403, "invalid_code")
     app.dependency_overrides[deps.get_email_sender] = lambda: None
     assert change_email(api, patient) == (503, "email_unavailable")
+
+
+# ---- cloud AI (Gemini) opt-in: the patient's own choice, audited; off by default
+
+def test_cloud_ai_is_off_until_the_patient_turns_it_on_and_each_change_is_audited(api, patient, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    assert (me(api, patient)["cloud_ai_opt_in"], me(api, patient)["cloud_ai_available"]) == (False, False)
+    monkeypatch.setenv("GEMINI_API_KEY", "synthetic-test-key")
+    assert me(api, patient)["cloud_ai_available"] is True
+    assert api.http.put(f"{V1}/me/cloud-ai", headers=patient, json={"opt_in": True}).json()["cloud_ai_opt_in"] is True
+    assert api.http.put(f"{V1}/me/cloud-ai", headers=patient, json={"opt_in": False}).json()["cloud_ai_opt_in"] is False
+    assert audit_reasons(api, "cloud_ai.opt_in") == [None] and audit_reasons(api, "cloud_ai.opt_out") == [None]
+    assert api.http.put(f"{V1}/me/cloud-ai", headers=patient, json={"opt_in": "yes"}).status_code == 422
+
+
+def test_without_a_key_it_cannot_be_turned_on(api, patient, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    r = api.http.put(f"{V1}/me/cloud-ai", headers=patient, json={"opt_in": True})
+    assert (r.status_code, r.json()["code"]) == (409, "cloud_ai_unavailable")
+    assert me(api, patient)["cloud_ai_opt_in"] is False

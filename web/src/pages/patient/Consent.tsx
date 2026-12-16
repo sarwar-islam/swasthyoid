@@ -2,7 +2,7 @@ import { Ban, CheckCircle2, QrCode, ShieldOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError } from "../../api/client";
-import type { AccessEntry, Consent, QrConsentRequest } from "../../api/types";
+import type { AccessEntry, Consent, Me, QrConsentRequest } from "../../api/types";
 import { ConfirmDialog, ErrorNote, Loading, Section } from "../../components/ui";
 import { formatDate, formatDateTime, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
@@ -120,6 +120,8 @@ export function ConsentCenter() {
   const { t, lang } = useI18n();
   const { api, claims } = useSession();
   const consents = useLoad(() => api.request<Consent[]>("GET", "/consents"), []);
+  const me = useLoad(() => api.request<Me>("GET", "/me"), []);
+  const [cloudOn, setCloudOn] = useState<boolean | null>(null); // the answer to the last change, until /me loads again
   // "who saw your information" is about other people: the patient's own actions (uploads, approvals) are left out
   const history = useLoad(async () => (await api.request<AccessEntry[]>("GET", "/me/access-history")).filter((h) => h.actor_id !== claims?.sub), []);
   const [revoking, setRevoking] = useState<Consent[] | null>(null); // every active consent of one doctor
@@ -218,10 +220,20 @@ export function ConsentCenter() {
 
       <Section id="cloud" title={t("cloud.title")}>
         <label className="switch">
-          <input type="checkbox" role="switch" checked={false} disabled aria-describedby="cloud-note" onChange={() => undefined} />
+          <input type="checkbox" role="switch" checked={cloudOn ?? me.data?.cloud_ai_opt_in ?? false}
+                 disabled={!me.data?.cloud_ai_available && !me.data?.cloud_ai_opt_in} aria-describedby="cloud-note"
+                 onChange={async (e) => {
+                   const on = e.target.checked;
+                   setError(null);
+                   try {
+                     setCloudOn((await api.request<Me>("PUT", "/me/cloud-ai", { body: { opt_in: on } })).cloud_ai_opt_in);
+                   } catch (err) {
+                     setError(err);
+                   }
+                 }} />
           {t("cloud.title")}
         </label>
-        <p id="cloud-note" className="muted">{t("cloud.note")}</p>
+        <p id="cloud-note" className="muted">{t(me.data?.cloud_ai_available ? "cloud.note" : "cloud.off")}</p>
       </Section>
 
       <Section id="history" title={t("history.title")}>
