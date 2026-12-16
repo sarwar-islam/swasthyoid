@@ -36,6 +36,10 @@ Questions are copied from FRD section 12. Options are listed only where the FRD 
   the review threshold (0.85) or a list it found no rows for. Every send is audited (`cloud_ai.send`); every answer is
   checked like an OCR reading and confirmed by the patient. Free-tier terms allow Google to use what is sent, so real
   patient data needs a paid tier or another provider first: this stays a P0 item before real patients.
+  Amended 2026-12-16: the Gemini free tier refused the owner's project (403 "free tier is not available for this
+  project"; Google's only fix is billing). Groq is added on the same terms: free plan, model `qwen/qwen3.8-27b`, on when
+  `GROQ_API_KEY` is set, and used instead of Gemini when both keys are set (`capture/cloud_ai.py`). It sends at most 3
+  pages per document. How well either model reads Bangla handwriting is unmeasured.
 - **Owner:** project owner
 - **Date:** 2026-12-16
 

@@ -21,7 +21,7 @@ from swasthyoid.api import timeline
 from swasthyoid.api.deps import (
     Actor, ApiError, actor, client_info, get_code_sender, get_conn, get_email_sender, idempotent, person_labels, require,
 )
-from swasthyoid.capture import documents, imaging, storage
+from swasthyoid.capture import cloud_ai, documents, imaging, storage
 from swasthyoid.core import audit, consent_authz, events_provenance, notification
 from swasthyoid.identity import accounts, otp, passwords, sessions
 from swasthyoid.reminders import service as reminders
@@ -336,7 +336,7 @@ class CloudAiBody(BaseModel):
 @router.put("/me/cloud-ai")
 def set_cloud_ai(body: CloudAiBody, request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
     """The patient turns the cloud-AI reading of unreadable pages on or off (core/consent_authz.set_cloud_ai)."""
-    if body.opt_in and not os.environ.get("GEMINI_API_KEY", "").strip():
+    if body.opt_in and not cloud_ai.available():
         raise ApiError(409, "cloud_ai_unavailable", "Cloud AI is not set up on this server.")
     consent_authz.set_cloud_ai(conn, a.id, body.opt_in, device_id=a.device_id, context=client_info(request))
     return me(conn, a)
@@ -741,7 +741,7 @@ def me(conn=Depends(get_conn),
                 "email_pending": p["email_pending_enc"] and pii.decrypt(p["email_pending_enc"]),
                 "has_password": p["has_password"],
                 # whether the cloud AI step is configured on this server (the worker reads the same variable)
-                "cloud_ai_available": bool(os.environ.get("GEMINI_API_KEY", "").strip())}
+                "cloud_ai_available": cloud_ai.available()}
     u = conn.cursor(row_factory=dict_row).execute(
         "SELECT id, role, name, status, emergency_enabled FROM users WHERE id = %s", [a.id]).fetchone()
     cred = accounts.current_credential(conn, a.id)

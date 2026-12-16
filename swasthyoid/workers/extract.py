@@ -39,7 +39,7 @@ import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
 from swasthyoid import db, runtime_mode
-from swasthyoid.capture import drugcatalog, extraction, extraction_crypto, gemini
+from swasthyoid.capture import cloud_ai, drugcatalog, extraction, extraction_crypto
 from swasthyoid.workers import monitoring
 
 EXIT_OK = 0
@@ -56,7 +56,7 @@ POLL_VARIABLE = "EXTRACTION_POLL_SECONDS"
 # The tables and columns that the worker's run_due() path reads or writes, derived from its SQL
 # (capture/extraction.py: claim, _renew, _fail, _attempt, _store, _next_version;
 # capture/documents.py: get, _images, read_image). patients and audit_logs are not listed: they are touched only when
-# GEMINI_API_KEY is set (cloud_ai_options), and they live in the core schema, which the API applies before the runner starts.
+# GROQ_API_KEY or GEMINI_API_KEY is set (cloud_ai_options), and they live in the core schema, which the API applies before the runner starts.
 REQUIRED_SCHEMA = {
     "documents": ("id", "patient_id", "doc_type", "status", "created_at", "updated_at",
                   "extraction_attempts", "next_extraction_at", "extraction_error", "extraction_claim",
@@ -104,10 +104,11 @@ def parse_poll_seconds(raw):
 
 
 def cloud_ai_options():
-    """run_due options for the cloud-AI step: none without GEMINI_API_KEY. With it, a field the OCR read below the review
-    threshold (and a list it found no rows for) goes to Gemini, for patients who opted in only (owner decision 2026-12-16:
+    """run_due options for the cloud-AI step: none without GROQ_API_KEY or GEMINI_API_KEY (capture/cloud_ai). With one, a
+    field the OCR read below the review threshold (and a list it found no rows for) goes to that provider, for patients who
+    opted in only (owner decision 2026-12-16:
     the review threshold is reused, no new number)."""
-    ai = gemini.provider()
+    ai = cloud_ai.provider()
     return {} if ai is None else {"ai": ai, "ai_threshold": extraction.CONFIDENCE_THRESHOLD}
 
 
