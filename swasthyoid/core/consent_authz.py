@@ -512,3 +512,13 @@ def list_for_caregiver(conn, caregiver_id):
         "AND expires_at > clock_timestamp() ORDER BY created_at, id",
         [caregiver_id],
     ).fetchall()
+
+
+def set_cloud_ai(conn, patient_id, opt_in, *, device_id=None, context=None):
+    """The patient's own choice to let unreadable pages go to the cloud AI (capture/gemini.py). The change and its audit
+    entry (cloud_ai.opt_in / cloud_ai.opt_out) are written together. Off is always allowed; the caller checks that a
+    provider is configured before allowing on."""
+    with conn.transaction():
+        conn.execute("UPDATE patients SET cloud_ai_opt_in = %s WHERE id = %s", [opt_in, patient_id])
+        audit.append(conn, action="cloud_ai.opt_in" if opt_in else "cloud_ai.opt_out", result="allow", actor_id=patient_id,
+                     actor_role="patient", patient_id=patient_id, purpose="CLOUD_AI", device_id=device_id, **(context or {}))

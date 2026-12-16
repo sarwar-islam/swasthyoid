@@ -96,7 +96,7 @@ function createState() {
   const iso = (offsetHours: number) => new Date(now + offsetHours * 3600_000).toISOString();
   const me: Me = { id: MOCK_PATIENT_ID, health_id: "SID-4827190356", name: "সিনথেটিক রোগী", language: "bn", cloud_ai_opt_in: false,
                 dob: "1990-01-01", sex: "F", phone_tail: MOCK_PHONE.slice(-4), created_at: "2026-11-01T09:00:00Z",
-                email: "synthetic.patient@example.test", email_pending: null, has_password: true };
+                email: "synthetic.patient@example.test", email_pending: null, has_password: true, cloud_ai_available: false };
   const consents: Consent[] = [
     { id: "c-active", grantee_id: DOCTOR_ID, grantee_role: "doctor", purpose: "TIMELINE", allowed_categories: ["timeline", "documents", "safety"],
       status: "active", activated_at: iso(-2), expires_at: iso(22), created_at: iso(-2), grantee_name: "ডা. সিনথেটিক চিকিৎসক",
@@ -802,6 +802,14 @@ export function mockTransport(): Transport {
       s.me.email_pending = null;
       notify("email_changed", null, []);
       return ok({ email: s.me.email });
+    }],
+    ["PUT", "/me/cloud-ai", (r) => {
+      if (!authed(r)) return unauthenticated;
+      const on = (r.body as { opt_in?: unknown })?.opt_in;
+      if (typeof on !== "boolean") return error(422, "invalid_request", "opt_in must be true or false.");
+      if (on && !s.me.cloud_ai_available) return error(409, "cloud_ai_unavailable", "Cloud AI is not set up on this server.");
+      s.me.cloud_ai_opt_in = on;
+      return ok(s.me);
     }],
     ["PUT", "/me/profile", (r) => {
       if (!authed(r)) return unauthenticated;

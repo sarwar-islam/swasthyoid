@@ -39,7 +39,7 @@ import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
 from swasthyoid import db, runtime_mode
-from swasthyoid.capture import drugcatalog, extraction, extraction_crypto
+from swasthyoid.capture import drugcatalog, extraction, extraction_crypto, gemini
 from swasthyoid.workers import monitoring
 
 EXIT_OK = 0
@@ -55,8 +55,8 @@ POLL_VARIABLE = "EXTRACTION_POLL_SECONDS"
 
 # The tables and columns that the worker's run_due() path reads or writes, derived from its SQL
 # (capture/extraction.py: claim, _renew, _fail, _attempt, _store, _next_version;
-# capture/documents.py: get, _images, read_image). patients and audit_logs are not listed: they
-# are touched only when a cloud AI provider is passed to run_due(), which the runner never does.
+# capture/documents.py: get, _images, read_image). patients and audit_logs are not listed: they are touched only when
+# GEMINI_API_KEY is set (cloud_ai_options), and they live in the core schema, which the API applies before the runner starts.
 REQUIRED_SCHEMA = {
     "documents": ("id", "patient_id", "doc_type", "status", "created_at", "updated_at",
                   "extraction_attempts", "next_extraction_at", "extraction_error", "extraction_claim",
@@ -101,6 +101,14 @@ def parse_poll_seconds(raw):
     if "_" in raw or not math.isfinite(value) or value <= 0:
         raise ValueError("invalid")
     return value
+
+
+def cloud_ai_options():
+    """run_due options for the cloud-AI step: none without GEMINI_API_KEY. With it, a field the OCR read below the review
+    threshold (and a list it found no rows for) goes to Gemini, for patients who opted in only (owner decision 2026-12-16:
+    the review threshold is reused, no new number)."""
+    ai = gemini.provider()
+    return {} if ai is None else {"ai": ai, "ai_threshold": extraction.CONFIDENCE_THRESHOLD}
 
 
 def load_catalog(environ=None):
@@ -307,12 +315,14 @@ def main(argv=None):
         if missing:
             _say("schema_unavailable", missing=",".join(missing))
             return EXIT_INFRASTRUCTURE
-        _say("runner_started", mode="once" if args.once else "loop")
+        cloud = cloud_ai_options()
+        _say("runner_started", mode="once" if args.once else "loop", cloud_ai="on" if cloud else "off")
         stop = Stop()
         install_handlers(stop)
         poll = None if args.once else parse_poll_seconds(os.environ.get(POLL_VARIABLE))
         try:
-            options = {} if catalog is None else {"run": functools.partial(extraction.run_due, catalog=catalog)}
+            given = {**({} if catalog is None else {"catalog": catalog}), **cloud}
+            options = {"run": functools.partial(extraction.run_due, **given)} if given else {}
             return serve(conn, once=args.once, poll=poll, stop=stop, alerter=alerter, **options)
         except (extraction.WorkerConnectionLost, psycopg.Error):
             _say("connection_lost")  # no reconnect: the lease expiry recovers the attempt

@@ -29,11 +29,15 @@ Questions are copied from FRD section 12. Options are listed only where the FRD 
 
 ## Q5 — Which cloud AI provider and terms, or local-only?
 
-- **Status:** OPEN
+- **Status:** DECIDED for the free demo (synthetic data only)
 - **Options:** (a) a cloud AI provider (which one, on what terms; patient opt-in only); (b) local-only
-- **Decision:**
-- **Owner:**
-- **Date:**
+- **Decision:** (a) Google Gemini, free tier, model `gemini-2.5-flash`, as a fallback after the OCR. It runs only when
+  `GEMINI_API_KEY` is set, only for a patient who switched it on (`cloud_ai_opt_in`), and only for fields the OCR read below
+  the review threshold (0.85) or a list it found no rows for. Every send is audited (`cloud_ai.send`); every answer is
+  checked like an OCR reading and confirmed by the patient. Free-tier terms allow Google to use what is sent, so real
+  patient data needs a paid tier or another provider first: this stays a P0 item before real patients.
+- **Owner:** project owner
+- **Date:** 2026-12-16
 
 ## Q7 — Which clinician signs off rules, red flags, thresholds and emergency messages?
 

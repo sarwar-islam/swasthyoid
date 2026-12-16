@@ -216,6 +216,28 @@ def test_with_opt_in_only_low_confidence_fields_go_to_the_cloud_ai_and_it_is_aud
     assert [(r[0], r[1], str(r[2])) for r in sent] == [(x.patient.id, "CLOUD_AI", doc_id)]
 
 
+def test_an_empty_list_is_asked_for_whole_and_filled_row_by_row(x):
+    # handwriting: the OCR found no rows at all, so the cloud AI is asked for the whole list
+    x.conn.execute("UPDATE patients SET cloud_ai_opt_in = true WHERE id = %s", [x.patient.id])
+    doc_id, calls = new_doc(x), []
+    answers = {"items": [{"name": high("SYNTH-DRUG-009"), "amount": high("2")}, {"name": low("SYNTH-GUESS")}, "not a row"]}
+    extraction.run_due(x.conn, engine_returning({"visit_date": high("05/12/2026"), "items": []}), ai_spy(calls, answers),
+                       ai_threshold=0.85)
+    assert calls[0][2] == ["items", "prescriber"]
+    rows = stored(x, doc_id)["fields"]["items"]
+    assert [(r["name"]["value"], r["name"]["source"], r["amount"]["value"]) for r in rows] == \
+        [("SYNTH-DRUG-009", "cloud_ai", "2"), (None, "cloud_ai", None)]
+    assert rows[1]["name"]["raw"] == "SYNTH-GUESS" and rows[1]["name"]["manual_entry"] is True
+
+
+def test_a_list_the_ocr_read_is_never_replaced_whole(x):
+    x.conn.execute("UPDATE patients SET cloud_ai_opt_in = true WHERE id = %s", [x.patient.id])
+    doc_id, calls = new_doc(x), []
+    extraction.run_due(x.conn, engine_returning(MIXED), ai_spy(calls, {"items": [{"name": high("OTHER")}]}), ai_threshold=0.85)
+    assert "items" not in calls[0][2]
+    assert stored(x, doc_id)["fields"]["items"][0]["amount"]["value"] == "500"
+
+
 def test_cloud_ai_is_skipped_when_nothing_is_low_and_its_failure_is_not_fatal(x):
     x.conn.execute("UPDATE patients SET cloud_ai_opt_in = true")
     calls = []

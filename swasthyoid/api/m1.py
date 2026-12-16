@@ -329,6 +329,19 @@ def change_password(body: ChangePasswordBody, request: Request, response: Respon
     return _signed_in(conn, request, response, a.id, a.device_id)
 
 
+class CloudAiBody(BaseModel):
+    opt_in: bool = Field(strict=True)
+
+
+@router.put("/me/cloud-ai")
+def set_cloud_ai(body: CloudAiBody, request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
+    """The patient turns the cloud-AI reading of unreadable pages on or off (core/consent_authz.set_cloud_ai)."""
+    if body.opt_in and not os.environ.get("GEMINI_API_KEY", "").strip():
+        raise ApiError(409, "cloud_ai_unavailable", "Cloud AI is not set up on this server.")
+    consent_authz.set_cloud_ai(conn, a.id, body.opt_in, device_id=a.device_id, context=client_info(request))
+    return me(conn, a)
+
+
 @router.put("/me/profile")
 def edit_profile(body: ProfileEdit, request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
     """The patient's own name, date of birth, sex and language. Audited in the same transaction."""
@@ -726,7 +739,9 @@ def me(conn=Depends(get_conn),
                 # their own email, and one still waiting for its code (never counted as theirs until then)
                 "email": p["email_enc"] and pii.decrypt(p["email_enc"]),
                 "email_pending": p["email_pending_enc"] and pii.decrypt(p["email_pending_enc"]),
-                "has_password": p["has_password"]}
+                "has_password": p["has_password"],
+                # whether the cloud AI step is configured on this server (the worker reads the same variable)
+                "cloud_ai_available": bool(os.environ.get("GEMINI_API_KEY", "").strip())}
     u = conn.cursor(row_factory=dict_row).execute(
         "SELECT id, role, name, status, emergency_enabled FROM users WHERE id = %s", [a.id]).fetchone()
     cred = accounts.current_credential(conn, a.id)
