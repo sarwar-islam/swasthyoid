@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (960 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (961 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -13,7 +13,7 @@ Generated from `web/src/i18n/strings.ts` (960 strings). Do not edit the strings 
 
 ## Groups
 
-[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (50) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (66) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (18) · [`f`](#f) (24) · [`tl`](#tl) (49) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (2) · [`history`](#history) (5) · [`me`](#me) (6) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (5) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`th`](#th) (13)
+[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (50) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (67) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (18) · [`f`](#f) (24) · [`tl`](#tl) (49) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (2) · [`history`](#history) (5) · [`me`](#me) (6) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (5) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`th`](#th) (13)
 
 ## app
 
@@ -353,6 +353,7 @@ Generated from `web/src/i18n/strings.ts` (960 strings). Do not edit the strings 
 | `err.image_unsupported` | শুধু JPEG বা PNG ছবি দেওয়া যাবে। | Only JPEG or PNG images are accepted. |  |
 | `err.image_undecodable` | এই ফাইলটি পড়া যাচ্ছে না, হয়তো নষ্ট। | This file can't be read; it may be damaged. |  |
 | `err.image_too_large` | এই ছবিতে অনেক বেশি পিক্সেল। | This image has too many pixels. |  |
+| `err.pdf_unreadable` | এই PDF খোলা যাচ্ছে না (ফাইলটি নষ্ট বা পাসওয়ার্ড দিয়ে বন্ধ থাকতে পারে)। | This PDF cannot be opened (it may be damaged or password-protected). |  |
 | `err.not_active` | এই অনুমতি এখন আর চালু নেই। রোগীর কাছে আবার অনুমতি চান। | This permission is no longer active. Ask the patient again. |  |
 | `err.password_not_set` | এই অ্যাকাউন্টে এখনো পাসওয়ার্ড নেই। লগইন পাতার “পাসওয়ার্ড ভুলে গেছেন?” দিয়ে পাসওয়ার্ড বসান। | This account has no password yet. Set one with “Forgot your password?” on the sign-in page. |  |
 | `err.confirmation_required` | এই মানটি অস্বাভাবিক দেখাচ্ছে। নিশ্চিত করুন। | This value looks unusual. Confirm it. |  |
@@ -454,7 +455,7 @@ Generated from `web/src/i18n/strings.ts` (960 strings). Do not edit the strings 
 |---|---|---|---|
 | `capture.title` | নথি তুলুন | Capture a document |  |
 | `capture.type` | নথির ধরন | Document type |  |
-| `capture.files` | পাতার ছবি (এক থেকে দশটি, JPEG বা PNG) | Page photos (one to ten, JPEG or PNG) |  |
+| `capture.files` | পাতার ছবি বা PDF (মোট এক থেকে দশ পাতা; JPEG, PNG বা PDF) | Page photos or a PDF (one to ten pages in all; JPEG, PNG or PDF) |  |
 | `capture.tip` | কাগজটি সমান জায়গায় রাখুন, পর্যাপ্ত আলোতে পুরো পাতা ফ্রেমে নিন। | Lay the paper flat and fit the whole page in good light. |  |
 | `capture.upload` | আপলোড করুন | Upload |  |
 | `capture.uploading` | আপলোড হচ্ছে… | Uploading… |  |
