@@ -71,3 +71,18 @@ def test_the_runner_sends_to_gemini_only_with_a_key_and_reuses_the_review_thresh
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     options = extract.cloud_ai_options()
     assert callable(options["ai"]) and options["ai_threshold"] == extraction.CONFIDENCE_THRESHOLD
+
+
+def test_a_refusal_logs_googles_reason_but_never_the_key(monkeypatch, caplog):
+    monkeypatch.setenv("GEMINI_API_KEY", "synthetic-secret-key")
+    error = {"error": {"code": 403, "status": "PERMISSION_DENIED",
+                       "message": "Generative Language API has not been used in project 123 (key synthetic-secret-key)",
+                       "details": [{"reason": "SERVICE_DISABLED"}]}}
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(403, json=error)))
+    ai = gemini.provider(client=client, schemas={"prescription": SPEC})
+    with caplog.at_level("WARNING", logger="swasthyoid.capture.gemini"), pytest.raises(gemini.ProviderError):
+        ai([JPEG], "prescription", ["prescriber_name"])
+    logged = caplog.text
+    assert "status=403" in logged and "PERMISSION_DENIED" in logged and "SERVICE_DISABLED" in logged
+    assert "has not been used in project 123" in logged
+    assert "synthetic-secret-key" not in logged

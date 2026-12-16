@@ -55,6 +55,16 @@ def _pick(answer, path):
     return node
 
 
+def _reason(response):
+    """Google's error as one line: status, reasons from details, message. Falls back to the raw body."""
+    try:
+        error = response.json()["error"]
+        reasons = [d["reason"] for d in error.get("details", []) if isinstance(d, dict) and "reason" in d]
+        return " ".join(str(x) for x in [error.get("status", ""), *reasons, error.get("message", "")] if x)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return response.text.replace("\n", " ")
+
+
 def provider(*, client=None, schemas=None):
     """ai(pages, doc_type, paths) -> {path: answer} for extraction._cloud_ai, or None when GEMINI_API_KEY is not set.
     Raises ProviderError for any failure; the caller then leaves the fields for the patient to type."""
@@ -80,7 +90,9 @@ def provider(*, client=None, schemas=None):
             if client is None:
                 http.close()
         if r.status_code != 200:
-            log.warning("gemini refused: status=%d", r.status_code)  # 429 is the free tier's daily or per-minute limit
+            # 429 is the free tier's limit; 403 is the key or project (API off, key restricted). Google's error says which.
+            # The body is Google's error, not the document; the key is masked anyway and the line is capped.
+            log.warning("gemini refused: status=%d %s", r.status_code, _reason(r).replace(key, "***")[:600])
             raise ProviderError(f"status_{r.status_code}")
         try:
             answer = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
