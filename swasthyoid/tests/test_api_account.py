@@ -141,3 +141,33 @@ def test_no_code_to_confirm_and_no_email_service(api, patient):  # noqa: F811
     assert confirm(api, patient, "123456") == (403, "invalid_code")
     app.dependency_overrides[deps.get_email_sender] = lambda: None
     assert change_email(api, patient) == (503, "email_unavailable")
+
+
+# ---- profile: name, date of birth, sex and language; the Health ID and the phone never change here
+
+def edit(api, who, **body):  # noqa: F811
+    return api.http.put(f"{V1}/me/profile", headers=who, json=body)
+
+
+def test_the_patient_edits_their_profile_and_it_is_audited(api, patient):  # noqa: F811
+    before = me(api, patient)
+    r = edit(api, patient, name="Synthetic Renamed", dob="1985-06-30", sex="M", language="en")
+    assert r.status_code == 200, r.text
+    after = me(api, patient)
+    assert (after["name"], after["dob"], after["sex"], after["language"]) == ("Synthetic Renamed", "1985-06-30", "M", "en")
+    assert (after["health_id"], after["phone_tail"]) == (before["health_id"], before["phone_tail"])
+    assert audit_reasons(api, "patient.profile_update") == [None]
+
+
+@pytest.mark.parametrize("body", [{"name": "", "dob": "1985-06-30", "sex": "M"}, {"name": "A B", "dob": "2999-01-01", "sex": "M"},
+                                  {"name": "A B", "dob": "1985-06-30", "sex": "X"}, {"name": "A B", "dob": "1985-06-30", "sex": "M",
+                                                                                     "health_id": "SID-0000000000"}])
+def test_a_bad_profile_changes_nothing(api, patient, body):  # noqa: F811
+    before = me(api, patient)
+    assert edit(api, patient, **body).status_code == 422
+    assert me(api, patient) == before
+
+
+def test_only_a_patient_has_a_profile_to_edit(api):  # noqa: F811
+    doctor = login(api, DOCTOR, account="staff", staff={"role": "doctor", "name": "Synthetic Doctor"})
+    assert edit(api, doctor, name="X Y", dob="1985-06-30", sex="M").status_code == 403
