@@ -39,16 +39,16 @@ const PORTALS: Portal[] = ["patient", "doctor", "verifier", "console"];
 /** The portal a role works in (the console holds two roles). */
 
 // the same bounds as the server (api/m1.py): a typing check, from 1900 to today in Bangladesh (UTC+6)
-const DOB_MIN = "1900-01-01";
+export const DOB_MIN = "1900-01-01";
 // audit M-05: typed day/month/year (Bangla or English digits), so the order never depends on the browser's locale
-function isoFromDayFirst(text: string): string | null {
+export function isoFromDayFirst(text: string): string | null {
   const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(toAsciiDigits(text.trim()));
   if (!m) return null;
   const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
   const d = new Date(`${iso}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) ? iso : null; // 31/02 is not a date
 }
-const dobMax = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
+export const dobMax = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
 
 /** M1 sign-in. Patients (owner decision 2026-12-15): sign up with their details and a password, sign in with the number and the
  * password, no code; a forgotten password is replaced with a code sent to the email given at sign-up. Staff sign in by phone

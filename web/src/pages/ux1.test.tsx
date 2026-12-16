@@ -201,11 +201,13 @@ describe("UX-1 landing, profile and records", () => {
       expect(await axeViolations(container)).toEqual([]);
     });
 
-    it(`the profile is read only and shows only the phone's last four digits (${lang})`, async () => {
+    it(`the profile shows only the phone's last four digits, and opens for editing on request (${lang})`, async () => {
       const { container } = renderApp("/patient/profile", { lang, signedIn: true });
       expect(await screen.findByText("SID-4827190356")).toBeTruthy();
       expect(screen.getByText(`•••••••${MOCK_PHONE.slice(-4)}`)).toBeTruthy();
       expect(screen.queryByRole("textbox")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Edit details" : "তথ্য বদলান" }));
+      expect(screen.getAllByRole("textbox").length).toBe(2); // name and date of birth; never the Health ID or the phone
       expect(await axeViolations(container)).toEqual([]);
     });
 
@@ -218,4 +220,31 @@ describe("UX-1 landing, profile and records", () => {
       expect(await axeViolations(container)).toEqual([]);
     });
   }
+});
+
+describe("UX-1 profile editing", () => {
+  it("saves the new details, sends the date as ISO, and shows them", async () => {
+    const seen: Array<{ method: string; path: string; body?: unknown }> = [];
+    const inner = mockTransport();
+    renderApp("/patient/profile", { lang: "en", signedIn: true, transport: async (r) => { seen.push(r); return inner(r); } });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Synthetic Renamed" } });
+    fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "30/06/1985" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Synthetic Renamed")).toBeTruthy();
+    expect(screen.getByText("Saved your details.")).toBeTruthy();
+    const put = seen.find((r) => r.method === "PUT" && r.path === "/me/profile");
+    expect(put?.body).toMatchObject({ name: "Synthetic Renamed", dob: "1985-06-30" });
+  });
+
+  it("an impossible date of birth is refused before anything is sent", async () => {
+    const seen: string[] = [];
+    const inner = mockTransport();
+    renderApp("/patient/profile", { lang: "en", signedIn: true, transport: async (r) => { seen.push(r.method); return inner(r); } });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "31/02/1985" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(seen).not.toContain("PUT");
+  });
 });

@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from swasthyoid import pii
 from swasthyoid.api import timeline
@@ -68,6 +68,10 @@ class PatientProfile(BaseModel):
         if not date(1900, 1, 1) <= dob <= datetime.now(timezone(timedelta(hours=6))).date():
             raise ValueError("date of birth must be between 1900 and today")
         return dob
+
+
+class ProfileEdit(PatientProfile):
+    model_config = ConfigDict(extra="forbid")  # the Health ID and the phone are not part of it, and are refused if sent
 
 
 class StaffProfile(BaseModel):
@@ -335,6 +339,16 @@ def set_cloud_ai(body: CloudAiBody, request: Request, conn=Depends(get_conn), a:
     if body.opt_in and not os.environ.get("GEMINI_API_KEY", "").strip():
         raise ApiError(409, "cloud_ai_unavailable", "Cloud AI is not set up on this server.")
     consent_authz.set_cloud_ai(conn, a.id, body.opt_in, device_id=a.device_id, context=client_info(request))
+    return me(conn, a)
+
+
+@router.put("/me/profile")
+def edit_profile(body: ProfileEdit, request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
+    """The patient's own name, date of birth, sex and language. Audited in the same transaction."""
+    with conn.transaction():
+        accounts.update_patient_profile(conn, a.id, name=body.name, dob=body.dob, sex=body.sex, language=body.language)
+        audit.append(conn, action="patient.profile_update", result="allow", actor_id=a.id, actor_role=a.role,
+                     patient_id=a.id, device_id=a.device_id, **client_info(request))
     return me(conn, a)
 
 
