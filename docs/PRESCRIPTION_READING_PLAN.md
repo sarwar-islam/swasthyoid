@@ -225,3 +225,11 @@ Safety rules against the code:
    "original text" and "view on image", Edit / Delete / Add, Undo, "checked" per item, filter (All, Medicines, Needs
    review) and search, sticky action bar, states (loading, empty, AI off, AI failed, verified read-only), bn/en, axe.
 3. Report: migrations (none beyond `ADD COLUMN IF NOT EXISTS` already shipped), test and regression results.
+
+### 7.4 One document date (live test, 2026-12-17)
+
+On the DD Form 1289 specimen the AI listed three dates (form edition, prescription, expiry) and the mapper took the first.
+Now: the prompt (`reading-prompt/2`) keeps any date other than the document's own in `other`; the mapper uses the date only
+when exactly one date item is left, and the page warns and keeps confirm off until then. The same test found that a date
+with no normalisation (or one the patient retyped) was never read from its text; fixed. "23 JAN 99" is not normalised to
+1999-01-23 (the validator strips that as an inference: century and month name), so the patient writes 23/01/1999.
