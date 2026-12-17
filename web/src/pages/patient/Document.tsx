@@ -7,6 +7,7 @@ import { ConfirmDialog, ErrorNote, Loading, StatusChip } from "../../components/
 import { formatDate, formatNumber, useI18n } from "../../i18n/i18n";
 import { bn, type Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
+import { ReadingCheck } from "./ReadingCheck";
 
 type Draft = Record<string, string | Array<Record<string, string>>>;
 
@@ -32,7 +33,7 @@ const toBody = (draft: Draft) => Object.fromEntries(Object.entries(draft).map(([
   ? v.map((row) => Object.fromEntries(Object.entries(row).map(([s, x]) => [s, x.trim() || null])))
   : v.trim() || null]));
 
-function PageImage({ api, id, n }: { api: Client; id: string; n: number }) {
+export function PageImage({ api, id, n }: { api: Client; id: string; n: number }) {
   const { t, lang } = useI18n();
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
@@ -42,7 +43,8 @@ function PageImage({ api, id, n }: { api: Client; id: string; n: number }) {
     }, () => setSrc(null));
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [api, id, n]);
-  return src ? <img loading="lazy" decoding="async" src={src} alt={t("verify.imageAlt", { n: formatNumber(n, lang) })} /> : <Loading />;
+  // id: a reading item links to its page ("see page n")
+  return src ? <img id={`page-${n}`} loading="lazy" decoding="async" src={src} alt={t("verify.imageAlt", { n: formatNumber(n, lang) })} /> : <Loading />;
 }
 
 function FieldInput({ id, name, value, source, threshold, onChange }:
@@ -226,7 +228,9 @@ export function DocumentPage({ toTimeline = "/patient/timeline" }: { toTimeline?
           {d.images.map((img) => <PageImage key={img.n} api={api} id={d.id} n={img.n} />)}
         </section>
       )}
-      {d.status === "needs_review" && (extraction.data?.extraction
+      {d.status === "needs_review" && (extraction.data?.reading
+        ? <ReadingCheck doc={d} data={extraction.data} onDone={() => { setDone(true); reload(); }} />
+        : extraction.data?.extraction
         ? <Verify doc={d} data={extraction.data.extraction} threshold={extraction.data.threshold} onDone={() => { setDone(true); reload(); }} />
         : extraction.loading ? <Loading /> : <ErrorNote error={extraction.error} />)}
     </>
