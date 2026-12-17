@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (1047 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (1049 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -13,7 +13,7 @@ Generated from `web/src/i18n/strings.ts` (1047 strings). Do not edit the strings
 
 ## Groups
 
-[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (50) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (67) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (19) · [`f`](#f) (24) · [`tl`](#tl) (49) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (3) · [`history`](#history) (12) · [`me`](#me) (10) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (5) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`reading`](#reading) (74) · [`th`](#th) (13)
+[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (50) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (67) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (19) · [`f`](#f) (24) · [`tl`](#tl) (49) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (3) · [`history`](#history) (12) · [`me`](#me) (10) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (5) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`reading`](#reading) (75) · [`th`](#th) (13)
 
 ## app
 
@@ -1362,7 +1362,6 @@ Generated from `web/src/i18n/strings.ts` (1047 strings). Do not edit the strings
 | `reading.intro` | AI পুরো কাগজটি পড়ে নিচের তথ্যগুলো পেয়েছে। প্রতিটি তথ্য ছবির সাথে মিলিয়ে দেখুন; দরকার হলে ঠিক করুন, মুছুন বা নতুন যোগ করুন। আপনি নিশ্চিত না করা পর্যন্ত কিছুই রেকর্ডে যাবে না। | The AI read the whole paper and found the items below. Check each one against the photo; fix, delete or add as needed. Nothing goes into your record until you confirm. |  |
 | `reading.summary` | AI-এর সারাংশ (যাচাই করা হয়নি) | AI summary (not checked) |  |
 | `reading.summaryMeta` | AI-তৈরি · সংস্করণ {v} · এটি রোগনির্ণয় বা পরামর্শ নয় · ছবির সাথে মিলিয়ে নিন | AI-generated · Version {v} · Not a medical diagnosis or advice · Check it against the photo |  |
-| `reading.summaryNote` | এটি শুধু কাগজে যা লেখা আছে তার সারাংশ; কোনো রোগনির্ণয় বা পরামর্শ নয়। | This only restates what is written on the paper. It is not a diagnosis or advice. |  |
 | `reading.empty` | AI কাগজে কোনো তথ্য খুঁজে পায়নি। নিচে নিজে যোগ করুন। | The AI found nothing on the paper. Add the items yourself below. |  |
 | `reading.label` | নাম | Name |  |
 | `reading.text` | কাগজে যা লেখা | As written on the paper |  |
@@ -1432,3 +1431,5 @@ Generated from `web/src/i18n/strings.ts` (1047 strings). Do not edit the strings
 | `reading.unavailable` | AI দিয়ে পড়ানো এখন চালু নেই। নিচের ঘরগুলো ছবি দেখে নিজে মিলিয়ে নিন। | AI reading is not available right now. Check the fields below against the photo yourself. |  |
 | `reading.verifiedTitle` | আপনার মিলিয়ে দেখা তথ্য | What you checked |  |
 | `reading.verifiedNote` | আপনি এই তথ্যগুলো কাগজের সাথে মিলিয়ে দেখেছেন। এটি ডাক্তারের অনুমোদন নয়। | You checked these items against the paper. This is not a doctor's approval. |  |
+| `reading.manyDates` | {n}টি তারিখ পাওয়া গেছে। নথিটি যেদিন লেখা হয়েছে শুধু সেই তারিখটি রাখুন, বাকিগুলো মুছুন। একটি তারিখ না থাকা পর্যন্ত নিশ্চিত করা যাবে না। | {n} dates were found. Keep only the date the document was written and delete the others. You can confirm once one date is left. |  |
+| `reading.noDate` | নথির তারিখ পাওয়া যায়নি। "তারিখ" ধরনের নতুন তথ্য যোগ করে তারিখটি দিন/মাস/বছর আকারে লিখুন। | No document date was found. Add an item of the kind "Date" and write it as day/month/year. |  |

@@ -26,7 +26,7 @@ const ITEMS: ReadingItem[] = [
 const PAGE = { content_type: "image/png", size_bytes: 1, sha256: "0".repeat(64), quality_warnings: [] };
 
 /** The mock, with an AI reading (two pages) on a document, recording every request. */
-function withReading(review: ReadingItem[] | null = null, path = "/documents/d-review") {
+function withReading(review: ReadingItem[] | null = null, path = "/documents/d-review", items: ReadingItem[] = ITEMS) {
   const inner = mockTransport();
   const seen: ApiRequest[] = [];
   const transport: Transport = async (r) => {
@@ -38,7 +38,7 @@ function withReading(review: ReadingItem[] | null = null, path = "/documents/d-r
     if (r.method !== "GET" || r.path !== `${path}/extraction`) return res;
     return { ...res, body: { ...(res.body as object), reading_review: review && { items: review },
       reading: { version: 3, provider: "synthetic", model: "synthetic/model:free", created_at: "2026-12-17T00:00:00Z",
-        reading: { version: "reading/1", items: ITEMS, dropped: [], stripped: [],
+        reading: { version: "reading/1", items, dropped: [], stripped: [],
           summary: { bn: "১০/০৫/২০১৮ তারিখের প্রেসক্রিপশন, একটি ওষুধ।", en: "Prescription of 10/05/2018 with one medicine." } } } } };
   };
   return { transport, seen };
@@ -178,6 +178,30 @@ describe("the reading verification screen (docs/PRESCRIPTION_READING_PLAN.md 7)"
     expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it("with several dates the code picks none: the page warns and confirm waits until one date is left", async () => {
+    const date = (id: string, text: string): ReadingItem => ({ ...ITEMS[0], id, label: text, original_text: text, normalized: null });
+    const t = withReading(null, "/documents/d-review", [date("d1", "1 NOV 71"), date("d2", "23 JAN 99"), date("d3", "12/02"), ITEMS[1]]);
+    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport: t.transport });
+    expect((await screen.findByText(/3 dates were found/)).getAttribute("role")).toBe("note");
+    expect(screen.queryByText(/1 NOV 71 ·/)).toBeNull(); // the header shows no date while there are several
+    tickAll();
+    const confirm = screen.getByRole("button", { name: "All correct, confirm" }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(within(card("1 NOV 71")).getByRole("button", { name: "Delete this item" }));
+    fireEvent.click(within(card("12/02")).getByRole("button", { name: "Delete this item" }));
+    expect(screen.queryByText(/dates were found/)).toBeNull();
+    expect(screen.getByText(/23 JAN 99 · Dr\. SYNTH Prescriber/)).toBeTruthy();
+    expect(confirm.disabled).toBe(false);
+  });
+
+  it("with no date the page asks for one and confirm waits", async () => {
+    const t = withReading(null, "/documents/d-review", [ITEMS[1]]);
+    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport: t.transport });
+    expect(await screen.findByText(/No document date was found/)).toBeTruthy();
+    tickAll();
+    expect((screen.getByRole("button", { name: "All correct, confirm" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("is in Bangla for a Bangla reader", async () => {

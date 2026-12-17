@@ -188,7 +188,10 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
   const summary = reading.reading.summary && (lang === "bn" ? reading.reading.summary.bn || reading.reading.summary.en
     : reading.reading.summary.en || reading.reading.summary.bn);
   const first = (cat: string) => rows.find((r) => r.category === cat)?.original_text;
-  const header = [first("date"), first("doctor"), first("facility")].filter(Boolean);
+  // the document's date: exactly one date item, never one picked by the code (docs/PRESCRIPTION_READING_PLAN.md 7.4)
+  const dates = rows.filter((r) => r.category === "date").length;
+  const dateProblem = doc.doc_type !== "other" && dates !== 1 ? (dates > 1 ? "many" : "none") : null;
+  const header = [dates === 1 ? first("date") : null, first("doctor"), first("facility")].filter(Boolean);
 
   const commit = (next: Row[]) => { setPast((p) => [...p, rows]); setRows(next); }; // one undoable step
   const undo = () => { setRows(past[past.length - 1]); setPast(past.slice(0, -1)); setEditing(null); };
@@ -236,6 +239,8 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
           </div>
         )}
         {rows.length === 0 && <p className="notice" role="note">{t("reading.empty")}</p>}
+        {dateProblem && <p className="error-note" role="note" id="date-problem">
+          {dateProblem === "many" ? t("reading.manyDates", { n: formatNumber(dates, lang) }) : t("reading.noDate")}</p>}
         {rows.length > 0 && (
           <div className="reading-tools">
             <div role="group" aria-label={t("reading.f.label")} className="filter">
@@ -305,7 +310,8 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
             {left > 0 && <span className="hint left" role="status">{t("reading.left", { n: formatNumber(left, lang) })}</span>}
             <button type="button" onClick={add} aria-label={t("reading.add")}><Plus size={18} aria-hidden="true" /><span className="wide-only">{t("reading.add")}</span></button>
             <button type="button" disabled={past.length === 0} onClick={undo} aria-label={t("reading.undo")}><Undo2 size={18} aria-hidden="true" /><span className="wide-only">{t("reading.undo")}</span></button>
-            <button type="submit" className="btn-primary" disabled={busy || left > 0}>{t("verify.confirm")}</button>
+            <button type="submit" className="btn-primary" disabled={busy || left > 0 || !!dateProblem}
+                    aria-describedby={dateProblem ? "date-problem" : undefined}>{t("verify.confirm")}</button>
           </div>
           <div className="actions">
             <button type="button" disabled={busy} onClick={() => setAsking(true)}>{t("verify.reject")}</button>

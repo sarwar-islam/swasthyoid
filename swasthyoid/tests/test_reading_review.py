@@ -49,6 +49,9 @@ def test_the_mapper_keeps_words_as_written_and_infers_nothing():
     assert f["allergy_text"] == "Allergic to SYNTH-ALLERGEN"
     assert f["advice_text"] == "কম তেল-মসলা দিয়ে খাবার খাবেন; ০১ মাস পর"  # a follow-up without a date is advice, not a date
     assert "follow_up_date" not in f and not any("diagnosis" in k for k in f)  # it stays in the reading only
+    # a date with no normalisation (or one the patient retyped) is read from its written text
+    edited = [{**i, "normalized": None} for i in checked if i["category"] == "date"]
+    assert reading_map.to_fields("prescription", edited) == {"prescription_date": "2018-05-10"}
 
 
 def test_the_extraction_view_shows_the_reading_for_review(b):
@@ -138,3 +141,27 @@ def test_the_extraction_view_says_why_there_may_be_no_reading(b):
     doc_id = in_review(b)
     got = b.http.get(f"{V1}/documents/{doc_id}/extraction", headers=b.patient).json()
     assert got["reading"] is None and got["cloud_ai"] == {"opted_in": False, "available": False}
+
+
+def test_with_several_dates_the_code_picks_none_and_confirm_asks_for_the_date(b):
+    """Live test 2026-12-17 (DD Form 1289 specimen): the AI listed the form's edition date, the prescription date and an
+    expiry date as dates. The code never chooses one; the patient keeps the document's date and confirms."""
+    dates = [it("date", "1 NOV 71"), it("date", "23 JAN 99", normalized="1999-01-23"), it("date", "12/02")]
+    assert "prescription_date" not in reading_map.to_fields("prescription", reading.validate({"items": dates}, pages=1)["items"])
+    doc_id = with_reading(b, dates)
+    checked = reading.validate({"items": dates}, pages=1)["items"]
+    assert put_reading(b, doc_id, checked).status_code == 200
+    r = b.http.post(f"{V1}/documents/{doc_id}/confirm", headers=b.patient)
+    assert (r.status_code, r.json()["code"]) == (422, "date_required")
+    # "23 JAN 99" -> 1999-01-23 needs the century and the month name: the validator strips that normalisation as an
+    # inference, so the patient keeps this date, deletes the other two and writes it day/month/year as the page asks
+    assert checked[1]["normalized"] is None
+    assert put_reading(b, doc_id, [{**checked[1], "original_text": "23/01/1999"}]).status_code == 200
+    r = b.http.post(f"{V1}/documents/{doc_id}/confirm", headers=b.patient)
+    assert r.status_code == 200, r.text
+    assert {d for t, d, *_ in events(b, doc_id)} == {"1999-01-23"}
+
+
+def test_the_prompt_keeps_other_dates_out_of_the_date_category():
+    assert reading.PROMPT_VERSION == "reading-prompt/2"
+    assert "ONLY for the date the document itself was written" in reading.PROMPT and "expiry" in reading.PROMPT

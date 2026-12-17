@@ -24,7 +24,7 @@ _NUMBER = re.compile(r"\d+")
 _ITEM_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
 
 
-PROMPT_VERSION = "reading-prompt/1"
+PROMPT_VERSION = "reading-prompt/2"
 PROMPT = (
     "You read photos of one medical document from Bangladesh (a prescription, lab report or discharge paper). It may be "
     "printed or handwritten, in Bangla, English or both, in any layout. List ONLY what is written on it; never add, "
@@ -39,7 +39,9 @@ PROMPT = (
     'special_instruction, each {"original_text", "normalized", "status"}; a part that is not written has '
     'original_text null and status "not_mentioned". Keep instructions such as 1+0+1, SOS, continue, চলবে or '
     "প্রয়োজনমতো exactly as written. One item per medicine, test, symptom, advice line or other piece of information, "
-    "in page order. The summary is 2 to 4 plain sentences in Bangla (bn) and English (en) that only restate the items: "
+    "in page order. Use the category date ONLY for the date the document itself was written or issued (at most one); "
+    "any other date, such as a form edition, print, expiry or manufacture date, is category other with its label. "
+    "The summary is 2 to 4 plain sentences in Bangla (bn) and English (en) that only restate the items: "
     "no diagnosis, advice or opinion of your own, and no number that is not in an item."
 )
 
