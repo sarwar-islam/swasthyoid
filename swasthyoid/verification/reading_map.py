@@ -4,8 +4,8 @@ Deterministic and as written: words are copied, joined with "; " when several it
 interpreted or completed. The result goes through the unchanged review.clean() and review.events_for(), so reminders,
 safety checks, the emergency allergy list, the timeline and the doctor view read exactly what a field check gives them.
 A date is used only if it parses (from its mechanical normalisation or its text); a follow-up without one is advice text.
-Diagnosis and symptoms stay in the verified reading (D7 Q4): diagnosis_text is filled, as on the field path, and never
-becomes an event. Only fields the document type's schema has are returned.
+Diagnosis and symptoms are not mapped at all: they stay only in the sealed verified reading (D7 Q4, R5), so no event code
+can reach them. Only fields the document type's schema has are returned.
 """
 from swasthyoid.capture import extraction
 from swasthyoid.verification.review import DATE_FIELD
@@ -45,7 +45,6 @@ def to_fields(doc_type, items):
         "prescriber_name": next((text(i) for i in doctors if i not in registration), None),
         "prescriber_registration": next((text(i) for i in registration), None),
         "facility_name": next((text(i) for i in by.get("facility", [])), None),
-        "diagnosis_text": _join(text(i) for i in by.get("diagnosis", [])),
         "allergy_text": _join(text(i) for i in by.get("allergy", [])),
         "advice_text": _join([text(i) for i in by.get("advice", [])] + [text(i) for i, d in follow if not d]),
         "follow_up_date": next((d for _, d in follow if d), None),
