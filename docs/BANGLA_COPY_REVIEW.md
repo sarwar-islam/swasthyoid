@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (974 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (1015 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -13,7 +13,7 @@ Generated from `web/src/i18n/strings.ts` (974 strings). Do not edit the strings 
 
 ## Groups
 
-[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (50) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (67) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (19) · [`f`](#f) (24) · [`tl`](#tl) (49) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (3) · [`history`](#history) (12) · [`me`](#me) (10) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (5) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`th`](#th) (13)
+[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (50) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (67) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (19) · [`f`](#f) (24) · [`tl`](#tl) (49) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (3) · [`history`](#history) (12) · [`me`](#me) (10) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (5) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`reading`](#reading) (41) · [`th`](#th) (13)
 
 ## app
 
@@ -1353,3 +1353,49 @@ Generated from `web/src/i18n/strings.ts` (974 strings). Do not edit the strings 
 |---|---|---|---|
 | `inbox.passwordChanged` | আপনার পাসওয়ার্ড বদলানো হয়েছে, আর অন্য সব ডিভাইস থেকে লগআউট হয়েছে। আপনি না করে থাকলে এখনই “পাসওয়ার্ড ভুলে গেছেন?” দিয়ে নতুন পাসওয়ার্ড দিন। | Your password was changed and every other device was signed out. If this wasn't you, set a new one now with “Forgot your password?”. |  |
 | `inbox.emailChanged` | আপনার অ্যাকাউন্টের ইমেইল বদলানো হয়েছে। আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে: এখনই পাসওয়ার্ড বদলান। | Your account's email was changed. If this wasn't you, someone knows your password: change it now. |  |
+
+## `reading`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `reading.title` | AI-এর পড়া মিলিয়ে দেখুন | Check the AI's reading |  |
+| `reading.intro` | AI পুরো কাগজটি পড়ে নিচের তথ্যগুলো পেয়েছে। প্রতিটি তথ্য ছবির সাথে মিলিয়ে দেখুন; দরকার হলে ঠিক করুন, মুছুন বা নতুন যোগ করুন। আপনি নিশ্চিত না করা পর্যন্ত কিছুই রেকর্ডে যাবে না। | The AI read the whole paper and found the items below. Check each one against the photo; fix, delete or add as needed. Nothing goes into your record until you confirm. |  |
+| `reading.summary` | AI-এর সারাংশ (যাচাই করা হয়নি) | AI summary (not checked) |  |
+| `reading.summaryNote` | এটি শুধু কাগজে যা লেখা আছে তার সারাংশ; কোনো রোগনির্ণয় বা পরামর্শ নয়। | This only restates what is written on the paper. It is not a diagnosis or advice. |  |
+| `reading.empty` | AI কাগজে কোনো তথ্য খুঁজে পায়নি। নিচে নিজে যোগ করুন। | The AI found nothing on the paper. Add the items yourself below. |  |
+| `reading.label` | নাম | Name |  |
+| `reading.text` | কাগজে যা লেখা | As written on the paper |  |
+| `reading.status` | অবস্থা | Status |  |
+| `reading.statusOf` | {name}: অবস্থা | {name}: status |  |
+| `reading.dateNote` | তারিখ দিন/মাস/বছর আকারে লিখুন; নিশ্চিত করতে নথির তারিখ লাগবে। | Write the date as day/month/year; confirming needs the document's date. |  |
+| `reading.page` | পাতা {n}-এ দেখুন | See page {n} |  |
+| `reading.checked` | ছবির সাথে মিলিয়ে দেখেছি | I checked this against the photo |  |
+| `reading.remove` | এই তথ্য মুছুন | Delete this item |  |
+| `reading.addKind` | কী ধরনের তথ্য | Kind of item |  |
+| `reading.add` | নতুন তথ্য যোগ করুন | Add an item |  |
+| `reading.left` | আরও {n}টি তথ্য মিলিয়ে দেখা বাকি | {n} items still to check |  |
+| `reading.cat.date` | তারিখ | Date |  |
+| `reading.cat.doctor` | ডাক্তার | Doctor |  |
+| `reading.cat.facility` | হাসপাতাল বা ক্লিনিক | Hospital or clinic |  |
+| `reading.cat.patient` | রোগী | Patient |  |
+| `reading.cat.symptom` | উপসর্গ | Symptoms |  |
+| `reading.cat.diagnosis` | রোগনির্ণয় | Diagnosis |  |
+| `reading.cat.medication` | ওষুধ | Medicines |  |
+| `reading.cat.investigation` | পরীক্ষা | Tests |  |
+| `reading.cat.advice` | পরামর্শ | Advice |  |
+| `reading.cat.follow_up` | আবার দেখানো | Follow-up |  |
+| `reading.cat.allergy` | অ্যালার্জি | Allergy |  |
+| `reading.cat.other` | অন্যান্য | Other |  |
+| `reading.st.present` | লেখা আছে | Written |  |
+| `reading.st.illegible` | পড়া যায় না | Can't be read |  |
+| `reading.st.ambiguous` | অস্পষ্ট | Unclear |  |
+| `reading.st.conflicting` | পরস্পরবিরোধী | Conflicting |  |
+| `reading.st.not_mentioned` | লেখা নেই | Not written |  |
+| `reading.st.not_applicable` | প্রযোজ্য নয় | Not applicable |  |
+| `reading.attr.dose` | ডোজ | Dose |  |
+| `reading.attr.frequency` | দিনে কতবার | How often |  |
+| `reading.attr.duration` | কতদিন | How long |  |
+| `reading.attr.route` | কীভাবে নেবেন | How to take it |  |
+| `reading.attr.timing` | কখন | When |  |
+| `reading.attr.food_instruction` | খাবারের সাথে | With food |  |
+| `reading.attr.special_instruction` | বিশেষ নির্দেশ | Special instruction |  |
