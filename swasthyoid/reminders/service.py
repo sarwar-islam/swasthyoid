@@ -37,7 +37,11 @@ def _as_written(event):
     p = event["payload"]
     if event["event_type"] == "follow_up":
         return p.get("follow_up_date")
-    return " · ".join(p[f] for f in _MEDICINE_FIELDS if p.get(f)) if p.get("name_as_written") else None
+    # R9, REVIEWER-PENDING (docs/PRESCRIPTION_READING_PLAN.md 7.2): no reminder from a medicine name alone; written dose,
+    # frequency or duration text is needed. The clinical reviewer decides what counts as enough schedule.
+    if not p.get("name_as_written") or not (p.get("dose_instruction") or p.get("duration")):
+        return None
+    return " · ".join(p[f] for f in _MEDICINE_FIELDS if p.get(f))
 
 
 def _record(conn, action, reminder, patient_id, actor_id, actor_role, device_id=None, reason=None):

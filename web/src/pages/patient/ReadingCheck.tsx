@@ -1,5 +1,7 @@
-import { Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, EyeOff, HelpCircle, MinusCircle, Pencil, Plus, RotateCw, Search, Trash2,
+  Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useState } from "react";
+import type { Client } from "../../api/client";
 import type { AttributeStatus, DocumentView, ExtractionResponse, ReadingAttribute, ReadingItem, ReadingStatus } from "../../api/types";
 import { ConfirmDialog, ErrorNote } from "../../components/ui";
 import { formatNumber, useI18n } from "../../i18n/i18n";
@@ -13,16 +15,66 @@ const CATEGORIES = ["date", "doctor", "facility", "patient", "symptom", "diagnos
 const MEDICATION_ATTRIBUTES = ["dose", "frequency", "duration", "route", "timing", "food_instruction", "special_instruction"];
 const ITEM_STATUSES: ReadingStatus[] = ["present", "illegible", "ambiguous", "conflicting"];
 const ATTRIBUTE_STATUSES: AttributeStatus[] = ["present", "not_mentioned", "illegible", "ambiguous", "conflicting", "not_applicable"];
+const UNCLEAR: AttributeStatus[] = ["illegible", "ambiguous", "conflicting"];
+const NOT_WRITTEN: ReadingAttribute = { original_text: null, normalized: null, status: "not_mentioned" };
 const group = (category: string) => ((CATEGORIES as readonly string[]).includes(category) ? category : "other");
+const attributesOf = (item: ReadingItem) => (item.category === "medication"
+  ? [...MEDICATION_ATTRIBUTES, ...Object.keys(item.attributes).filter((a) => !MEDICATION_ATTRIBUTES.includes(a))]
+  : Object.keys(item.attributes));
+const unclear = (item: ReadingItem) => UNCLEAR.includes(item.status) || Object.values(item.attributes).some((a) => UNCLEAR.includes(a.status));
 
 type Row = ReadingItem & { checked: boolean };
+type Filter = "all" | "medication" | "review";
+type Focus = { id: string; page: number; box: number[] | null; name: string };
+
+const ICONS: Partial<Record<AttributeStatus, typeof MinusCircle>> = {
+  not_mentioned: MinusCircle, not_applicable: MinusCircle, illegible: EyeOff, ambiguous: HelpCircle, conflicting: AlertTriangle };
+
+/** A status in words and an icon, never colour alone; "not mentioned" is muted and never reads as "no" (rule 3). */
+function StatusBadge({ status }: { status: AttributeStatus }) {
+  const { t } = useI18n();
+  const Icon = ICONS[status];
+  if (!Icon) return null; // present: nothing to flag
+  return <span className={`badge st-${UNCLEAR.includes(status) ? "unclear" : "muted"}`}><Icon size={14} aria-hidden="true" />{t(`reading.st.${status}` as Key)}</span>;
+}
+
+/** Rule 1: an item ticked by the patient is "checked by you", never "approved". */
+function ItemBadge({ row }: { row: Row }) {
+  const { t } = useI18n();
+  const kind = row.checked ? "checked" : unclear(row) ? "unclear" : "review";
+  return <span className={`badge item-${kind}`}>{t(`reading.b.${kind}` as Key)}</span>;
+}
+
+/** The written words of one item, attribute by attribute: a compact card body, not a form. */
+function ItemFacts({ item }: { item: ReadingItem }) {
+  const { t } = useI18n();
+  const attributes = attributesOf(item);
+  return (
+    <>
+      <p className="item-text"><span className="muted">{t("reading.text")}: </span>{item.original_text || "—"} <StatusBadge status={item.status} /></p>
+      {attributes.length > 0 && (
+        <dl className="item-attrs">
+          {attributes.map((a) => {
+            const v = item.attributes[a] ?? NOT_WRITTEN;
+            return (
+              <div key={a}>
+                <dt>{t(`reading.attr.${a}` as Key)}</dt>
+                <dd>{v.original_text && <span>{v.original_text} </span>}<StatusBadge status={v.status} /></dd>
+              </div>
+            );
+          })}
+        </dl>
+      )}
+    </>
+  );
+}
 
 function AttributeInput({ id, name, value, onChange }: { id: string; name: string; value: ReadingAttribute; onChange: (a: ReadingAttribute) => void }) {
   const { t } = useI18n();
   return (
     <div className="field">
       <label htmlFor={id}>{t(`reading.attr.${name}` as Key)}</label>
-      {/* typing text makes it written; clearing it makes it "not written" (never a guessed value) */}
+      {/* typing text makes it written; clearing it makes it "not mentioned" (never a guessed value) */}
       <input id={id} value={value.original_text ?? ""} onChange={(e) => onChange({ original_text: e.target.value || null, normalized: null,
         status: e.target.value ? (value.status === "not_mentioned" || value.status === "not_applicable" ? "present" : value.status) : "not_mentioned" })} />
       <select aria-label={t("reading.statusOf", { name: t(`reading.attr.${name}` as Key) })} value={value.status}
@@ -33,17 +85,11 @@ function AttributeInput({ id, name, value, onChange }: { id: string; name: strin
   );
 }
 
-function ItemEditor({ row, n, pages, onChange, onRemove }:
-  { row: Row; n: number; pages: number; onChange: (r: Row) => void; onRemove: () => void }) {
-  const { t, lang } = useI18n();
-  const id = `item-${n}`;
-  const attributes = row.category === "medication"
-    ? [...MEDICATION_ATTRIBUTES, ...Object.keys(row.attributes).filter((a) => !MEDICATION_ATTRIBUTES.includes(a))]
-    : Object.keys(row.attributes);
-  const empty: ReadingAttribute = { original_text: null, normalized: null, status: "not_mentioned" };
+function ItemEditor({ row, onChange }: { row: Row; onChange: (r: Row) => void }) {
+  const { t } = useI18n();
+  const id = `item-${row.id}`;
   return (
-    <fieldset className={row.status === "present" ? undefined : "low"}>
-      <legend>{row.label || t(`reading.cat.${group(row.category)}` as Key)}</legend>
+    <div className="item-editor">
       <div className="field">
         <label htmlFor={`${id}-label`}>{t("reading.label")}</label>
         <input id={`${id}-label`} value={row.label ?? ""} onChange={(e) => onChange({ ...row, label: e.target.value || null })} />
@@ -60,35 +106,92 @@ function ItemEditor({ row, n, pages, onChange, onRemove }:
           {ITEM_STATUSES.map((s) => <option key={s} value={s}>{t(`reading.st.${s}` as Key)}</option>)}
         </select>
       </div>
-      {attributes.map((a) => (
-        <AttributeInput key={a} id={`${id}-${a}`} name={a} value={row.attributes[a] ?? empty}
+      {attributesOf(row).map((a) => (
+        <AttributeInput key={a} id={`${id}-${a}`} name={a} value={row.attributes[a] ?? NOT_WRITTEN}
                         onChange={(v) => onChange({ ...row, attributes: { ...row.attributes, [a]: v } })} />
       ))}
-      {pages > 0 && <a href={`#page-${row.source.page}`}>{t("reading.page", { n: formatNumber(row.source.page, lang) })}</a>}
-      <label className="check">
-        <input type="checkbox" checked={row.checked} onChange={(e) => onChange({ ...row, checked: e.target.checked })} />
-        {t("reading.checked")}
-      </label>
-      <button type="button" onClick={onRemove}><Trash2 size={18} aria-hidden="true" />{t("reading.remove")}</button>
-    </fieldset>
+    </div>
   );
 }
 
-/** M3 for a dynamic AI reading (DECISIONS Q5a, docs/PRESCRIPTION_READING_PLAN.md 2.3): the photos on one side; the AI's
- * summary (a review aid, never a record) and only the items the AI found on the other. The patient edits, deletes or adds
- * items and ticks each one as checked; confirm stays off until every item is ticked. Nothing reaches the record before. */
+/** The original, untouched: one page at a time, zoom, rotate, and the selected item's page (or box, when the AI gave one)
+ * highlighted. Collapsible on small screens. */
+function Viewer({ api, doc, focus }: { api: Client; doc: DocumentView; focus: Focus | null }) {
+  const { t, lang } = useI18n();
+  const total = doc.images.length;
+  const [own, setOwn] = useState(1);
+  const [seen, setSeen] = useState(focus);
+  const [zoom, setZoom] = useState(1);
+  const [turn, setTurn] = useState(0);
+  const [open, setOpen] = useState(true);
+  if (focus !== seen) { // a newly selected item shows its own page
+    setSeen(focus);
+    if (focus) setOwn(focus.page);
+  }
+  const page = Math.min(Math.max(own, 1), total);
+  const here = focus && focus.page === page ? focus : null;
+  const box = here?.box && here.box[2] > here.box[0] && here.box[3] > here.box[1] ? here.box : null;
+  const img = doc.images[page - 1];
+  return (
+    <section className={`paper viewer${open ? "" : " collapsed"}`} aria-labelledby="paper-title">
+      <div className="row">
+        <h2 id="paper-title">{t("verify.image")}</h2>
+        <button type="button" className="viewer-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {t(open ? "reading.v.hide" : "reading.v.show")}
+        </button>
+      </div>
+      <div className="viewer-body">
+        <div className="viewer-tools" role="group" aria-label={t("reading.v.tools")}>
+          <button type="button" disabled={page <= 1} onClick={() => setOwn(page - 1)} aria-label={t("reading.v.prev")}><ChevronLeft size={18} aria-hidden="true" /></button>
+          <span>{t("reading.v.page", { n: formatNumber(page, lang), total: formatNumber(total, lang) })}</span>
+          <button type="button" disabled={page >= total} onClick={() => setOwn(page + 1)} aria-label={t("reading.v.next")}><ChevronRight size={18} aria-hidden="true" /></button>
+          <button type="button" disabled={zoom <= 1} onClick={() => setZoom(zoom - 0.5)} aria-label={t("reading.v.zoomOut")}><ZoomOut size={18} aria-hidden="true" /></button>
+          <button type="button" disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.5)} aria-label={t("reading.v.zoomIn")}><ZoomIn size={18} aria-hidden="true" /></button>
+          <button type="button" onClick={() => setTurn((turn + 90) % 360)} aria-label={t("reading.v.rotate")}><RotateCw size={18} aria-hidden="true" /></button>
+        </div>
+        {here && <p className="hint" role="status">{t("reading.v.highlight", { name: here.name })}</p>}
+        <div className="viewer-frame">
+          {img && (
+            <div className={`viewer-page${here ? " focused" : ""}`} data-page={page} style={{ width: `${zoom * 100}%`, transform: `rotate(${turn}deg)` }}>
+              <PageImage key={img.n} api={api} id={doc.id} n={img.n} />
+              {box && <div className="viewer-box" aria-hidden="true" style={{ left: `${box[0] * 100}%`, top: `${box[1] * 100}%`,
+                width: `${(box[2] - box[0]) * 100}%`, height: `${(box[3] - box[1]) * 100}%` }} />}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** M3 for a dynamic AI reading (DECISIONS Q5a, docs/PRESCRIPTION_READING_PLAN.md 7): the original on one side; the AI's
+ * summary (a review aid, never a record) and compact cards of only the items the AI found on the other. The patient edits,
+ * deletes or adds items, ticks each as checked against the photo, and confirms; nothing reaches the record before, and the
+ * check is the patient's, not a doctor's approval. */
 export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: ExtractionResponse; onDone: () => void }) {
   const { t, lang } = useI18n();
   const { api } = useSession();
-  const reading = data.reading!.reading;
-  const [rows, setRows] = useState<Row[]>(() => (data.reading_review?.items ?? reading.items)
+  const reading = data.reading!;
+  const ai = new Map(reading.reading.items.map((i) => [i.id, i]));
+  const [rows, setRows] = useState<Row[]>(() => (data.reading_review?.items ?? reading.reading.items)
     .map((i) => ({ ...i, checked: !!data.reading_review })));
+  const [past, setPast] = useState<Row[][]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
   const [kind, setKind] = useState<string>("medication");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const left = rows.filter((r) => !r.checked).length;
-  const summary = reading.summary && (lang === "bn" ? reading.summary.bn || reading.summary.en : reading.summary.en || reading.summary.bn);
+  const summary = reading.reading.summary && (lang === "bn" ? reading.reading.summary.bn || reading.reading.summary.en
+    : reading.reading.summary.en || reading.reading.summary.bn);
+  const first = (cat: string) => rows.find((r) => r.category === cat)?.original_text;
+  const header = [first("date"), first("doctor"), first("facility")].filter(Boolean);
+
+  const commit = (next: Row[]) => { setPast((p) => [...p, rows]); setRows(next); }; // one undoable step
+  const undo = () => { setRows(past[past.length - 1]); setPast(past.slice(0, -1)); setEditing(null); };
 
   async function act(action: () => Promise<unknown>) {
     setBusy(true);
@@ -107,51 +210,104 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
     await api.request("PUT", `/documents/${doc.id}/review`, { body: { reading: { items: items() } } });
     await api.request("POST", `/documents/${doc.id}/confirm`);
   });
-  const add = () => setRows((r) => [...r, { id: `new-${r.length + 1}`, category: kind, label: null, original_text: "", normalized: null,
-    status: "present", source: { page: 1, box: null }, attributes: {}, checked: true }]);
+  const add = () => {
+    const id = `new-${rows.length + past.length + 1}`;
+    commit([...rows, { id, category: kind, label: null, original_text: "", normalized: null, status: "present",
+      source: { page: 1, box: null }, attributes: {}, checked: false }]);
+    setEditing(id);
+  };
+  const q = query.trim().toLocaleLowerCase();
+  const shown = (r: Row) => (filter === "all" || (filter === "medication" ? r.category === "medication" : !r.checked || unclear(r)))
+    && (!q || [r.label, r.original_text, ...Object.values(r.attributes).map((a) => a.original_text)].some((s) => s?.toLocaleLowerCase().includes(q)));
+  const visible = rows.map((r, i) => [r, i] as const).filter(([r]) => shown(r));
 
   return (
     <div className="verify">
-      <section className="paper" aria-labelledby="paper-title">
-        <h2 id="paper-title">{t("verify.image")}</h2>
-        {doc.images.map((img) => <PageImage key={img.n} api={api} id={doc.id} n={img.n} />)}
-      </section>
+      <Viewer api={api} doc={doc} focus={focus} />
       <section aria-labelledby="check-title">
         <h2 id="check-title">{t("reading.title")}</h2>
+        {header.length > 0 && <p className="reading-header">{header.join(" · ")} <span className="muted">({t("reading.header")})</span></p>}
         <p className="muted">{t("reading.intro")}</p>
         {summary && (
-          <div className="notice" role="note">
-            <h3>{t("reading.summary")}</h3>
+          <div className="card summary-card" role="note" aria-labelledby="summary-title">
+            <h3 id="summary-title">{t("reading.summary")}</h3>
             <p>{summary}</p>
-            <p className="muted">{t("reading.summaryNote")}</p>
+            <p className="muted">{t("reading.summaryMeta", { v: formatNumber(reading.version, lang) })}</p>
           </div>
         )}
         {rows.length === 0 && <p className="notice" role="note">{t("reading.empty")}</p>}
+        {rows.length > 0 && (
+          <div className="reading-tools">
+            <div role="group" aria-label={t("reading.f.label")} className="filter">
+              {(["all", "medication", "review"] as const).map((f) => (
+                <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>{t(`reading.f.${f}` as Key)}</button>
+              ))}
+            </div>
+            <div className="search">
+              <Search size={16} aria-hidden="true" />
+              <input type="search" aria-label={t("reading.search")} value={query} placeholder={t("reading.search")} onChange={(e) => setQuery(e.target.value)} />
+            </div>
+          </div>
+        )}
         <form onSubmit={(e) => { e.preventDefault(); confirm(); }} noValidate>
+          {rows.length > 0 && visible.length === 0 && <p className="muted">{t("reading.noMatch")}</p>}
           {CATEGORIES.map((cat) => {
-            const here = rows.map((r, i) => [r, i] as const).filter(([r]) => group(r.category) === cat);
+            const here = visible.filter(([r]) => group(r.category) === cat);
             return here.length > 0 && (
-              <section key={cat} aria-labelledby={`cat-${cat}`}>
-                <h3 id={`cat-${cat}`}>{t(`reading.cat.${cat}` as Key)}</h3>
-                {here.map(([r, i]) => (
-                  <ItemEditor key={r.id} row={r} n={i} pages={doc.images.length}
-                              onChange={(next) => setRows((all) => all.map((x, j) => (j === i ? next : x)))}
-                              onRemove={() => setRows((all) => all.filter((_, j) => j !== i))} />
-                ))}
+              <section key={cat} aria-labelledby={`cat-${cat}`} className="item-group">
+                <h3 id={`cat-${cat}`}><span className={`tag tag-${cat}`}>{t(`reading.cat.${cat}` as Key)}</span></h3>
+                {here.map(([r, i]) => {
+                  const before = ai.get(r.id);
+                  const name = r.label || t(`reading.cat.${group(r.category)}` as Key);
+                  const show = () => setFocus({ id: r.id, page: r.source.page, box: r.source.box, name });
+                  return (
+                    // tap-to-verify: a click anywhere on the card shows its page; the "see page" button is the keyboard way
+                    <article key={r.id} className={`card item-card${focus?.id === r.id ? " selected" : ""}`} aria-labelledby={`h-${r.id}`} onClick={show}>
+                      <div className="row">
+                        <h4 id={`h-${r.id}`}>{name}</h4>
+                        <ItemBadge row={r} />
+                      </div>
+                      {editing === r.id
+                        ? <ItemEditor row={r} onChange={(next) => setRows(rows.map((x, j) => (j === i ? next : x)))} />
+                        : <ItemFacts item={r} />}
+                      {!before ? <p className="hint">{t("reading.aiAdded")}</p>
+                        : before.original_text !== r.original_text && <p className="hint">{t("reading.aiRead", { text: before.original_text })}</p>}
+                      <div className="actions">
+                        <button type="button" onClick={show}>{t("reading.page", { n: formatNumber(r.source.page, lang) })}</button>
+                        <button type="button" aria-expanded={editing === r.id} onClick={() => {
+                          if (editing !== r.id) setPast((p) => [...p, rows]); // the whole edit is one undo step
+                          setEditing(editing === r.id ? null : r.id);
+                        }}><Pencil size={16} aria-hidden="true" />{t(editing === r.id ? "reading.done" : "reading.edit")}</button>
+                        <button type="button" onClick={() => commit(rows.filter((_, j) => j !== i))}>
+                          <Trash2 size={16} aria-hidden="true" />{t("reading.remove")}
+                        </button>
+                      </div>
+                      <label className="check">
+                        <input type="checkbox" checked={r.checked} onChange={(e) => commit(rows.map((x, j) => (j === i ? { ...r, checked: e.target.checked } : x)))} />
+                        {t("reading.checked")}
+                      </label>
+                    </article>
+                  );
+                })}
               </section>
             );
           })}
-          <div className="row">
+          <ErrorNote error={error} />
+          <div className="row add-row">
             <label htmlFor="add-kind">{t("reading.addKind")}</label>
             <select id="add-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
               {CATEGORIES.map((c) => <option key={c} value={c}>{t(`reading.cat.${c}` as Key)}</option>)}
             </select>
-            <button type="button" onClick={add}><Plus size={18} aria-hidden="true" />{t("reading.add")}</button>
           </div>
-          <ErrorNote error={error} />
-          {left > 0 && <p className="hint" role="status">{t("reading.left", { n: formatNumber(left, lang) })}</p>}
-          <div className="actions">
+          <p className="hint">{t("reading.notApproval")}</p>
+          {/* one compact sticky row: add, undo, what is left, confirm (icon-only add and undo on small screens) */}
+          <div className="action-bar">
+            {left > 0 && <span className="hint left" role="status">{t("reading.left", { n: formatNumber(left, lang) })}</span>}
+            <button type="button" onClick={add} aria-label={t("reading.add")}><Plus size={18} aria-hidden="true" /><span className="wide-only">{t("reading.add")}</span></button>
+            <button type="button" disabled={past.length === 0} onClick={undo} aria-label={t("reading.undo")}><Undo2 size={18} aria-hidden="true" /><span className="wide-only">{t("reading.undo")}</span></button>
             <button type="submit" className="btn-primary" disabled={busy || left > 0}>{t("verify.confirm")}</button>
+          </div>
+          <div className="actions">
             <button type="button" disabled={busy} onClick={() => setAsking(true)}>{t("verify.reject")}</button>
           </div>
         </form>
@@ -160,5 +316,30 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
                        onCancel={() => setAsking(false)} />
       </section>
     </div>
+  );
+}
+
+/** The verified state: what the patient checked, read-only, with rule 1 said in words. */
+export function VerifiedReading({ items }: { items: ReadingItem[] }) {
+  const { t } = useI18n();
+  return (
+    <section aria-labelledby="checked-title">
+      <h2 id="checked-title">{t("reading.verifiedTitle")}</h2>
+      <p className="muted">{t("reading.verifiedNote")}</p>
+      {CATEGORIES.map((cat) => {
+        const here = items.filter((i) => group(i.category) === cat);
+        return here.length > 0 && (
+          <section key={cat} aria-labelledby={`vcat-${cat}`} className="item-group">
+            <h3 id={`vcat-${cat}`}><span className={`tag tag-${cat}`}>{t(`reading.cat.${cat}` as Key)}</span></h3>
+            {here.map((i) => (
+              <article key={i.id} className="card item-card" aria-labelledby={`v-${i.id}`}>
+                <h4 id={`v-${i.id}`}>{i.label || t(`reading.cat.${cat}` as Key)}</h4>
+                <ItemFacts item={i} />
+              </article>
+            ))}
+          </section>
+        );
+      })}
+    </section>
   );
 }

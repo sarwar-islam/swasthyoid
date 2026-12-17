@@ -21,6 +21,7 @@ MAX_ITEMS = 200
 MAX_TEXT = 2000
 _BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 _NUMBER = re.compile(r"\d+")
+_ITEM_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
 
 
 PROMPT_VERSION = "reading-prompt/1"
@@ -152,12 +153,21 @@ def validate(raw, *, pages):
 
 def check_items(items, *, pages):
     """The patient's checked items, validated like a reading but strictly: a bad item is refused, never dropped
-    (ReadingInvalid("invalid_item", "items[<index>]")). Returns the items in their stored form."""
+    (ReadingInvalid("invalid_item", "items[<index>]")). Returns the items in their stored form. An item keeps the id it
+    was sent with (the AI's id, or the page's id for an added one), so confirm can record what changed per item; an item
+    without one gets "p<n>"."""
     if not isinstance(items, list):
         raise ReadingInvalid("invalid_item", "items")
     checked = validate({"items": items}, pages=pages)
     if checked["dropped"] or len(checked["items"]) != len(items):
         raise ReadingInvalid("invalid_item", f"items[{checked['dropped'][0]['index'] if checked['dropped'] else MAX_ITEMS}]")
+    seen = set()
+    for n, (got, sent) in enumerate(zip(checked["items"], items)):
+        item_id = sent.get("id", f"p{n + 1}")
+        if not isinstance(item_id, str) or not _ITEM_ID.fullmatch(item_id) or item_id in seen:
+            raise ReadingInvalid("invalid_item", f"items[{n}].id")
+        got["id"] = item_id
+        seen.add(item_id)
     return checked["items"]
 
 

@@ -11,7 +11,7 @@ from uuid import uuid4
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from swasthyoid.capture import documents, extraction, extraction_crypto
+from swasthyoid.capture import documents, extraction, extraction_crypto, reading
 from swasthyoid.core import audit, events_provenance
 from swasthyoid.safety import checks
 
@@ -119,12 +119,31 @@ def _flat(spec, fields):
     return out
 
 
-def corrections(spec, extracted, reviewed):
-    """(fields_total, [{path, before, after}]) between the extracted reading and the confirmed check."""
-    before, after = _flat(spec, extracted), _flat(spec, reviewed)
+def _flat_items(items):
+    """{path: value} of reading items, keyed by item id, so an edit, a deletion and an addition each show (R8)."""
+    out = {}
+    for item in items or []:
+        p = f"items[{item['id']}]"
+        out.update({f"{p}.{k}": item.get(k) for k in ("category", "label", "original_text", "normalized", "status")})
+        for name, a in (item.get("attributes") or {}).items():
+            out.update({f"{p}.{name}.{k}": a.get(k) for k in ("original_text", "status")})
+    return out
+
+
+def _diff(before, after):
     paths = sorted(set(before) | set(after))
     changed = [{"path": p, "before": before.get(p), "after": after.get(p)} for p in paths if before.get(p) != after.get(p)]
     return len(paths), changed
+
+
+def corrections(spec, extracted, reviewed):
+    """(fields_total, [{path, before, after}]) between the extracted reading and the confirmed check."""
+    return _diff(_flat(spec, extracted), _flat(spec, reviewed))
+
+
+def item_corrections(read_items, checked_items):
+    """The same for a reading check: the AI's items against the items the patient confirmed."""
+    return _diff(_flat_items(read_items), _flat_items(checked_items))
 
 
 def _present(row):
@@ -171,7 +190,12 @@ def confirm(conn, document_id, *, actor, context=None):
         if date_field and not fields.get(date_field):
             raise Invalid("date_required", date_field)
         extracted = extraction.latest(conn, document_id)
-        total, changed = corrections(spec, extracted and extracted["fields"], fields)
+        if review["reading"] is not None:  # a reading check: count against the AI's items, not the OCR fields (R8)
+            read = reading.latest(conn, document_id)
+            checked_items = extraction_crypto.open_fields(review["reading"])["items"]
+            total, changed = item_corrections(read and read["reading"]["items"], checked_items)
+        else:
+            total, changed = corrections(spec, extracted and extracted["fields"], fields)
         now = conn.execute("SELECT clock_timestamp()").fetchone()[0]
         ids = []
         for event_type, event_date, payload in events_for(doc["doc_type"], fields):

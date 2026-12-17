@@ -83,7 +83,7 @@ def test_generate_proposals_from_verified_events(conn, patient_id):
 
 
 def test_state_transitions(conn, patient_id):
-    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01 500 mg"})
+    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01 500 mg", "dose_instruction": "1+0+1"})
     service.generate_proposals(conn, patient_id)
     rem = service.list_reminders(conn, patient_id)[0]
     actor = SimpleNamespace(id=patient_id, role="patient", device_id=None)
@@ -116,7 +116,7 @@ def test_state_transitions(conn, patient_id):
 
 
 def test_adherence_logging_rules(conn, patient_id):
-    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01 500 mg"})
+    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01 500 mg", "dose_instruction": "1+0+1"})
     service.generate_proposals(conn, patient_id)
     rem = service.list_reminders(conn, patient_id)[0]
     actor = SimpleNamespace(id=patient_id, role="patient", device_id=None)
@@ -153,7 +153,7 @@ def _actions(conn):
 
 
 def test_changes_are_audited_and_the_log_is_append_only(conn, patient_id):
-    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01"})
+    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01", "dose_instruction": "1+0+1"})
     rid = service.generate_proposals(conn, patient_id)[0]["id"]
     actor = SimpleNamespace(id=patient_id, role="patient", device_id=None)
     service.update_status(conn, rid, patient_id, "active", actor)
@@ -166,7 +166,7 @@ def test_changes_are_audited_and_the_log_is_append_only(conn, patient_id):
 
 @pytest.mark.parametrize("at", [None, "", "yesterday", "2026-11-18T08:05:00", "2999-01-01T00:00:00Z", 5])
 def test_a_log_needs_a_real_past_time(conn, patient_id, at):
-    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01"})
+    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01", "dose_instruction": "1+0+1"})
     rid = service.generate_proposals(conn, patient_id)[0]["id"]
     actor = SimpleNamespace(id=patient_id, role="patient", device_id=None)
     service.update_status(conn, rid, patient_id, "active", actor)
@@ -176,7 +176,7 @@ def test_a_log_needs_a_real_past_time(conn, patient_id, at):
 
 
 def test_a_dismissed_reminder_is_not_proposed_again(conn, patient_id):
-    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01"})
+    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01", "dose_instruction": "1+0+1"})
     rid = service.generate_proposals(conn, patient_id)[0]["id"]
     service.update_status(conn, rid, patient_id, "ended", SimpleNamespace(id=patient_id, role="patient", device_id=None))
     assert service.generate_proposals(conn, patient_id) == []
@@ -198,19 +198,26 @@ def test_a_past_follow_up_is_never_proposed_and_ends_when_its_day_passes(conn, p
 
 
 def test_a_corrected_prescription_ends_the_old_reminder(conn, patient_id):
-    old = _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01"})
+    old = _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01", "dose_instruction": "1+0+1"})
     rid = service.generate_proposals(conn, patient_id)[0]["id"]
-    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-02"}, supersedes=old)
+    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-02", "dose_instruction": "1+0+1"}, supersedes=old)
     # switching on the outdated one is refused even before the list is opened again
     with pytest.raises(service.Conflict):
         service.update_status(conn, rid, patient_id, "active", SimpleNamespace(id=patient_id, role="patient", device_id=None))
     service.generate_proposals(conn, patient_id)
     assert {r["as_written"]: r["status"] for r in service.list_reminders(conn, patient_id)} == {
-        "SYNTH-MED-01": "ended", "SYNTH-MED-02": "proposed"}
+        "SYNTH-MED-01 · 1+0+1": "ended", "SYNTH-MED-02 · 1+0+1": "proposed"}
+
+
+def test_no_reminder_from_a_medicine_name_alone(conn, patient_id):
+    """R9 (REVIEWER-PENDING): with no written dose, frequency or duration there is no schedule to remind about."""
+    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01"})
+    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-02", "duration": "5 days"})
+    assert [r["as_written"] for r in service.generate_proposals(conn, patient_id)] == ["SYNTH-MED-02 · 5 days"]
 
 
 def test_another_patients_reminder_is_not_found(conn, patient_id):
-    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01"})
+    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01", "dose_instruction": "1+0+1"})
     rid = service.generate_proposals(conn, patient_id)[0]["id"]
     other = accounts.register_patient(conn, phone="+8801700000002", name="Synthetic Other", dob="1990-01-01", sex="F")["id"]
     assert service.list_reminders(conn, other) == []

@@ -176,6 +176,8 @@ export interface ExtractionResponse {
   reading?: null | { version: number; provider: string; model: string; created_at: string; reading: Reading };
   /** The patient's latest saved check of that reading, if any. */
   reading_review?: null | { items: ReadingItem[] };
+  /** Why there may be no reading (R10): the patient's opt-in and whether a provider is configured. */
+  cloud_ai?: { opted_in: boolean; available: boolean };
 }
 
 export type ReadingStatus = "present" | "illegible" | "ambiguous" | "conflicting";

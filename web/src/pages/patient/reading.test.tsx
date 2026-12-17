@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it } from "vitest";
 import { mockTransport } from "../../api/mock";
 import type { ApiRequest, Transport } from "../../api/client";
-import type { ReadingItem } from "../../api/types";
+import type { DocumentView, ReadingItem } from "../../api/types";
 import { axeViolations, renderApp } from "../../test-utils";
 
 afterEach(() => {
@@ -10,91 +10,182 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const attr = (original_text: string | null) => ({ original_text, normalized: null, status: original_text ? "present" : "not_mentioned" });
+const attr = (original_text: string | null, status = original_text ? "present" : "not_mentioned") => ({ original_text, normalized: null, status });
 const ITEMS: ReadingItem[] = [
   { id: "i1", category: "date", label: "Date", original_text: "10/05/2018", normalized: "2018-05-10", status: "present",
     source: { page: 1, box: null }, attributes: {} },
-  { id: "i2", category: "medication", label: "Cap. SYNTH-DRUG 20", original_text: "Cap. SYNTH-DRUG 20 ১+০+১", normalized: null,
-    status: "present", source: { page: 1, box: null },
+  { id: "i2", category: "doctor", label: "Doctor", original_text: "Dr. SYNTH Prescriber", normalized: null, status: "present",
+    source: { page: 1, box: null }, attributes: {} },
+  { id: "i3", category: "medication", label: "Cap. SYNTH-DRUG 20", original_text: "Cap. SYNTH-DRUG 20 ১+০+১", normalized: null,
+    status: "present", source: { page: 2, box: [0.1, 0.2, 0.6, 0.3] },
     attributes: { dose: attr("১+০+১"), frequency: attr(null), duration: attr(null), route: attr(null), timing: attr("খাওয়ার আগে"),
-                  food_instruction: attr(null), special_instruction: attr(null) } as ReadingItem["attributes"] },
-  { id: "i3", category: "vaccination", label: "BCG", original_text: "BCG given", normalized: null, status: "ambiguous",
+                  food_instruction: attr("?", "illegible"), special_instruction: attr(null) } as ReadingItem["attributes"] },
+  { id: "i4", category: "vaccination", label: "BCG", original_text: "BCG given", normalized: null, status: "ambiguous",
     source: { page: 1, box: null }, attributes: {} },
 ];
+const PAGE = { content_type: "image/png", size_bytes: 1, sha256: "0".repeat(64), quality_warnings: [] };
 
-/** The mock, with an AI reading on the document in review, recording every request. */
-function withReading() {
+/** The mock, with an AI reading (two pages) on a document, recording every request. */
+function withReading(review: ReadingItem[] | null = null, path = "/documents/d-review") {
   const inner = mockTransport();
   const seen: ApiRequest[] = [];
   const transport: Transport = async (r) => {
     seen.push(r);
     const res = await inner(r);
-    if (r.method !== "GET" || r.path !== "/documents/d-review/extraction") return res;
-    return { ...res, body: { ...(res.body as object), reading: { version: 1, provider: "synthetic", model: "synthetic/model:free",
-      created_at: "2026-12-17T00:00:00Z", reading: { version: "reading/1", items: ITEMS, dropped: [], stripped: [],
-        summary: { bn: "১০/০৫/২০১৮ তারিখের প্রেসক্রিপশন, একটি ওষুধ।", en: "Prescription of 10/05/2018 with one medicine." } } } } };
+    if (r.method === "GET" && r.path === path) {
+      return { ...res, body: { ...(res.body as DocumentView), images: [{ n: 1, ...PAGE }, { n: 2, ...PAGE }] } };
+    }
+    if (r.method !== "GET" || r.path !== `${path}/extraction`) return res;
+    return { ...res, body: { ...(res.body as object), reading_review: review && { items: review },
+      reading: { version: 3, provider: "synthetic", model: "synthetic/model:free", created_at: "2026-12-17T00:00:00Z",
+        reading: { version: "reading/1", items: ITEMS, dropped: [], stripped: [],
+          summary: { bn: "১০/০৫/২০১৮ তারিখের প্রেসক্রিপশন, একটি ওষুধ।", en: "Prescription of 10/05/2018 with one medicine." } } } } };
   };
   return { transport, seen };
 }
+const open = (lang: "en" | "bn" = "en") => {
+  const t = withReading();
+  renderApp("/patient/documents/d-review", { lang, signedIn: true, transport: t.transport });
+  return t;
+};
+const card = (name: string) => screen.getByRole("article", { name });
+const tickAll = () => {
+  for (const box of screen.getAllByRole("checkbox", { name: "I checked this against the photo" }))
+    if (!(box as HTMLInputElement).checked) fireEvent.click(box);
+};
 
-describe("M3 for a dynamic AI reading (DECISIONS Q5a)", () => {
-  it("shows the summary as unchecked and only the items the AI found, grouped, with no empty boxes", async () => {
-    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport: withReading().transport });
+describe("the reading verification screen (docs/PRESCRIPTION_READING_PLAN.md 7)", () => {
+  it("shows the summary with its version and limits, a header, and compact cards of only what was found", async () => {
+    open();
     expect(await screen.findByText("Prescription of 10/05/2018 with one medicine.")).toBeTruthy();
-    expect(screen.getByText("AI summary (not checked)").closest("[role=note]")).toBeTruthy();
+    expect(screen.getByText(/AI-generated · Version 3 · Not a medical diagnosis/)).toBeTruthy();
+    expect(screen.getByText(/10\/05\/2018 · Dr\. SYNTH Prescriber/).textContent).toMatch("not checked yet");
     expect(screen.getByRole("heading", { name: "Medicines" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Other" })).toBeTruthy(); // an unknown category is kept, shown under Other
-    expect(screen.queryByRole("heading", { name: "Diagnosis" })).toBeNull(); // nothing written, no box
-    expect(screen.queryByLabelText("Doctor's name")).toBeNull(); // the fixed-field form is not shown
-    const med = screen.getByRole("group", { name: "Cap. SYNTH-DRUG 20" });
-    expect((within(med).getByLabelText("Dose") as HTMLInputElement).value).toBe("১+০+১");
-    expect((within(med).getByLabelText("How long") as HTMLInputElement).value).toBe("");
-    expect((within(med).getByLabelText("How long: status") as HTMLSelectElement).value).toBe("not_mentioned");
-    expect(within(med).getByRole("link", { name: "See page 1" }).getAttribute("href")).toBe("#page-1");
+    expect(screen.getByRole("heading", { name: "Other" })).toBeTruthy(); // an unknown category is kept, under Other
+    expect(screen.queryByRole("heading", { name: "Diagnosis" })).toBeNull(); // nothing written, no card
+    expect(screen.queryByLabelText("Doctor's name")).toBeNull(); // not the fixed-field form
+    expect(screen.queryByRole("textbox", { name: "Dose" })).toBeNull(); // a card, not a form, until Edit
+    const med = card("Cap. SYNTH-DRUG 20");
+    expect(within(med).getByText("Unclear · look closely")).toBeTruthy(); // one attribute cannot be read
+    expect(within(card("Doctor")).getByText("Needs review")).toBeTruthy();
+    expect(within(med).getByText("১+০+১")).toBeTruthy();
+    expect(within(med).getAllByText("Not mentioned")).toHaveLength(4); // never "No"
+    expect(within(med).queryByText(/^No$/)).toBeNull();
+    expect(within(med).getByText("Can't be read")).toBeTruthy();
+    expect(within(card("BCG")).getAllByText(/Unclear/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/It is not a doctor's approval/)).toBeTruthy();
     expect(await axeViolations(document.body)).toEqual([]);
   });
 
-  it("confirm stays off until every item is ticked, then sends the checked items and confirms", async () => {
-    const { transport, seen } = withReading();
-    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport });
+  it("tap-to-verify shows the item's page and marks it; the viewer pages, zooms and rotates", async () => {
+    open();
+    expect(await screen.findByText("Page 1 of 2")).toBeTruthy();
+    fireEvent.click(within(card("Cap. SYNTH-DRUG 20")).getByRole("button", { name: "See page 2" }));
+    expect(screen.getByText("Page 2 of 2")).toBeTruthy();
+    expect(screen.getByText("Marked page: Cap. SYNTH-DRUG 20")).toBeTruthy();
+    const page = document.querySelector(".viewer-page")!;
+    expect(page.classList.contains("focused") && page.getAttribute("data-page")).toBe("2");
+    expect(document.querySelector(".viewer-box")).toBeTruthy(); // the AI gave a box for this item
+    fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
+    expect(screen.getByText("Page 1 of 2")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rotate the photo" }));
+    expect((document.querySelector(".viewer-page") as HTMLElement).style.cssText).toMatch(/width: 150%.*rotate\(90deg\)/);
+  });
+
+  it("confirm stays off until every item is ticked, then sends the edited items with their ids and confirms", async () => {
+    const { seen } = open();
     const confirm = await screen.findByRole("button", { name: "All correct, confirm" });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("3 items still to check")).toBeTruthy();
-    const med = screen.getByRole("group", { name: "Cap. SYNTH-DRUG 20" });
+    expect(screen.getByText("4 items still to check")).toBeTruthy();
+    const med = card("Cap. SYNTH-DRUG 20");
+    fireEvent.click(within(med).getByRole("button", { name: "Edit" }));
     fireEvent.change(within(med).getByLabelText("How long"), { target: { value: "০১ মাস" } }); // typed in: now written
     expect((within(med).getByLabelText("How long: status") as HTMLSelectElement).value).toBe("present");
-    fireEvent.click(within(screen.getByRole("group", { name: "BCG" })).getByRole("button", { name: "Delete this item" }));
-    for (const box of screen.getAllByRole("checkbox", { name: "I checked this against the photo" })) fireEvent.click(box);
+    fireEvent.click(within(med).getByRole("button", { name: "Done editing" }));
+    expect(within(card("Cap. SYNTH-DRUG 20")).getByText("০১ মাস")).toBeTruthy();
+    fireEvent.click(within(card("BCG")).getByRole("button", { name: "Delete this item" }));
+    tickAll();
+    expect(within(card("Cap. SYNTH-DRUG 20")).getByText("Checked by you")).toBeTruthy();
     expect((confirm as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(confirm);
     await waitFor(() => expect(seen.some((r) => r.method === "POST" && r.path === "/documents/d-review/confirm")).toBe(true));
     const put = seen.find((r) => r.method === "PUT" && r.path === "/documents/d-review/review")!;
     const sent = (put.body as { reading: { items: Array<Record<string, unknown>> } }).reading.items;
-    expect(sent.map((i) => i.category)).toEqual(["date", "medication"]);
+    expect(sent.map((i) => i.id)).toEqual(["i1", "i2", "i3"]); // ids kept: the server records what changed per item
     expect(sent.every((i) => !("checked" in i))).toBe(true);
-    expect((sent[1].attributes as Record<string, { original_text: string }>).duration.original_text).toBe("০১ মাস");
+    expect((sent[2].attributes as Record<string, { original_text: string }>).duration.original_text).toBe("০১ মাস");
     expect(await screen.findByText(/Confirmed\. The details are now on your timeline\./)).toBeTruthy();
   });
 
+  it("undo brings back a deleted item; a changed item shows what the AI read", async () => {
+    open();
+    fireEvent.click(within(await screen.findByRole("article", { name: "BCG" })).getByRole("button", { name: "Delete this item" }));
+    expect(screen.queryByRole("article", { name: "BCG" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(card("BCG")).toBeTruthy();
+    fireEvent.click(within(card("Doctor")).getByRole("button", { name: "Edit" }));
+    fireEvent.change(within(card("Doctor")).getByLabelText("As written on the paper"), { target: { value: "Dr. SYNTH Other" } });
+    expect(within(card("Doctor")).getByText("The AI read: Dr. SYNTH Prescriber")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" })); // the whole edit is one step
+    expect(within(card("Doctor")).getByText("Dr. SYNTH Prescriber")).toBeTruthy();
+  });
+
   it("the patient can add an item the AI missed", async () => {
-    const { transport, seen } = withReading();
-    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport });
+    const { seen } = open();
     fireEvent.change(await screen.findByLabelText("Kind of item"), { target: { value: "allergy" } });
     fireEvent.click(screen.getByRole("button", { name: "Add an item" }));
-    const added = screen.getByRole("group", { name: "Allergy" });
+    const added = card("Allergy");
+    expect(within(added).getByText("Added by you")).toBeTruthy();
     fireEvent.change(within(added).getByLabelText("As written on the paper"), { target: { value: "SYNTH-ALLERGEN" } });
-    for (const box of screen.getAllByRole("checkbox", { name: "I checked this against the photo" }))
-      if (!(box as HTMLInputElement).checked) fireEvent.click(box);
+    tickAll();
     fireEvent.click(screen.getByRole("button", { name: "All correct, confirm" }));
     await waitFor(() => expect(seen.some((r) => r.method === "PUT")).toBe(true));
     const sent = (seen.find((r) => r.method === "PUT")!.body as { reading: { items: ReadingItem[] } }).reading.items;
     expect(sent.at(-1)).toMatchObject({ category: "allergy", original_text: "SYNTH-ALLERGEN", status: "present" });
+    expect(sent.at(-1)!.id).toMatch(/^new-\d+$/);
+  });
+
+  it("filters by medicines or what needs review, and searches", async () => {
+    open();
+    await screen.findByRole("article", { name: "BCG" });
+    fireEvent.click(screen.getByRole("button", { name: "Medicines" }));
+    expect(screen.getAllByRole("article").map((a) => a.getAttribute("aria-labelledby"))).toEqual(["h-i3"]);
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(within(card("Date")).getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Needs review" }));
+    expect(screen.queryByRole("article", { name: "Date" })).toBeNull(); // checked and clear: nothing to review
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search the items" }), { target: { value: "bcg" } });
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "nothing like this" } });
+    expect(screen.getByText("No items match.")).toBeTruthy();
+  });
+
+  it("with no reading, the page says the AI reading is off and where to turn it on; the field check stays", async () => {
+    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true });
+    const note = await screen.findByText(/AI reading is off/);
+    expect(note.getAttribute("role")).toBe("note");
+    expect(within(note).getByRole("link", { name: "Go to the consent page" }).getAttribute("href")).toBe("/patient/consent");
+    expect(await screen.findByLabelText("Doctor's name")).toBeTruthy();
+  });
+
+  it("the verified state shows what the patient checked, read-only, and says it is not a doctor's approval", async () => {
+    const t = withReading([ITEMS[0], ITEMS[2]], "/documents/d-verified");
+    renderApp("/patient/documents/d-verified", { lang: "en", signedIn: true, transport: t.transport });
+    expect(await screen.findByRole("heading", { name: "What you checked" })).toBeTruthy();
+    expect(screen.getByText(/This is not a doctor's approval/)).toBeTruthy();
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(await axeViolations(document.body)).toEqual([]);
   });
 
   it("is in Bangla for a Bangla reader", async () => {
-    renderApp("/patient/documents/d-review", { lang: "bn", signedIn: true, transport: withReading().transport });
+    open("bn");
     expect(await screen.findByRole("heading", { name: "AI-এর পড়া মিলিয়ে দেখুন" })).toBeTruthy();
     expect(screen.getByText("১০/০৫/২০১৮ তারিখের প্রেসক্রিপশন, একটি ওষুধ।")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "ওষুধ" })).toBeTruthy();
+    expect(screen.getByText("পাতা ১/২")).toBeTruthy();
+    expect(within(screen.getByRole("article", { name: "Cap. SYNTH-DRUG 20" })).getAllByText("উল্লেখ নেই")).toHaveLength(4);
   });
 });

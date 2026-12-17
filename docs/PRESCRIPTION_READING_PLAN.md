@@ -172,3 +172,56 @@ The full verified reading is stored with the verification so the document view c
 - Vision models invent text; the validator catches only what is mechanically checkable, so the patient's check is the
   real safeguard.
 - Free tiers may keep or train on what is sent: synthetic documents only until R6 is resolved.
+
+## 7. Phase 2: the 4-layer model and the verification screen (owner spec, 2026-12-17)
+
+The owner's spec asks for Original → Summary → Dynamic items → Evidence & verification for every document type, the
+safety rules below, and a full verification screen. Audit of `main` at 160a7bb first, then what changes.
+
+### 7.1 Audit: what already exists for each layer
+
+| Layer | Owner's name | Already in the schema (`capture/schema.sql`) | Gap |
+|---|---|---|---|
+| Original | `documents` | `documents` + `document_images`: immutable (guard trigger allows only status moves; images never change) | none |
+| Summary + AI versions | `document_readings` | `document_readings`: append-only versions, sealed with `EXTRACTION_KEY`, provider, model, prompt and validator version | the review page does not show the version |
+| Dynamic items + evidence | `document_items` | items live inside each sealed reading (`items[]` with `original_text`, `normalized`, `status`, `source.page`, `source.box`, attributes) | none in storage |
+| Patient review + history | `document_verifications` | `document_reviews` (every saved check, append-only, versioned, sealed, `reading` column holds the checked items) and `verifications` (one row per confirm: who, when, corrections before/after sealed, the event ids) | on the reading path `corrections` are counted against the OCR fields, not against the AI's items |
+
+Safety rules against the code:
+
+| Rule | Today | Change |
+|---|---|---|
+| 1 Patient check ≠ doctor approval | timeline says "Checked by the patient" (`prov.patient`); the review page does not say it | say it on the review page, the confirm footer and the verified view |
+| 2 Never infer | prompt + `reading.validate` (`false_inference` strips extra numbers, `not_mentioned` kept) | none |
+| 3 Separate uncertainty states | statuses exist; page shows them only in a select box | a badge and icon per status; `not_mentioned` shown as "Not mentioned", never as "No"; no negative allergy text exists anywhere (`sum.none` = "Nothing recorded") |
+| 4 Immutable history | all four tables append-only (triggers) | record item-level corrections (AI item → patient item) on confirm |
+| 5 No unverified data in records | events only in `review.confirm`; readings and reviews never become events before it | none |
+| 6 Reminders need schedule text | `reminders.generate_proposals` proposes a medication reminder from the name alone (the patient still sets the time) | propose only when written dose/frequency or duration text exists |
+
+### 7.2 Rulings (no new tables)
+
+- **R7 — no `document_items` or `document_verifications` table.** The four layers map onto the existing tables above. A
+  separate item table would hold clinical text outside the sealed (encrypted) columns, or duplicate the sealed copy, and
+  every consumer already reads events, not items. Cost if wrong: if per-item SQL queries are needed later, add an index
+  table then (no data loss: every version is kept).
+- **R8 — corrections on the reading path** are item-level: `{path: "items[<id>]…", before, after}` for every changed,
+  added or deleted item and attribute, sealed in `verifications.corrections`.
+- **R9 — reminder guard (rule 6), REVIEWER-PENDING.** A medication reminder is proposed only when the confirmed row has
+  written `dose_instruction` or `duration` text. Stricter than today (fail closed); follow-up reminders unchanged. The
+  clinical reviewer decides later what "enough schedule" means.
+- **R10 — the extraction view says why there is no reading**: `cloud_ai: {opted_in, available}`; the page shows "AI
+  reading is off, turn it on on the consent page" or "the AI could not read this".
+- **R11 — no server-side drafts.** Undo works on the page; the history is the AI version, every saved check and the
+  confirm record. Each item shows what the AI read when the patient changed it.
+- **R12 — title** is the document type and date (`Prescription · 12 Nov 2026`); the spec's "#001" numbering is not
+  stored anywhere and is not added.
+
+### 7.3 Steps
+
+1. Backend (one PR): R8, R9, R10, tests for each (corrections recorded, name-only medicine gives no reminder, flags).
+2. Frontend (one PR): the verification screen — header (date · doctor · facility from the items, labelled unchecked),
+   document viewer (page n of N, zoom, rotate, highlight of the page or box of the selected item), summary card with
+   version and "not a diagnosis", compact item cards with category tags and status badges, medication attribute rows,
+   "original text" and "view on image", Edit / Delete / Add, Undo, "checked" per item, filter (All, Medicines, Needs
+   review) and search, sticky action bar, states (loading, empty, AI off, AI failed, verified read-only), bn/en, axe.
+3. Report: migrations (none beyond `ADD COLUMN IF NOT EXISTS` already shipped), test and regression results.
