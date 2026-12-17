@@ -40,10 +40,13 @@ def _jpeg(page):
 
 
 def _reason(response):
-    """The provider's error as one line: type, code, message. Falls back to the raw body."""
+    """The provider's error as one line: type, code, message, and OpenRouter's upstream detail (metadata). Falls back to
+    the raw body."""
     try:
         error = response.json()["error"]
-        return " ".join(str(error[k]) for k in ("type", "code", "message") if error.get(k))
+        meta = error.get("metadata") if isinstance(error.get("metadata"), dict) else {}
+        return " ".join(str(x) for x in [*(error.get(k) for k in ("type", "code", "message")),
+                                          *(meta.get(k) for k in ("error_type", "provider_name", "raw"))] if x)
     except (ValueError, KeyError, TypeError, AttributeError):
         return response.text.replace("\n", " ")
 
@@ -67,8 +70,9 @@ def provider(*, client=None, schemas=None):
     return chat_provider("groq", URL, "GROQ_API_KEY", "GROQ_MODEL", "qwen/qwen3.8-27b", client=client, schemas=schemas)
 
 
-def chat_provider(name, url, key_variable, model_variable, default_model, *, client=None, schemas=None):
+def chat_provider(name, url, key_variable, model_variable, default_model, *, fallbacks=(), client=None, schemas=None):
     """The cloud-AI step over an OpenAI-style chat-completions API (Groq, OpenRouter): None when key_variable is not set.
+    fallbacks are tried in order when the model fails or is busy (OpenRouter's `models` list).
     Raises ProviderError for any failure; the caller then leaves the fields for the patient to type."""
     key = os.environ.get(key_variable, "").strip()
     if not key:
@@ -84,6 +88,8 @@ def chat_provider(name, url, key_variable, model_variable, default_model, *, cli
             {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + _jpeg(p)}} for p in pages[:MAX_IMAGES]]
         body = {"model": model, "temperature": 0, "response_format": {"type": "json_object"},
                 "messages": [{"role": "user", "content": parts}]}
+        if fallbacks:
+            body["models"] = list(dict.fromkeys([model, *fallbacks]))
         http = client or httpx.Client(timeout=TIMEOUT)
         try:
             r = http.post(url, headers={"Authorization": f"Bearer {key}"}, json=body)
