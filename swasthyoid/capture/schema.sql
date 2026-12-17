@@ -204,6 +204,9 @@ CREATE TABLE IF NOT EXISTS document_reviews (
     UNIQUE (document_id, version)
 );
 
+-- The patient's checked reading items for a reading check (DECISIONS Q5a, step 4), sealed; NULL for a field check.
+ALTER TABLE document_reviews ADD COLUMN IF NOT EXISTS reading jsonb;
+
 CREATE TABLE IF NOT EXISTS verifications (
     document_id        uuid PRIMARY KEY REFERENCES documents (id),
     review_id          uuid NOT NULL REFERENCES document_reviews (id),

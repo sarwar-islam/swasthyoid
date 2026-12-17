@@ -83,17 +83,19 @@ def _in_review(conn, document_id):
     return doc
 
 
-def save(conn, document_id, fields, *, actor):
-    """Store a new version of the check; returns the cleaned fields."""
+def save(conn, document_id, fields, *, actor, reading=None):
+    """Store a new version of the check; returns the cleaned fields. reading: the patient's checked reading items
+    (capture/reading.check_items), kept sealed with this version; fields are then their mapping (verification/reading_map)."""
     with conn.transaction():
         doc = _in_review(conn, document_id)
         cleaned = clean(doc["doc_type"], fields)
         version = conn.execute("SELECT coalesce(max(version), 0) + 1 FROM document_reviews WHERE document_id = %s",
                                [document_id]).fetchone()[0]
         conn.execute(
-            "INSERT INTO document_reviews (id, document_id, version, fields, reviewed_by, reviewer_role) "
-            "VALUES (%s, %s, %s, %s, %s, %s)",
-            [uuid4(), document_id, version, Jsonb(extraction_crypto.seal_fields(cleaned)), actor.id, actor.role])
+            "INSERT INTO document_reviews (id, document_id, version, fields, reviewed_by, reviewer_role, reading) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            [uuid4(), document_id, version, Jsonb(extraction_crypto.seal_fields(cleaned)), actor.id, actor.role,
+             None if reading is None else Jsonb(extraction_crypto.seal_fields({"items": reading}))])
         return cleaned
 
 

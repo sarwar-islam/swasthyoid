@@ -150,6 +150,17 @@ def validate(raw, *, pages):
             "dropped": dropped, "stripped": stripped}
 
 
+def check_items(items, *, pages):
+    """The patient's checked items, validated like a reading but strictly: a bad item is refused, never dropped
+    (ReadingInvalid("invalid_item", "items[<index>]")). Returns the items in their stored form."""
+    if not isinstance(items, list):
+        raise ReadingInvalid("invalid_item", "items")
+    checked = validate({"items": items}, pages=pages)
+    if checked["dropped"] or len(checked["items"]) != len(items):
+        raise ReadingInvalid("invalid_item", f"items[{checked['dropped'][0]['index'] if checked['dropped'] else MAX_ITEMS}]")
+    return checked["items"]
+
+
 def store(conn, document_id, checked, *, provider, model, prompt_version):
     """A new append-only, sealed version of the document's reading. Returns the version."""
     version = conn.execute("SELECT coalesce(max(version), 0) + 1 FROM document_readings WHERE document_id = %s",
