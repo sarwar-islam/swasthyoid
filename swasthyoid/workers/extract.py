@@ -29,6 +29,7 @@ never an environment value, a connection string, an exception message or documen
 """
 import argparse
 import functools
+import logging
 import math
 import os
 import signal
@@ -263,6 +264,9 @@ def serve(conn, *, once, poll, stop, run=extraction.run_due, wait=_wait, alerter
 
 def main(argv=None):
     args = _parser().parse_args(argv)  # no side effects; a usage error exits 2
+    # the cloud-AI step's INFO lines (ids and counts only) go to stderr with the runner's; httpx's per-request line is noise
+    logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
     try:
         runtime_mode.check_test_mode_config()  # the first runtime safety check

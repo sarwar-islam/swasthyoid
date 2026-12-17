@@ -106,6 +106,7 @@ def chat_provider(name, url, key_variable, model_variable, default_model, *, fal
             content = r.json()["choices"][0]["message"]["content"]
         except (ValueError, KeyError, IndexError, TypeError):
             raise ProviderError("unreadable_answer") from None
+        log.info("%s answered: model=%s", name, r.json().get("model", model))  # with fallbacks, which model replied
         answer = _answer(content if isinstance(content, str) else "")
         return {path: got for path in paths if (got := _pick(answer, path)) is not None}
 
