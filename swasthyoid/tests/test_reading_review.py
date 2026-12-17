@@ -102,3 +102,39 @@ def test_without_a_date_item_confirm_asks_for_the_date(b):
     assert put_reading(b, doc_id, reading.validate({"items": [med("Tab. SYNTH-DRUG-003")]}, pages=1)["items"]).status_code == 200
     r = b.http.post(f"{V1}/documents/{doc_id}/confirm", headers=b.patient)
     assert (r.status_code, r.json()["code"]) == (422, "date_required")
+
+
+def test_confirm_records_what_the_patient_changed_per_item(b):
+    """R8: corrections on a reading check are counted against the AI's items, by item id, so an edit, a deletion and an
+    addition are each in the sealed history."""
+    doc_id = with_reading(b)
+    checked = reading.validate({"items": ITEMS}, pages=1)["items"]
+    assert checked[4]["id"] == "i5" and checked[9]["category"] == "investigation"
+    checked[4]["attributes"]["duration"]["original_text"] = "০২ মাস"  # edited
+    edited = checked[:9] + [{**it("allergy", "SYNTH-ALLERGEN-02"), "id": "new-1"}]  # i10 deleted, one added
+    assert put_reading(b, doc_id, edited).status_code == 200
+    assert b.http.post(f"{V1}/documents/{doc_id}/confirm", headers=b.patient).status_code == 200
+    with b.connect() as conn:
+        total, count, sealed = conn.execute("SELECT fields_total, fields_corrected, corrections FROM verifications "
+                                            "WHERE document_id = %s", [doc_id]).fetchone()
+    changed = {c["path"]: (c["before"], c["after"]) for c in extraction_crypto.open_fields(sealed)}
+    assert changed["items[i5].duration.original_text"] == ("০১ মাস", "০২ মাস")
+    assert changed["items[i10].original_text"] == ("CBC with ESR", None)
+    assert changed["items[new-1].original_text"] == (None, "SYNTH-ALLERGEN-02")
+    assert count == len(changed) and total > count
+
+
+def test_an_item_id_must_be_valid_and_unique(b):
+    doc_id = with_reading(b)
+    checked = reading.validate({"items": ITEMS}, pages=1)["items"]
+    r = put_reading(b, doc_id, [checked[0], {**checked[1], "id": "i1"}])
+    assert (r.status_code, r.json()["code"], r.json()["details"]["field"]) == (422, "invalid_item", "items[1].id")
+    r = put_reading(b, doc_id, [{**checked[0], "id": "<script>"}])
+    assert (r.status_code, r.json()["details"]["field"]) == (422, "items[0].id")
+
+
+def test_the_extraction_view_says_why_there_may_be_no_reading(b):
+    """R10: the page tells an opted-out patient how to turn the AI reading on, instead of showing nothing."""
+    doc_id = in_review(b)
+    got = b.http.get(f"{V1}/documents/{doc_id}/extraction", headers=b.patient).json()
+    assert got["reading"] is None and got["cloud_ai"] == {"opted_in": False, "available": False}

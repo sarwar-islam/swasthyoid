@@ -21,7 +21,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from swasthyoid.api.deps import (Actor, ApiError, actor, authorize_patient_access, client_info, get_conn, idempotent,
                                  patient_read, require)
-from swasthyoid.capture import documents, extraction, extraction_crypto, imaging, reading
+from swasthyoid.capture import cloud_ai, documents, extraction, extraction_crypto, imaging, reading
 from swasthyoid.capture.guidance import guidance_for
 from swasthyoid.verification import reading_map, review
 
@@ -152,8 +152,11 @@ def get_extraction(document_id: UUID, request: Request, conn=Depends(get_conn), 
         checked = extraction_crypto.open_fields(checked[0]) if checked and checked[0] is not None else None
     except extraction_crypto.Undecryptable:
         raise ApiError(500, "extraction_unreadable", "The stored extraction could not be read.")
+    opted_in = conn.execute("SELECT cloud_ai_opt_in FROM patients WHERE id = %s", [doc["patient_id"]]).fetchone()[0]
     return {"document_id": doc["id"], "status": doc["status"], "threshold": extraction.CONFIDENCE_THRESHOLD,
-            "extraction": _latest(conn, document_id), "reading": read, "reading_review": checked}
+            "extraction": _latest(conn, document_id), "reading": read, "reading_review": checked,
+            # why there may be no reading (R10): the patient's opt-in and whether a provider is configured
+            "cloud_ai": {"opted_in": opted_in is True, "available": cloud_ai.available()}}
 
 
 @router.get("/documents/{document_id}/images/{n}")
