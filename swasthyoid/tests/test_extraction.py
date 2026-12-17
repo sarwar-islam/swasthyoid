@@ -411,3 +411,21 @@ def test_only_the_patient_sees_unverified_extraction(x):
     # the caregiver still sees the document and its new status, just not the unverified fields
     seen = x.http.get(f"{V1}/documents/{doc_id}", headers=x.caregiver.h).json()
     assert seen["status"] == "needs_review" and "fields" not in str(seen)
+
+
+def test_every_cloud_ai_outcome_leaves_one_log_line_without_content(x, caplog):
+    caplog.set_level("INFO", logger="swasthyoid.capture.extraction")
+    doc_id = new_doc(x)
+    extraction.run_due(x.conn, engine_returning(MIXED), ai_spy([]), ai_threshold=0.85)
+    assert f"cloud_ai: code=skipped reason=not_opted_in document={doc_id}" in caplog.text
+    x.conn.execute("UPDATE patients SET cloud_ai_opt_in = true")
+    caplog.clear()
+    doc_id = new_doc(x)
+    extraction.run_due(x.conn, engine_returning(MIXED), ai_spy([], {"prescriber": high("Synthetic Prescriber")}),
+                       ai_threshold=0.85)
+    assert f"cloud_ai: code=answered document={doc_id} asked=2 returned=1 filled=1" in caplog.text
+    caplog.clear()
+    doc_id = new_doc(x)
+    extraction.run_due(x.conn, engine_returning(MIXED), ai_spy([], fail=True), ai_threshold=0.85)
+    assert f"cloud_ai: code=failed document={doc_id} reason=ConnectionError" in caplog.text
+    assert "provider down" not in caplog.text and "Synthetic" not in caplog.text

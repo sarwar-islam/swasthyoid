@@ -263,15 +263,23 @@ def _cloud_ai(conn, doc, pages, spec, fields, ai, threshold, ai_threshold):
     # a group with no rows has no slots: ask for it whole (handwriting usually gives no rows at all)
     empty = [name for name, kind in spec.items() if isinstance(kind, list) and not fields[name]]
     opted_in = conn.execute("SELECT cloud_ai_opt_in FROM patients WHERE id = %s", [doc["patient_id"]]).fetchone()[0]
+    # one line per outcome, ids and counts only (never document content), so the Space log says where a reading stopped
     if opted_in is not True or not (low or empty):
+        log.info("cloud_ai: code=skipped reason=%s document=%s",
+                 "not_opted_in" if opted_in is not True else "nothing_to_ask", doc["id"])
         return
     audit.append(conn, action="cloud_ai.send", result="allow", patient_id=doc["patient_id"], purpose="CLOUD_AI",
                  resource_type="document", resource_id=doc["id"])
+    asked = empty + [s[0] for s in low]
     try:
-        answers = ai(pages, doc["doc_type"], empty + [s[0] for s in low])
-    except Exception:
-        return  # provider error: those fields simply stay for manual entry
+        answers = ai(pages, doc["doc_type"], asked)
+    except Exception as e:
+        # provider error: those fields simply stay for manual entry. A ProviderError's argument is a fixed reason code.
+        reason = type(e).__name__ + (f":{e.args[0]}" if type(e).__name__ == "ProviderError" and e.args else "")
+        log.info("cloud_ai: code=failed document=%s reason=%s", doc["id"], reason)
+        return
     if not isinstance(answers, dict):
+        log.info("cloud_ai: code=failed document=%s reason=not_a_dict", doc["id"])
         return
     for name in empty:
         rows = answers.get(name)
@@ -283,6 +291,10 @@ def _cloud_ai(conn, doc, pages, spec, fields, ai, threshold, ai_threshold):
             answer = _field(kind, answers[path], threshold, source="cloud_ai")
             if holder[key]["manual_entry"] or not answer["manual_entry"]:
                 holder[key] = answer
+    filled = sum(1 for _, _, holder, key in _slots(spec, fields)
+                 if holder[key].get("source") == "cloud_ai" and not holder[key]["manual_entry"])
+    log.info("cloud_ai: code=answered document=%s asked=%d returned=%d filled=%d",
+             doc["id"], len(asked), len(answers), filled)
 
 
 def _match_medications(fields, catalog):
