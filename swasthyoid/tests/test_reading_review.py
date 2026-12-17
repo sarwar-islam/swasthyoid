@@ -48,7 +48,7 @@ def test_the_mapper_keeps_words_as_written_and_infers_nothing():
         {"name_as_written": "Tab. SYNTH-DRUG-002", "dose_instruction": "SOS"}]  # no duration written: none given
     assert f["allergy_text"] == "Allergic to SYNTH-ALLERGEN"
     assert f["advice_text"] == "কম তেল-মসলা দিয়ে খাবার খাবেন; ০১ মাস পর"  # a follow-up without a date is advice, not a date
-    assert "follow_up_date" not in f and f["diagnosis_text"] == "(?) SYNTH-PUD"
+    assert "follow_up_date" not in f and not any("diagnosis" in k for k in f)  # it stays in the reading only
 
 
 def test_the_extraction_view_shows_the_reading_for_review(b):
