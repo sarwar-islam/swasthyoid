@@ -229,3 +229,25 @@ CREATE TRIGGER verifications_no_change BEFORE UPDATE OR DELETE ON verifications
 DROP TRIGGER IF EXISTS verifications_no_truncate ON verifications;
 CREATE TRIGGER verifications_no_truncate BEFORE TRUNCATE ON verifications
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();
+
+-- The dynamic reading of a whole document by the opt-in cloud AI (DECISIONS Q5a, docs/PRESCRIPTION_READING_PLAN.md).
+-- Unverified: append-only versions, sealed like extractions.fields (EXTRACTION_KEY); only the patient's confirm turns
+-- verified items into events.
+CREATE TABLE IF NOT EXISTS document_readings (
+    id                uuid PRIMARY KEY,
+    document_id       uuid NOT NULL REFERENCES documents (id),
+    version           int NOT NULL CHECK (version >= 1),
+    provider          text NOT NULL CHECK (provider <> ''),
+    model             text NOT NULL CHECK (model <> ''),
+    prompt_version    text NOT NULL CHECK (prompt_version <> ''),
+    validator_version text NOT NULL CHECK (validator_version <> ''),
+    reading           jsonb NOT NULL,          -- sealed {"v", "enc"}
+    created_at        timestamptz NOT NULL DEFAULT clock_timestamp(),
+    UNIQUE (document_id, version)
+);
+DROP TRIGGER IF EXISTS document_readings_no_change ON document_readings;
+CREATE TRIGGER document_readings_no_change BEFORE UPDATE OR DELETE ON document_readings
+    FOR EACH ROW EXECUTE FUNCTION append_only();
+DROP TRIGGER IF EXISTS document_readings_no_truncate ON document_readings;
+CREATE TRIGGER document_readings_no_truncate BEFORE TRUNCATE ON document_readings
+    FOR EACH STATEMENT EXECUTE FUNCTION append_only();
