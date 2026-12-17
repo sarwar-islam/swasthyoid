@@ -67,6 +67,8 @@ REQUIRED_SCHEMA = {
                     "model_version", "model_checksum", "adapter_interface_version", "adapter_version", "preprocessing",
                     "schema_version"),
     "extraction_raw_texts": ("extraction_id", "document_id", "ciphertext"),
+    "document_readings": ("id", "document_id", "version", "provider", "model", "prompt_version", "validator_version",
+                          "reading"),
 }
 
 
@@ -105,12 +107,11 @@ def parse_poll_seconds(raw):
 
 
 def cloud_ai_options():
-    """run_due options for the cloud-AI step: none without GROQ_API_KEY or GEMINI_API_KEY (capture/cloud_ai). With one, a
-    field the OCR read below the review threshold (and a list it found no rows for) goes to that provider, for patients who
-    opted in only (owner decision 2026-12-16:
-    the review threshold is reused, no new number)."""
+    """run_due options for the cloud-AI step: none without a provider key (capture/cloud_ai). With one, an opted-in
+    patient's document is read whole into a dynamic reading (DECISIONS Q5a R3, `reader`); the field-filling step and its
+    threshold (owner decision 2026-12-16: the review threshold is reused) stay for callers that pass no reader."""
     ai = cloud_ai.provider()
-    return {} if ai is None else {"ai": ai, "ai_threshold": extraction.CONFIDENCE_THRESHOLD}
+    return {} if ai is None else {"ai": ai, "ai_threshold": extraction.CONFIDENCE_THRESHOLD, "reader": cloud_ai.reader()}
 
 
 def load_catalog(environ=None):

@@ -23,3 +23,9 @@ def provider():
 
 def available():
     return provider() is not None
+
+
+def reader():
+    """The whole-document reader of the first configured provider: {"name", "model", "read"}, or None."""
+    name_, ai = _first()
+    return None if ai is None else {"name": name_, "model": ai.model, "read": ai.read}

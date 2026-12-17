@@ -75,12 +75,14 @@ def provider(*, client=None, schemas=None):
     if schemas is None:
         from swasthyoid.capture.extraction import SCHEMAS as schemas  # imported here: extraction imports nothing from us
 
-    def ai(pages, doc_type, paths):
-        parts = [{"text": PROMPT}] + [{"inline_data": {"mime_type": _media_type(p), "data": base64.b64encode(p).decode()}}
-                                      for p in pages]
+    def ask(pages, text, schema=None):
+        """(the JSON object answered, the model) for one prompt over the pages; schema constrains the answer if given."""
+        parts = [{"text": text}] + [{"inline_data": {"mime_type": _media_type(p), "data": base64.b64encode(p).decode()}}
+                                    for p in pages]
         body = {"contents": [{"role": "user", "parts": parts}],
-                "generationConfig": {"temperature": 0, "responseMimeType": "application/json",
-                                     "responseSchema": _schema(schemas[doc_type])}}
+                "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
+        if schema is not None:
+            body["generationConfig"]["responseSchema"] = schema
         http = client or httpx.Client(timeout=TIMEOUT)
         try:
             r = http.post(URL.format(model=model), headers={"x-goog-api-key": key}, json=body)
@@ -100,6 +102,11 @@ def provider(*, client=None, schemas=None):
             raise ProviderError("unreadable_answer") from None
         if not isinstance(answer, dict):
             raise ProviderError("unreadable_answer")
+        return answer, model
+
+    def ai(pages, doc_type, paths):
+        answer, _ = ask(pages, PROMPT, _schema(schemas[doc_type]))
         return {path: got for path in paths if (got := _pick(answer, path)) is not None}
 
+    ai.read, ai.model = ask, model  # the whole-document reading (capture/reading.py): read(pages, prompt)
     return ai

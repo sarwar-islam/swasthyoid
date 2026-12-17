@@ -81,9 +81,8 @@ def chat_provider(name, url, key_variable, model_variable, default_model, *, fal
     if schemas is None:
         from swasthyoid.capture.extraction import SCHEMAS as schemas  # imported here: extraction imports nothing from us
 
-    def ai(pages, doc_type, paths):
-        text = (PROMPT + " Answer with one JSON object only, shaped exactly like this: "
-                + json.dumps(_shape(schemas[doc_type])))
+    def ask(pages, text):
+        """(the JSON object answered, the model that answered) for one prompt over the pages."""
         parts = [{"type": "text", "text": text}] + [
             {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + _jpeg(p)}} for p in pages[:MAX_IMAGES]]
         body = {"model": model, "temperature": 0, "response_format": {"type": "json_object"},
@@ -106,8 +105,14 @@ def chat_provider(name, url, key_variable, model_variable, default_model, *, fal
             content = r.json()["choices"][0]["message"]["content"]
         except (ValueError, KeyError, IndexError, TypeError):
             raise ProviderError("unreadable_answer") from None
-        log.info("%s answered: model=%s", name, r.json().get("model", model))  # with fallbacks, which model replied
-        answer = _answer(content if isinstance(content, str) else "")
+        replied = r.json().get("model") or model  # with fallbacks, the model that actually answered
+        log.info("%s answered: model=%s", name, replied)
+        return _answer(content if isinstance(content, str) else ""), replied
+
+    def ai(pages, doc_type, paths):
+        answer, _ = ask(pages, PROMPT + " Answer with one JSON object only, shaped exactly like this: "
+                        + json.dumps(_shape(schemas[doc_type])))
         return {path: got for path in paths if (got := _pick(answer, path)) is not None}
 
+    ai.read, ai.model = ask, model  # the whole-document reading (capture/reading.py): read(pages, prompt)
     return ai

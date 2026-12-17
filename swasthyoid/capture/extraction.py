@@ -48,7 +48,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from swasthyoid import runtime_mode
-from swasthyoid.capture import documents, drugmatch, extraction_crypto, imaging, ocr, parsers
+from swasthyoid.capture import documents, drugmatch, extraction_crypto, imaging, ocr, parsers, reading
 from swasthyoid.core import audit
 
 log = logging.getLogger(__name__)
@@ -297,6 +297,30 @@ def _cloud_ai(conn, doc, pages, spec, fields, ai, threshold, ai_threshold):
              doc["id"], len(asked), len(answers), filled)
 
 
+def _cloud_read(conn, doc, pages, reader):
+    """The whole-document reading for a patient who opted in (DECISIONS Q5a R3): one call, checked by reading.validate,
+    returned for storing with the extraction; None when not opted in or when it failed (the fixed fields and manual entry
+    then apply). The `cloud_ai.send` audit entry comes first. Logs ids, counts and codes only."""
+    opted_in = conn.execute("SELECT cloud_ai_opt_in FROM patients WHERE id = %s", [doc["patient_id"]]).fetchone()[0]
+    if opted_in is not True:
+        log.info("cloud_ai: code=skipped reason=not_opted_in document=%s", doc["id"])
+        return None
+    audit.append(conn, action="cloud_ai.send", result="allow", patient_id=doc["patient_id"], purpose="CLOUD_AI",
+                 resource_type="document", resource_id=doc["id"])
+    try:
+        raw, model = reader["read"](pages, reading.PROMPT)
+        checked = reading.validate(raw, pages=len(pages))
+    except Exception as e:
+        reason = type(e).__name__ + (f":{e.args[0]}" if type(e).__name__ in ("ProviderError", "ReadingInvalid")
+                                     and e.args else "")
+        log.info("cloud_ai: code=failed document=%s reason=%s", doc["id"], reason)
+        return None
+    log.info("cloud_ai: code=read document=%s items=%d dropped=%d stripped=%d summary=%s", doc["id"],
+             len(checked["items"]), len(checked["dropped"]), len(checked["stripped"]),
+             "yes" if checked["summary"] else "no")
+    return {"checked": checked, "provider": reader["name"], "model": model or reader["model"]}
+
+
 def _match_medications(fields, catalog):
     """Attach drug-name CANDIDATES for each medication row (Phase 7B; docs/DRUG_CATALOG.md). Nothing is selected, verified or
     written into any schema field: the result sits under the reserved key `catalog_matches`, inside the sealed `fields`, with the
@@ -360,7 +384,7 @@ class WorkerConnectionLost(Exception):
 _DUE = "(status = 'uploaded' OR (status = 'extracting' AND next_extraction_at <= clock_timestamp()))"
 _MINE = "id = %s AND extraction_claim = %s AND status = 'extracting'"
 _DEFAULTS = ("threshold", "ai_threshold", "max_attempts", "backoff", "lease", "heartbeat", "hard_timeout",
-             "availability_timeout", "preprocess", "catalog")
+             "availability_timeout", "preprocess", "catalog", "reader")
 _TEST_MODE = f"APP_ENV=test and {runtime_mode.CONFIRM}=1"
 # How many availability probes in this process found the adapter unavailable. Only grows; the runner compares it before and
 # after a run_due() call to count consecutive unavailable cycles (D13 alert). A count, no document data.
@@ -425,7 +449,8 @@ def _settings(given):
         raise TypeError(f"unknown extraction options: {sorted(unknown)}")
     o = {"threshold": CONFIDENCE_THRESHOLD, "ai_threshold": CLOUD_AI_THRESHOLD, "max_attempts": MAX_ATTEMPTS,
          "backoff": BACKOFF, "lease": LEASE, "heartbeat": HEARTBEAT, "hard_timeout": HARD_TIMEOUT,
-         "availability_timeout": ocr.AVAILABILITY_TIMEOUT, "preprocess": PREPROCESS, "catalog": None, **given}
+         "availability_timeout": ocr.AVAILABILITY_TIMEOUT, "preprocess": PREPROCESS, "catalog": None, "reader": None,
+         **given}
     if o["availability_timeout"] is None:
         o["availability_timeout"] = ocr.AVAILABILITY_TIMEOUT  # None means "the default"
     if o["hard_timeout"] is None:
@@ -443,6 +468,8 @@ def _settings(given):
     _preprocess(o["preprocess"])
     if o["catalog"] is not None and not isinstance(o["catalog"], drugmatch.Catalog):
         raise TypeError("extraction option catalog must be a drugmatch.Catalog or None")
+    if o["reader"] is not None and not (isinstance(o["reader"], dict) and callable(o["reader"].get("read"))):
+        raise TypeError("extraction option reader must be cloud_ai.reader() or None")
     if o["hard_timeout"] is not None and o["heartbeat"] >= o["lease"]:
         raise ValueError("heartbeat must be shorter than the lease, or every lease runs out before it is renewed")
     return o
@@ -676,7 +703,10 @@ def _attempt(conn, job, engine, ai, o, config=None):
             # fields come from parsers (step 6B), not from OCR; items and positions are never stored
             fields, raw_text, name = structure(spec, parsers.parse(job["doc_type"], got, patient_name=True), o["threshold"]), \
                 ocr.raw_text_v0(got), config["identity"]["engine_id"]
-        _cloud_ai(conn, job, pages, spec, fields, ai, o["threshold"], o["ai_threshold"])
+        # an opted-in patient's document is read whole (Q5a R3); otherwise the field-filling cloud step as before
+        read = _cloud_read(conn, job, pages, o["reader"]) if o["reader"] is not None else None
+        if o["reader"] is None:
+            _cloud_ai(conn, job, pages, spec, fields, ai, o["threshold"], o["ai_threshold"])
         if o["catalog"] is not None and "medications" in spec:
             _match_medications(fields, o["catalog"])  # candidates only; off unless the worker was given a catalog
         with conn.transaction():
@@ -687,6 +717,9 @@ def _attempt(conn, job, engine, ai, o, config=None):
             if mine is None:
                 raise LeaseLost()
             _store(conn, job["id"], job["version"], name, fields, raw_text, config, applied)
+            if read is not None:
+                reading.store(conn, job["id"], read["checked"], provider=read["provider"], model=read["model"],
+                              prompt_version=reading.PROMPT_VERSION)
             conn.execute(
                 "UPDATE documents SET status = 'needs_review', extraction_claim = NULL, extraction_error = NULL, "
                 "next_extraction_at = NULL, updated_at = clock_timestamp() WHERE id = %s", [job["id"]])

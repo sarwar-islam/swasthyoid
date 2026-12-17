@@ -23,6 +23,26 @@ _BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 _NUMBER = re.compile(r"\d+")
 
 
+PROMPT_VERSION = "reading-prompt/1"
+PROMPT = (
+    "You read photos of one medical document from Bangladesh (a prescription, lab report or discharge paper). It may be "
+    "printed or handwritten, in Bangla, English or both, in any layout. List ONLY what is written on it; never add, "
+    "guess, correct, translate or complete anything. Answer with one JSON object: "
+    '{"summary": {"bn": "...", "en": "..."}, "items": [ITEM, ...]}. '
+    'ITEM is {"category": one of date, doctor, facility, patient, symptom, diagnosis, medication, investigation, advice, '
+    'follow_up, allergy, other (or a new short word if none fits), "label": a short name as written, '
+    '"original_text": the exact text as written, "normalized": null unless the only change is Bangla digits to 0-9 or a '
+    'date to YYYY-MM-DD, "status": present, illegible, ambiguous or conflicting, "source": {"page": the photo number '
+    'from 1}, "attributes": {...}}. '
+    "For each medication, attributes has exactly dose, frequency, duration, route, timing, food_instruction and "
+    'special_instruction, each {"original_text", "normalized", "status"}; a part that is not written has '
+    'original_text null and status "not_mentioned". Keep instructions such as 1+0+1, SOS, continue, চলবে or '
+    "প্রয়োজনমতো exactly as written. One item per medicine, test, symptom, advice line or other piece of information, "
+    "in page order. The summary is 2 to 4 plain sentences in Bangla (bn) and English (en) that only restate the items: "
+    "no diagnosis, advice or opinion of your own, and no number that is not in an item."
+)
+
+
 class ReadingInvalid(Exception):
     """The reading as a whole is malformed; args[0] is a fixed reason code, never document content."""
 
