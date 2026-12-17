@@ -1,0 +1,104 @@
+"""Step 4 of docs/PRESCRIPTION_READING_PLAN.md (DECISIONS Q5a): the patient checks a dynamic reading and confirms it; the
+verified items become the SAME events a field check gives, so reminders, safety checks, allergy and the timeline keep
+working. Synthetic data only, real schema (the `prod` fixture)."""
+import json
+
+from swasthyoid.capture import extraction_crypto, reading
+from swasthyoid.tests.test_api_b4a import b, events, in_review  # noqa: F401
+from swasthyoid.tests.test_extraction_integration import V1, patient, prod, upload  # noqa: F401
+from swasthyoid.verification import reading_map
+
+
+def med(label, **attrs):
+    return {"category": "medication", "label": label, "original_text": label, "status": "present", "source": {"page": 1},
+            "attributes": {k: {"original_text": v, "status": "present"} for k, v in attrs.items()}}
+
+
+def it(category, text, **over):
+    return {"category": category, "label": category, "original_text": text, "status": "present", "source": {"page": 1},
+            **over}
+
+
+ITEMS = [it("date", "10/05/2018", normalized="2018-05-10"), it("doctor", "Dr. SYNTH Prescriber"),
+         it("symptom", "SYNTH heartburn"), it("diagnosis", "(?) SYNTH-PUD"),
+         med("Cap. SYNTH-DRUG-001 20", dose="১+০+১", timing="খাওয়ার ৩০মি. আগে", duration="০১ মাস"),
+         med("Tab. SYNTH-DRUG-002", dose="SOS"),
+         it("allergy", "Allergic to SYNTH-ALLERGEN"), it("advice", "কম তেল-মসলা দিয়ে খাবার খাবেন"),
+         it("follow_up", "০১ মাস পর"), it("investigation", "CBC with ESR")]
+
+
+def with_reading(b, items=ITEMS):
+    doc_id = in_review(b)
+    with b.connect() as conn:
+        reading.store(conn, doc_id, reading.validate({"items": items, "summary": None}, pages=1), provider="synthetic",
+                      model="synthetic/model:free", prompt_version=reading.PROMPT_VERSION)
+    return doc_id
+
+
+def put_reading(b, doc_id, items):
+    return b.http.put(f"{V1}/documents/{doc_id}/review", headers=b.patient, json={"reading": {"items": items}})
+
+
+def test_the_mapper_keeps_words_as_written_and_infers_nothing():
+    checked = reading.validate({"items": ITEMS}, pages=1)["items"]
+    f = reading_map.to_fields("prescription", checked)
+    assert f["prescription_date"] == "2018-05-10" and f["prescriber_name"] == "Dr. SYNTH Prescriber"
+    assert f["medications"] == [
+        {"name_as_written": "Cap. SYNTH-DRUG-001 20", "dose_instruction": "১+০+১; খাওয়ার ৩০মি. আগে", "duration": "০১ মাস"},
+        {"name_as_written": "Tab. SYNTH-DRUG-002", "dose_instruction": "SOS"}]  # no duration written: none given
+    assert f["allergy_text"] == "Allergic to SYNTH-ALLERGEN"
+    assert f["advice_text"] == "কম তেল-মসলা দিয়ে খাবার খাবেন; ০১ মাস পর"  # a follow-up without a date is advice, not a date
+    assert "follow_up_date" not in f and not any("diagnosis" in k for k in f)  # it stays in the reading only
+
+
+def test_the_extraction_view_shows_the_reading_for_review(b):
+    doc_id = with_reading(b)
+    got = b.http.get(f"{V1}/documents/{doc_id}/extraction", headers=b.patient).json()
+    assert [i["category"] for i in got["reading"]["reading"]["items"]][:3] == ["date", "doctor", "symptom"]
+    assert got["reading"]["model"] == "synthetic/model:free" and got["reading_review"] is None
+
+
+def test_checked_items_confirm_into_the_same_events_and_nothing_exists_before(b):
+    doc_id = with_reading(b)
+    checked = reading.validate({"items": ITEMS}, pages=1)["items"]
+    edited = [i for i in checked if i["category"] != "investigation"]  # the patient deletes one item
+    edited.append(it("allergy", "SYNTH-ALLERGEN-02"))  # and adds one
+    r = put_reading(b, doc_id, edited)
+    assert r.status_code == 200, r.text
+    assert events(b, doc_id) == []  # a saved check is not a record
+    got = b.http.get(f"{V1}/documents/{doc_id}/extraction", headers=b.patient).json()
+    assert [i["original_text"] for i in got["reading_review"]["items"]][-1] == "SYNTH-ALLERGEN-02"
+    assert b.http.post(f"{V1}/documents/{doc_id}/confirm", headers=b.patient).status_code == 200
+    rows = {(t, d): p for t, d, p, s, _ in events(b, doc_id)}
+    assert set(rows) == {("prescription", "2018-05-10"), ("medication", "2018-05-10"), ("allergy", "2018-05-10")}
+    assert rows[("allergy", "2018-05-10")] == {"allergy_text": "Allergic to SYNTH-ALLERGEN; SYNTH-ALLERGEN-02"}
+    meds = [p for t, d, p, s, _ in events(b, doc_id) if t == "medication"]
+    assert {m["name_as_written"] for m in meds} == {"Cap. SYNTH-DRUG-001 20", "Tab. SYNTH-DRUG-002"}
+    assert all(s == "document_verified" for *_, s, _ in events(b, doc_id))
+    assert not any("diagnosis" in json.dumps(p) or "SYNTH heartburn" in json.dumps(p) for _, _, p, _, _ in events(b, doc_id))
+    with b.connect() as conn:  # the verified reading is kept with the check the verification points at
+        stored = conn.execute("SELECT r.reading FROM verifications v JOIN document_reviews r ON r.id = v.review_id "
+                              "WHERE v.document_id = %s", [doc_id]).fetchone()[0]
+        assert len(extraction_crypto.open_fields(stored)["items"]) == len(edited)
+        assert conn.execute("SELECT count(*) FROM safety_check_jobs WHERE document_id = %s", [doc_id]).fetchone()[0] == 1
+        from swasthyoid.reminders import service as reminders
+        pid = conn.execute("SELECT patient_id FROM documents WHERE id = %s", [doc_id]).fetchone()[0]
+        proposed = {r["as_written"] for r in reminders.generate_proposals(conn, pid)}
+    # reminders repeat the words as written (digits stored as 0-9 by review.clean, as on the field path): no time and no
+    # duration that is not on the paper
+    assert proposed == {"Cap. SYNTH-DRUG-001 20 · 1+0+1; খাওয়ার 30মি. আগে · 01 মাস", "Tab. SYNTH-DRUG-002 · SOS"}
+
+
+def test_a_bad_item_from_the_patient_is_refused_not_dropped(b):
+    doc_id = with_reading(b)
+    r = put_reading(b, doc_id, [it("allergy", "  ")])
+    assert (r.status_code, r.json()["code"], r.json()["details"]["field"]) == (422, "invalid_item", "items[0]")
+    r = put_reading(b, doc_id, "not a list")
+    assert (r.status_code, r.json()["code"]) == (422, "invalid_item")
+
+
+def test_without_a_date_item_confirm_asks_for_the_date(b):
+    doc_id = with_reading(b, [med("Tab. SYNTH-DRUG-003", dose="1+1+1")])
+    assert put_reading(b, doc_id, reading.validate({"items": [med("Tab. SYNTH-DRUG-003")]}, pages=1)["items"]).status_code == 200
+    r = b.http.post(f"{V1}/documents/{doc_id}/confirm", headers=b.patient)
+    assert (r.status_code, r.json()["code"]) == (422, "date_required")

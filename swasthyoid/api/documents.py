@@ -21,9 +21,9 @@ from fastapi.concurrency import run_in_threadpool
 
 from swasthyoid.api.deps import (Actor, ApiError, actor, authorize_patient_access, client_info, get_conn, idempotent,
                                  patient_read, require)
-from swasthyoid.capture import documents, extraction, extraction_crypto, imaging
+from swasthyoid.capture import documents, extraction, extraction_crypto, imaging, reading
 from swasthyoid.capture.guidance import guidance_for
-from swasthyoid.verification import review
+from swasthyoid.verification import reading_map, review
 
 router = APIRouter()
 
@@ -145,8 +145,15 @@ def get_extraction(document_id: UUID, request: Request, conn=Depends(get_conn), 
     """Unverified extracted fields, for review: the patient, or a verifier in an active assisted session (B4b). Caregivers
     do not verify, and nobody else may see data that has not been verified."""
     doc = _workable(request, conn, a, document_id)
+    try:  # the opt-in AI reading and the patient's latest check of it (DECISIONS Q5a), both unverified
+        read = reading.latest(conn, document_id)
+        checked = conn.execute("SELECT reading FROM document_reviews WHERE document_id = %s ORDER BY version DESC LIMIT 1",
+                               [document_id]).fetchone()
+        checked = extraction_crypto.open_fields(checked[0]) if checked and checked[0] is not None else None
+    except extraction_crypto.Undecryptable:
+        raise ApiError(500, "extraction_unreadable", "The stored extraction could not be read.")
     return {"document_id": doc["id"], "status": doc["status"], "threshold": extraction.CONFIDENCE_THRESHOLD,
-            "extraction": _latest(conn, document_id)}
+            "extraction": _latest(conn, document_id), "reading": read, "reading_review": checked}
 
 
 @router.get("/documents/{document_id}/images/{n}")
@@ -235,11 +242,22 @@ async def save_review(document_id: UUID, request: Request, conn=Depends(get_conn
     except ValueError:
         body = None
     fields = body.get("fields") if isinstance(body, dict) else None
+    # a check of the AI reading (DECISIONS Q5a): the patient's items, mapped to the same fields a field check has
+    checked = body.get("reading") if isinstance(body, dict) and "reading" in body else None
 
     def work():  # database calls off the event loop, as for uploads
-        _workable(request, conn, a, document_id)
-        saved = _m3(lambda: review.save(conn, document_id, fields, actor=a), conn, document_id)
-        return {"document_id": document_id, "status": "needs_review", "fields": saved}
+        doc = _workable(request, conn, a, document_id)
+        items = None
+        if checked is not None:
+            pages = len(documents.get(conn, document_id)["images"])
+            try:
+                items = reading.check_items(checked.get("items") if isinstance(checked, dict) else None, pages=pages)
+            except reading.ReadingInvalid as e:
+                raise ApiError(422, e.args[0], "Check this item.", field=e.args[1])
+        mapped = fields if items is None else reading_map.to_fields(doc["doc_type"], items)
+        saved = _m3(lambda: review.save(conn, document_id, mapped, actor=a, reading=items), conn, document_id)
+        return {"document_id": document_id, "status": "needs_review", "fields": saved,
+                **({"reading": {"items": items}} if items is not None else {})}
 
     return await run_in_threadpool(work)
 
