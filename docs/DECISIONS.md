@@ -48,6 +48,25 @@ Questions are copied from FRD section 12. Options are listed only where the FRD 
 - **Owner:** project owner
 - **Date:** 2026-12-16
 
+## Q5a — Prescription reading: dynamic items instead of fixed fields (R1–R6)
+
+- **Status:** DECIDED (owner, 2026-12-17), for the free demo with synthetic and specimen documents only
+- **Context:** fixed-field extraction fails on real prescriptions, whose layouts and content vary widely. The owner asked
+  for a reading of the whole document as dynamic items plus a plain summary, verified by the patient, feeding the existing
+  features. Audit and plan: `docs/PRESCRIPTION_READING_PLAN.md`.
+- **R1:** for the opt-in cloud reading, a request may name several free models so a busy one is skipped (OpenRouter
+  `models` list). FRD invariant 10 and 8.1.3 carry this exception.
+- **R2:** the current provider order (OpenRouter, Groq, Gemini) and model ids (Q5) are approved by the owner.
+- **R3:** for a patient who opted in, the vision-language adapter reads the whole document and returns a reading (FRD M2,
+  8.2). Patients who did not opt in keep the OCR and fixed-field path.
+- **R4:** the reading's summary is shown only to the patient on the review page; the doctor view and M5 stay
+  deterministic (FRD invariant 3 exception).
+- **R5:** D7 Q4 stands: diagnosis and symptom items are verified and stored with the reading, never as events.
+- **R6:** testing uses synthetic and published specimen prescriptions only; real documents only after a paid, no-training
+  provider and the M2 privacy controls.
+- **Owner:** project owner
+- **Date:** 2026-12-17
+
 ## Q7 — Which clinician signs off rules, red flags, thresholds and emergency messages?
 
 - **Status:** OPEN
