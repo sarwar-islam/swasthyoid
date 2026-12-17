@@ -172,12 +172,40 @@ export interface ExtractionResponse {
     created_at: string;
     printed_name_check: "same_after_normalisation" | "not_the_same" | "not_checked";
   };
+  /** The opt-in AI reading of the whole document (DECISIONS Q5a), unverified; null when there is none. */
+  reading?: null | { version: number; provider: string; model: string; created_at: string; reading: Reading };
+  /** The patient's latest saved check of that reading, if any. */
+  reading_review?: null | { items: ReadingItem[] };
+}
+
+export type ReadingStatus = "present" | "illegible" | "ambiguous" | "conflicting";
+export type AttributeStatus = ReadingStatus | "not_mentioned" | "not_applicable";
+export interface ReadingAttribute { original_text: string | null; normalized: string | null; status: AttributeStatus }
+/** One piece of information the AI found on the paper (capture/reading.py): only what is written, never a pre-made box. */
+export interface ReadingItem {
+  id: string;
+  category: string; // open: unknown categories are kept and shown under "other"
+  label: string | null;
+  original_text: string;
+  normalized: string | null;
+  status: ReadingStatus;
+  source: { page: number; box: number[] | null };
+  attributes: Record<string, ReadingAttribute>;
+}
+export interface Reading {
+  version: string;
+  summary: null | { bn: string; en: string };
+  items: ReadingItem[];
+  dropped: Array<{ index: number; reason: string }>;
+  stripped: Array<{ item?: string; path: string; reason: string }>;
 }
 
 /** PUT /documents/{id}/review then POST /documents/{id}/confirm or /reject. BUILT (B4a): confirm needs a saved check and the
  * document's date (422 review_required, date_required); a field that does not parse is 422 invalid_date or invalid_field. */
 export interface ReviewBody {
-  fields: Record<string, string | null | Array<Record<string, string | null>>>;
+  fields?: Record<string, string | null | Array<Record<string, string | null>>>;
+  /** Instead of fields: the patient's checked reading items; the server maps them to the fields (verification/reading_map). */
+  reading?: { items: ReadingItem[] };
 }
 
 // ---- M4 timeline

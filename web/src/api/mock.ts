@@ -195,7 +195,7 @@ function createState() {
     opened_at: iso(hoursAgo - 2), closed_at: iso(hoursAgo), fields_shown: fields, status: "review_pending", note: null, reviewed_at: null,
     capability_suspended: false });
 
-  return { me, consents, history, documents, extractions, timeline, phones: new Set([MOCK_PHONE]), passwords: new Map([[MOCK_PHONE, MOCK_PASSWORD]]), account: MOCK_PHONE /* the number signed in last */, reviews: {} as Record<string, ReviewBody["fields"]>,
+  return { me, consents, history, documents, extractions, timeline, phones: new Set([MOCK_PHONE]), passwords: new Map([[MOCK_PHONE, MOCK_PASSWORD]]), account: MOCK_PHONE /* the number signed in last */, reviews: {} as Record<string, NonNullable<ReviewBody["fields"]>>,
            vitals, reminders, emergency, triage: {} as Record<string, number>, records, histories, patientOf, codes,
            // P6: what each reading id was saved with (its fingerprint) and its evaluation, for idempotent retries
            vitalSaved: Object.fromEntries(vitals.map((v) => [v.id, { fingerprint: "", evaluation: notEvaluated("no_applicable_threshold") }])) as
@@ -1112,7 +1112,8 @@ export function mockTransport(): Transport {
       gate(r, p.id, { care: "upload_documents", verifier: true }, "document.upload") ?? (s.records[p.id] ? upload(r, p.id) : notFound)],
     ["GET", "/documents/{id}", (r, p) => withDoc(r, p.id, VIEW, "document.read", ok, true)],
     ["GET", "/documents/{id}/extraction", (r, p) => withDoc(r, p.id, WORK, "extraction.read",
-      (d) => ok({ document_id: d.id, status: d.status, threshold: 0.85, extraction: s.extractions[d.id] ?? null }))],
+      (d) => ok({ document_id: d.id, status: d.status, threshold: 0.85, extraction: s.extractions[d.id] ?? null,
+                  reading: null, reading_review: null }))],
     ["GET", "/documents/{id}/images/{n}", (r, p) => withDoc(r, p.id, VIEW, "document.image.read", () => ok(syntheticPage()))],
     ["POST", "/documents/{id}/manual-entry", (r, p) => withDoc(r, p.id, WORK, "document.manual_entry", (d) => {
       if (!["uploaded", "extracting", "extraction_failed"].includes(d.status)) return error(409, "not_allowed_state", "The document is not in a state that allows this.");
@@ -1129,8 +1130,17 @@ export function mockTransport(): Transport {
     })],
     ["PUT", "/documents/{id}/review", (r, p) => withDoc(r, p.id, WORK, "document.review", (d) => {
       if (d.status !== "needs_review") return error(409, "not_allowed_state", "Only a document in review can be changed.");
-      s.reviews[d.id] = (r.body as ReviewBody).fields;
-      return ok({ document_id: d.id, status: d.status, fields: s.reviews[d.id] });
+      const body = r.body as ReviewBody;
+      // a reading check: a sketch of verification/reading_map (date, doctor, medicine names); the real mapping is the backend's
+      const items = body.reading?.items ?? [];
+      const first = (cat: string) => items.find((i) => i.category === cat);
+      const iso = first("date")?.normalized?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      s.reviews[d.id] = body.reading ? {
+        prescription_date: iso ? `${iso[3]}/${iso[2]}/${iso[1]}` : first("date")?.original_text ?? null,
+        prescriber_name: first("doctor")?.original_text ?? null,
+        medications: items.filter((i) => i.category === "medication").map((i) => ({ name_as_written: i.label || i.original_text })),
+      } : body.fields ?? {};
+      return ok({ document_id: d.id, status: d.status, fields: s.reviews[d.id], ...(body.reading ? { reading: body.reading } : {}) });
     })],
     ["POST", "/documents/{id}/confirm", (r, p) => withDoc(r, p.id, WORK, "document.confirm", (d) => {
       if (d.status !== "needs_review") return error(409, "not_allowed_state", "Only a document in review can be confirmed.");
