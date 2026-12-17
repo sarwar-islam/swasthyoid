@@ -518,6 +518,46 @@ a.btn { text-decoration: none; } /* link-buttons read as buttons everywhere */
 .auth-portals a { display: inline-flex; align-items: center; min-height: var(--target); }
 
 /* audit L-07: printing a record prints the record, not the app around it */
+/* Reading check (docs/PRESCRIPTION_READING_PLAN.md 7): compact cards, words + icons for every status, never colour alone */
+.viewer-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-bottom: var(--space-2); }
+.viewer-frame { overflow: auto; max-height: 80vh; border-radius: var(--radius); }
+.viewer-page { position: relative; transform-origin: center; transition: transform 0.2s; }
+.viewer-page.focused img { outline: 3px solid var(--focus); outline-offset: -3px; }
+.viewer-box { position: absolute; border: 3px solid var(--focus); background: color-mix(in srgb, var(--focus) 12%, transparent); pointer-events: none; }
+.viewer-toggle { display: none; }
+@media (max-width: 899px) { .viewer-toggle { display: inline-flex; } .viewer.collapsed .viewer-body { display: none; } }
+.reading-header { font-weight: 700; }
+.summary-card { margin-bottom: var(--space-4); }
+.reading-tools { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin-bottom: var(--space-4); }
+.reading-tools .filter { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.reading-tools .filter button[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); font-weight: 700; }
+.reading-tools .search { display: flex; gap: var(--space-2); align-items: center; }
+.item-group { margin-bottom: var(--space-5); }
+.item-card { margin-bottom: var(--space-3); cursor: pointer; }
+.item-card.selected { box-shadow: var(--focus-ring); }
+.item-card h4 { margin: 0; }
+.item-card .actions { margin-top: var(--space-2); }
+.item-text { margin: var(--space-2) 0; }
+.item-attrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--space-2); margin: 0; }
+.item-attrs dt { font-size: 0.85em; color: var(--muted); }
+.item-attrs dd { margin: 0; }
+.tag { display: inline-block; border: 1px solid var(--line); border-left-width: 6px; border-radius: var(--radius); padding: 0 var(--space-2); color: var(--ink); background: var(--surface); }
+.tag-medication { border-left-color: var(--primary); }
+.tag-diagnosis, .tag-symptom { border-left-color: var(--reported-line); }
+.tag-allergy { border-left-color: var(--danger); }
+.tag-investigation { border-left-color: var(--verified-line); }
+.tag-follow_up, .tag-advice { border-left-color: var(--warn-line); }
+.badge.st-muted { color: var(--muted); border: 1px dashed var(--line); background: transparent; }
+.badge.st-unclear, .badge.item-unclear { color: var(--warn); border: 1px solid var(--warn-line); background: var(--warn-soft); }
+.badge.item-review { color: var(--ink); border: 1px solid var(--line); background: var(--surface); }
+.badge.item-checked { color: var(--verified); border: 1px solid var(--verified-line); background: var(--verified-soft); }
+.action-bar { position: sticky; bottom: 0; z-index: 2; background: var(--bg, var(--surface)); border-top: 1px solid var(--line); padding: var(--space-2) 0; }
+.action-bar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.action-bar .left { flex-basis: 100%; }
+.shell:has(.bottom-nav) .action-bar { bottom: 4rem; } /* above the patient app's bottom navigation */
+@media (max-width: 479px) { .action-bar .wide-only { display: none; } }
+.add-row { gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+
 @media print {
   :root { /* dark theme too: paper is white, so the light colours, black text */
     --bg: #ffffff !important; --surface: #ffffff !important; --surface-2: #ffffff !important; --surface-3: #ffffff !important;

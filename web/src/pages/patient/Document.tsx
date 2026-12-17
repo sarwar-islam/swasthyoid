@@ -7,7 +7,7 @@ import { ConfirmDialog, ErrorNote, Loading, StatusChip } from "../../components/
 import { formatDate, formatNumber, useI18n } from "../../i18n/i18n";
 import { bn, type Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
-import { ReadingCheck } from "./ReadingCheck";
+import { ReadingCheck, VerifiedReading } from "./ReadingCheck";
 
 type Draft = Record<string, string | Array<Record<string, string>>>;
 
@@ -221,12 +221,19 @@ export function DocumentPage({ toTimeline = "/patient/timeline" }: { toTimeline?
           </div></div>
       )}
       {d.status === "verified" && !done && <p className="ok-note">{t("docpage.verified")}</p>}
+      {d.status === "verified" && extraction.data?.reading_review && <VerifiedReading items={extraction.data.reading_review.items} />}
       {d.status === "rejected" && <p className="notice">{t("docpage.rejected")}</p>}
       {d.status !== "needs_review" && d.images.length > 0 && ( // in review the photos sit beside the form instead
         <section className="paper" aria-labelledby="paper-title">
           <h2 id="paper-title">{t("verify.image")}</h2>
           {d.images.map((img) => <PageImage key={img.n} api={api} id={d.id} n={img.n} />)}
         </section>
+      )}
+      {d.status === "needs_review" && extraction.data && !extraction.data.reading && extraction.data.cloud_ai && (
+        // why there is no AI reading (R10): the patient is told what to do, not left with empty boxes
+        <p className="notice" role="note">{!extraction.data.cloud_ai.opted_in
+          ? <>{t("reading.off")} {toTimeline && <Link to="/patient/consent">{t("reading.offLink")}</Link>}</>
+          : t(extraction.data.cloud_ai.available ? "reading.failed" : "reading.unavailable")}</p>
       )}
       {d.status === "needs_review" && (extraction.data?.reading
         ? <ReadingCheck doc={d} data={extraction.data} onDone={() => { setDone(true); reload(); }} />
