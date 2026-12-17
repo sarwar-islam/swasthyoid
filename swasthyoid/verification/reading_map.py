@@ -3,7 +3,9 @@
 Deterministic and as written: words are copied, joined with "; " when several items share one field, never coded,
 interpreted or completed. The result goes through the unchanged review.clean() and review.events_for(), so reminders,
 safety checks, the emergency allergy list, the timeline and the doctor view read exactly what a field check gives them.
-A date is used only if it parses (from its mechanical normalisation or its text); a follow-up without one is advice text.
+The document date is used only when exactly one date item is left and it parses (from its mechanical normalisation or
+its text): with several, the code never picks one, and confirm asks for the date (date_required) until the patient keeps
+one. A follow-up without a parsable date is advice text.
 Diagnosis and symptoms are not mapped at all: they stay only in the sealed verified reading (D7 Q4, R5), so no event code
 can reach them. Only fields the document type's schema has are returned.
 """
@@ -15,8 +17,10 @@ _DOSE_PARTS = ("dose", "frequency", "route", "timing", "food_instruction", "spec
 
 def _date(item):
     for text in (item.get("normalized"), item.get("original_text")):
+        if not text:  # no normalisation (or the patient edited the text): try the written text next
+            continue
         try:
-            return extraction.parse("date", text) if text else None
+            return extraction.parse("date", text)
         except ValueError:
             continue
     return None
@@ -41,7 +45,7 @@ def to_fields(doc_type, items):
     doctors = by.get("doctor", [])
     registration = [i for i in doctors if any(w in (text(i) or "").lower() for w in ("reg", "bmdc"))]
     out = {
-        DATE_FIELD.get(doc_type, ""): next((d for d in map(_date, by.get("date", [])) if d), None),
+        DATE_FIELD.get(doc_type, ""): _date(by["date"][0]) if len(by.get("date", [])) == 1 else None,
         "prescriber_name": next((text(i) for i in doctors if i not in registration), None),
         "prescriber_registration": next((text(i) for i in registration), None),
         "facility_name": next((text(i) for i in by.get("facility", [])), None),
