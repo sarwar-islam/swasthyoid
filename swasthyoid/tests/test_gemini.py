@@ -73,6 +73,7 @@ def test_the_runner_sends_to_gemini_only_with_a_key_and_reuses_the_review_thresh
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     options = extract.cloud_ai_options()
     assert callable(options["ai"]) and options["ai_threshold"] == extraction.CONFIDENCE_THRESHOLD
+    assert callable(options["reader"]["read"]) and options["reader"]["name"] == "gemini"
 
 
 def test_a_refusal_logs_googles_reason_but_never_the_key(monkeypatch, caplog):

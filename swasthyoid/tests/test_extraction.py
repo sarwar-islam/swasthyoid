@@ -429,3 +429,61 @@ def test_every_cloud_ai_outcome_leaves_one_log_line_without_content(x, caplog):
     extraction.run_due(x.conn, engine_returning(MIXED), ai_spy([], fail=True), ai_threshold=0.85)
     assert f"cloud_ai: code=failed document={doc_id} reason=ConnectionError" in caplog.text
     assert "provider down" not in caplog.text and "Synthetic" not in caplog.text
+
+
+# ---- whole-document reading for an opted-in patient (DECISIONS Q5a R3, docs/PRESCRIPTION_READING_PLAN.md step 3)
+
+def reader_spy(calls, answer=None, fail=False):
+    def read(pages, prompt):
+        calls.append((pages, prompt))
+        if fail:
+            raise ConnectionError("provider down")
+        return answer, "synthetic/model:free"
+    return {"name": "synthetic", "model": "synthetic/default", "read": read}
+
+
+READ = {"summary": {"bn": "একটি ওষুধ।", "en": "One medicine."},
+        "items": [{"category": "medication", "label": "SYNTH-DRUG", "original_text": "SYNTH-DRUG 1+0+1",
+                   "status": "present", "source": {"page": 1}}]}
+
+
+def test_an_opted_in_patients_document_is_read_whole_stored_and_audited_and_the_field_step_is_not_used(x):
+    from swasthyoid.capture import reading
+    x.conn.execute("UPDATE patients SET cloud_ai_opt_in = true WHERE id = %s", [x.patient.id])
+    doc_id, calls, field_calls = new_doc(x), [], []
+    extraction.run_due(x.conn, engine_returning(MIXED), ai_spy(field_calls), ai_threshold=0.85,
+                       reader=reader_spy(calls, READ))
+    assert calls == [([JPEG], reading.PROMPT)] and field_calls == []
+    got = reading.latest(x.conn, doc_id)
+    assert (got["provider"], got["model"], got["prompt_version"]) == ("synthetic", "synthetic/model:free",
+                                                                       reading.PROMPT_VERSION)
+    assert [i["label"] for i in got["reading"]["items"]] == ["SYNTH-DRUG"]
+    assert got["reading"]["items"][0]["attributes"]["duration"]["status"] == "not_mentioned"
+    assert doc_row(x, doc_id)[0] == "needs_review" and stored(x, doc_id)["fields"]["prescriber"]["source"] == "ocr"
+    assert x.conn.execute("SELECT count(*) FROM audit_logs WHERE action = 'cloud_ai.send'").fetchone()[0] == 1
+
+
+def test_without_opt_in_nothing_is_read_and_nothing_leaves(x):
+    from swasthyoid.capture import reading
+    doc_id, calls = new_doc(x), []
+    extraction.run_due(x.conn, engine_returning(MIXED), reader=reader_spy(calls, READ))
+    assert calls == [] and reading.latest(x.conn, doc_id) is None and doc_row(x, doc_id)[0] == "needs_review"
+
+
+@pytest.mark.parametrize("answer, fail, reason", [(None, True, "ConnectionError"), ({"no": "items"}, False,
+                                                                                    "ReadingInvalid:no_items")])
+def test_a_failed_or_malformed_reading_stores_nothing_and_the_document_still_goes_to_review(x, caplog, answer, fail,
+                                                                                            reason):
+    from swasthyoid.capture import reading
+    caplog.set_level("INFO", logger="swasthyoid.capture.extraction")
+    x.conn.execute("UPDATE patients SET cloud_ai_opt_in = true WHERE id = %s", [x.patient.id])
+    doc_id = new_doc(x)
+    extraction.run_due(x.conn, engine_returning(MIXED), reader=reader_spy([], answer, fail=fail))
+    assert reading.latest(x.conn, doc_id) is None and doc_row(x, doc_id)[0] == "needs_review"
+    assert f"cloud_ai: code=failed document={doc_id} reason={reason}" in caplog.text
+    assert "provider down" not in caplog.text
+
+
+def test_a_reader_option_that_is_not_a_reader_is_refused_before_anything_is_claimed(x):
+    with pytest.raises(TypeError):
+        extraction.run_due(x.conn, engine_returning(MIXED), reader=lambda pages, prompt: None)
