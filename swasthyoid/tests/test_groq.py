@@ -133,3 +133,35 @@ def test_openrouter_is_picked_first_then_groq_then_gemini(monkeypatch):
     assert cloud_ai.name() == "openrouter" and cloud_ai.available()
     monkeypatch.delenv("OPENROUTER_API_KEY")
     assert cloud_ai.name() == "groq"
+
+
+def test_openrouter_names_only_free_fallback_models_so_a_busy_one_is_skipped(monkeypatch):
+    from swasthyoid.capture import openrouter
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
+    monkeypatch.setenv("OPENROUTER_MODEL", "google/gemma-4-26b-a4b-it:free")
+    seen = []
+    ai = openrouter.provider(client=fake(json.dumps({}), seen=seen), schemas={"prescription": SPEC})
+    ai([JPEG], "prescription", ["prescriber_name"])
+    body = json.loads(seen[0].content)
+    assert body["model"] == body["models"][0] == "google/gemma-4-26b-a4b-it:free"
+    assert len(body["models"]) == len(set(body["models"])) >= 3  # the chosen one first, no repeats
+    assert all(m.endswith(":free") for m in body["models"])  # a fallback must never be a paid model
+
+
+def test_groq_sends_no_fallback_list(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    seen = []
+    groq.provider(client=fake(json.dumps({}), seen=seen), schemas={"prescription": SPEC})([JPEG], "prescription", [])
+    assert "models" not in json.loads(seen[0].content)
+
+
+def test_the_upstream_detail_of_a_refusal_is_logged(monkeypatch, caplog):
+    from swasthyoid.capture import openrouter
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k-synthetic")
+    error = {"error": {"code": 429, "message": "Provider returned error",
+                       "metadata": {"error_type": "rate_limit_exceeded", "provider_name": "SynthCloud",
+                                    "raw": "gemma is temporarily rate-limited upstream"}}}
+    ai = openrouter.provider(client=fake(status=429, error=error), schemas={"prescription": SPEC})
+    with caplog.at_level("WARNING"), pytest.raises(gemini.ProviderError):
+        ai([JPEG], "prescription", ["prescriber_name"])
+    assert "rate_limit_exceeded" in caplog.text and "SynthCloud" in caplog.text and "temporarily rate-limited" in caplog.text

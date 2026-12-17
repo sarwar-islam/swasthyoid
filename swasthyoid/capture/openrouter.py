@@ -7,8 +7,11 @@ changes, see https://openrouter.ai/models). Free models' providers may log what 
 from swasthyoid.capture.groq import chat_provider
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
+# Free models that read images, from OpenRouter's model list on 2026-12-17. A free model is often busy (429), so the request
+# names them all and OpenRouter moves to the next. Only :free models here: a fallback is billed at its own price.
+FREE_VISION_MODELS = ("google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free")
 
 
 def provider(*, client=None, schemas=None):
-    return chat_provider("openrouter", URL, "OPENROUTER_API_KEY", "OPENROUTER_MODEL", "google/gemma-4-31b-it:free",
-                         client=client, schemas=schemas)
+    return chat_provider("openrouter", URL, "OPENROUTER_API_KEY", "OPENROUTER_MODEL", FREE_VISION_MODELS[0],
+                         fallbacks=FREE_VISION_MODELS, client=client, schemas=schemas)
