@@ -251,3 +251,14 @@ length of time is always `duration`, and a medicine listed only as past use is `
 an event). Code also marks an AI quantity such as "7 days" as ambiguous, so the card shows "Unclear"; it never moves the
 text, and the patient's own status stands. Not solved by this: the model read "০৭ দিন" as "০৯ দিন" and garbled the Bangla
 advice lines. Only the patient's check catches those; comparing other models is later work.
+
+### 7.7 Each number of a medicine is matched on its own (model comparison, 2026-12-18)
+
+On one printed Bangla page, read several times with OpenRouter's free vision models, the model that answers live got about
+half of the numbers in dose, frequency and duration wrong. The models that read them better were nearly always busy or
+unavailable, so the model list is unchanged. A misread digit looks right, and one tick per medicine let it pass. Now each
+of dose, quantity, "how often" and "how long" that is written with a digit has its own "Same on the paper" tick; the
+medicine can be ticked, and the page confirmed, only after all of them. Changing a number takes its tick back. This is a
+page rule only: the server does not know about the ticks, and the app never judges whether a dose is right. Not covered: a
+number in the medicine's name (its strength) or in the food or special instruction, and a number written as a word; the
+medicine's own tick still covers those.
