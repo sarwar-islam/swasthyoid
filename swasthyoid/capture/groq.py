@@ -11,6 +11,7 @@ import io
 import json
 import logging
 import os
+import time
 
 import httpx
 from PIL import Image, ImageOps
@@ -20,7 +21,8 @@ from swasthyoid.capture.gemini import PROMPT, ProviderError, _pick
 log = logging.getLogger(__name__)
 
 URL = "https://api.groq.com/openai/v1/chat/completions"
-TIMEOUT = 90.0  # seconds; well inside the extraction lease (5 minutes)
+TIMEOUT = 90.0  # seconds without a byte; OpenRouter sends blanks while a model works, so this alone is no limit
+TOTAL_TIMEOUT = 240.0  # seconds for the whole reply; inside the extraction lease (5 minutes)
 MAX_IMAGES = 3  # shortcut: Groq's model takes at most 3 images per request (kept for every provider); batch if needed
 MAX_SIDE = 2000  # pixels; keeps a phone photo well under the request size limit and still sharp enough for handwriting
 _LEAF = {"value": "text as written, or null", "confidence": 0.0}
@@ -51,18 +53,14 @@ def _reason(response):
         return response.text.replace("\n", " ")
 
 
-def _answer(text):
-    """The JSON object in the model's reply, even if it is wrapped in a code fence or preceded by its reasoning."""
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end < start:
-        raise ProviderError("unreadable_answer")
+def _answer(text, finish=None):
+    """The JSON object in the model's reply, even if it is wrapped in a code fence or preceded by its reasoning.
+    finish is the reply's finish_reason; the error code says why there is no object, never what the reply said."""
     try:
-        answer = json.loads(text[start:end + 1])
+        return json.loads(text[text.index("{"):text.rindex("}") + 1])  # starts with "{": an object or a ValueError
     except ValueError:
-        raise ProviderError("unreadable_answer") from None
-    if not isinstance(answer, dict):
-        raise ProviderError("unreadable_answer")
-    return answer
+        raise ProviderError("provider_error" if finish == "error" else "cut_off_answer" if finish == "length"
+                            else "broken_json" if text.strip() else "empty_answer") from None
 
 
 def provider(*, client=None, schemas=None):
@@ -70,14 +68,16 @@ def provider(*, client=None, schemas=None):
     return chat_provider("groq", URL, "GROQ_API_KEY", "GROQ_MODEL", "qwen/qwen3.8-27b", client=client, schemas=schemas)
 
 
-def chat_provider(name, url, key_variable, model_variable, default_model, *, fallbacks=(), client=None, schemas=None):
+def chat_provider(name, url, key_variable, model_variable, default_model, *, fallbacks=(), extra=None, client=None,
+                  schemas=None):
     """The cloud-AI step over an OpenAI-style chat-completions API (Groq, OpenRouter): None when key_variable is not set.
-    fallbacks are tried in order when the model fails or is busy (OpenRouter's `models` list).
+    fallbacks are tried in order when the model fails or is busy (OpenRouter's `models` list);
+    extra is added to the request body.
     Raises ProviderError for any failure; the caller then leaves the fields for the patient to type."""
     key = os.environ.get(key_variable, "").strip()
     if not key:
         return None
-    model = os.environ.get(model_variable, "").strip() or default_model
+    model = (model_variable and os.environ.get(model_variable, "").strip()) or default_model
     if schemas is None:
         from swasthyoid.capture.extraction import SCHEMAS as schemas  # imported here: extraction imports nothing from us
 
@@ -86,12 +86,18 @@ def chat_provider(name, url, key_variable, model_variable, default_model, *, fal
         parts = [{"type": "text", "text": text}] + [
             {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + _jpeg(p)}} for p in pages[:MAX_IMAGES]]
         body = {"model": model, "temperature": 0, "response_format": {"type": "json_object"},
-                "messages": [{"role": "user", "content": parts}]}
+                "messages": [{"role": "user", "content": parts}], **(extra or {})}
         if fallbacks:
             body["models"] = list(dict.fromkeys([model, *fallbacks]))
         http = client or httpx.Client(timeout=TIMEOUT)
+        started, chunks = time.monotonic(), []
         try:
-            r = http.post(url, headers={"Authorization": f"Bearer {key}"}, json=body)
+            with http.stream("POST", url, headers={"Authorization": f"Bearer {key}"}, json=body) as r:
+                for chunk in r.iter_bytes():
+                    chunks.append(chunk)
+                    if time.monotonic() - started > TOTAL_TIMEOUT:
+                        raise ProviderError("too_slow")
+            r = httpx.Response(r.status_code, content=b"".join(chunks))
         except httpx.HTTPError as e:
             raise ProviderError(type(e).__name__) from None
         finally:
@@ -102,12 +108,17 @@ def chat_provider(name, url, key_variable, model_variable, default_model, *, fal
             log.warning("%s refused: status=%d %s", name, r.status_code, _reason(r).replace(key, "***")[:600])
             raise ProviderError(f"status_{r.status_code}")
         try:
-            content = r.json()["choices"][0]["message"]["content"]
-        except (ValueError, KeyError, IndexError, TypeError):
+            reply = r.json()
+            if reply.get("error"):  # OpenRouter can report the model's failure inside a 200
+                log.warning("%s failed: %s", name, _reason(r).replace(key, "***")[:600])
+                raise ProviderError("provider_error")
+            choice = reply["choices"][0]
+            content, finish = choice["message"]["content"], choice.get("finish_reason")
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             raise ProviderError("unreadable_answer") from None
-        replied = r.json().get("model") or model  # with fallbacks, the model that actually answered
+        replied = reply.get("model") or model  # with fallbacks, the model that actually answered
         log.info("%s answered: model=%s", name, replied)
-        return _answer(content if isinstance(content, str) else ""), replied
+        return _answer(content if isinstance(content, str) else "", finish), replied
 
     def ai(pages, doc_type, paths):
         answer, _ = ask(pages, PROMPT + " Answer with one JSON object only, shaped exactly like this: "
