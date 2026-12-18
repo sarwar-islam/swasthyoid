@@ -233,3 +233,12 @@ Now: the prompt (`reading-prompt/2`) keeps any date other than the document's ow
 when exactly one date item is left, and the page warns and keeps confirm off until then. The same test found that a date
 with no normalisation (or one the patient retyped) was never read from its text; fixed. "23 JAN 99" is not normalised to
 1999-01-23 (the validator strips that as an inference: century and month name), so the patient writes 23/01/1999.
+
+### 7.5 Supplied quantity is not a dose (live test, 2026-12-18)
+
+On the same specimen the amounts to supply ("15 ml", "120 ml") were read as doses, so the timeline showed them as how to
+take the medicine and reminders were proposed with them, while the written Sig was 5 ml. Now every medicine also has a
+`quantity` attribute (`reading-prompt/3`): shown on the card and kept in the verified reading, never mapped to an event, so
+it reaches neither the timeline nor a reminder. The prompt puts an amount that could be either in `quantity`, as ambiguous.
+The model still decides which is which, so the patient's check remains necessary; records confirmed earlier do not change.
+The page now waits up to 11 minutes for a reading (it stopped after 2; the server gives up after 10).
