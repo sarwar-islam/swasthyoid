@@ -15,3 +15,10 @@ FREE_VISION_MODELS = ("google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:f
 def provider(*, client=None, schemas=None):
     return chat_provider("openrouter", URL, "OPENROUTER_API_KEY", "OPENROUTER_MODEL", FREE_VISION_MODELS[0],
                          fallbacks=FREE_VISION_MODELS, client=client, schemas=schemas)
+
+
+def single(model, *, reasoning=True, client=None):
+    """Exactly this model, with no fallback and no OPENROUTER_MODEL: for comparing models (tests/evaluation/reading_eval.py).
+    reasoning=False asks the model not to think before it answers; True leaves the model's own default."""
+    return chat_provider("openrouter", URL, "OPENROUTER_API_KEY", None, model,
+                         extra=None if reasoning else {"reasoning": {"enabled": False}}, client=client)

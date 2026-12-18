@@ -8,7 +8,7 @@ import httpx
 import pytest
 from PIL import Image
 
-from swasthyoid.capture import cloud_ai, gemini, groq
+from swasthyoid.capture import cloud_ai, extraction, gemini, groq
 from swasthyoid.tests.images import JPEG, PNG
 
 SPEC = {"prescriber_name": "text", "medications": [{"name_as_written": "text", "dose_instruction": "text"}]}
@@ -165,3 +165,50 @@ def test_the_upstream_detail_of_a_refusal_is_logged(monkeypatch, caplog):
     with caplog.at_level("WARNING"), pytest.raises(gemini.ProviderError):
         ai([JPEG], "prescription", ["prescriber_name"])
     assert "rate_limit_exceeded" in caplog.text and "SynthCloud" in caplog.text and "temporarily rate-limited" in caplog.text
+
+
+@pytest.mark.parametrize("body, code", [
+    ({"choices": [{"message": {"content": None}, "finish_reason": "stop"}]}, "empty_answer"),
+    ({"choices": [{"message": {"content": " "}, "finish_reason": "stop"}]}, "empty_answer"),
+    ({"choices": [{"message": {"content": None}, "finish_reason": "length"}]}, "cut_off_answer"),
+    ({"choices": [{"message": {"content": '{"a": "SYNTH-PAGE'}, "finish_reason": "length"}]}, "cut_off_answer"),
+    ({"choices": [{"message": {"content": '{"a": {"b": "SYNTH-PAGE"}'}, "finish_reason": "stop"}]}, "broken_json"),
+    ({"choices": [{"message": {"content": "SYNTH-PAGE"}, "finish_reason": "stop"}]}, "broken_json"),
+    ({"error": {"code": 502, "message": "upstream failed"}}, "provider_error"),  # OpenRouter can fail inside a 200
+    ({"choices": [{"message": {"content": "{"}, "finish_reason": "error"}]}, "provider_error"),
+    ({"choices": []}, "unreadable_answer"),
+    ([], "unreadable_answer"),
+])
+def test_an_unusable_answer_says_why_but_never_what_the_page_said(monkeypatch, caplog, body, code):
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, json=body)))
+    with caplog.at_level("INFO"), pytest.raises(gemini.ProviderError) as e:
+        groq.provider(client=client, schemas={"prescription": SPEC}).read([JPEG], "prompt")
+    assert e.value.args == (code,)
+    assert "SYNTH-PAGE" not in caplog.text
+
+
+def test_a_complete_answer_is_used_even_if_the_model_then_ran_out_of_room(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    body = {"choices": [{"message": {"content": '{"items": []}'}, "finish_reason": "length"}]}
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, json=body)))
+    assert groq.provider(client=client, schemas={}).read([JPEG], "prompt")[0] == {"items": []}
+
+
+def test_a_reply_kept_alive_with_blanks_is_given_up_at_the_total_limit(monkeypatch):
+    """Found 2026-12-18: a free model ran for many minutes. httpx's timeout is per read, so each blank sent while waiting
+    starts it again, and the reply could outlast the extraction lease."""
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    clock = iter(range(0, 100000, 60))
+    monkeypatch.setattr(groq.time, "monotonic", lambda: next(clock))  # a minute passes between any two looks
+    sent = []
+    def blanks():
+        for _ in range(50):
+            sent.append(1)
+            yield b" "
+        yield b'{"choices": [{"message": {"content": "{}"}}]}'
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, content=blanks())))
+    with pytest.raises(gemini.ProviderError) as e:
+        groq.provider(client=client, schemas={}).read([JPEG], "prompt")
+    assert e.value.args == ("too_slow",) and len(sent) < 10
+    assert groq.TOTAL_TIMEOUT < extraction.LEASE.total_seconds()
