@@ -163,7 +163,7 @@ def test_with_several_dates_the_code_picks_none_and_confirm_asks_for_the_date(b)
 
 
 def test_the_prompt_keeps_other_dates_out_of_the_date_category():
-    assert reading.PROMPT_VERSION == "reading-prompt/3"
+    assert reading.PROMPT_VERSION == "reading-prompt/4"
     assert "ONLY for the date the document itself was written" in reading.PROMPT and "expiry" in reading.PROMPT
 
 
@@ -191,3 +191,26 @@ def test_a_supplied_quantity_is_never_how_to_take_the_medicine(b):
 def test_every_medicine_has_a_quantity_and_the_prompt_tells_it_from_the_dose():
     assert "quantity" in reading.validate({"items": [med("SYNTH-DRUG-001")]}, pages=1)["items"][0]["attributes"]
     assert "quantity is the total amount to supply" in reading.PROMPT
+
+
+def test_a_duration_read_as_a_quantity_is_flagged_and_never_moved():
+    """Live test 2026-12-18 (printed Bangla sample): "০১ মাস" came back as the quantity, so how long was empty."""
+    def quantity(text, **kw):
+        return reading.validate({"items": [med("SYNTH-DRUG-001", quantity=text)]}, pages=1, **kw)["items"][0]["attributes"]
+    for text in ("০১ মাস", "০৭ দিন", "১০দিন", "2 weeks", "5-7 Days"):
+        a = quantity(text)
+        assert (a["quantity"]["original_text"], a["quantity"]["status"]) == (text, "ambiguous"), text
+        assert a["duration"]["status"] == "not_mentioned"  # flagged for the patient; the code does not move it
+    for text in ("15 ml", "১০০ মি.লি.", "30 tablets", "মোট ১০টি দিন"):  # the last says "give 10", not "10 days"
+        assert quantity(text)["quantity"]["status"] == "present", text
+
+
+def test_the_patients_own_status_is_not_changed_by_the_flag():
+    items = reading.validate({"items": [med("SYNTH-DRUG-001", quantity="7 days")]}, pages=1)["items"]
+    items[0]["attributes"]["quantity"]["status"] = "present"
+    assert reading.check_items(items, pages=1)[0]["attributes"]["quantity"]["status"] == "present"
+
+
+def test_the_prompt_keeps_durations_and_past_medicines_in_their_place():
+    assert "is always duration, never quantity" in reading.PROMPT
+    assert "Drug History" in reading.PROMPT
