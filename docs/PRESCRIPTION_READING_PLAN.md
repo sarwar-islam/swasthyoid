@@ -242,3 +242,12 @@ take the medicine and reminders were proposed with them, while the written Sig w
 it reaches neither the timeline nor a reminder. The prompt puts an amount that could be either in `quantity`, as ambiguous.
 The model still decides which is which, so the patient's check remains necessary; records confirmed earlier do not change.
 The page now waits up to 11 minutes for a reading (it stopped after 2; the server gives up after 10).
+
+### 7.6 Durations and past medicines (live test, 2026-12-18)
+
+On a printed Bangla sample (names, phone and QR masked) the durations ("০১ মাস") came back in the new `quantity` field, so
+"how long" was empty, and the medicines under "Drug History" were listed as prescribed ones. Now `reading-prompt/4` says a
+length of time is always `duration`, and a medicine listed only as past use is `other` (shown in the reading, not mapped to
+an event). Code also marks an AI quantity such as "7 days" as ambiguous, so the card shows "Unclear"; it never moves the
+text, and the patient's own status stands. Not solved by this: the model read "০৭ দিন" as "০৯ দিন" and garbled the Bangla
+advice lines. Only the patient's check catches those; comparing other models is later work.

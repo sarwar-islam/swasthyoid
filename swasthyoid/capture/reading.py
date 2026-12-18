@@ -22,9 +22,11 @@ MAX_TEXT = 2000
 _BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 _NUMBER = re.compile(r"\d+")
 _ITEM_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
+# A number right before a unit of time ("০১ মাস", "7 days"); "১০টি দিন" (give 10) is not one.
+_TIME_SPAN = re.compile(r"\d\s*(?:দিন|সপ্তাহ|মাস|বছর|day|week|month|year)", re.IGNORECASE)
 
 
-PROMPT_VERSION = "reading-prompt/3"
+PROMPT_VERSION = "reading-prompt/4"
 PROMPT = (
     "You read photos of one medical document from Bangladesh (a prescription, lab report or discharge paper). It may be "
     "printed or handwritten, in Bangla, English or both, in any layout. List ONLY what is written on it; never add, "
@@ -39,7 +41,9 @@ PROMPT = (
     'special_instruction, each {"original_text", "normalized", "status"}; a part that is not written has '
     'original_text null and status "not_mentioned". dose is how much to take each time; quantity is the total amount to supply '
     '(such as a bottle size or a number of tablets to dispense), never a dose. If it is not clear which of the two an amount '
-    'is, put it in quantity with status ambiguous. A strength such as 500 mg is not a quantity. Keep instructions such as 1+0+1, SOS, continue, চলবে or '
+    'is, put it in quantity with status ambiguous. A strength such as 500 mg is not a quantity. A length of time, such as '
+    "7 days, ০৭ দিন or ০১ মাস, is always duration, never quantity. A medicine listed only as past use, such as under Drug "
+    "History, is category other, not medication. Keep instructions such as 1+0+1, SOS, continue, চলবে or "
     "প্রয়োজনমতো exactly as written. One item per medicine, test, symptom, advice line or other piece of information, "
     "in page order. Use the category date ONLY for the date the document itself was written or issued (at most one); "
     "any other date, such as a form edition, print, expiry or manufacture date, is category other with its label. "
@@ -140,9 +144,11 @@ def _summary(raw, items, stripped):
     return texts if any(texts.values()) else None
 
 
-def validate(raw, *, pages):
+def validate(raw, *, pages, from_ai=True):
     """The checked reading: {"version", "summary", "items", "dropped", "stripped"}. Raises ReadingInvalid when the reading
-    is not a reading at all; a bad item is dropped (with its index and a reason code), never stored half-checked."""
+    is not a reading at all; a bad item is dropped (with its index and a reason code), never stored half-checked.
+    An AI quantity that reads as a length of time is marked ambiguous for the patient, never moved; with from_ai=False (the
+    patient's own items) their status stands."""
     if not isinstance(raw, dict) or not isinstance(raw.get("items"), list):
         raise ReadingInvalid("no_items")
     items, dropped, stripped = [], [], []
@@ -151,6 +157,10 @@ def validate(raw, *, pages):
             items.append(_item(got, f"i{len(items) + 1}", pages, stripped))
         except ValueError as reason:
             dropped.append({"index": index, "reason": reason.args[0]})
+    for item in items if from_ai else []:
+        quantity = item["attributes"].get("quantity")
+        if quantity and quantity["status"] == "present" and _TIME_SPAN.search(quantity["original_text"]):
+            quantity["status"] = "ambiguous"
     return {"version": VERSION, "summary": _summary(raw.get("summary"), items, stripped), "items": items,
             "dropped": dropped, "stripped": stripped}
 
@@ -162,7 +172,7 @@ def check_items(items, *, pages):
     without one gets "p<n>"."""
     if not isinstance(items, list):
         raise ReadingInvalid("invalid_item", "items")
-    checked = validate({"items": items}, pages=pages)
+    checked = validate({"items": items}, pages=pages, from_ai=False)
     if checked["dropped"] or len(checked["items"]) != len(items):
         raise ReadingInvalid("invalid_item", f"items[{checked['dropped'][0]['index'] if checked['dropped'] else MAX_ITEMS}]")
     seen = set()
