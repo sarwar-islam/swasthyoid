@@ -172,12 +172,13 @@ export function DocumentPage({ toTimeline = "/patient/timeline" }: { toTimeline?
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState(false);
   const reload = () => { doc.reload(); extraction.reload(); };
-  // The worker reads a new document within seconds: check again every 3 s while it waits, for at most 2 minutes
+  // The worker reads a new document within seconds: check again every 3 s while it waits, for at most 11 minutes: a cloud
+  // reading can take some minutes, and the server gives up after 10 (HARD_TIMEOUT in capture/extraction.py)
   // (without a worker, as in the mock, it stays waiting and the manual-entry button is there).
   const waiting = doc.data?.status === "uploaded" || doc.data?.status === "extracting";
   useEffect(() => {
     if (!waiting) return;
-    const until = Date.now() + 120_000;
+    const until = Date.now() + 11 * 60_000;
     const timer = setInterval(() => (Date.now() > until ? clearInterval(timer) : reload()), 3000);
     return () => clearInterval(timer);
   }, [waiting, id]); // eslint-disable-line react-hooks/exhaustive-deps

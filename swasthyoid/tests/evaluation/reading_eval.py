@@ -56,6 +56,7 @@ _SYNTHETIC = {
                      _med("Inh. SYNTH-DRUG-007", frequency="as needed", route="inhale")],
     "advice_followup": [_item("date", "05/12/2026"), _item("advice", "Walk 30 minutes daily"),
                         _item("follow_up", "Come back after 2 weeks")],
+    "quantity": [_item("date", "02/12/2026"), _med("Syp. SYNTH-DRUG-009", dose="5 ml", quantity="Qty 100 ml", frequency="3 times daily")],
     "sparse": [_item("date", "10/10/2026"), _med("Tab. SYNTH-DRUG-008")],
 }
 

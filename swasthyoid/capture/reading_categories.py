@@ -19,7 +19,9 @@ CATEGORIES = {
     "other": {"legacy": None},
 }
 # Every medicine keeps all of these; an unwritten one is "not_mentioned", never guessed, and no reminder is inferred from it.
-MEDICATION_ATTRIBUTES = ("dose", "frequency", "duration", "route", "timing", "food_instruction", "special_instruction")
+# quantity is the total amount supplied, not how to take it: it stays in the reading and is never mapped to an event.
+MEDICATION_ATTRIBUTES = ("dose", "quantity", "frequency", "duration", "route", "timing", "food_instruction",
+                         "special_instruction")
 ITEM_STATUSES = ("present", "illegible", "ambiguous", "conflicting")
 ATTRIBUTE_STATUSES = ("present", "not_mentioned", "illegible", "ambiguous", "conflicting", "not_applicable")
 

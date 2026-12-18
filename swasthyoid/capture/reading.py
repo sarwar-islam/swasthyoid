@@ -24,7 +24,7 @@ _NUMBER = re.compile(r"\d+")
 _ITEM_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
 
 
-PROMPT_VERSION = "reading-prompt/2"
+PROMPT_VERSION = "reading-prompt/3"
 PROMPT = (
     "You read photos of one medical document from Bangladesh (a prescription, lab report or discharge paper). It may be "
     "printed or handwritten, in Bangla, English or both, in any layout. List ONLY what is written on it; never add, "
@@ -35,9 +35,11 @@ PROMPT = (
     '"original_text": the exact text as written, "normalized": null unless the only change is Bangla digits to 0-9 or a '
     'date to YYYY-MM-DD, "status": present, illegible, ambiguous or conflicting, "source": {"page": the photo number '
     'from 1}, "attributes": {...}}. '
-    "For each medication, attributes has exactly dose, frequency, duration, route, timing, food_instruction and "
+    "For each medication, attributes has exactly dose, quantity, frequency, duration, route, timing, food_instruction and "
     'special_instruction, each {"original_text", "normalized", "status"}; a part that is not written has '
-    'original_text null and status "not_mentioned". Keep instructions such as 1+0+1, SOS, continue, চলবে or '
+    'original_text null and status "not_mentioned". dose is how much to take each time; quantity is the total amount to supply '
+    '(such as a bottle size or a number of tablets to dispense), never a dose. If it is not clear which of the two an amount '
+    'is, put it in quantity with status ambiguous. A strength such as 500 mg is not a quantity. Keep instructions such as 1+0+1, SOS, continue, চলবে or '
     "প্রয়োজনমতো exactly as written. One item per medicine, test, symptom, advice line or other piece of information, "
     "in page order. Use the category date ONLY for the date the document itself was written or issued (at most one); "
     "any other date, such as a form edition, print, expiry or manufacture date, is category other with its label. "
