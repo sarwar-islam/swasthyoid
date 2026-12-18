@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mockTransport } from "../../api/mock";
 import type { ApiRequest, Transport } from "../../api/client";
 import type { DocumentView, ReadingItem } from "../../api/types";
@@ -69,7 +69,7 @@ describe("the reading verification screen (docs/PRESCRIPTION_READING_PLAN.md 7)"
     expect(within(med).getByText("Unclear · look closely")).toBeTruthy(); // one attribute cannot be read
     expect(within(card("Doctor")).getByText("Needs review")).toBeTruthy();
     expect(within(med).getByText("১+০+১")).toBeTruthy();
-    expect(within(med).getAllByText("Not mentioned")).toHaveLength(4); // never "No"
+    expect(within(med).getAllByText("Not mentioned")).toHaveLength(5); // never "No"
     expect(within(med).queryByText(/^No$/)).toBeNull();
     expect(within(med).getByText("Can't be read")).toBeTruthy();
     expect(within(card("BCG")).getAllByText(/Unclear/).length).toBeGreaterThan(0);
@@ -196,6 +196,34 @@ describe("the reading verification screen (docs/PRESCRIPTION_READING_PLAN.md 7)"
     expect(confirm.disabled).toBe(false);
   });
 
+  it("shows a supplied quantity apart from the dose", async () => {
+    const t = withReading(null, "/documents/d-review", [ITEMS[0], { ...ITEMS[2], attributes: { ...ITEMS[2].attributes, dose: attr(null), quantity: attr("15 ml") } as ReadingItem["attributes"] }]);
+    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport: t.transport });
+    await screen.findByText("Total quantity (not the dose)");
+    const facts = [...card("Cap. SYNTH-DRUG 20").querySelectorAll(".item-attrs > div")].map((d) => d.textContent);
+    expect(facts).toContainEqual(expect.stringMatching(/^Total quantity \(not the dose\)15 ml/));
+    expect(facts).toContainEqual(expect.stringMatching(/^DoseNot mentioned/));
+  });
+
+  it("keeps checking a slow reading past two minutes and shows it without a click", async () => {
+    const t = withReading();
+    let reading = true;
+    const transport: Transport = async (r) => {
+      const res = await t.transport(r);
+      return reading && r.method === "GET" && r.path === "/documents/d-review"
+        ? { ...res, body: { ...(res.body as DocumentView), status: "extracting" } } : res;
+    };
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport });
+      await screen.findByRole("button", { name: "Check again" });
+      await act(() => vi.advanceTimersByTimeAsync(150_000));
+      reading = false;
+      await act(() => vi.advanceTimersByTimeAsync(3500));
+      expect(await screen.findByText("Total quantity (not the dose)")).toBeTruthy();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("with no date the page asks for one and confirm waits", async () => {
     const t = withReading(null, "/documents/d-review", [ITEMS[1]]);
     renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport: t.transport });
@@ -210,6 +238,6 @@ describe("the reading verification screen (docs/PRESCRIPTION_READING_PLAN.md 7)"
     expect(screen.getByText("১০/০৫/২০১৮ তারিখের প্রেসক্রিপশন, একটি ওষুধ।")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "ওষুধ" })).toBeTruthy();
     expect(screen.getByText("পাতা ১/২")).toBeTruthy();
-    expect(within(screen.getByRole("article", { name: "Cap. SYNTH-DRUG 20" })).getAllByText("উল্লেখ নেই")).toHaveLength(4);
+    expect(within(screen.getByRole("article", { name: "Cap. SYNTH-DRUG 20" })).getAllByText("উল্লেখ নেই")).toHaveLength(5);
   });
 });

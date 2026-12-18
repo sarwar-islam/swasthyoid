@@ -12,7 +12,7 @@ import { PageImage } from "./Document";
 /** Known categories in page order; anything else the AI found is kept and shown under "other" (capture/reading_categories). */
 const CATEGORIES = ["date", "doctor", "facility", "patient", "symptom", "diagnosis", "medication", "investigation", "advice",
   "follow_up", "allergy", "other"] as const;
-const MEDICATION_ATTRIBUTES = ["dose", "frequency", "duration", "route", "timing", "food_instruction", "special_instruction"];
+const MEDICATION_ATTRIBUTES = ["dose", "quantity", "frequency", "duration", "route", "timing", "food_instruction", "special_instruction"];
 const ITEM_STATUSES: ReadingStatus[] = ["present", "illegible", "ambiguous", "conflicting"];
 const ATTRIBUTE_STATUSES: AttributeStatus[] = ["present", "not_mentioned", "illegible", "ambiguous", "conflicting", "not_applicable"];
 const UNCLEAR: AttributeStatus[] = ["illegible", "ambiguous", "conflicting"];

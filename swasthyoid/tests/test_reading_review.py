@@ -163,5 +163,31 @@ def test_with_several_dates_the_code_picks_none_and_confirm_asks_for_the_date(b)
 
 
 def test_the_prompt_keeps_other_dates_out_of_the_date_category():
-    assert reading.PROMPT_VERSION == "reading-prompt/2"
+    assert reading.PROMPT_VERSION == "reading-prompt/3"
     assert "ONLY for the date the document itself was written" in reading.PROMPT and "expiry" in reading.PROMPT
+
+
+def test_a_supplied_quantity_is_never_how_to_take_the_medicine(b):
+    """Live test 2026-12-18 (DD Form 1289 specimen): "15 ml", the amount to supply, reached the timeline and a reminder
+    proposal as the dose. It has its own attribute: shown for review, kept in the verified reading, never in an event."""
+    items = [it("date", "10/05/2018", normalized="2018-05-10"), med("SYNTH-DRUG-001", quantity="15 ml"),
+             med("SYNTH-DRUG-002", dose="5 ml", quantity="120 ml")]
+    checked = reading.validate({"items": items}, pages=1)["items"]
+    assert checked[1]["attributes"]["quantity"]["original_text"] == "15 ml"
+    assert checked[1]["attributes"]["dose"]["status"] == "not_mentioned"
+    assert reading_map.to_fields("prescription", checked)["medications"] == [
+        {"name_as_written": "SYNTH-DRUG-001"}, {"name_as_written": "SYNTH-DRUG-002", "dose_instruction": "5 ml"}]
+    doc_id = with_reading(b, items)
+    assert put_reading(b, doc_id, checked).status_code == 200
+    r = b.http.post(f"{V1}/documents/{doc_id}/confirm", headers=b.patient)
+    assert r.status_code == 200, r.text
+    made = str(events(b, doc_id))
+    assert "SYNTH-DRUG-001" in made and "15 ml" not in made and "120 ml" not in made
+    proposed = [r["as_written"] for r in b.http.get(f"{V1}/reminders", headers=b.patient).json()]
+    assert any("SYNTH-DRUG-002" in p and "5 ml" in p for p in proposed)
+    assert not any("SYNTH-DRUG-001" in p or "120 ml" in p for p in proposed)
+
+
+def test_every_medicine_has_a_quantity_and_the_prompt_tells_it_from_the_dose():
+    assert "quantity" in reading.validate({"items": [med("SYNTH-DRUG-001")]}, pages=1)["items"][0]["attributes"]
+    assert "quantity is the total amount to supply" in reading.PROMPT

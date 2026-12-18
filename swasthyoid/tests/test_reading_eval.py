@@ -19,7 +19,7 @@ def perfect_reader(case):
 def test_the_synthetic_set_covers_the_formats_and_is_deterministic():
     cases = ev.synthetic_cases()
     assert {c["id"] for c in cases} == {"medicines_only", "symptoms_diagnosis", "dose_no_duration", "instructions",
-                                        "advice_followup", "sparse"}
+                                        "advice_followup", "quantity", "sparse"}
     assert [c["pages"] for c in ev.synthetic_cases()] == [c["pages"] for c in cases]  # same bytes every run
     sparse = next(c for c in cases if c["id"] == "sparse")
     assert all(a["status"] == "not_mentioned" for a in sparse["expected"][1]["attributes"].values())
