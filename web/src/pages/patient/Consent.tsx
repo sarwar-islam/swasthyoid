@@ -131,7 +131,9 @@ export function ConsentCenter() {
   const me = useLoad(() => api.request<Me>("GET", "/me"), []);
   const [cloudOn, setCloudOn] = useState<boolean | null>(null); // the answer to the last change, until /me loads again
   // "who saw your information" is about other people: the patient's own actions (uploads, approvals) are left out
-  const history = useLoad(async () => (await api.request<AccessEntry[]>("GET", "/me/access-history")).filter((h) => h.actor_id !== claims?.sub), []);
+  // not the patient's own actions, nor the app's own safety checks (a check that could not finish is recorded as "deny"): nobody looked
+  const history = useLoad(async () => (await api.request<AccessEntry[]>("GET", "/me/access-history"))
+    .filter((h) => h.actor_id !== claims?.sub && !h.action.startsWith("safety.check.")), []);
   const [revoking, setRevoking] = useState<Consent[] | null>(null); // every active consent of one doctor
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -250,10 +252,11 @@ export function ConsentCenter() {
         <ul className="list">
           {history.data && fold(history.data).map(({ entry: h, count }, i) => {
             const outcome = outcomeOf(h);
+            const part = partOf(h.action);
             return (
             <li key={`${h.at}-${i}`} className="card row">
               <span><strong>{outcome === "sent" ? t("history.cloudAi") : h.actor_name ?? (h.actor_id ? t("history.someone") : "SwasthyoID")}</strong><br />
-                {partOf(h.action) && <>{t(partOf(h.action)!)}{count > 1 && <> · {t("history.times", { n: formatNumber(count, lang) })}</>}<br /></>}
+                {(part || count > 1) && <>{[part && t(part), count > 1 && t("history.times", { n: formatNumber(count, lang) })].filter(Boolean).join(" · ")}<br /></>}
                 <span className="muted">{formatDateTime(h.at, lang)}</span></span>
               <span className={`chip ${outcome === "allow" ? "chip-verified" : outcome === "deny" ? "chip-extraction_failed" : ""}`}>
                 {outcome === "allow" && <CheckCircle2 size={14} aria-hidden="true" />}

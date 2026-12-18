@@ -364,6 +364,23 @@ describe("M1/C1 Consent Center", () => {
     expect(items[4]).toMatch(/Reader.*Asked for access$/);
     expect(items[5]).toMatch(/Timeline.*Allowed$/);
   });
+
+  it("access history counts repeated cloud AI sends and leaves out the app's own safety checks", async () => {
+    const inner = mockTransport();
+    const entry = (minute: number, action: string, result: string) => ({ at: `2026-12-15T10:${minute}:00Z`, actor_id: null, actor_role: null, action,
+      purpose: null, result, reason: null, consent_id: null, actor_name: null });
+    const rows = [entry(40, "cloud_ai.send", "allow"), entry(35, "safety.check.blocked", "deny"), entry(30, "cloud_ai.send", "allow"),
+                  entry(25, "cloud_ai.send", "allow"), entry(20, "safety.check.completed", "allow")];
+    const transport: Transport = async (r) => {
+      const res = await inner(r);
+      return r.path === "/me/access-history" ? { ...res, body: rows } : res;
+    };
+    renderApp("/patient/consent", { lang: "en", signedIn: true, transport });
+    const history = within((await screen.findByText("Who saw your information, and when")).closest("section")!);
+    const items = await history.findAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(items[0].textContent).toMatch(/^Cloud AI3 times.*Photos sent$/);
+  });
 });
 
 describe("accessibility of every F1 page", () => {
