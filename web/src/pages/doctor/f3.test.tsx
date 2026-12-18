@@ -163,6 +163,25 @@ describe("M1/C1 consent request and the patient context bar", () => {
     expect(screen.queryByRole("navigation", { name: "Record sections" })).toBeNull();
   });
 
+  it("the list of opened patients also says when the patient revoked, instead of counting down", async () => {
+    const inner = mockTransport();
+    let revoked = false;
+    const transport: Transport = async (r) => {
+      const res = await inner(r);
+      return revoked && r.method === "GET" && /^\/consents\/requests\/[^/]+$/.test(r.path)
+        ? { ...res, body: { ...(res.body as object), status: "revoked" } } : res;
+    };
+    asDoctor("/doctor", "en", transport);
+    await openPatient(["Timeline"]);
+    fireEvent.click(screen.getAllByRole("link", { name: "Find patient" })[0]);
+    const list = (await screen.findByRole("heading", { name: "Patients opened in this session" })).closest("section")!;
+    expect(list.textContent).toMatch(/Consent ends in/);
+    revoked = true;
+    fireEvent(window, new Event("focus"));
+    await waitFor(() => expect(list.textContent).toMatch("The patient ended this access."));
+    expect(list.textContent).not.toMatch(/Consent ends in/);
+  });
+
   it("a failed check keeps the bar as it was; the server still refuses reads on its own", async () => {
     const inner = mockTransport();
     let failing = false;

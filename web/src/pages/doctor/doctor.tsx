@@ -1,6 +1,7 @@
 import { AlertTriangle, BadgeCheck, ShieldAlert } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, Outlet } from "react-router";
+import { ApiError } from "../../api/client";
 import type { DoctorConsent, StaffMe } from "../../api/types";
 import { localDigits, useI18n } from "../../i18n/i18n";
 import { useLoad, useSession } from "../../session";
@@ -36,6 +37,29 @@ export function useSecondsLeft(iso: string | null): number {
     return () => clearInterval(timer);
   }, [iso]);
   return iso ? Math.max(0, Math.floor((Date.parse(iso) - Date.now()) / 1000)) : 0;
+}
+
+/** Seconds left on an opened patient's consent; 0 once it is no longer active. D-08: asks the server again every 15 s and when the
+ * tab gets focus, so a revocation shows without a reload. A failed check changes nothing here; the server refuses every read of
+ * a revoked consent on its own. */
+export function useConsentLeft(consent: DoctorConsent | undefined): number {
+  const { api } = useSession();
+  const { remember } = useOpenPatients();
+  const active = consent?.status === "active";
+  useEffect(() => {
+    if (!consent || !active) return;
+    let current = true; // a late answer about an old consent must not replace a newer one of the same patient
+    const ended = (status: DoctorConsent["status"]) => { if (current) remember({ ...consent, status }); };
+    const check = () => {
+      api.request<DoctorConsent>("GET", `/consents/requests/${consent.id}`)
+        .then((now) => { if (now.status !== "active") ended(now.status); })
+        .catch((e) => { if (e instanceof ApiError && e.status === 404) ended("revoked"); });
+    };
+    const timer = window.setInterval(check, 15_000);
+    window.addEventListener("focus", check);
+    return () => { current = false; window.clearInterval(timer); window.removeEventListener("focus", check); };
+  }, [consent?.id, active]); // re-arm only when the consent or its state changes
+  return useSecondsLeft(active ? consent.expires_at : null);
 }
 
 export function clock(seconds: number, lang: "bn" | "en"): string {

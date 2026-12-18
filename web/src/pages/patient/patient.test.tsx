@@ -341,6 +341,29 @@ describe("M1/C1 Consent Center", () => {
     expect(items[1].textContent).toMatch("Summary");
     expect(items[2].textContent).toMatch("Documents");
   });
+
+  it("access history never says a request, an ended access or a cloud AI send was allowed to see the record", async () => {
+    const inner = mockTransport();
+    const entry = (hour: number, action: string, actor: object = {}) => ({ at: `2026-12-15T${hour}:00:00Z`, actor_id: "d-x", actor_role: null, action,
+      purpose: "TIMELINE", result: "allow", reason: null, consent_id: "c-x", actor_name: "Dr. SYNTH Reader", ...actor });
+    const system = { actor_id: null, actor_name: null };
+    const rows = [entry(17, "cloud_ai.send", system), entry(16, "consent.expire", system), entry(15, "consent.create"), entry(14, "consent.end"),
+                  entry(13, "caregiver.request"), entry(12, "GET /patients/{patient_id}/timeline")];
+    const transport: Transport = async (r) => {
+      const res = await inner(r);
+      return r.path === "/me/access-history" ? { ...res, body: rows } : res;
+    };
+    renderApp("/patient/consent", { lang: "en", signedIn: true, transport });
+    const history = within((await screen.findByText("Who saw your information, and when")).closest("section")!);
+    const items = (await history.findAllByRole("listitem")).map((x) => x.textContent!);
+    expect(items).toHaveLength(6); // a request and an ending in a row stay two lines
+    expect(items[0]).toMatch(/^Cloud AI.*Photos sent$/);
+    expect(items[1]).toMatch(/^SwasthyoID.*Access ended$/);
+    expect(items[2]).toMatch(/Reader.*Asked for access$/);
+    expect(items[3]).toMatch(/Reader.*Access ended$/);
+    expect(items[4]).toMatch(/Reader.*Asked for access$/);
+    expect(items[5]).toMatch(/Timeline.*Allowed$/);
+  });
 });
 
 describe("accessibility of every F1 page", () => {
