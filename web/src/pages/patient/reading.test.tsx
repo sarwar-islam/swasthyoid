@@ -49,7 +49,9 @@ const open = (lang: "en" | "bn" = "en") => {
   return t;
 };
 const card = (name: string) => screen.getByRole("article", { name });
+const numberTicks = (within_: HTMLElement) => within(within_).queryAllByRole("checkbox", { name: /^Same on the paper:/ }) as HTMLInputElement[];
 const tickAll = () => {
+  for (const box of numberTicks(document.body)) if (!box.checked) fireEvent.click(box); // a medicine's numbers come first
   for (const box of screen.getAllByRole("checkbox", { name: "I checked this against the photo" }))
     if (!(box as HTMLInputElement).checked) fireEvent.click(box);
 };
@@ -113,9 +115,47 @@ describe("the reading verification screen (docs/PRESCRIPTION_READING_PLAN.md 7)"
     const put = seen.find((r) => r.method === "PUT" && r.path === "/documents/d-review/review")!;
     const sent = (put.body as { reading: { items: Array<Record<string, unknown>> } }).reading.items;
     expect(sent.map((i) => i.id)).toEqual(["i1", "i2", "i3"]); // ids kept: the server records what changed per item
-    expect(sent.every((i) => !("checked" in i))).toBe(true);
+    expect(sent.every((i) => !("checked" in i) && !("ticks" in i))).toBe(true);
     expect((sent[2].attributes as Record<string, { original_text: string }>).duration.original_text).toBe("০১ মাস");
     expect(await screen.findByText(/Confirmed\. The details are now on your timeline\./)).toBeTruthy();
+  });
+
+  it("a medicine can be ticked only after each of its numbers is matched with the paper, and again when one changes", async () => {
+    const med: ReadingItem = { ...ITEMS[2], attributes: { ...ITEMS[2].attributes, duration: attr("০৯ দিন"), frequency: attr("daily"),
+      food_instruction: attr("খাওয়ার ৩০মি. আগে") } as ReadingItem["attributes"] };
+    const t = withReading(null, "/documents/d-review", [ITEMS[0], med]);
+    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport: t.transport });
+    const here = await screen.findByRole("article", { name: "Cap. SYNTH-DRUG 20" });
+    const whole = () => within(here).getByRole("checkbox", { name: "I checked this against the photo" }) as HTMLInputElement;
+    expect(numberTicks(here).map((b) => b.getAttribute("aria-label"))) // dose, quantity, how often and how long; only where a number is written
+      .toEqual(["Same on the paper: Dose ১+০+১", "Same on the paper: How long ০৯ দিন"]);
+    expect(whole().disabled).toBe(true);
+    expect(within(here).getByText("First match each number with the paper: 2 left")).toBeTruthy();
+    expect(numberTicks(card("Date"))).toEqual([]); // only medicines ask number by number
+    numberTicks(here).forEach((b) => fireEvent.click(b));
+    expect(within(here).queryByText(/First match each number/)).toBeNull();
+    fireEvent.click(whole());
+    expect(within(here).getByText("Checked by you")).toBeTruthy();
+    fireEvent.click(within(here).getByRole("button", { name: "Edit" }));
+    fireEvent.change(within(here).getByLabelText("How long"), { target: { value: "০৭ দিন" } });
+    fireEvent.click(within(here).getByRole("button", { name: "Done editing" }));
+    expect(numberTicks(here).map((b) => b.checked)).toEqual([true, false]); // only the changed number is asked again
+    expect(whole().checked || whole().disabled === false).toBe(false);
+    tickAll();
+    expect((screen.getByRole("button", { name: "All correct, confirm" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(numberTicks(here)[0]); // taking a number's tick back takes the medicine's back too
+    expect(whole().checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(whole().checked).toBe(true);
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it("a review saved before comes back with its numbers ticked", async () => {
+    const t = withReading([ITEMS[0], ITEMS[2]]);
+    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport: t.transport });
+    await screen.findByRole("article", { name: "Cap. SYNTH-DRUG 20" });
+    expect(numberTicks(document.body).map((b) => b.checked)).toEqual([true]);
+    expect((screen.getByRole("button", { name: "All correct, confirm" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("undo brings back a deleted item; a changed item shows what the AI read", async () => {

@@ -23,7 +23,18 @@ const attributesOf = (item: ReadingItem) => (item.category === "medication"
   : Object.keys(item.attributes));
 const unclear = (item: ReadingItem) => UNCLEAR.includes(item.status) || Object.values(item.attributes).some((a) => UNCLEAR.includes(a.status));
 
-type Row = ReadingItem & { checked: boolean };
+/** ticks: the number attributes the patient matched with the paper; a medicine is checked only when all of them are. */
+type Row = ReadingItem & { checked: boolean; ticks: string[] };
+const NUMBER_ATTRIBUTES = ["dose", "quantity", "frequency", "duration"];
+/** A medicine's attributes written with a digit (any script). A misread digit looks right, so each is matched on its own. */
+const numbersOf = (item: ReadingItem) => (item.category === "medication"
+  ? NUMBER_ATTRIBUTES.filter((a) => /\p{Nd}/u.test(item.attributes[a]?.original_text ?? "")) : []);
+const unmatched = (row: Row) => numbersOf(row).filter((a) => !row.ticks.includes(a));
+/** The row after an edit: a number that changed must be matched again, and an unmatched number unchecks the medicine. */
+function settle(next: Row, before: Row): Row {
+  const row = { ...next, ticks: next.ticks.filter((a) => next.attributes[a]?.original_text === before.attributes[a]?.original_text) };
+  return { ...row, checked: row.checked && unmatched(row).length === 0 };
+}
 type Filter = "all" | "medication" | "review";
 type Focus = { id: string; page: number; box: number[] | null; name: string };
 
@@ -45,10 +56,12 @@ function ItemBadge({ row }: { row: Row }) {
   return <span className={`badge item-${kind}`}>{t(`reading.b.${kind}` as Key)}</span>;
 }
 
-/** The written words of one item, attribute by attribute: a compact card body, not a form. */
-function ItemFacts({ item }: { item: ReadingItem }) {
+/** The written words of one item, attribute by attribute: a compact card body, not a form. With onTicks, each number of a
+ * medicine has its own "same on the paper" tick. */
+function ItemFacts({ item, ticks = [], onTicks }: { item: ReadingItem; ticks?: string[]; onTicks?: (ticks: string[]) => void }) {
   const { t } = useI18n();
   const attributes = attributesOf(item);
+  const numbers = onTicks ? numbersOf(item) : [];
   return (
     <>
       <p className="item-text"><span className="muted">{t("reading.text")}: </span>{item.original_text || "—"} <StatusBadge status={item.status} /></p>
@@ -59,7 +72,17 @@ function ItemFacts({ item }: { item: ReadingItem }) {
             return (
               <div key={a}>
                 <dt>{t(`reading.attr.${a}` as Key)}</dt>
-                <dd>{v.original_text && <span>{v.original_text} </span>}<StatusBadge status={v.status} /></dd>
+                <dd>
+                  {v.original_text && <span className={numbers.includes(a) ? "item-number" : undefined}>{v.original_text} </span>}<StatusBadge status={v.status} />
+                  {onTicks && numbers.includes(a) && (
+                    <label className="check">
+                      <input type="checkbox" checked={ticks.includes(a)}
+                             aria-label={`${t("reading.numberSame")}: ${t(`reading.attr.${a}` as Key)} ${v.original_text}`}
+                             onChange={(e) => onTicks(e.target.checked ? [...ticks, a] : ticks.filter((x) => x !== a))} />
+                      {t("reading.numberSame")}
+                    </label>
+                  )}
+                </dd>
               </div>
             );
           })}
@@ -174,7 +197,7 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
   const reading = data.reading!;
   const ai = new Map(reading.reading.items.map((i) => [i.id, i]));
   const [rows, setRows] = useState<Row[]>(() => (data.reading_review?.items ?? reading.reading.items)
-    .map((i) => ({ ...i, checked: !!data.reading_review })));
+    .map((i) => ({ ...i, checked: !!data.reading_review, ticks: data.reading_review ? numbersOf(i) : [] })));
   const [past, setPast] = useState<Row[][]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
@@ -208,7 +231,7 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
       setBusy(false);
     }
   }
-  const items = () => rows.map(({ checked, ...item }) => item); // eslint-disable-line @typescript-eslint/no-unused-vars
+  const items = () => rows.map(({ checked, ticks, ...item }) => item); // eslint-disable-line @typescript-eslint/no-unused-vars
   const confirm = () => act(async () => {
     await api.request("PUT", `/documents/${doc.id}/review`, { body: { reading: { items: items() } } });
     await api.request("POST", `/documents/${doc.id}/confirm`);
@@ -216,7 +239,7 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
   const add = () => {
     const id = `new-${rows.length + past.length + 1}`;
     commit([...rows, { id, category: kind, label: null, original_text: "", normalized: null, status: "present",
-      source: { page: 1, box: null }, attributes: {}, checked: false }]);
+      source: { page: 1, box: null }, attributes: {}, checked: false, ticks: [] }]);
     setEditing(id);
   };
   const q = query.trim().toLocaleLowerCase();
@@ -264,6 +287,8 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
                 {here.map(([r, i]) => {
                   const before = ai.get(r.id);
                   const name = r.label || t(`reading.cat.${group(r.category)}` as Key);
+                  const replace = (next: Row) => rows.map((x, j) => (j === i ? settle(next, r) : x));
+                  const missing = unmatched(r).length;
                   const show = () => setFocus({ id: r.id, page: r.source.page, box: r.source.box, name });
                   return (
                     // tap-to-verify: a click anywhere on the card shows its page; the "see page" button is the keyboard way
@@ -273,8 +298,8 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
                         <ItemBadge row={r} />
                       </div>
                       {editing === r.id
-                        ? <ItemEditor row={r} onChange={(next) => setRows(rows.map((x, j) => (j === i ? next : x)))} />
-                        : <ItemFacts item={r} />}
+                        ? <ItemEditor row={r} onChange={(next) => setRows(replace(next))} />
+                        : <ItemFacts item={r} ticks={r.ticks} onTicks={(ticks) => commit(replace({ ...r, ticks }))} />}
                       {!before ? <p className="hint">{t("reading.aiAdded")}</p>
                         : before.original_text !== r.original_text && <p className="hint">{t("reading.aiRead", { text: before.original_text })}</p>}
                       <div className="actions">
@@ -287,8 +312,10 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
                           <Trash2 size={16} aria-hidden="true" />{t("reading.remove")}
                         </button>
                       </div>
+                      {missing > 0 && <p className="hint" id={`left-${r.id}`}>{t("reading.numbersLeft", { n: formatNumber(missing, lang) })}</p>}
                       <label className="check">
-                        <input type="checkbox" checked={r.checked} onChange={(e) => commit(rows.map((x, j) => (j === i ? { ...r, checked: e.target.checked } : x)))} />
+                        <input type="checkbox" checked={r.checked} disabled={missing > 0} aria-describedby={missing > 0 ? `left-${r.id}` : undefined}
+                               onChange={(e) => commit(replace({ ...r, checked: e.target.checked }))} />
                         {t("reading.checked")}
                       </label>
                     </article>

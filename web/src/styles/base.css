@@ -541,6 +541,7 @@ a.btn { text-decoration: none; } /* link-buttons read as buttons everywhere */
 .item-attrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--space-2); margin: 0; }
 .item-attrs dt { font-size: 0.85em; color: var(--muted); }
 .item-attrs dd { margin: 0; }
+.item-number { font-size: 1.35em; font-weight: 600; }
 .tag { display: inline-block; border: 1px solid var(--line); border-left-width: 6px; border-radius: var(--radius); padding: 0 var(--space-2); color: var(--ink); background: var(--surface); }
 .tag-medication { border-left-color: var(--primary); }
 .tag-diagnosis, .tag-symptom { border-left-color: var(--reported-line); }
