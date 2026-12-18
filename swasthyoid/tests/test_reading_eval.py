@@ -2,6 +2,7 @@
 false inference, not whether the API answered. Fake readers only; nothing leaves the machine."""
 import json
 
+import httpx
 import pytest
 
 from swasthyoid.capture import reading
@@ -76,3 +77,45 @@ def test_owner_cases_load_from_a_folder(tmp_path):
     (tmp_path / "bad.json").write_text(json.dumps({"pages": ["missing.jpg"]}))
     with pytest.raises(ValueError):
         ev.load_cases(tmp_path)
+
+
+def test_a_misread_number_in_how_to_take_a_medicine_is_scored():
+    """Live test 2026-12-18: "০৭ দিন" was read as "০৯ দিন" and "৩ বার" as "০ বার"; which slot holds the text is not scored here."""
+    expected = [ev._med("SYNTH-DRUG-001", dose="২ চামচ", frequency="৩ বার", duration="০৭ দিন"),
+                ev._med("SYNTH-DRUG-002", dose="১+০+১", duration="চলবে")]
+    case = {"written_text": "", "expected": expected}
+    def share(items):
+        return ev.score(case, reading.validate({"items": items}, pages=1))["numbers"]
+    one_slot = ev._med("SYNTH-DRUG-001", frequency="2 চামচ x 3 বার", duration="7 দিন")
+    wrong = ev._med("SYNTH-DRUG-001", dose="২ চামচ", frequency="০ বার", duration="০৯ দিন")
+    short = [{**e, "original_text": e["label"]} for e in expected]
+    case["expected"] = short
+    assert share([{**one_slot, "original_text": "SYNTH-DRUG-001"}, short[1]]) == 1.0
+    assert share([{**wrong, "original_text": "SYNTH-DRUG-001"}, short[1]]) == pytest.approx(1 / 3)
+    assert share([short[1]]) == pytest.approx(1 / 3)  # a medicine not read at all counts as wrong
+
+
+def test_models_are_compared_one_at_a_time_without_fallbacks(monkeypatch, capsys):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "synthetic-key")
+    monkeypatch.setenv("OPENROUTER_MODEL", "other/model:free")  # must not replace the model under test
+    asked = []
+    def send(self, request, **kwargs):
+        body = json.loads(request.content)
+        asked.append((body["model"], body.get("models"), body.get("reasoning")))
+        return httpx.Response(429, json={"error": {"message": "busy"}}, request=request)
+    monkeypatch.setattr(httpx.Client, "send", send)
+    assert ev.main(["--models", "a/one:free,b/two:free", "--repeat", "2"]) == 0
+    n = 2 * len(ev.synthetic_cases())
+    assert asked == [("a/one:free", None, None)] * n + [("b/two:free", None, None)] * n
+    out = capsys.readouterr().out
+    asked.clear()
+    assert ev.main(["--models", "a/one:free", "--no-reasoning"]) == 0
+    assert asked == [("a/one:free", None, {"enabled": False})] * len(ev.synthetic_cases())
+    assert "reasoning=off" in capsys.readouterr().out
+    assert "status_429" in out and "a/one:free" in out and "synthetic-key" not in out
+
+
+def test_only_free_models_can_be_compared(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "synthetic-key")
+    with pytest.raises(SystemExit):
+        ev.main(["--models", "a/paid"])

@@ -2,10 +2,12 @@
 
 Scores what matters, not whether the API answered: item precision and recall against the expected items, whether each
 medicine attribute that is not written comes back as not written (missing-information handling), and false inferences
-(any item or attribute text that is not on the page). Run by the owner with a provider key, never in CI:
+(any item or attribute text that is not on the page), and whether the numbers in how to take each medicine (dose and
+frequency together, and duration) are the written ones. Run by the owner with a provider key, never in CI:
 
     python -m swasthyoid.tests.evaluation.reading_eval              # the built-in synthetic set (English, printed)
     python -m swasthyoid.tests.evaluation.reading_eval --cases DIR  # the owner's specimen cases (Bangla, handwriting)
+    ... --models A:free,B:free --repeat 3   # OpenRouter models one at a time, no fallback: which one reads best
 
 A case in DIR is NAME.json beside its page images: {"pages": ["NAME.jpg"], "written_text": "everything written on the
 page", "expected": [items as in capture/reading.py]}. Synthetic or published specimen documents only (R6): free tiers may
@@ -16,11 +18,13 @@ import io
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from swasthyoid.capture import reading, reading_categories
+from swasthyoid.capture import openrouter, reading, reading_categories
+from swasthyoid.capture.gemini import ProviderError
 
 _ATTRS = reading_categories.MEDICATION_ATTRIBUTES
 _UNWRITTEN = ("not_mentioned", "not_applicable")
@@ -108,6 +112,21 @@ def _written(attr):
     return bool(attr and attr.get("original_text")) and attr.get("status") not in _UNWRITTEN
 
 
+def _digits(attributes, *names):
+    text = " ".join((attributes.get(n) or {}).get("original_text") or "" for n in names)
+    return [int(n) for n in re.findall(r"\d+", text.translate(_BANGLA_DIGITS))]
+
+
+def _numbers_right(expected, pairs):
+    """Per expected medicine: are the numbers of dose + frequency, and of duration, the written ones? A medicine that was
+    not read counts as wrong; a part with no number in it ("continue") is not counted."""
+    read = {id(e): g["attributes"] for e, g in pairs}
+    checks = [_digits(read.get(id(e), {}), *names) == _digits(e["attributes"], *names)
+              for e in expected if e["category"] == "medication"
+              for names in (("dose", "frequency"), ("duration",)) if _digits(e["attributes"], *names)]
+    return sum(checks) / len(checks) if checks else 1.0
+
+
 def score(case, got):
     """Scores one checked reading (reading.validate's output) against the case's expected items."""
     expected, items, pairs, free = case["expected"], got["items"], [], list(got["items"])
@@ -122,6 +141,7 @@ def score(case, got):
     texts = [i["original_text"] for i in items] + [a["original_text"] for i in items for a in i["attributes"].values()]
     return {"precision": len(pairs) / len(items) if items else float(not expected),
             "recall": len(pairs) / len(expected) if expected else 1.0,
+            "numbers": _numbers_right(expected, pairs),
             "missing_accuracy": sum(x == y for x, y in checks) / len(checks) if checks else 1.0,
             "false_inference": sum(1 for t in texts if t and _norm(t) not in page),
             "dropped": len(got["dropped"]), "stripped": len(got["stripped"]), "summary": got["summary"] is not None}
@@ -131,15 +151,17 @@ def run(cases, reader):
     """Reads every case with the reader (cloud_ai.reader() shape) and scores it. A failed call scores as nothing read."""
     rows = []
     for case in cases:
-        error = None
+        error, started = None, time.monotonic()
         try:
             raw, _ = reader["read"](case["pages"], reading.PROMPT)
             got = reading.validate(raw, pages=len(case["pages"]))
         except Exception as e:
-            error, got = type(e).__name__, {"items": [], "dropped": [], "stripped": [], "summary": None}
+            # a ProviderError's argument is a fixed reason code (status_429 = busy), never document content
+            error, got = e.args[0] if isinstance(e, ProviderError) else type(e).__name__, {"items": [], "dropped": [], "stripped": [], "summary": None}
         rows.append({"id": case["id"], "error": error, **score(case, got)})
+        print(f"  {len(rows)}/{len(cases)} {case['id']}: {time.monotonic() - started:.0f}s {error or 'read'}", file=sys.stderr, flush=True)
     mean = lambda k: sum(r[k] for r in rows) / len(rows) if rows else 0.0  # noqa: E731
-    total = {k: mean(k) for k in ("precision", "recall", "missing_accuracy")}
+    total = {k: mean(k) for k in ("numbers", "precision", "recall", "missing_accuracy")}
     total["false_inference"] = sum(r["false_inference"] for r in rows)
     total["errors"] = sum(1 for r in rows if r["error"])
     return {"provider": reader["name"], "model": reader["model"], "cases": rows, "total": total}
@@ -147,12 +169,12 @@ def run(cases, reader):
 
 def print_report(report):
     print(f"provider={report['provider']} model={report['model']} prompt={reading.PROMPT_VERSION}")
-    print(f"{'case':24} {'prec':>5} {'recall':>6} {'missing':>7} {'false':>5} {'dropped':>7} {'stripped':>8}  error")
+    print(f"{'case':24} {'numbers':>7} {'prec':>5} {'recall':>6} {'missing':>7} {'false':>5} {'dropped':>7} {'stripped':>8}  error")
     for r in report["cases"]:
-        print(f"{r['id'][:24]:24} {r['precision']:5.2f} {r['recall']:6.2f} {r['missing_accuracy']:7.2f} "
+        print(f"{r['id'][:24]:24} {r['numbers']:7.2f} {r['precision']:5.2f} {r['recall']:6.2f} {r['missing_accuracy']:7.2f} "
               f"{r['false_inference']:5d} {r['dropped']:7d} {r['stripped']:8d}  {r['error'] or ''}")
     t = report["total"]
-    print(f"{'TOTAL (mean)':24} {t['precision']:5.2f} {t['recall']:6.2f} {t['missing_accuracy']:7.2f} "
+    print(f"{'TOTAL (mean)':24} {t['numbers']:7.2f} {t['precision']:5.2f} {t['recall']:6.2f} {t['missing_accuracy']:7.2f} "
           f"{t['false_inference']:5d}  errors={t['errors']}")
 
 
@@ -160,12 +182,29 @@ def main(argv=None):
     from swasthyoid.capture import cloud_ai
     parser = argparse.ArgumentParser(description="Evaluate the whole-document reading.")
     parser.add_argument("--cases", help="a folder of the owner's specimen cases (default: the synthetic set)")
+    parser.add_argument("--models", help="comma-separated OpenRouter :free models, each read alone (needs OPENROUTER_API_KEY)")
+    parser.add_argument("--repeat", type=int, default=1, help="read every case this many times (one model's answers vary)")
+    parser.add_argument("--no-reasoning", action="store_true", help="with --models: ask the model not to think first")
     args = parser.parse_args(argv)
+    cases = (load_cases(args.cases) if args.cases else synthetic_cases()) * args.repeat
+    if args.models:
+        models = args.models.split(",")
+        if not all(m.endswith(":free") for m in models):
+            parser.error("only :free models: any other is billed")
+        for model in models:
+            ai = openrouter.single(model, reasoning=not args.no_reasoning)
+            if ai is None:
+                print("OPENROUTER_API_KEY is not set", file=sys.stderr)
+                return 2
+            print_report(run(cases, {"name": "openrouter", "model": model + (" reasoning=off" if args.no_reasoning else ""),
+                                     "read": ai.read}))
+            print(flush=True)
+        return 0
     reader = cloud_ai.reader()
     if reader is None:
         print("no provider key set (OPENROUTER_API_KEY, GROQ_API_KEY or GEMINI_API_KEY)", file=sys.stderr)
         return 2
-    print_report(run(load_cases(args.cases) if args.cases else synthetic_cases(), reader))
+    print_report(run(cases, reader))
     return 0
 
 
