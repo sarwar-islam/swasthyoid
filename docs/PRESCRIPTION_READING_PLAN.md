@@ -262,3 +262,11 @@ medicine can be ticked, and the page confirmed, only after all of them. Changing
 page rule only: the server does not know about the ticks, and the app never judges whether a dose is right. Not covered: a
 number in the medicine's name (its strength) or in the food or special instruction, and a number written as a word; the
 medicine's own tick still covers those.
+
+### 7.8 Asking for another AI reading (live test, 2026-12-18)
+
+Twice in a row the free provider answered 503 and the page fell back to the fixed fields, as designed, but the only way to
+try again was a new upload. Now the page shows "Read again with AI" under that notice when the server says it may
+(`cloud_ai.can_reread`; rules in DECISIONS Q5a). Each try runs the OCR again and uses one of the document's 5 lifetime
+executions, so there are at most 4 after the first. What was typed in the form but not saved is lost; the page says so.
+Nothing retries by itself: a provider that is down for hours would only use up the budget.

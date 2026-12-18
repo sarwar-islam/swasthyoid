@@ -300,6 +300,7 @@ def test_document_state_machine(d):
         ("extracting", "needs_review"), ("extracting", "extraction_failed"),
         ("extraction_failed", "extracting"), ("extraction_failed", "needs_review"),
         ("needs_review", "verified"), ("needs_review", "rejected"),
+        ("needs_review", "extracting"),  # the patient asks for another AI reading (owner, 2026-12-18)
     }
     doc_id = upload(d).json()["id"]
     for bad in ("verified", "rejected", "uploaded"):  # nothing skips review; only manual entry skips extraction

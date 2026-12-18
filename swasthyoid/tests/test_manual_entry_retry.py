@@ -10,7 +10,7 @@ from datetime import timedelta
 import pytest
 
 from swasthyoid.api.deps import Actor
-from swasthyoid.capture import documents, extraction, ocr as ocr_module
+from swasthyoid.capture import documents, extraction, gemini, ocr as ocr_module
 from swasthyoid.identity import accounts, sessions
 from swasthyoid.tests.test_extraction_integration import V1, blank, broken, job, ocr, patient, prod, upload  # noqa: F401
 
@@ -276,6 +276,90 @@ def test_two_simultaneous_retries_use_exactly_one(c):
     assert sorted(map(str, outcomes)) == ["1", "not_allowed_state"]
     with c.connect() as conn:
         assert [x[0] for x in audit(conn, doc_id)] == ["document.retry"]
+
+
+# ---- another AI reading of a document in review whose AI reading failed (live test 2026-12-18: the free provider was down)
+
+def unread(c, monkeypatch):
+    """An opted-in patient's document in review with no AI reading, on a server that has a provider."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "synthetic-key")
+    assert c.http.put(f"{V1}/me/cloud-ai", headers=c.headers, json={"opt_in": True}).status_code == 200
+    doc_id = upload(c, c.headers)
+    with c.connect() as conn:
+        extraction.run_due(conn, ocr, reader=ai_reader(error=gemini.ProviderError("status_503")))
+        assert job(conn, doc_id)[0] == "needs_review"
+    return doc_id
+
+
+def ai_reader(error=None):
+    item = {"category": "doctor", "label": "Doctor", "original_text": "Dr. SYNTH", "status": "present", "source": {"page": 1}}
+
+    def read(pages, prompt):
+        if error:
+            raise error
+        return {"items": [item], "summary": None}, "synthetic/model:free"
+    return {"name": "synthetic", "model": "synthetic/model:free", "read": read}
+
+
+def view(c, doc_id):
+    return c.http.get(f"{V1}/documents/{doc_id}/extraction", headers=c.headers).json()
+
+
+def sends(conn):
+    return conn.execute("SELECT count(*) FROM audit_logs WHERE action = 'cloud_ai.send'").fetchone()[0]
+
+
+def test_a_failed_ai_reading_can_be_asked_for_again_and_every_send_is_audited(c, monkeypatch):
+    doc_id = unread(c, monkeypatch)
+    assert view(c, doc_id)["cloud_ai"] == {"opted_in": True, "available": True, "can_reread": True}
+    r = post(c, doc_id, RETRY)
+    assert r.status_code == 200 and (r.json()["status"], r.json()["attempts_used"]) == ("extracting", 1)
+    assert view(c, doc_id)["cloud_ai"]["can_reread"] is False  # already waiting
+    assert post(c, doc_id, RETRY).json()["code"] == "not_allowed_state"
+    with c.connect() as conn:
+        assert audit(conn, doc_id) == [("document.retry", "allow", "patient", "retry 1; 1 of 5 attempts used; AI reading")]
+        assert extraction.run_due(conn, ocr, reader=ai_reader()) == 1
+        assert job(conn, doc_id)[0] == "needs_review" and sends(conn) == 2 and lifetime(conn, doc_id) == 2
+        assert conn.execute("SELECT count(*) FROM events").fetchone()[0] == 0  # nothing verified
+    got = view(c, doc_id)
+    assert got["reading"]["reading"]["items"][0]["original_text"] == "Dr. SYNTH" and got["cloud_ai"]["can_reread"] is False
+    assert post(c, doc_id, RETRY).json()["code"] == "not_allowed_state"  # there is a reading now
+
+
+@pytest.mark.parametrize("why", ["opted_out", "no_provider", "checked_by_the_patient", "verified", "rejected"])
+def test_another_ai_reading_is_refused_when_it_may_not_or_need_not_run(c, monkeypatch, why):
+    doc_id = unread(c, monkeypatch)
+    if why == "opted_out":
+        assert c.http.put(f"{V1}/me/cloud-ai", headers=c.headers, json={"opt_in": False}).status_code == 200
+    elif why == "no_provider":
+        monkeypatch.delenv("OPENROUTER_API_KEY")
+    elif why == "checked_by_the_patient":  # a new reading must not replace what the patient already saved
+        fields = {"prescriber_name": "Dr. SYNTH"}
+        assert c.http.put(f"{V1}/documents/{doc_id}/review", headers=c.headers, json={"fields": fields}).status_code == 200
+    else:
+        with c.connect() as conn:
+            documents.set_status(conn, doc_id, why)
+    with c.connect() as conn:
+        before = snapshot(conn, doc_id)
+    if why not in ("verified", "rejected"):
+        assert view(c, doc_id)["cloud_ai"]["can_reread"] is False
+    r = post(c, doc_id, RETRY)
+    assert (r.status_code, r.json()["code"]) == (409, "not_allowed_state")
+    with c.connect() as conn:
+        assert snapshot(conn, doc_id) == before
+
+
+def test_another_ai_reading_stays_inside_the_lifetime_budget(c, monkeypatch):
+    doc_id = unread(c, monkeypatch)
+    for n in range(2, 6):
+        assert post(c, doc_id, RETRY).status_code == 200
+        with c.connect() as conn:
+            extraction.run_due(conn, ocr, reader=ai_reader(error=gemini.ProviderError("status_503")))
+            assert lifetime(conn, doc_id) == n
+    assert view(c, doc_id)["cloud_ai"]["can_reread"] is False
+    assert post(c, doc_id, RETRY).json()["code"] == "retry_limit_reached"
+    with c.connect() as conn:
+        assert job(conn, doc_id)[0] == "needs_review"  # the patient can still type it in
 
 
 # ---- the lifetime budget: 5 actual OCR executions per document, one counter for everything (owner decision 2026-11-14)

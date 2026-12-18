@@ -210,6 +210,37 @@ describe("the reading verification screen (docs/PRESCRIPTION_READING_PLAN.md 7)"
     expect(await screen.findByLabelText("Doctor's name")).toBeTruthy();
   });
 
+  it("after a failed AI reading the patient can ask for another; the button shows only when the server allows it", async () => {
+    const start = (can_reread: boolean) => {
+      const inner = mockTransport();
+      const seen: ApiRequest[] = [];
+      const transport: Transport = async (r) => {
+        seen.push(r);
+        if (r.method === "POST" && r.path.endsWith("/retry-extraction")) {
+          can_reread = false;
+          return { status: 200, body: { document_id: "d-review", status: "extracting" } };
+        }
+        const res = await inner(r);
+        if (r.path === "/documents/d-review" && seen.some((s) => s.method === "POST")) return { ...res, body: { ...(res.body as DocumentView), status: "extracting" } };
+        return r.path !== "/documents/d-review/extraction" ? res
+          : { ...res, body: { ...(res.body as object), cloud_ai: { opted_in: true, available: true, can_reread } } };
+      };
+      renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport });
+      return seen;
+    };
+    start(false);
+    expect(await screen.findByText(/The AI did not or could not read this document/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Read again with AI" })).toBeNull();
+    cleanup();
+    const seen = start(true);
+    const again = await screen.findByRole("button", { name: "Read again with AI" });
+    expect(screen.getByText(/Anything you typed below will be lost/).id).toBe(again.getAttribute("aria-describedby"));
+    expect(await axeViolations(document.body)).toEqual([]);
+    fireEvent.click(again);
+    expect(await screen.findByText(/The document is being read/)).toBeTruthy();
+    expect(seen.filter((r) => r.method === "POST").map((r) => r.path)).toEqual(["/documents/d-review/retry-extraction"]);
+  });
+
   it("the verified state shows what the patient checked, read-only, and says it is not a doctor's approval", async () => {
     const t = withReading([ITEMS[0], ITEMS[2]], "/documents/d-verified");
     renderApp("/patient/documents/d-verified", { lang: "en", signedIn: true, transport: t.transport });

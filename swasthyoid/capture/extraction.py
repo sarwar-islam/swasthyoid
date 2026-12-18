@@ -779,7 +779,7 @@ def run_due(conn, engine=None, ai=None, *, limit=100, **options):
 
 
 def requeue(conn, document_id):
-    """extraction_failed -> extracting: a new run of automatic attempts. Resets the run's claim counter ONLY; the
+    """extraction_failed or needs_review -> extracting: a new run of automatic attempts. Resets the run's claim counter ONLY; the
     lifetime counter (extraction_lifetime_attempts) is never touched here or anywhere else."""
     with conn.transaction():
         documents.set_status(conn, document_id, "extracting")
@@ -832,9 +832,24 @@ def start_manual_entry(conn, document_id, *, actor, context=None, threshold=CONF
         return version
 
 
-def retry_extraction(conn, document_id, *, actor, context=None):
+def _unread_by_ai(conn, document_id):
+    """In review, opted in, no AI reading, and nothing checked yet that a new reading could replace."""
+    return conn.execute(
+        "SELECT 1 FROM documents d JOIN patients p ON p.id = d.patient_id WHERE d.id = %s AND d.status = 'needs_review' "
+        "AND p.cloud_ai_opt_in AND NOT EXISTS (SELECT 1 FROM document_readings r WHERE r.document_id = d.id) "
+        "AND NOT EXISTS (SELECT 1 FROM document_reviews r WHERE r.document_id = d.id)", [document_id]).fetchone() is not None
+
+
+def can_reread(conn, document_id, *, ai_available):
+    """Whether retry_extraction would accept this document in review for another AI reading."""
+    return ai_available and _unread_by_ai(conn, document_id) and attempts_used(conn, document_id) < MAX_LIFETIME_ATTEMPTS
+
+
+def retry_extraction(conn, document_id, *, actor, context=None, ai_available=False):
     """The patient asks for another try of a failed extraction: extraction_failed -> extracting, a new run of
-    automatic attempts. A request is NOT an attempt: only an OCR execution that actually starts is counted, in
+    automatic attempts. Also needs_review -> extracting when the AI reading of an opted-in patient's document is
+    missing (see _unread_by_ai) and the caller says a provider is configured (ai_available); the worker checks the
+    opt-in again and audits the send. A request is NOT an attempt: only an OCR execution that actually starts is counted, in
     documents.extraction_lifetime_attempts, which this never resets. Conflict(not_allowed_state) from any other
     state; Conflict(retry_limit_reached) when the lifetime budget (MAX_LIFETIME_ATTEMPTS executions) is used up;
     Conflict(not_retryable) when the failure was permanent (PERMANENT_CODES: a retry would fail the same way).
@@ -846,7 +861,8 @@ def retry_extraction(conn, document_id, *, actor, context=None):
         if row is None:
             raise LookupError("document not found")
         patient_id, status, executions, error = row
-        if status != "extraction_failed":
+        reread = ai_available and _unread_by_ai(conn, document_id)
+        if status != "extraction_failed" and not reread:
             raise Conflict("not_allowed_state")
         if executions >= MAX_LIFETIME_ATTEMPTS:
             raise Conflict("retry_limit_reached")
@@ -856,8 +872,8 @@ def retry_extraction(conn, document_id, *, actor, context=None):
                             "AND result = 'allow'", [document_id]).fetchone()[0]
         requeue(conn, document_id)
         audit.append(conn, action="document.retry", result="allow", patient_id=patient_id, resource_type="document",
-                     resource_id=document_id, reason=f"retry {used + 1}; {executions} of {MAX_LIFETIME_ATTEMPTS} attempts used",
-                     **_actor_fields(actor, context))
+                     resource_id=document_id, reason=f"retry {used + 1}; {executions} of {MAX_LIFETIME_ATTEMPTS} attempts used"
+                     + ("; AI reading" if reread else ""), **_actor_fields(actor, context))
         return used + 1
 
 

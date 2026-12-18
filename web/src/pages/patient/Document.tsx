@@ -236,10 +236,16 @@ export function DocumentPage({ toTimeline = "/patient/timeline" }: { toTimeline?
           ? <>{t("reading.off")} {toTimeline && <Link to="/patient/consent">{t("reading.offLink")}</Link>}</>
           : t(extraction.data.cloud_ai.available ? "reading.failed" : "reading.unavailable")}</p>
       )}
+      {d.status === "needs_review" && extraction.data?.cloud_ai?.can_reread && (
+        <div className="stack">
+          <div className="actions"><button type="button" aria-describedby="reread-note" onClick={() => act(`/documents/${id}/retry-extraction`)}>{t("reading.again")}</button></div>
+          <p id="reread-note" className="hint">{t("reading.againNote")}</p>
+        </div>
+      )}
       {d.status === "needs_review" && (extraction.data?.reading
         ? <ReadingCheck doc={d} data={extraction.data} onDone={() => { setDone(true); reload(); }} />
         : extraction.data?.extraction
-        ? <Verify doc={d} data={extraction.data.extraction} threshold={extraction.data.threshold} onDone={() => { setDone(true); reload(); }} />
+        ? <Verify key={extraction.data.extraction.version} doc={d} data={extraction.data.extraction} threshold={extraction.data.threshold} onDone={() => { setDone(true); reload(); }} />
         : extraction.loading ? <Loading /> : <ErrorNote error={extraction.error} />)}
     </>
   );

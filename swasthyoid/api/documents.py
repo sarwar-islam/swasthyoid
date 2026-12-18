@@ -156,7 +156,8 @@ def get_extraction(document_id: UUID, request: Request, conn=Depends(get_conn), 
     return {"document_id": doc["id"], "status": doc["status"], "threshold": extraction.CONFIDENCE_THRESHOLD,
             "extraction": _latest(conn, document_id), "reading": read, "reading_review": checked,
             # why there may be no reading (R10): the patient's opt-in and whether a provider is configured
-            "cloud_ai": {"opted_in": opted_in is True, "available": cloud_ai.available()}}
+            "cloud_ai": {"opted_in": opted_in is True, "available": cloud_ai.available(),
+                         "can_reread": extraction.can_reread(conn, document_id, ai_available=cloud_ai.available())}}
 
 
 @router.get("/documents/{document_id}/images/{n}")
@@ -292,13 +293,15 @@ def reject_document(document_id: UUID, request: Request, conn=Depends(get_conn),
 def retry_extraction(document_id: UUID, request: Request, conn=Depends(get_conn),
                      a: Actor = Depends(require("patient", "verifier"))):
     """Try a failed extraction again while the document's lifetime budget of MAX_LIFETIME_ATTEMPTS OCR executions
-    has attempts left. 409 not_allowed_state unless the extraction failed; 409 retry_limit_reached when the budget
+    has attempts left, or read a document in review again when its opt-in AI reading is missing (cloud_ai.can_reread in
+    the extraction view). 409 not_allowed_state from any other state; 409 retry_limit_reached when the budget
     is used up; 409 not_retryable after a permanent failure."""
     _workable(request, conn, a, document_id)
 
     def work():
         try:
-            used = extraction.retry_extraction(conn, document_id, actor=a, context=client_info(request))
+            used = extraction.retry_extraction(conn, document_id, actor=a, context=client_info(request),
+                                               ai_available=cloud_ai.available())
         except extraction.Conflict as e:
             raise ApiError(409, e.args[0], _CONFLICTS[e.args[0]])
         return {"document_id": document_id, "status": "extracting", "retries_used": used,

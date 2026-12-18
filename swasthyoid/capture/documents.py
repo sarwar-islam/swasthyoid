@@ -29,7 +29,7 @@ TRANSITIONS = {
     "uploaded": {"extracting", "needs_review"},  # needs_review: manual entry before any extraction (D12)
     "extracting": {"needs_review", "extraction_failed"},
     "extraction_failed": {"extracting", "needs_review"},
-    "needs_review": {"verified", "rejected"},
+    "needs_review": {"verified", "rejected", "extracting"},  # extracting: another AI reading (extraction.retry_extraction)
     "verified": set(),
     "rejected": set(),
 }

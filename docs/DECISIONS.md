@@ -64,6 +64,10 @@ Questions are copied from FRD section 12. Options are listed only where the FRD 
 - **R5:** D7 Q4 stands: diagnosis and symptom items are verified and stored with the reading, never as events.
 - **R6:** testing uses synthetic and published specimen prescriptions only; real documents only after a paid, no-training
   provider and the M2 privacy controls.
+- **Another AI reading (owner, 2026-12-18):** when the AI reading of a document in review is missing, the patient can ask
+  for it again (`POST /documents/{id}/retry-extraction`, `needs_review -> extracting`), only while opted in, with a
+  provider configured, no reading stored and no check saved. It is a normal extraction run: inside the 5-execution
+  lifetime budget, audited as `document.retry`, and the worker checks the opt-in and audits `cloud_ai.send` again.
 - **Owner:** project owner
 - **Date:** 2026-12-17
 

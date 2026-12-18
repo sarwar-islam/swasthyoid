@@ -486,6 +486,7 @@ stateDiagram-v2
     extracting --> extraction_failed : attempts used up
     extraction_failed --> extracting : re-queue
     extraction_failed --> needs_review : manual entry
+    needs_review --> extracting : another AI reading, opted in and none yet
     needs_review --> verified : confirm
     needs_review --> rejected : reject
     verified --> [*]
