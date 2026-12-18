@@ -4,3 +4,5 @@ __pycache__/
 .pytest_cache/
 # Licensed or third-party reference data stays out of git (docs/DRUG_CATALOG.md)
 data/
+# The owner's specimen pages for reading_eval.py stay on this computer
+/eval-cases/
