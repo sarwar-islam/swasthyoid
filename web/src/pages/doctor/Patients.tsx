@@ -7,7 +7,7 @@ import { ErrorNote, Section } from "../../components/ui";
 import { toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useSession } from "../../session";
-import { clock, useMe, useOpenPatients, useSecondsLeft } from "./doctor";
+import { clock, useConsentLeft, useMe, useOpenPatients, useSecondsLeft } from "./doctor";
 
 const CATEGORIES = ["timeline", "documents", "safety"] as const;
 const HEALTH_ID = /^SID-\d{10}$/;
@@ -66,11 +66,11 @@ function QrPending({ request, onActive, onCancel }: { request: DoctorQrConsent; 
 
 function OpenRow({ c }: { c: DoctorConsent }) {
   const { t, lang } = useI18n();
-  const left = useSecondsLeft(c.expires_at);
+  const left = useConsentLeft(c);
   return (
     <li className="card row">
       <span><strong className="mono">{c.health_id}</strong><br />
-        <span className="muted">{left ? t("bar.expires", { time: clock(left, lang) }) : t("bar.expired")}</span></span>
+        <span className="muted">{left ? t("bar.expires", { time: clock(left, lang) }) : t(c.status === "revoked" ? "bar.revoked" : "bar.expired")}</span></span>
       <Link className="btn" to={`/doctor/patients/${c.patient_id}`}>{t("open.view")}</Link>
     </li>
   );

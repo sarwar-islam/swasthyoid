@@ -17,12 +17,20 @@ const PARTS: Array<[RegExp, Key]> = [[/summary/, "history.part.summary"], [/time
   [/document/, "history.part.documents"]];
 const partOf = (action: string): Key | null => PARTS.find(([re]) => re.test(action))?.[1] ?? null;
 
+/** What an entry did. Every audit entry that succeeded has result "allow", also a request and an ended access, and neither of those
+ * let anyone see the record. */
+const outcomeOf = (h: AccessEntry): "allow" | "deny" | "asked" | "ended" | "sent" =>
+  h.result !== "allow" ? "deny"
+    : /^(consent\.create|caregiver\.request)$/.test(h.action) ? "asked"
+    : /^consent\.(end|expire|revoke|suspend)$/.test(h.action) ? "ended"
+    : h.action === "cloud_ai.send" ? "sent" : "allow";
+
 /** Repeated entries in a row (same person, same part, same answer, same day) become one line with a count. */
 function fold(entries: AccessEntry[]) {
   const lines: Array<{ entry: AccessEntry; count: number }> = [];
   for (const e of entries) {
     const last = lines[lines.length - 1];
-    if (last && last.entry.actor_id === e.actor_id && last.entry.result === e.result && partOf(last.entry.action) === partOf(e.action)
+    if (last && last.entry.actor_id === e.actor_id && outcomeOf(last.entry) === outcomeOf(e) && partOf(last.entry.action) === partOf(e.action)
         && last.entry.at.slice(0, 10) === e.at.slice(0, 10)) last.count += 1;
     else lines.push({ entry: e, count: 1 });
   }
@@ -240,17 +248,21 @@ export function ConsentCenter() {
         {history.loading ? <Loading /> : <ErrorNote error={history.error} />}
         {history.data?.length === 0 && <p className="muted">{t("history.empty")}</p>}
         <ul className="list">
-          {history.data && fold(history.data).map(({ entry: h, count }, i) => (
+          {history.data && fold(history.data).map(({ entry: h, count }, i) => {
+            const outcome = outcomeOf(h);
+            return (
             <li key={`${h.at}-${i}`} className="card row">
-              <span><strong>{h.actor_name ?? t("history.someone")}</strong><br />
+              <span><strong>{outcome === "sent" ? t("history.cloudAi") : h.actor_name ?? (h.actor_id ? t("history.someone") : "SwasthyoID")}</strong><br />
                 {partOf(h.action) && <>{t(partOf(h.action)!)}{count > 1 && <> · {t("history.times", { n: formatNumber(count, lang) })}</>}<br /></>}
                 <span className="muted">{formatDateTime(h.at, lang)}</span></span>
-              <span className={`chip ${h.result === "allow" ? "chip-verified" : "chip-extraction_failed"}`}>
-                {h.result === "allow" ? <CheckCircle2 size={14} aria-hidden="true" /> : <Ban size={14} aria-hidden="true" />}
-                {t(h.result === "allow" ? "history.allow" : "history.deny")}
+              <span className={`chip ${outcome === "allow" ? "chip-verified" : outcome === "deny" ? "chip-extraction_failed" : ""}`}>
+                {outcome === "allow" && <CheckCircle2 size={14} aria-hidden="true" />}
+                {outcome === "deny" && <Ban size={14} aria-hidden="true" />}
+                {t(`history.${outcome}`)}
               </span>
             </li>
-          ))}
+            );
+          })}
         </ul>
       </Section>
 
