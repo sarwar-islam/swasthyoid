@@ -535,6 +535,9 @@ a.btn { text-decoration: none; } /* link-buttons read as buttons everywhere */
   .verify .viewer h2, .verify .viewer .hint { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .verify .viewer-tools button { width: var(--target); padding: 0; justify-content: center; }
   .verify .viewer-frame { max-height: 30vh; }
+  /* a verifier's patient and session bar sticks there instead, and would cover the photo */
+  .shell:has(.context-bar) .viewer { position: static; }
+  .shell:has(.context-bar) .viewer-frame { max-height: 80vh; }
   .shell:has(.verify) .topbar { position: static; }
   html:has(.verify) { scroll-padding-top: calc(30vh + 8rem); } /* a focused field lands below the photo */
 }
