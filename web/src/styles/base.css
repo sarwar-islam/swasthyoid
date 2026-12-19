@@ -163,8 +163,6 @@ legend { font-weight: 700; padding: 0 var(--space-2); }
 .tiles a { display: flex; gap: var(--space-3); align-items: flex-start; text-decoration: none; min-height: 88px; }
 .tiles a svg { flex: none; color: var(--accent); }
 /* W1 landing: an icon beside its sentence, the sentence wrapping in its own column */
-.icon-line { display: flex; gap: var(--space-3); align-items: flex-start; }
-.icon-line svg { flex: none; color: var(--accent); }
 .bp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .check { display: flex; align-items: flex-start; gap: var(--space-2); min-height: var(--target); }
 .check input { width: 1.25rem; height: 1.25rem; margin-top: 0.3em; accent-color: var(--accent); }
@@ -289,7 +287,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-2) 0 0
   border-radius: 18px; background: var(--surface-2); }
 .tl-note svg { flex: none; color: var(--accent); }
 .tl-category { font-size: .85rem; color: var(--muted); font-weight: 600; }
-.tl-title { overflow-wrap: anywhere; }
 .tl-ids { display: flex; flex-wrap: wrap; gap: var(--space-2); font-size: .85rem; }
 .id-chip { border: 1px solid var(--line); border-radius: 999px; padding: 0 var(--space-2); overflow-wrap: anywhere; }
 .chips label { min-height: var(--target); }
@@ -320,7 +317,7 @@ html { scroll-padding-top: calc(var(--target) + var(--space-6)); } /* anchors la
 h1, h2, h3 { text-wrap: balance; font-weight: var(--weight-semibold); }
 p, .field .hint, .notice, .error-note, .ok-note { max-width: var(--measure); }
 /* numbers line up: dates, ids, counts, readings */
-.mono, time, dd, td, .id-chip, .tl-date, .health-id, .chip, .badge, .countdown { font-variant-numeric: tabular-nums; }
+.mono, time, dd, td, .id-chip, .tl-date, .health-id, .chip, .badge { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 svg { flex: none; vertical-align: middle; }
 
