@@ -1318,7 +1318,7 @@ These are APPROVED decisions. **Implemented locally on 2026-11-14 in the agreed 
 
 **Evidence.** Windows, disposable PostgreSQL (pgserver in a venv outside the repository, since removed): **992 passed,
 10 skipped, 0 failed** in 607 s; without a database 688 passed, 314 skipped, 0 failed in 126 s (before the retry-boundary test, which brings the suite to 1003 tests; it passed with its neighbors on PostgreSQL, 201 passed). Full detail:
-`docs/M2_OVERALL_COMPLETION_REPORT.md`. The 10 skips are platform-bound (3 Linux-only process-group kill tests, 4 Linux-only
+`docs/M2_OVERALL_COMPLETION_REPORT.md` (removed 2026-12-19; in Git at `ed5a92d`). The 10 skips are platform-bound (3 Linux-only process-group kill tests, 4 Linux-only
 runner signal and kill tests, 3 symlink tests that need privileges this machine lacks). Nothing here has been through CI.
 
 ### D7: field list, parsers

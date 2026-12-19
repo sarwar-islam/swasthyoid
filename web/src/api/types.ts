@@ -11,12 +11,6 @@ export interface ApiErrorBody {
 
 // ---- M1 identity
 
-/** POST /auth/otp/request. BUILT (204). */
-export interface OtpRequestBody {
-  phone: string;
-  device_id: string; // the code works only with this device_id
-}
-
 export interface PatientProfile {
   name: string;
   dob: string; // YYYY-MM-DD
@@ -349,14 +343,6 @@ export interface StaffMe {
   credential: { id: string; type: "BMDC"; number: string; status: StaffStatus; has_document: boolean } | null;
 }
 
-/** POST /credentials { type, number } -> { id, status }. BUILT. The document goes separately (W2): POST
- * /credentials/{id}/document, multipart `file`, JPEG or PNG -> { id, status, has_document }; the server keeps a copy without
- * metadata, and only an admin reads it back (GET /credentials/{id}/document). */
-export interface CredentialBody {
-  type: "BMDC";
-  number: string;
-}
-
 /** POST /consents/requests { health_id, categories } and POST /consents/requests/{id}/confirm { code }. BUILT; `patient_id` and the
  * echoed `health_id` in both responses are an APPROVED addition (owner decision 2026-11-16), not built yet, so the doctor can open
  * the record. Mocked with both. */
@@ -453,14 +439,6 @@ export interface EmergencySession {
 // ---- F4 caregiver mode (M1/C1 caregiver routes, BUILT in swasthyoid/api/caregivers.py)
 
 export type CaregiverScope = "upload_documents" | "view_documents" | "view_timeline";
-
-/** POST /caregiver-authorizations { patient_health_id, scopes, duration_days } -> 202 { status: "pending" }, whether or not the
- * Health ID exists (nothing is granted until the patient approves). BUILT. */
-export interface CaregiverRequestBody {
-  patient_health_id: string;
-  scopes: CaregiverScope[];
-  duration_days: number; // 1 to 90, default 30 (PROVISIONAL values, docs/DECISIONS.md "Caregiver access")
-}
 
 /** An item of GET /caregiver-authorizations (active, unexpired only; pending requests are never listed), and the answer of
  * POST /caregiver-authorizations/confirm { patient_health_id, code }. BUILT. */

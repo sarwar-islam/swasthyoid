@@ -1,11 +1,9 @@
 """Phase 7B: drug-name candidates in the extraction pipeline, without a database (docs/DECISIONS.md "Phase 7B"). The real
 `_attempt` runs against a fake connection with the engine and storage patched. The catalog is a synthetic fixture. Opt-in:
 nothing happens unless the worker was given a catalog, and nothing is selected, verified or written into a schema field."""
-import io
-
 import pytest
 
-from swasthyoid.capture import documents, drugmatch, extraction, extraction_crypto
+from swasthyoid.capture import drugmatch, extraction, extraction_crypto
 from swasthyoid.tests.evaluation import catalog_benchmark
 from swasthyoid.tests.test_extraction_lease import Conn, world  # noqa: F401
 from swasthyoid.workers import extract as worker

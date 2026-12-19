@@ -3,9 +3,6 @@
 Deterministic red-flag matching, multi-step symptom guide questions, department routing,
 and ephemeral session privacy (no free-text symptoms stored).
 """
-import uuid
-from uuid import uuid4
-
 import pytest
 
 from swasthyoid.identity import accounts

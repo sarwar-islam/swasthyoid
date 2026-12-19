@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 
 from swasthyoid.api import deps
 from swasthyoid.api.main import app
-from swasthyoid.identity import accounts
 from swasthyoid.tests.test_api_m1 import V1, login
 
 PATIENT_PHONE = "+8801700000001"

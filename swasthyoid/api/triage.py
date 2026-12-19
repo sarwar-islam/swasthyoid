@@ -4,7 +4,6 @@ POST /triage/sessions and POST /triage/sessions/{id}/answer.
 Patient-only. Any engine failure routes to the emergency card (fail-safe), never an HTTP 500.
 """
 from typing import Any
-from uuid import UUID
 
 from fastapi import APIRouter, Body
 from fastapi.responses import JSONResponse
