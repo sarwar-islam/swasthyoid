@@ -1,6 +1,6 @@
 import { AlertTriangle, ChevronLeft, ChevronRight, EyeOff, HelpCircle, MinusCircle, Pencil, Plus, RotateCw, Search, Trash2,
   Undo2, ZoomIn, ZoomOut } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Client } from "../../api/client";
 import type { AttributeStatus, DocumentView, ExtractionResponse, ReadingAttribute, ReadingItem, ReadingStatus } from "../../api/types";
 import { ConfirmDialog, ErrorNote } from "../../components/ui";
@@ -138,8 +138,8 @@ function ItemEditor({ row, onChange }: { row: Row; onChange: (r: Row) => void })
 }
 
 /** The original, untouched: one page at a time, zoom, rotate, and the selected item's page (or box, when the AI gave one)
- * highlighted. Collapsible on small screens. */
-function Viewer({ api, doc, focus }: { api: Client; doc: DocumentView; focus: Focus | null }) {
+ * highlighted. Collapsible on small screens, where it stays in view above the facts being matched with it (base.css). */
+export function Viewer({ api, doc, focus }: { api: Client; doc: DocumentView; focus: Focus | null }) {
   const { t, lang } = useI18n();
   const total = doc.images.length;
   const [own, setOwn] = useState(1);
@@ -155,6 +155,16 @@ function Viewer({ api, doc, focus }: { api: Client; doc: DocumentView; focus: Fo
   const here = focus && focus.page === page ? focus : null;
   const box = here?.box && here.box[2] > here.box[0] && here.box[3] > here.box[1] ? here.box : null;
   const img = doc.images[page - 1];
+  const frame = useRef<HTMLDivElement>(null);
+  // the frame can be smaller than the page: bring the marked place to its middle, on a newly selected item or a loaded page
+  const showBox = () => {
+    const marked = frame.current?.querySelector(".viewer-box")?.getBoundingClientRect();
+    if (!frame.current || !marked) return;
+    const around = frame.current.getBoundingClientRect();
+    frame.current.scrollTop += marked.top + marked.height / 2 - around.top - around.height / 2;
+    frame.current.scrollLeft += marked.left + marked.width / 2 - around.left - around.width / 2;
+  };
+  useEffect(showBox, [focus?.id]); // not on every tick in the same card: the patient may have moved the photo
   return (
     <section className={`paper viewer${open ? "" : " collapsed"}`} aria-labelledby="paper-title">
       <div className="row">
@@ -165,15 +175,17 @@ function Viewer({ api, doc, focus }: { api: Client; doc: DocumentView; focus: Fo
       </div>
       <div className="viewer-body">
         <div className="viewer-tools" role="group" aria-label={t("reading.v.tools")}>
-          <button type="button" disabled={page <= 1} onClick={() => setOwn(page - 1)} aria-label={t("reading.v.prev")}><ChevronLeft size={18} aria-hidden="true" /></button>
-          <span>{t("reading.v.page", { n: formatNumber(page, lang), total: formatNumber(total, lang) })}</span>
-          <button type="button" disabled={page >= total} onClick={() => setOwn(page + 1)} aria-label={t("reading.v.next")}><ChevronRight size={18} aria-hidden="true" /></button>
+          {total > 1 && <>
+            <button type="button" disabled={page <= 1} onClick={() => setOwn(page - 1)} aria-label={t("reading.v.prev")}><ChevronLeft size={18} aria-hidden="true" /></button>
+            <span>{t("reading.v.page", { n: formatNumber(page, lang), total: formatNumber(total, lang) })}</span>
+            <button type="button" disabled={page >= total} onClick={() => setOwn(page + 1)} aria-label={t("reading.v.next")}><ChevronRight size={18} aria-hidden="true" /></button>
+          </>}
           <button type="button" disabled={zoom <= 1} onClick={() => setZoom(zoom - 0.5)} aria-label={t("reading.v.zoomOut")}><ZoomOut size={18} aria-hidden="true" /></button>
           <button type="button" disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.5)} aria-label={t("reading.v.zoomIn")}><ZoomIn size={18} aria-hidden="true" /></button>
           <button type="button" onClick={() => setTurn((turn + 90) % 360)} aria-label={t("reading.v.rotate")}><RotateCw size={18} aria-hidden="true" /></button>
         </div>
         {here && <p className="hint" role="status">{t("reading.v.highlight", { name: here.name })}</p>}
-        <div className="viewer-frame">
+        <div className="viewer-frame" ref={frame} onLoadCapture={showBox}>
           {img && (
             <div className={`viewer-page${here ? " focused" : ""}`} data-page={page} style={{ width: `${zoom * 100}%`, transform: `rotate(${turn}deg)` }}>
               <PageImage key={img.n} api={api} id={doc.id} n={img.n} />

@@ -526,6 +526,21 @@ a.btn { text-decoration: none; } /* link-buttons read as buttons everywhere */
 .viewer-box { position: absolute; border: 3px solid var(--focus); background: color-mix(in srgb, var(--focus) 12%, transparent); pointer-events: none; }
 .viewer-toggle { display: none; }
 @media (max-width: 899px) { .viewer-toggle { display: inline-flex; } .viewer.collapsed .viewer-body { display: none; } }
+/* phones: the photo stays in view while the facts under it are matched with it. What is not needed for that makes room: the
+   app's top bar scrolls away, the heading and the "marked page" line are only for screen readers, the controls share a row */
+@media (max-width: 899px) and (min-height: 600px) {
+  .verify { display: flex; flex-direction: column; } /* in a grid the photo would stick only inside its own row */
+  .verify .viewer { position: sticky; top: 0; z-index: 3; display: flow-root; background: var(--bg); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+  .verify .viewer > .row { float: right; }
+  .verify .viewer h2, .verify .viewer .hint { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .verify .viewer-tools button { width: var(--target); padding: 0; justify-content: center; }
+  .verify .viewer-frame { max-height: 30vh; }
+  /* a verifier's patient and session bar sticks there instead, and would cover the photo */
+  .shell:has(.context-bar) .viewer { position: static; }
+  .shell:has(.context-bar) .viewer-frame { max-height: 80vh; }
+  .shell:has(.verify) .topbar { position: static; }
+  html:has(.verify) { scroll-padding-top: calc(30vh + 8rem); } /* a focused field lands below the photo */
+}
 .reading-header { font-weight: 700; }
 .summary-card { margin-bottom: var(--space-4); }
 .reading-tools { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin-bottom: var(--space-4); }
@@ -556,7 +571,11 @@ a.btn { text-decoration: none; } /* link-buttons read as buttons everywhere */
 .action-bar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .action-bar .left { flex-basis: 100%; }
 .shell:has(.bottom-nav) .action-bar { bottom: 4rem; } /* above the patient app's bottom navigation */
-@media (max-width: 479px) { .action-bar .wide-only { display: none; } }
+@media (max-width: 479px) {
+  .action-bar .wide-only { display: none; }
+  .action-bar button { padding: 0 var(--space-3); }
+  .action-bar .btn-primary { flex: 1; } /* one row: a second one would cover the facts */
+}
 .add-row { gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 
 @media print {

@@ -95,6 +95,32 @@ describe("the reading verification screen (docs/PRESCRIPTION_READING_PLAN.md 7)"
     expect((document.querySelector(".viewer-page") as HTMLElement).style.cssText).toMatch(/width: 150%.*rotate\(90deg\)/);
   });
 
+  it("brings the marked place into the small photo frame once per item, so a tick never moves a photo the patient moved", async () => {
+    const rect = (top: number, height: number) => ({ top, height, left: 0, width: 100 }) as DOMRect;
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return this.classList.contains("viewer-box") ? rect(500, 20) : rect(100, 200);
+    });
+    try {
+      open();
+      const drug = await screen.findByRole("article", { name: "Cap. SYNTH-DRUG 20" });
+      fireEvent.click(drug);
+      const frame = document.querySelector(".viewer-frame")!;
+      expect(frame.scrollTop).toBe(310); // the box's middle (510) comes to the frame's middle (200)
+      frame.scrollTop = 40; // the patient looks elsewhere on the page
+      fireEvent.click(numberTicks(drug)[0]);
+      expect(frame.scrollTop).toBe(40);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("without an AI reading the form has the same photo viewer, with no page buttons for a single page", async () => {
+    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true });
+    expect(await screen.findByRole("button", { name: "Zoom in" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Check against the photo" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
+  });
+
   it("confirm stays off until every item is ticked, then sends the edited items with their ids and confirms", async () => {
     const { seen } = open();
     const confirm = await screen.findByRole("button", { name: "All correct, confirm" });
