@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (1058 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (1054 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -77,7 +77,6 @@ Generated from `web/src/i18n/strings.ts` (1058 strings). Do not edit the strings
 |---|---|---|---|
 | `land.hero` | আপনার প্রেসক্রিপশন আর রিপোর্ট, এক জায়গায়, আপনার নিয়ন্ত্রণে | Your prescriptions and reports, in one place, under your control |  |
 | `land.lead` | কাগজের প্রেসক্রিপশন ও রিপোর্টের ছবি তুলুন। যাচাইয়ের পর সেগুলো আপনার টাইমলাইনে থাকে, আর আপনি অনুমতি দিলে তবেই ডাক্তার দেখতে পান। | Take photos of your paper prescriptions and reports. Once checked, they stay on your timeline, and a doctor sees them only when you allow it. |  |
-| `land.start` | শুরু করুন | Get started |  |
 | `land.login` | লগইন | Sign in |  |
 | `land.myPage` | আমার পাতা | My page |  |
 | `land.areDoctor` | আপনি কি ডাক্তার? | Are you a doctor? |  |
@@ -89,7 +88,6 @@ Generated from `web/src/i18n/strings.ts` (1058 strings). Do not edit the strings
 | `land.can.timeline` | সব প্রেসক্রিপশন ও রিপোর্ট তারিখ অনুযায়ী এক টাইমলাইনে। | Every prescription and report on one timeline, by date. |  |
 | `land.can.consent` | কে দেখতে পারবে আপনি ঠিক করেন, যেকোনো সময় বাতিল করেন। | You decide who can see it, and you can take that back any time. |  |
 | `land.can.vitals` | বাসায় মাপা রক্তচাপ ও রক্তে শর্করা লিখে রাখুন। | Keep the blood pressure and blood glucose you measure at home. |  |
-| `land.can.care` | পরিবারের কাউকে আপনার হয়ে নথি তুলতে দিন। | Let a family member upload documents for you. |  |
 | `land.yours` | আপনার তথ্য, আপনার সিদ্ধান্ত | Your data, your decision |  |
 | `land.yours.consent` | আপনার কোড বা QR ছাড়া কোনো ডাক্তার আপনার রেকর্ড দেখতে পারেন না। | No doctor can see your record without your code or QR. |  |
 | `land.yours.consentEmergency` | আপনার কোড বা QR ছাড়া কোনো ডাক্তার আপনার রেকর্ড দেখতে পারেন না। জরুরি অবস্থায় শুধু আপনার তৈরি জরুরি কার্ডটি দেখা যেতে পারে, আর আপনাকে জানানো হয়। | No doctor can see your record without your code or QR. In an emergency, only the emergency card you set up may be seen, and you are told. |  |
@@ -465,7 +463,6 @@ Generated from `web/src/i18n/strings.ts` (1058 strings). Do not edit the strings
 | `capture.anywayNote` | তবুও আপলোড করলে নথিটি পড়ার চেষ্টা হবে; ভুল পড়লে আপনি যাচাইয়ের সময় ঠিক করবেন। | If you upload anyway, it's still read; you fix any mistakes when you check it. |  |
 | `capture.yourDocs` | আপনার নথি | Your documents |  |
 | `capture.noDocs` | এখনো কোনো নথি নেই। প্রথম প্রেসক্রিপশনটি তুলুন। | No documents yet. Capture your first prescription. |  |
-| `capture.pick` | অন্তত একটি ছবি বেছে নিন। | Choose at least one photo. |  |
 | `capture.sent` | নথি পাঠানো হয়েছে। | The document was sent. |  |
 
 ## q
@@ -867,7 +864,6 @@ Generated from `web/src/i18n/strings.ts` (1058 strings). Do not edit the strings
 | `ws.sections` | রেকর্ডের অংশ | Record sections |  |
 | `ws.summary` | সারাংশ | Summary |  |
 | `ws.search` | খুঁজুন | Search |  |
-| `ws.notAllowed` | রোগী এই অংশ দেখার অনুমতি দেননি। | The patient hasn't allowed this section. |  |
 | `ws.unknown` | এই সেশনে এই রোগীর সম্মতি নেই। রোগী খুঁজুন পাতা থেকে সম্মতি চান। | There's no consent for this patient in this session. Request it from Find patient. |  |
 | `ws.thresholds` | ভাইটাল সীমা | Vital thresholds |  |
 
