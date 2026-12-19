@@ -7,7 +7,7 @@ import { ConfirmDialog, ErrorNote, Loading, StatusChip } from "../../components/
 import { formatDate, formatNumber, useI18n } from "../../i18n/i18n";
 import { bn, type Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
-import { ReadingCheck, VerifiedReading } from "./ReadingCheck";
+import { ReadingCheck, VerifiedReading, Viewer } from "./ReadingCheck";
 
 type Draft = Record<string, string | Array<Record<string, string>>>;
 
@@ -116,10 +116,7 @@ function Verify({ doc, data, threshold, onDone }:
 
   return (
     <div className="verify">
-      <section className="paper" aria-labelledby="paper-title">
-        <h2 id="paper-title">{t("verify.image")}</h2>
-        {doc.images.map((img) => <PageImage key={img.n} api={api} id={doc.id} n={img.n} />)}
-      </section>
+      <Viewer api={api} doc={doc} focus={null} />
       <section aria-labelledby="check-title">
         <h2 id="check-title">{t("verify.title")}</h2>
         <p className="muted">{t("verify.intro")}</p>
