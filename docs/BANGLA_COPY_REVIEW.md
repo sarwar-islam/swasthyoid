@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (1054 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (1056 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -241,10 +241,10 @@ Generated from `web/src/i18n/strings.ts` (1054 strings). Do not edit the strings
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
 | `login.fixPhone` | ১১ অঙ্কের মোবাইল নম্বর লিখুন, যেমন ০১৭০০০০০০০১। | Enter an 11-digit mobile number, for example 01700000001. |  |
-| `login.fixCode` | SMS-এ পাওয়া ছয় অঙ্কের কোডটি লিখুন, অথবা নতুন কোড পাঠান। | Enter the six-digit code from the SMS, or send a new code. |  |
+| `login.fixCode` | ছয় অঙ্কের কোডটি লিখুন, অথবা নতুন কোড পাঠান। | Enter the six-digit code, or send a new code. |  |
 | `login.fixCode.email` | ইমেইলে পাওয়া ছয় অঙ্কের কোডটি লিখুন, অথবা নতুন কোড পাঠান। | Enter the six-digit code from the email, or send a new code. |  |
 | `login.title` | লগইন | Sign in |  |
-| `login.intro` | আপনার মোবাইলে একটি এককালীন কোড পাঠানো হবে। | A one-time code will be sent to your mobile. |  |
+| `login.intro` | লগইন করতে একটি এককালীন কোড লাগবে। এই ডেমোতে SMS যায় না, কোডটি ডেমোর পরিচালকের কাছ থেকে নিন। | You need a one-time code to sign in. This demo sends no SMS: ask the person running the demo for the code. |  |
 | `login.intro.patient` | মোবাইল নম্বর ও পাসওয়ার্ড দিন। | Enter your mobile number and password. |  |
 | `login.password` | পাসওয়ার্ড | Password |  |
 | `login.newPassword` | নতুন পাসওয়ার্ড | New password |  |
@@ -263,7 +263,7 @@ Generated from `web/src/i18n/strings.ts` (1054 strings). Do not edit the strings
 | `login.phoneHint` | যেমন ০১৭০০০০০০০১ | For example 01700000001 |  |
 | `login.send` | কোড পাঠান | Send code |  |
 | `login.code` | এককালীন কোড | One-time code |  |
-| `login.codeHint` | SMS-এ পাওয়া ছয় অঙ্কের কোড | The six-digit code from the SMS |  |
+| `login.codeHint` | ডেমোর পরিচালকের দেওয়া ছয় অঙ্কের কোড | The six-digit code from the person running the demo |  |
 | `login.codeHint.email` | ইমেইলে পাওয়া ছয় অঙ্কের কোড | The six-digit code from the email |  |
 | `login.verify` | লগইন করুন | Sign in |  |
 | `login.changePhone` | নম্বর বদলান | Change number |  |
@@ -300,7 +300,7 @@ Generated from `web/src/i18n/strings.ts` (1054 strings). Do not edit the strings
 | `login.goOwn` | আমার পাতায় যান | Go to my pages |  |
 | `login.otherNumber` | লগআউট করে অন্য নম্বর দিন | Sign out and use another number |  |
 | `login.help` | কোড পাচ্ছেন না? | Not getting the code? |  |
-| `login.help.wait` | এক-দুই মিনিট অপেক্ষা করুন। নেটওয়ার্ক দুর্বল হলে SMS আসতে দেরি হতে পারে। | Wait a minute or two. An SMS can be slow on a weak network. |  |
+| `login.help.wait` | এই ডেমোতে SMS বা ইমেইল যায় না। কোডটি ডেমোর পরিচালকের কাছ থেকে নিন। | This demo sends no SMS or email. Ask the person running the demo for the code. |  |
 | `login.help.number` | নম্বরটি ঠিক আছে কি না দেখুন। ভুল হলে “নম্বর বদলান” চাপুন। | Check the number. If it is wrong, press “Change number”. |  |
 | `login.help.newest` | কয়েকবার কোড চাইলে শুধু শেষ কোডটি কাজ করে। | If you asked for several codes, only the last one works. |  |
 | `login.help.secret` | লগইনের কোড কাউকে বলবেন না, SwasthyoID-এর কর্মী পরিচয় দিলেও না। | Never tell anyone your sign-in code, even someone who says they work for SwasthyoID. |  |
@@ -453,7 +453,9 @@ Generated from `web/src/i18n/strings.ts` (1054 strings). Do not edit the strings
 |---|---|---|---|
 | `capture.title` | নথি তুলুন | Capture a document |  |
 | `capture.type` | নথির ধরন | Document type |  |
-| `capture.files` | পাতার ছবি বা PDF (মোট এক থেকে দশ পাতা; JPEG, PNG বা PDF) | Page photos or a PDF (one to ten pages in all; JPEG, PNG or PDF) |  |
+| `capture.files` | পাতার ছবি বা PDF (মোট এক থেকে দশ পাতা; JPEG, PNG বা PDF; প্রতিটি ফাইল সর্বোচ্চ ১০ MB) | Page photos or a PDF (one to ten pages in all; JPEG, PNG or PDF; up to 10 MB each) |  |
+| `capture.tooMany` | আপনি {n}টি ফাইল বেছেছেন। একবারে সর্বোচ্চ ১০টি দেওয়া যায়, তাই কিছু আপলোড হয়নি। আবার বেছে নিন। | You picked {n} files. One upload takes 10 at most, so nothing was uploaded. Choose again. |  |
+| `capture.tooBig` | {name} ফাইলটি ১০ MB-এর চেয়ে বড়, তাই কিছু আপলোড হয়নি। ছোট ফাইল বেছে নিন। | {name} is larger than 10 MB, so nothing was uploaded. Choose a smaller file. |  |
 | `capture.tip` | কাগজটি সমান জায়গায় রাখুন, পর্যাপ্ত আলোতে পুরো পাতা ফ্রেমে নিন। | Lay the paper flat and fit the whole page in good light. |  |
 | `capture.upload` | আপলোড করুন | Upload |  |
 | `capture.uploading` | আপলোড হচ্ছে… | Uploading… |  |
