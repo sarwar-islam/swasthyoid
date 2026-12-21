@@ -9,6 +9,8 @@ import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 
 const DOC_TYPES: DocType[] = ["prescription", "lab_report", "discharge_summary", "other"];
+const MAX_FILES = 10; // both limits are the server's (capture/documents.py), said here before anything is sent
+const MAX_BYTES = 10 * 1024 * 1024;
 
 /** M2 capture: upload, then the Phase 5 quality warning with the approved Bangla guidance, a retake, or "upload anyway". Hard
  * errors (wrong file type, damaged, too large) are never bypassed, by the server or here. With `patientId` it uploads for that
@@ -29,6 +31,10 @@ export function Capture({ patientId, docBase = "/patient/documents", listTitle }
   const canPreview = typeof URL.createObjectURL === "function";
   const previews = useMemo(() => files.map((f) => (canPreview && f.type !== "application/pdf" ? URL.createObjectURL(f) : null)), [files, canPreview]);
   useEffect(() => () => previews.forEach((u) => u && URL.revokeObjectURL(u)), [previews]);
+
+  const big = files.find((f) => f.size > MAX_BYTES);
+  const refused = files.length > MAX_FILES ? t("capture.tooMany", { n: formatNumber(files.length, lang) })
+    : big ? t("capture.tooBig", { name: big.name }) : null;
 
   async function upload(anyway: boolean) {
     if (!files.length) {
@@ -84,7 +90,7 @@ export function Capture({ patientId, docBase = "/patient/documents", listTitle }
         <div className="field">
           <label htmlFor="pages">{t("capture.files")}</label>
           <input id="pages" ref={input} type="file" accept="image/jpeg,image/png,application/pdf" multiple aria-describedby="pages-tip"
-                 onChange={(e) => { setFiles(Array.from(e.target.files ?? []).slice(0, 10)); setWarning(null); setError(null); }} />
+                 onChange={(e) => { setFiles(Array.from(e.target.files ?? [])); setWarning(null); setError(null); }} />
           <span id="pages-tip" className="hint">{t("capture.tip")}</span>
         </div>
         {previews.some((p, i) => p || files[i].type === "application/pdf") && (
@@ -96,6 +102,7 @@ export function Capture({ patientId, docBase = "/patient/documents", listTitle }
             ))}
           </ul>
         )}
+        {refused && <p className="error-note" role="alert"><AlertTriangle size={18} aria-hidden="true" />{refused}</p>}
         <ErrorNote error={error} />
         {sent && <p className="ok-note" role="status">{t("capture.sent")}</p>}
         {warning ? (
@@ -123,7 +130,7 @@ export function Capture({ patientId, docBase = "/patient/documents", listTitle }
             </div>
           </div>
         ) : (
-          <button type="submit" className="btn-primary" disabled={busy}>
+          <button type="submit" className="btn-primary" disabled={busy || refused !== null}>
             <Upload size={20} aria-hidden="true" />{busy ? t("capture.uploading") : t("capture.upload")}
           </button>
         )}

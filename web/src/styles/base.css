@@ -568,6 +568,20 @@ a.btn { text-decoration: none; } /* link-buttons read as buttons everywhere */
 .action-bar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .action-bar .left { flex-basis: 100%; }
 .shell:has(.bottom-nav) .action-bar { bottom: 4rem; } /* above the patient app's bottom navigation */
+/* wide screens: the patient's bottom bar becomes a side menu, as in the staff apps */
+@media screen and (min-width: 1024px) {
+  .shell[data-portal="patient"] { display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .shell[data-portal="patient"] > * { grid-column: 1 / -1; }
+  .shell[data-portal="patient"] > .content { grid-area: 3 / 2; }
+  .shell[data-portal="patient"] > .bottom-nav {
+    grid-area: 3 / 1; display: block; position: static; padding: var(--space-4) var(--space-3);
+    border-top: 0; border-right: 1px solid var(--line);
+  }
+  .bottom-nav ul { display: flex; flex-direction: column; gap: var(--space-1); position: sticky; top: 5rem; }
+  .bottom-nav a, :lang(bn) .bottom-nav a { flex-direction: row; justify-content: flex-start; gap: var(--space-2); font-size: 1rem; padding: 0 var(--space-3); }
+  .bottom-nav a[aria-current="page"] { box-shadow: none; border-radius: var(--radius); background: var(--accent-soft); }
+  .shell:has(.bottom-nav) .action-bar { bottom: 0; }
+}
 @media (max-width: 479px) {
   .action-bar .wide-only { display: none; }
   .action-bar button { padding: 0 var(--space-3); }
