@@ -72,6 +72,25 @@ describe("M2 capture", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch("This PDF cannot be opened");
   });
 
+  it("more than ten files, or one over 10 MB, is refused before anything is sent, and no page is dropped in silence", async () => {
+    const { seen, transport } = spy();
+    renderApp("/patient/capture", { lang: "en", signedIn: true, transport });
+    const upload = () => screen.getByRole("button", { name: "Upload" }) as HTMLButtonElement;
+    pick(Array.from({ length: 11 }, (_, i) => `p${i}.png`));
+    expect(screen.getByRole("alert").textContent).toMatch("You picked 11 files");
+    expect(upload().disabled).toBe(true);
+    const big = new File(["x"], "big.png", { type: "image/png" });
+    Object.defineProperty(big, "size", { value: 10 * 1024 * 1024 + 1 });
+    fireEvent.change(screen.getByLabelText(/Page photos/), { target: { files: [big] } });
+    expect(screen.getByRole("alert").textContent).toMatch("big.png is larger than 10 MB");
+    expect(upload().disabled).toBe(true);
+    pick(Array.from({ length: 10 }, (_, i) => `p${i}.png`));
+    expect(screen.queryByRole("alert")).toBeNull();
+    click("Upload");
+    await waitFor(() => expect(seen.filter((r) => r.path === "/documents" && r.method === "POST")
+      .map((r) => (r.body as FormData).getAll("images").length)).toEqual([10]));
+  });
+
   it("retake clears the photos instead of uploading", async () => {
     renderApp("/patient/capture", { lang: "en", signedIn: true });
     pick(["blur.png"]);
