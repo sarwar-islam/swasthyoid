@@ -13,8 +13,9 @@ import { useSession } from "../../session";
 
 /** M7: the server checks red flags on the first message and on every answer; a match shows the emergency card and stops the
  * questions. If the triage service fails in any way, the emergency card and general advice show (FRD M7 fail-safe), never an
- * empty screen. Free text is not kept after the session. */
-export function Triage() {
+ * empty screen, with a line saying the check could not run. Free text is not kept after the session.
+ * `patientId`: a verifier runs it with the present patient in an assisted session (primary care). */
+export function Triage({ patientId }: { patientId?: string } = {}) {
   const { t } = useI18n();
   const { api } = useSession();
   const [message, setMessage] = useState("");
@@ -22,13 +23,15 @@ export function Triage() {
   const [failed, setFailed] = useState(false);
   const [notBuilt, setNotBuilt] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  const base = patientId ? `/patients/${patientId}/triage/sessions` : "/triage/sessions";
 
   async function step(call: () => Promise<TriageState>) {
     setBusy(true);
     try {
       setState(await call());
     } catch (e) {
-      if (e instanceof ApiError && e.code === "not_built") setNotBuilt(e); // say so honestly, and still fail safe
+      // say so honestly, and still fail safe; a verifier also sees why (an ended session, for one)
+      if (e instanceof ApiError && (e.code === "not_built" || patientId)) setNotBuilt(e);
       setFailed(true); // fail safe: any error shows the emergency card
     } finally {
       setBusy(false);
@@ -37,21 +40,24 @@ export function Triage() {
 
   const start = (e: FormEvent) => {
     e.preventDefault();
-    if (message.trim()) step(() => api.request<TriageState>("POST", "/triage/sessions", { body: { message: message.trim() } }));
+    if (message.trim()) step(() => api.request<TriageState>("POST", base, { body: { message: message.trim() } }));
   };
-  const answer = (option: string) => step(() => api.request<TriageState>("POST", `/triage/sessions/${state!.session_id}/answer`, { body: { answer: option } }));
+  const answer = (option: string) => step(() => api.request<TriageState>("POST", `${base}/${state!.session_id}/answer`, { body: { answer: option } }));
   const restart = () => { setState(null); setFailed(false); setNotBuilt(null); setMessage(""); };
 
   const emergency = failed || state?.state === "emergency";
+  const unavailable = failed || state?.reason === "unavailable";
   return (
     <>
-      <h1>{t("triage.title")}</h1>
+      <h1>{t(patientId ? "vf.triage" : "triage.title")}</h1>
+      {patientId && <p>{t("vf.triageIntro")}</p>}
       <p className="notice">{t("triage.notice")}</p>
       {emergency ? (
         <>
           <ErrorNote error={notBuilt} />
-          <EmergencyCard advice={failed} />
-          <div className="actions">{flags.firstAid && <Link className="btn" to="/patient/first-aid"><BriefcaseMedical size={18} aria-hidden="true" />{t("emergency.firstAid")}</Link>}
+          {unavailable && <p className="error-note" role="status">{t("triage.unavailable")}</p>}
+          <EmergencyCard advice={unavailable} />
+          <div className="actions">{flags.firstAid && !patientId && <Link className="btn" to="/patient/first-aid"><BriefcaseMedical size={18} aria-hidden="true" />{t("emergency.firstAid")}</Link>}
             <button type="button" onClick={restart}><RotateCcw size={18} aria-hidden="true" />{t("triage.again")}</button></div>
         </>
       ) : !state ? (

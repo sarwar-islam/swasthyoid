@@ -89,4 +89,6 @@ def template(events, today: date):
 def patient_reported(events):
     """Home readings, separate and never interpreted: values and dates only (FRD M5), in every mode."""
     readings = [e for e in _newest_first(events) if e["verification_status"] == "patient_reported"]
-    return [sentence(e, FIELDS.get(e["event_type"], tuple(sorted(e["payload"])))) for e in readings[:SECTION_LIMIT]]
+    # `source` says who measured it (the patient, or a verifier: chw_measured); still not verified either way
+    return [{**sentence(e, FIELDS.get(e["event_type"], tuple(sorted(e["payload"])))), "source": e["payload"].get("source")}
+            for e in readings[:SECTION_LIMIT]]

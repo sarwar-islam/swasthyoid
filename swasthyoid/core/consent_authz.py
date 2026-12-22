@@ -291,7 +291,9 @@ def check_emergency(conn, *, user, patient_id, reason, facility, enabled, action
 # ---- Verifier assisted sessions (purpose ASSISTED_CAPTURE; B4b, owner decisions 2026-11-16). A consent row: pending until
 # the verifier enters the code the present patient read out, then active for ASSIST_SESSION_MINUTES (set by the caller).
 
-ASSIST_CATEGORIES = frozenset({"documents"})  # upload, list unverified documents, check them; never the timeline
+# documents: upload, list unverified documents, check them. vitals: record a reading the verifier measured. triage: run the
+# symptom guide with the patient. Never the timeline, verified content or readings already saved.
+ASSIST_CATEGORIES = frozenset({"documents", "vitals", "triage"})
 
 
 def expire_pending_sessions(conn, *, grantee_id, patient_id):

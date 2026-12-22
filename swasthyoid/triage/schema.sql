@@ -11,3 +11,8 @@ CREATE TABLE IF NOT EXISTS triage_sessions (
 );
 
 CREATE INDEX IF NOT EXISTS triage_sessions_patient ON triage_sessions (patient_id, created_at DESC);
+
+-- Primary care (2026-12-22): who runs the session (the patient, or a verifier in an assisted session) and which approved
+-- triage_guide rule version it follows (NULL: the built-in placeholder guide). Still no free text.
+ALTER TABLE triage_sessions ADD COLUMN IF NOT EXISTS actor_id uuid;
+ALTER TABLE triage_sessions ADD COLUMN IF NOT EXISTS guide_id uuid REFERENCES rules (id);

@@ -9,7 +9,7 @@ import { SeverityChip } from "../doctor/Workspace";
 import { useAction } from "./console";
 
 const TYPES: RuleType[] = ["ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility",
-  "red_flag", "emergency_message"];
+  "red_flag", "emergency_message", "triage_guide"];
 const SEVERITIES: Severity[] = ["contraindicated", "major", "moderate", "minor"];
 
 /** A rule's explanation counts as approved text only on an approved version that is not a placeholder; anything else is marked. */

@@ -65,12 +65,17 @@ export type Mark = "staff" | "patient" | "patient_reported";
 export const markOf = (e: { verification_status?: Provenance; checked_by: CheckedBy }): Mark =>
   (e.verification_status === "patient_reported" || e.checked_by === null ? "patient_reported" : e.checked_by ?? "patient");
 
-/** Checked by a verifier, checked by the patient, or only reported (audit C-05): icon + words + style, never colour alone. */
-export function ProvenanceBadge({ value }: { value: Mark }) {
+/** Checked by a verifier, checked by the patient, or only reported (audit C-05): icon + words + style, never colour alone.
+ * `chw`: a reported reading a health worker measured (primary care); still the unverified style, with its own words. */
+export function ProvenanceBadge({ value, chw = false }: { value: Mark; chw?: boolean }) {
   const { t } = useI18n();
   const Icon = { staff: FileCheck2, patient: UserCheck, patient_reported: UserRound }[value];
-  return <span className={`badge badge-${value}`}><Icon size={16} aria-hidden="true" />{t(`prov.${value}`)}</span>;
+  const label = value === "patient_reported" && chw ? "prov.chw_measured" : `prov.${value}` as const;
+  return <span className={`badge badge-${value}`}><Icon size={16} aria-hidden="true" />{t(label)}</span>;
 }
+
+/** Whether an entry is a reading a health worker measured (its payload's source). */
+export const byChw = (e: { payload?: Record<string, string> }) => e.payload?.source === "chw_measured";
 
 export function StatusChip({ status }: { status: DocStatus }) {
   const { t } = useI18n();

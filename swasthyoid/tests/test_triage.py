@@ -54,7 +54,8 @@ def test_triage_session_ephemeral_privacy(conn, patient_id):
     cols = [r[0] for r in conn.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_name = 'triage_sessions'"
     ).fetchall()]
-    assert set(cols) == {"id", "patient_id", "step_count", "status", "created_at", "updated_at"}
+    # actor_id and guide_id are uuids (who runs it, which approved guide), never text
+    assert set(cols) == {"id", "patient_id", "step_count", "status", "created_at", "updated_at", "actor_id", "guide_id"}
     assert "message" not in cols
     assert "symptom" not in cols
     assert "free_text" not in cols
@@ -116,4 +117,5 @@ def test_answer_session_not_found(conn, patient_id):
 
 def test_fail_safe_emergency():
     res = engine.fail_safe_emergency("t-error")
-    assert res == {"session_id": "t-error", "state": "emergency", "question": None, "suggestion": None}
+    assert res == {"session_id": "t-error", "state": "emergency", "reason": "unavailable", "question": None,
+                   "suggestion": None}

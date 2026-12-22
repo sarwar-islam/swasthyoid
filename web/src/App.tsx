@@ -22,6 +22,7 @@ import { More } from "./pages/patient/More";
 import { Profile, Records } from "./pages/patient/Profile";
 import { Account } from "./pages/patient/Account";
 import { HealthSummary } from "./pages/patient/HealthSummary";
+import { PrimaryCare } from "./pages/patient/PrimaryCare";
 import { Reminders } from "./pages/patient/Reminders";
 import { Timeline } from "./pages/patient/Timeline";
 import { EmergencyPage, FirstAid, Triage } from "./pages/patient/Triage";
@@ -58,6 +59,8 @@ const VerifierFrame = part(verifierMod, "VerifierFrame");
 const AssistStart = part(verifierMod, "AssistStart");
 const AssistQueue = part(verifierMod, "AssistQueue");
 const AssistDocument = part(verifierMod, "AssistDocument");
+const AssistVitals = part(verifierMod, "AssistVitals");
+const AssistTriage = part(verifierMod, "AssistTriage");
 const ConsoleIndex = part(consoleMod, "ConsoleIndex");
 const OnlyRole = lazy(() => consoleMod().then((m) => ({ default: m.OnlyRole })));
 const RulesPage = part(consoleReviewer, "RulesPage");
@@ -130,6 +133,7 @@ export function AppRoutes() {
           <Route path="summary" element={<HealthSummary />} />
           <Route path="consent/qr/:ref" element={<QrConsentPage />} />
           <Route path="vitals" element={<Vitals />} />
+          <Route path="care" element={<PrimaryCare />} />
           <Route path="reminders" element={<Reminders />} />
           <Route path="help" element={<Triage />} />
           <Route path="first-aid" element={<FirstAid />} />
@@ -173,6 +177,8 @@ export function AppRoutes() {
           <Route element={<VerifierFrame />}>
             <Route index element={<AssistStart />} />
             <Route path="queue" element={<AssistQueue />} />
+            <Route path="vitals" element={<AssistVitals />} />
+            <Route path="triage" element={<AssistTriage />} />
             <Route path="account" element={<StaffAccount />} />
             <Route path="documents/:id" element={<AssistDocument />} />
             <Route path="*" element={<Navigate to="/verifier" replace />} />

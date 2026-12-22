@@ -15,7 +15,7 @@ from swasthyoid.core import audit
 from swasthyoid.safety import definitions
 
 RULE_TYPES = ("ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility",
-              "red_flag", "emergency_message")
+              "red_flag", "emergency_message", "triage_guide")
 SEVERITIES = ("contraindicated", "major", "moderate", "minor")
 
 
@@ -42,6 +42,11 @@ def _check(body):
             definitions.parse_vital(rule_type, definition)
         except definitions.Invalid as e:
             raise Invalid("invalid_vital_threshold" if e.args == ("unit",) else "invalid_rule_definition") from None
+    if rule_type == "triage_guide":  # M7: the strict shape the triage engine reads
+        try:
+            definitions.parse_triage(definition)
+        except definitions.Invalid:
+            raise Invalid("invalid_rule_definition") from None
     if rule_type in definitions.ENGINE_TYPES:  # P3 (D5): the strict shapes the M6 engine reads
         try:
             definitions.parse(rule_type, severity, definition)

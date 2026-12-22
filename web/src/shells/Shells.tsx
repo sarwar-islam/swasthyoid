@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Activity, BadgeCheck, Camera, Database, FileSearch, Gavel, HeartPulse, Home, Inbox, KeyRound, LayoutGrid,
-  ListChecks, ScrollText, ShieldAlert, ShieldCheck, Siren, UserPlus, UserRound, Users } from "lucide-react";
+  LifeBuoy, ListChecks, ScrollText, ShieldAlert, ShieldCheck, Siren, UserPlus, UserRound, Users } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { CommandMenu, type Command } from "../components/CommandMenu";
@@ -47,6 +47,8 @@ export const STAFF_NAV: Record<"doctor" | "verifier" | "console", { title: Key; 
   verifier: { title: "portal.verifier", items: [
     { to: "/verifier", label: "nav.capture", icon: Camera, phase: "F4" },
     { to: "/verifier/queue", label: "nav.queue", icon: ListChecks, phase: "F4" },
+    { to: "/verifier/vitals", label: "vf.vitals", icon: HeartPulse, phase: "F4" },
+    { to: "/verifier/triage", label: "vf.triage", icon: LifeBuoy, phase: "F4" },
     { to: "/verifier/account", label: "nav.account", icon: UserRound, phase: "F4" },
   ] },
   console: { title: "portal.console", items: [

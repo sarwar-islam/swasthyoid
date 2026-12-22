@@ -85,3 +85,35 @@ def parse_vital(rule_type, definition):
     elif not (_number(definition["at_least"]) and _number(definition["at_most"]) and definition["at_least"] < definition["at_most"]):
         raise Invalid()
     return {**definition, "component": definition.get("component")}
+
+
+# M7 triage guide (primary care, 2026-12-22). Where the reviewer's symptom guide goes; no symptom, question, warning sign or
+# department is named or seeded here. REVIEWER-PENDING: the clinical reviewer confirms this shape (FRD Q7).
+#   schema 1, triage_guide: {"schema": 1, "terms": [...], "questions": [{"en", "bn", "warning": bool}, ...],
+#                            "department": {"en", "bn"}}
+# `terms`: words in the patient's first message that pick this guide. A `warning` question moves on only on a plain "no".
+# The rule's own explanation (en, bn) is the reason shown with the department.
+MAX_QUESTIONS, MAX_TEXT = 10, 500  # engineering limits, not clinical values
+
+
+def _text(v):
+    return isinstance(v, str) and v.strip() and len(v) <= MAX_TEXT
+
+
+def parse_triage(definition):
+    """{terms: [casefolded], questions: [{en, bn, warning}], department: {en, bn}}. Raises Invalid when it does not fit."""
+    if not isinstance(definition, dict) or definition.get("schema") != SCHEMA or isinstance(definition.get("schema"), bool):
+        raise Invalid()
+    if set(definition) != {"schema", "terms", "questions", "department"}:
+        raise Invalid()
+    terms, questions, department = definition["terms"], definition["questions"], definition["department"]
+    if not isinstance(terms, list) or not 0 < len(terms) <= MAX_TERMS or not all(
+            isinstance(t, str) and t.strip() and len(t) <= MAX_TERM for t in terms):
+        raise Invalid()
+    if not isinstance(questions, list) or not 0 < len(questions) <= MAX_QUESTIONS or not all(
+            isinstance(q, dict) and set(q) == {"en", "bn", "warning"} and _text(q["en"]) and _text(q["bn"])
+            and isinstance(q["warning"], bool) for q in questions):
+        raise Invalid()
+    if not isinstance(department, dict) or set(department) != {"en", "bn"} or not all(_text(v) for v in department.values()):
+        raise Invalid()
+    return {"terms": [t.strip().casefold() for t in terms], "questions": questions, "department": department}

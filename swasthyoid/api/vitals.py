@@ -3,6 +3,8 @@
 POST /vitals, GET /vitals, POST /vitals/{reading_id}/correct. Patients only (caregivers act as their own patient account
 here and reach nobody else's readings); doctors see readings through the timeline and summary under their consent (P3).
 The reading id in the path and body is the id the patient's app made; another patient's id is simply not found.
+POST /patients/{patient_id}/vitals: a verifier in an active assisted session records a reading they measured for the
+present patient (RBAC -> C1 -> C2 through patient_read). They never list or correct readings.
 """
 from typing import Any
 from uuid import UUID
@@ -11,7 +13,7 @@ from fastapi import APIRouter, Body, Depends
 from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
 
-from swasthyoid.api.deps import Actor, ApiError, get_conn, require
+from swasthyoid.api.deps import Actor, ApiError, get_conn, patient_read, require
 from swasthyoid.vitals import readings
 
 router = APIRouter()
@@ -22,9 +24,9 @@ _TEXT = {"invalid_reading": "Check the value, unit, context and time.",
          "already_corrected": "This reading was already corrected. Correct the newest version."}
 
 
-def _save(conn, a, body, of=None):
+def _save(conn, a, body, of=None, patient_id=None):
     try:
-        view, created = readings.save(conn, a.id, body, actor=a, of=of)
+        view, created = readings.save(conn, patient_id or a.id, body, actor=a, of=of)
     except readings.Invalid as e:
         raise ApiError(422, e.args[0], _TEXT[e.args[0]])
     except readings.NeedsConfirmation:
@@ -39,6 +41,12 @@ def _save(conn, a, body, of=None):
 @router.post("/vitals", status_code=201)
 def create(body: Any = Body(None), conn=Depends(get_conn), a: Actor = Depends(patient_only)):
     return _save(conn, a, body)
+
+
+@router.post("/patients/{patient_id}/vitals", status_code=201)
+def create_assisted(patient_id: UUID, body: Any = Body(None), conn=Depends(get_conn),
+                    a: Actor = Depends(patient_read("TIMELINE", "vitals", roles=("verifier",)))):
+    return _save(conn, a, body, patient_id=patient_id)
 
 
 @router.post("/vitals/{reading_id}/correct", status_code=201)

@@ -109,7 +109,8 @@ export function SummaryPage() {
         <h2 id="sum-reported"><UserRound size={20} aria-hidden="true" />{t("sum.reported")}</h2>
         <p className="muted">{t("sum.reportedNote")}</p>
         {s.patient_reported.length === 0 ? <p className="muted">{t("sum.none")}</p> : (
-          <ul className="cited">{s.patient_reported.map((x, i) => <li key={i}><bdi>{x.text}</bdi> <Cite ids={x.citations} base={base} /></li>)}</ul>
+          <ul className="cited">{s.patient_reported.map((x, i) => <li key={i}><bdi>{x.text}</bdi> <Cite ids={x.citations} base={base} />
+            {x.source === "chw_measured" && <> <ProvenanceBadge value="patient_reported" chw /></>}</li>)}</ul>
         )}
       </section>
     </>

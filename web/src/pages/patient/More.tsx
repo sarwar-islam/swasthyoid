@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, BriefcaseMedical, ClipboardList, FileText, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, Siren, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, BriefcaseMedical, ClipboardList, FileText, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, Siren, Stethoscope, UserRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Sessions } from "../../components/Sessions";
@@ -9,6 +9,7 @@ import type { Key } from "../../i18n/strings";
 import { useSession } from "../../session";
 
 const TILES: Array<{ to: string; title: Key; desc: Key; icon: LucideIcon; flag?: keyof typeof flags }> = [
+  { to: "/patient/care", title: "pc.title", desc: "pc.desc", icon: Stethoscope },
   { to: "/patient/summary", title: "hs.title", desc: "hs.desc", icon: ClipboardList },
   { to: "/patient/profile", title: "me.title", desc: "me.desc", icon: UserRound },
   { to: "/patient/records", title: "records.title", desc: "records.desc", icon: FileText },
