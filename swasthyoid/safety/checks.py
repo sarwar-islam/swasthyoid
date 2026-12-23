@@ -45,6 +45,13 @@ def _store(conn, job, attempt, outcome, reason=None, result=None, rules=(), cata
     result = result or {}
     alert_ids = []
     for a in result.get("alerts", []):
+        # two prescriptions confirmed close together each find the same pair: one alert, open or already handled, not two
+        known = conn.execute("SELECT id FROM safety_alerts WHERE patient_id = %s AND rule_version_id = %s "
+                             "AND evidence_event_ids = %s::uuid[]",
+                             [job["patient_id"], a["rule_version_id"], a["evidence"]]).fetchone()
+        if known:
+            alert_ids.append(known[0])
+            continue
         alert_ids.append(uuid4())
         conn.execute("INSERT INTO safety_alerts (id, patient_id, rule_version_id, severity, source_document_id, "
                      "evidence_event_ids) VALUES (%s, %s, %s, %s, %s, %s)",
@@ -61,6 +68,8 @@ def _store(conn, job, attempt, outcome, reason=None, result=None, rules=(), cata
 
 def _check(conn, job, attempt, catalog):
     """Run the engine for one job and store its completed or blocked result. Raises on infrastructure failure."""
+    # one check at a time per patient, so two workers cannot both store the same alert
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [f"safety:{job['patient_id']}"])
     rows = conn.cursor(row_factory=dict_row).execute(
         "SELECT id, rule_type, severity, definition FROM rules WHERE status = 'approved' AND rule_type = ANY(%s)",
         [list(definitions.ENGINE_TYPES)]).fetchall()
