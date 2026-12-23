@@ -196,6 +196,7 @@ export function Vitals({ patientId }: { patientId?: string } = {}) {
       </form>
 
       {!patientId && <Section id="readings" title={t("vitals.history")}>
+        {all.length > 0 && <p><Link to="/patient/trends">{t("tr.title")}</Link></p>}
         {readings.loading ? <Loading /> : <ErrorNote error={readings.error} />}
         {!readings.loading && all.length === 0 && <p className="muted">{t("vitals.none")}</p>}
         <ul className="list">

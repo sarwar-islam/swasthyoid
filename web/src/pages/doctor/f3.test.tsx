@@ -246,10 +246,24 @@ describe("M5 summary, timeline and search, filtered by consent", () => {
     asDoctor("/doctor", "en");
     await openPatient(["Timeline"]);
     const tabs = within(screen.getByRole("navigation", { name: "Record sections" }));
-    expect(tabs.getAllByRole("link").map((a) => a.textContent)).toEqual(["Summary", "Timeline", "Search"]);
+    expect(tabs.getAllByRole("link").map((a) => a.textContent)).toEqual(["Summary", "Timeline", "Changes over time", "Search"]);
     fireEvent.click(tabs.getByRole("link", { name: "Timeline" }));
     await screen.findAllByRole("article");
     expect(screen.queryByRole("link", { name: /^View (prescription|report|discharge summary|details)$/ })).toBeNull();
+  });
+
+  it("the graphs come with the timeline category and are read as the timeline is; without it they are not offered", async () => {
+    const { seen, transport } = spy();
+    asDoctor("/doctor", "en", transport);
+    await openPatient(["Timeline"]);
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Record sections" })).getByRole("link", { name: "Changes over time" }));
+    expect(await screen.findByRole("img", { name: /SYNTH-TEST-A \(mg\/dL\): graph of 2 values/ })).toBeTruthy();
+    expect(seen.at(-1)!.path).toBe(`/patients/${MOCK_PATIENT_ID}/timeline`);
+    cleanup();
+    sessionStorage.clear();
+    asDoctor("/doctor", "en");
+    await openPatient(["Safety information"]);
+    expect(screen.queryByRole("link", { name: "Changes over time" })).toBeNull();
   });
 
   it("with the documents category, a source link opens the photos, view only", async () => {

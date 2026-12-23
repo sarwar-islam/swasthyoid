@@ -606,3 +606,37 @@ a.btn { text-decoration: none; } /* link-buttons read as buttons everywhere */
   .card, li { break-inside: avoid; box-shadow: none; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* the record over time: thin lines, quiet grid; the two colours were checked for colour blindness on both surfaces */
+.trend { --s1: #257de0; --s2: #f47230; overflow: hidden; }
+:root[data-theme="dark"] .trend { --s1: #338ced; --s2: #e76624; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .trend { --s1: #338ced; --s2: #e76624; } }
+.trend svg { display: block; touch-action: pan-y; }
+.trend text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.trend-grid { stroke: var(--line); }
+.trend-cross { stroke: var(--muted); }
+.trend polyline { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend circle, .trend rect { fill: var(--c); stroke: var(--surface); stroke-width: 2; }
+.trend .s1 { --c: var(--s1); }
+.trend .s2 { --c: var(--s2); }
+.trend-now { margin-bottom: var(--space-1); }
+.trend-legend { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); list-style: none; padding: 0; margin: 0; font-size: .85em; }
+.trend-key { display: inline-block; width: 10px; height: 10px; margin-right: var(--space-2); background: var(--c); }
+.trend-key.s1 { border-radius: 50%; }
+.rc-link { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-1); min-height: var(--target); }
+
+/* paper: the page's own content in black on white, without the app around it */
+.print-only { display: none; }
+@media print {
+  :root:root:root { --bg: #fff; --surface: #fff; --surface-2: #fff; --ink: #000; --muted: #333; --line: #999; --accent: #000; --primary: #000;
+    --verified: #000; --verified-soft: #fff; --reported: #000; --reported-soft: #fff; --shadow-1: none; color-scheme: light; }
+  .print-only { display: block; }
+  .no-print, .topbar, .emergency-bar, .bottom-nav, .side-nav, .skip-link { display: none !important; }
+  [data-portal="patient"] { font-size: 11pt; }
+  .shell { display: block; }
+  .content { max-width: none; padding: 0; }
+  .section { margin-top: var(--space-3); }
+  .hs-row { break-inside: avoid; padding: var(--space-1) 0; }
+  .hs-row br { display: none; } /* one line per entry, so a usual record fits one sheet */
+  h2 { break-after: avoid; }
+}

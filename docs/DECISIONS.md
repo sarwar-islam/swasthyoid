@@ -3297,3 +3297,25 @@ their own timeline). Free of charge, from public sources, asked when the patient
   audit step. Answers are kept in memory for the day and never stored.
 - shortcut: the sources' limits are shared by all patients through one server address; add a per-patient cap when there is
   real traffic.
+
+## Showing the record to a doctor (owner decision 2026-12-23)
+
+The owner asked for the best of ten outside suggestions. Three were built, in the web app only: no new route, table or
+dependency; they use the timeline and document reads that already exist.
+
+- **Changes over time** (`/patient/trends`, and a doctor's tab under a consent that covers the timeline). One graph per
+  reading, unit and context, or per lab test name and unit as written. Units are never converted, a corrected entry gives way
+  to its correction, home readings and lab results stay apart, and a result that is not a number is only in the table. No
+  range or colour says whether a value is good: that needs the clinical reviewer. The doctor's graph is the same audited
+  timeline read.
+- **Summary on paper.** "My health summary" now has allergies and a print button (the browser also saves a PDF). The sheet
+  names the patient and cannot be printed while part of it failed to load. "No allergy recorded" says it does not mean none.
+- **Check my record** (`/patient/check`). Documents waiting or unreadable, the same file or entry twice, different results for
+  one test on one day, results with no unit, medicines with no instructions. String checks only; it changes nothing, and an
+  empty list is never called correct.
+
+Already there: consent-based doctor summary, access history with refusals and ended permissions, correction history on the
+timeline, JSON export, and emergency access (off until the clinical reviewer and the lawyer approve).
+
+Not built: voice input (Chrome sends the speech to an outside service, so health details would leave without consent), an
+offline copy of the record (health data left on a shared phone), FHIR export (no system to receive it yet).

@@ -22,6 +22,8 @@ import { More } from "./pages/patient/More";
 import { Profile, Records } from "./pages/patient/Profile";
 import { Account } from "./pages/patient/Account";
 import { HealthSummary } from "./pages/patient/HealthSummary";
+import { RecordCheck } from "./pages/patient/RecordCheck";
+import { Trends } from "./pages/patient/Trends";
 import { Medicines } from "./pages/patient/Medicines";
 import { PrimaryCare } from "./pages/patient/PrimaryCare";
 import { Reminders } from "./pages/patient/Reminders";
@@ -52,6 +54,7 @@ const Patients = part(doctorPatients, "Patients");
 const Workspace = part(doctorWs, "Workspace");
 const SummaryPage = part(doctorWs, "SummaryPage");
 const DoctorTimeline = part(doctorWs, "DoctorTimeline");
+const DoctorTrends = part(doctorWs, "DoctorTrends");
 const SearchPage = part(doctorWs, "SearchPage");
 const AlertsPage = part(doctorWs, "AlertsPage");
 const ThresholdsPage = part(doctorWs, "ThresholdsPage");
@@ -132,6 +135,8 @@ export function AppRoutes() {
           <Route path="account" element={<Account />} />
           <Route path="records" element={<Records />} />
           <Route path="summary" element={<HealthSummary />} />
+          <Route path="trends" element={<Trends />} />
+          <Route path="check" element={<RecordCheck />} />
           <Route path="consent/qr/:ref" element={<QrConsentPage />} />
           <Route path="vitals" element={<Vitals />} />
           <Route path="care" element={<PrimaryCare />} />
@@ -163,6 +168,7 @@ export function AppRoutes() {
             <Route path="patients/:pid" element={<Workspace />}>
               <Route index element={<SummaryPage />} />
               <Route path="timeline" element={<DoctorTimeline />} />
+              <Route path="trends" element={<DoctorTrends />} />
               <Route path="search" element={<SearchPage />} />
               <Route path="alerts" element={<AlertsPage />} />
               <Route path="thresholds" element={<ThresholdsPage />} />
