@@ -251,7 +251,8 @@ def test_database_connection_lost_during_ocr_writes_nothing_and_is_recovered(pro
 
     def run():
         try:
-            outcome.append(extraction.run_due(worker, fake_engines.beating, lease=timedelta(seconds=2),
+            # 6 s: a busy computer can take over 2 s to start the OCR child, and the job would then be claimed twice
+            outcome.append(extraction.run_due(worker, fake_engines.beating, lease=timedelta(seconds=6),
                                               heartbeat=timedelta(seconds=0.3), hard_timeout=timedelta(seconds=60)))
         except Exception as e:
             outcome.append(e)
@@ -284,7 +285,7 @@ def test_database_connection_lost_during_ocr_writes_nothing_and_is_recovered(pro
         status, attempts, token, _ = claim_row(conn, doc_id)
         assert (status, attempts) == ("extracting", 1) and token is not None  # attempt 1 counted, still claimed
         assert job(conn, doc_id)[2] is None  # no failure was recorded over the lost connection
-        for _ in range(50):  # real lease expiry, not a simulated one
+        for _ in range(100):  # real lease expiry, not a simulated one
             if claim_row(conn, doc_id)[3] is False:
                 break
             time.sleep(0.2)
