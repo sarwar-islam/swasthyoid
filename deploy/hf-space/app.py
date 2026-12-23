@@ -126,7 +126,10 @@ def extract_worker():
 
 
 def start_workers():
-    keep("safety", "swasthyoid.workers.safety", SAFETY_POLL_SECONDS="10")
+    # made-up names only (FRD Q1 is open): the demo's alert needs a catalog; any real medicine is reported as not checked
+    keep("safety", "swasthyoid.workers.safety", SAFETY_POLL_SECONDS="10",
+         DRUG_CATALOG_PATH=str(ROOT / "swasthyoid/devtools/synthetic_catalog.csv"),
+         DRUG_CATALOG_SOURCE="SYNTHETIC demo catalog: made-up names, no real medicine")
     keep("deliver", "swasthyoid.workers.deliver", NOTIFY_POLL_SECONDS="5", NOTIFY_CHANNEL="in_app")
     threading.Thread(target=extract_worker, name="extract-setup", daemon=True).start()
 
