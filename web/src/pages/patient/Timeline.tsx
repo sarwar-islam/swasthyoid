@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation } from "react-router";
 import type { DocType, DocumentView, EventType, TimelineEvent } from "../../api/types";
-import { ErrorNote, Loading, markOf, ProvenanceBadge, type Mark } from "../../components/ui";
+import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge, type Mark } from "../../components/ui";
 import { formatDate, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import { bn, type Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
@@ -77,7 +77,7 @@ function EventCard({ event, older, docBase }: { event: TimelineEvent; older: Tim
       <RailDate date={event.date} precision={event.date_precision} />
       <span className="tl-icon" aria-hidden="true"><Icon size={30} /></span>
       <div className="tl-body">
-        <ProvenanceBadge value={markOf(event)} />
+        <ProvenanceBadge value={markOf(event)} chw={byChw(event)} />
         {/* the record's own words, as written; nothing is made up when there is none. Values keep their own digits (owner decision 2026-11-17) */}
         <h3 id={`ev-${event.event_id}`} className="tl-heading">{titleKey ? <bdi>{withUnit(titleKey)}</bdi> : category}</h3>
         <p className="tl-meta muted">

@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (1056 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (1068 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -600,6 +600,7 @@ Generated from `web/src/i18n/strings.ts` (1056 strings). Do not edit the strings
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
 | `prov.patient_reported` | রোগীর নিজের দেওয়া · যাচাই হয়নি | Patient-reported · not verified |  |
+| `prov.chw_measured` | স্বাস্থ্যকর্মী মেপেছেন · যাচাই হয়নি | Measured by a health worker · not verified |  |
 
 ## consent
 
@@ -748,6 +749,7 @@ Generated from `web/src/i18n/strings.ts` (1056 strings). Do not edit the strings
 | `triage.again` | আবার শুরু করুন | Start again |  |
 | `triage.suggestion` | যেখানে দেখাতে পারেন | Where you could go |  |
 | `triage.demo` | ডেমো: জরুরি পথ দেখতে লিখুন {flag} | Demo: to see the emergency route, type {flag} |  |
+| `triage.unavailable` | লক্ষণ এখন যাচাই করা যায়নি। নিরাপদ থাকতে জরুরি পথ দেখানো হচ্ছে; দেরি না করে স্বাস্থ্যকর্মী বা ডাক্তারের কাছে যান। | The symptoms could not be checked just now. To be safe, the emergency route is shown; see a health worker or doctor without delay. |  |
 
 ## firstAid
 
@@ -1031,6 +1033,10 @@ Generated from `web/src/i18n/strings.ts` (1056 strings). Do not edit the strings
 | `vf.timePending` | সেশনের সময়সীমা এখনো চূড়ান্ত নয় (রিভিউয়ার-অনুমোদন বাকি)। | The session time limit isn't final yet (REVIEWER-PENDING). |  |
 | `vf.toCheck` | যাচাই বাকি নথি | Documents to check |  |
 | `vf.notVerified` | আপনার অ্যাকাউন্ট এখনো অনুমোদিত হয়নি। অনুমোদনের আগে রোগীর সেশন শুরু করা যাবে না। | Your account isn't approved yet. You can't start a patient session until it is. |  |
+| `vf.vitals` | ভাইটালস লিখুন | Record vitals |  |
+| `vf.vitalsIntro` | রোগীর সামনে আপনি যা মেপেছেন তা লিখুন। এটি "স্বাস্থ্যকর্মী মেপেছেন" হিসেবে জমা হবে, যাচাই করা রেকর্ড হিসেবে নয়। রোগীর আগের রিডিং আপনি দেখতে পারবেন না। | Record what you measured with the patient present. It is saved as "measured by a health worker", not as a verified record. You cannot see the patient's earlier readings. |  |
+| `vf.triage` | লক্ষণ যাচাই | Symptom check |  |
+| `vf.triageIntro` | রোগীর সাথে বসে প্রশ্নগুলো পড়ে শোনান, উত্তর রোগীর কাছ থেকে নিন। | Sit with the patient, read the questions out and take the answers from the patient. |  |
 
 ## rule
 
@@ -1072,6 +1078,7 @@ Generated from `web/src/i18n/strings.ts` (1056 strings). Do not edit the strings
 | `rule.type.vital_plausibility` | ভাইটালের সম্ভাব্য মান | Vital plausibility |  |
 | `rule.type.red_flag` | বিপদচিহ্ন | Red flag |  |
 | `rule.type.emergency_message` | জরুরি বার্তা | Emergency message |  |
+| `rule.type.triage_guide` | লক্ষণ নির্দেশিকা | Triage guide |  |
 | `rule.status.draft` | খসড়া | Draft |  |
 | `rule.status.approved` | অনুমোদিত | Approved |  |
 | `rule.status.rejected` | বাতিল | Rejected |  |
@@ -1440,3 +1447,13 @@ Generated from `web/src/i18n/strings.ts` (1056 strings). Do not edit the strings
 | `reading.verifiedNote` | আপনি এই তথ্যগুলো কাগজের সাথে মিলিয়ে দেখেছেন। এটি ডাক্তারের অনুমোদন নয়। | You checked these items against the paper. This is not a doctor's approval. |  |
 | `reading.manyDates` | {n}টি তারিখ পাওয়া গেছে। নথিটি যেদিন লেখা হয়েছে শুধু সেই তারিখটি রাখুন, বাকিগুলো মুছুন। একটি তারিখ না থাকা পর্যন্ত নিশ্চিত করা যাবে না। | {n} dates were found. Keep only the date the document was written and delete the others. You can confirm once one date is left. |  |
 | `reading.noDate` | নথির তারিখ পাওয়া যায়নি। "তারিখ" ধরনের নতুন তথ্য যোগ করে তারিখটি দিন/মাস/বছর আকারে লিখুন। | No document date was found. Add an item of the kind "Date" and write it as day/month/year. |  |
+
+## `pc`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `pc.title` | প্রাথমিক স্বাস্থ্যসেবা | Primary health care |  |
+| `pc.desc` | লক্ষণ যাচাই, ভাইটালস, রিমাইন্ডার ও জরুরি কার্ড এক জায়গায় | Symptom check, vitals, reminders and the emergency card in one place |  |
+| `pc.intro` | প্রতিদিনের স্বাস্থ্যের যত্ন এক জায়গায়। এটি নির্দেশনা, রোগনির্ণয় নয়। | Everyday care for your health, in one place. This is guidance, not a diagnosis. |  |
+| `pc.clinic.title` | কমিউনিটি ক্লিনিকে | At a community clinic |  |
+| `pc.clinic` | স্বাস্থ্যকর্মী আপনার Health ID নেবেন, আর আপনার ফোনে আসা কোডটি আপনি তাঁকে বলবেন। তখন অল্প সময়ের জন্য তিনি আপনার রক্তচাপ বা শর্করা লিখতে, আপনার সাথে লক্ষণ যাচাই করতে আর কাগজ তুলে দিতে পারবেন। আপনার আগের রেকর্ড তিনি দেখতে পারবেন না, আর প্রতিটি কাজ আপনার access history-তে থাকবে। | The health worker takes your Health ID, and you tell them the code sent to your phone. For a short time they can then record your blood pressure or glucose, check your symptoms with you and upload your papers. They cannot see your earlier records, and every step shows in your access history. |  |

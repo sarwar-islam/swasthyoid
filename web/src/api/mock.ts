@@ -151,7 +151,7 @@ function createState() {
                    of: VitalReading | null = null, reason: string | null = null): VitalReading =>
     ({ id, event_id: eventId, vital_type, value, unit, context, measured_at: iso(-hoursAgo), verification_status: "patient_reported",
        version: of ? of.version + 1 : 1, supersedes: of?.event_id ?? null, supersedes_reading_id: of?.id ?? null, correction_reason: reason,
-       recorded_at: iso(-hoursAgo) });
+       recorded_at: iso(-hoursAgo), source: "manual_entry" });
   const v1 = reading("v-1", "e-bp-1", "bp", "150/95", "mmHg", "home", 120);
   const vitals: VitalReading[] = [v1, reading("v-2", "e-bp-2", "bp", "130/85", "mmHg", "home", 119, v1, "SYNTH typed the wrong number"),
     reading("v-3", "e-v-3", "glucose", "6.1", "mmol/L", "fasting", 30)];
@@ -358,13 +358,13 @@ function evaluateVital(rules: Rule[], overrides: Record<string, number | null>, 
 
 /** One step of the mock triage: the red-flag check runs on the first message and on every answer, before anything else. */
 function triageStep(id: string, text: string, answered: number): TriageState {
-  if (text.toUpperCase().includes(MOCK_RED_FLAG)) return { session_id: id, state: "emergency", question: null, suggestion: null };
+  if (text.toUpperCase().includes(MOCK_RED_FLAG)) return { session_id: id, state: "emergency", reason: "red_flag", question: null, suggestion: null };
   if (answered >= 2) {
-    return { session_id: id, state: "suggestion", question: null, suggestion: {
+    return { session_id: id, state: "suggestion", reason: null, question: null, suggestion: {
       department: pending("Department from the approved guide table", "অনুমোদিত নির্দেশিকা থেকে বিভাগ"),
       reason: pending("Short reason from the approved guide table", "অনুমোদিত নির্দেশিকা থেকে সংক্ষিপ্ত কারণ") } };
   }
-  return { session_id: id, state: "question", suggestion: null, question: { id: `q${answered + 1}`,
+  return { session_id: id, state: "question", reason: null, suggestion: null, question: { id: `q${answered + 1}`,
     text: pending(`Follow-up question ${answered + 1} from the approved guide table`, `অনুমোদিত নির্দেশিকা থেকে প্রশ্ন ${answered + 1}`),
     options: [{ id: "yes", text: { status: "approved", en: "Yes", bn: "হ্যাঁ" } }, { id: "no", text: { status: "approved", en: "No", bn: "না" } }] } };
 }
@@ -662,7 +662,7 @@ export function mockTransport(): Transport {
   const staffAudit = (u: StaffMe, action: string, resource: string, reason: string | null = null) =>
     appendAudit({ actor_id: u.id, actor_role: u.role, action, result: "allow", reason, resource });
   const reasonOf = (r: ApiRequest) => String((r.body as { reason?: unknown } | undefined)?.reason ?? "").trim();
-  const RULE_TYPES: RuleType[] = ["ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility", "red_flag", "emergency_message"];
+  const RULE_TYPES: RuleType[] = ["ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility", "red_flag", "emergency_message", "triage_guide"];
   const SEVERITIES: Severity[] = ["contraindicated", "major", "moderate", "minor"];
   const credentialView = (u: StaffMe): CredentialReview => ({ id: `cred-${u.id.slice(0, 8)}`, user_id: u.id, name: u.name, role: "doctor", type: "BMDC",
     number: u.credential!.number, status: u.credential!.status, user_status: u.status, has_document: u.credential!.has_document });
@@ -1185,9 +1185,14 @@ export function mockTransport(): Transport {
     // V5: patients only; anyone else signed in is refused by role, as the server
     ["GET", "/vitals", (r) => (authed(r) ? ok([...s.vitals].sort((a, b) => b.recorded_at.localeCompare(a.recorded_at)))
       : who(r) ? roleDenied() : unauthenticated)],
-    // P6, as the server (vitals/readings.py): the app's reading id makes a retry safe; a correction is a new reading with a reason
-    ...(["/vitals", "/vitals/{id}/correct"] as const).map((path): [Method, string, Handler] => ["POST", path, (r, p) => {
-      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+    // P6, as the server (vitals/readings.py): the app's reading id makes a retry safe; a correction is a new reading with a reason.
+    // Primary care: a verifier in an active assisted session records a reading they measured (source chw_measured).
+    ...(["/vitals", "/vitals/{id}/correct", "/patients/{pid}/vitals"] as const).map((path): [Method, string, Handler] => ["POST", path, (r, p) => {
+      if (p.pid) {
+        const denied = gate(r, p.pid, { verifier: true }, "vitals.create");
+        if (denied) return denied;
+      } else if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const source = who(r)?.role === "verifier" ? "chw_measured" as const : "manual_entry" as const;
       const e = (r.body ?? {}) as Partial<VitalEntry>;
       const vocab = VITAL_VOCAB[e.vital_type as VitalType];
       const parts = vitalParts(e);
@@ -1227,32 +1232,35 @@ export function mockTransport(): Transport {
       const reading: VitalReading = { id: entry.id, event_id: eventId, vital_type: entry.vital_type, value: entry.value, unit: entry.unit,
         context: entry.context, measured_at: new Date(when).toISOString(), verification_status: "patient_reported",
         version: original ? original.version + 1 : 1, supersedes: original?.event_id ?? null, supersedes_reading_id: original?.id ?? null,
-        correction_reason: reason, recorded_at: now };
+        correction_reason: reason, recorded_at: now, source };
       s.vitals.push(reading);
       s.vitalSaved[entry.id] = { fingerprint, evaluation };
       s.records[MOCK_PATIENT_ID].timeline.unshift({ event_id: eventId, event_type: "vital_reading", date: now.slice(0, 10), date_precision: "day",
         verification_status: "patient_reported", checked_by: null, source_document_id: null, recorded_at: now, version: reading.version, supersedes: reading.supersedes,
         payload: { reading_id: entry.id, vital_type: entry.vital_type, value: entry.value, unit: entry.unit, context: entry.context,
-                   source: "manual_entry", ...(reason ? { correction_reason: reason } : {}) } });
+                   source, ...(reason ? { correction_reason: reason } : {}) } });
       if (evaluation.level === "critical" || evaluation.level === "flagged") {
         notify(evaluation.level === "critical" ? "vital_critical" : "vital_flagged", null, [], null, MOCK_PATIENT_ID,
                { reading_id: entry.id, message: evaluation.message });
       }
       return ok({ reading, evaluation }, 201);
     }]),
-    ["POST", "/triage/sessions", (r) => {
-      if (!authed(r)) return unauthenticated;
+    // M7; primary care: the same guide run by a verifier in an active assisted session for the present patient
+    ...(["/triage/sessions", "/patients/{pid}/triage/sessions"] as const).map((path): [Method, string, Handler] => ["POST", path, (r, p) => {
+      const denied = p.pid ? gate(r, p.pid, { verifier: true }, "triage.start") : authed(r) ? null : unauthenticated;
+      if (denied) return denied;
       const message = String((r.body as { message?: unknown } | undefined)?.message ?? "");
       const id = `t-${crypto.randomUUID().slice(0, 8)}`;
       s.triage[id] = 0;
       return ok(triageStep(id, message, 0), 201);
-    }],
-    ["POST", "/triage/sessions/{id}/answer", (r, p) => {
-      if (!authed(r)) return unauthenticated;
+    }]),
+    ...(["/triage/sessions/{id}/answer", "/patients/{pid}/triage/sessions/{id}/answer"] as const).map((path): [Method, string, Handler] => ["POST", path, (r, p) => {
+      const denied = p.pid ? gate(r, p.pid, { verifier: true }, "triage.answer") : authed(r) ? null : unauthenticated;
+      if (denied) return denied;
       if (!(p.id in s.triage)) return error(404, "not_found", "No triage session with this id.");
       s.triage[p.id] += 1;
       return ok(triageStep(p.id, String((r.body as { answer?: unknown } | undefined)?.answer ?? ""), s.triage[p.id]));
-    }],
+    }]),
     ["GET", "/reminders", (r) => (authed(r) ? ok(s.reminders) : unauthenticated)],
     ["PATCH", "/reminders/{id}", (r, p) => {
       if (!authed(r)) return unauthenticated;

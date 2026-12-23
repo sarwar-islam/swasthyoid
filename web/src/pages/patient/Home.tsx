@@ -1,4 +1,4 @@
-import { Bell, Camera, ClipboardCheck, ShieldQuestion } from "lucide-react";
+import { Bell, Camera, ClipboardCheck, ShieldQuestion, Stethoscope } from "lucide-react";
 import { Link } from "react-router";
 import type { Consent, DocumentView, Me, PatientNotification } from "../../api/types";
 import { CopyButton, ErrorNote, Loading, Section } from "../../components/ui";
@@ -48,6 +48,7 @@ export function Home() {
         </ul>
         <div className="actions">
           <Link className="btn btn-primary" to="/patient/capture"><Camera size={20} aria-hidden="true" />{t("home.capture")}</Link>
+          <Link className="btn" to="/patient/care"><Stethoscope size={20} aria-hidden="true" />{t("pc.title")}</Link>
         </div>
       </Section>
     </>

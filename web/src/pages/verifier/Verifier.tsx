@@ -11,6 +11,8 @@ import { useSession } from "../../session";
 import { clock, useMe, useSecondsLeft } from "../doctor/doctor";
 import { Capture, DocList } from "../patient/Capture";
 import { DocumentPage } from "../patient/Document";
+import { Triage } from "../patient/Triage";
+import { Vitals } from "../patient/Vitals";
 
 /** The one assisted session, in memory only (like the token): a reload forgets it here, and the server's expiry ends it everywhere.
  * The server stays the judge of every request; this only remembers which patient is in front of the verifier. */
@@ -159,4 +161,16 @@ export function AssistQueue() {
 /** M3 side-by-side check with the patient: the same screen the patient uses, with no way to the timeline. */
 export function AssistDocument() {
   return <WithSession><DocumentPage toTimeline={null} /></WithSession>;
+}
+
+/** Primary care: a reading the verifier measured for the present patient, saved as "measured by a health worker". */
+export function AssistVitals() {
+  const { session } = useAssist();
+  return <WithSession><Vitals key={session?.id} patientId={session?.patient_id ?? ""} /></WithSession>;
+}
+
+/** Primary care: the symptom guide, run with the present patient. */
+export function AssistTriage() {
+  const { session } = useAssist();
+  return <WithSession><Triage key={session?.id} patientId={session?.patient_id ?? ""} /></WithSession>;
 }

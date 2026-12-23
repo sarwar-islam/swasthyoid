@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import type { EventType, TimelineEvent } from "../../api/types";
-import { ErrorNote, Loading, markOf, ProvenanceBadge } from "../../components/ui";
+import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge } from "../../components/ui";
 import { formatDate, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
@@ -53,7 +53,7 @@ export function HealthSummary() {
                   </Link>
                   <span className="muted"> · {formatDate(e.date, lang)}</span>
                   <br />
-                  <ProvenanceBadge value={markOf(e)} />
+                  <ProvenanceBadge value={markOf(e)} chw={byChw(e)} />
                 </li>
               ))}
             </ul>

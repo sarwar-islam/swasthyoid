@@ -100,6 +100,7 @@ def test_too_many_starts_route_to_the_emergency_card(api, patient, monkeypatch):
         assert api.http.post(f"{V1}/triage/sessions", json={"message": "Mild headache"}, headers=patient).json()["state"] == "question"
     r = api.http.post(f"{V1}/triage/sessions", json={"message": "Mild headache"}, headers=patient)
     assert r.status_code == 201
-    assert r.json() == {"session_id": "emergency", "state": "emergency", "question": None, "suggestion": None}
+    assert r.json() == {"session_id": "emergency", "state": "emergency", "reason": "unavailable", "question": None,
+                        "suggestion": None}
     assert api.conn.execute("SELECT count(*) FROM triage_sessions").fetchone()[0] == 2
     assert api.conn.execute("SELECT reason FROM audit_logs WHERE action = 'triage.limit'").fetchall() == [("too_many_sessions",)]

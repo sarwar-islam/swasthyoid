@@ -20,7 +20,7 @@ function localNow(): string {
 
 /** The server's verdict on a saved reading. The client never judges a value: no threshold lives in the frontend (FRD M13). A
  * reading is never called safe; a critical one always shows the escalation message and the way to the emergency card. */
-function Result({ saved }: { saved: VitalSaved }) {
+function Result({ saved, assisted }: { saved: VitalSaved; assisted: boolean }) {
   const { t } = useI18n();
   const { level, message } = saved.evaluation;
   if (level === "critical") {
@@ -30,26 +30,27 @@ function Result({ saved }: { saved: VitalSaved }) {
         {message && <Reviewed text={message} />}
         <div className="actions">
           <a className="btn btn-emergency" href="tel:999">{t("emergency.call")}</a>
-          <Link className="btn" to="/patient/emergency">{t("emergency.open")}</Link>
+          {!assisted && <Link className="btn" to="/patient/emergency">{t("emergency.open")}</Link>}
         </div>
       </section>
     );
   }
   return (
     <div className="card result" role="status">
-      <p><strong>{t("vitals.saved")}</strong> <ProvenanceBadge value="patient_reported" /></p>
+      <p><strong>{t("vitals.saved")}</strong> <ProvenanceBadge value="patient_reported" chw={saved.reading.source === "chw_measured"} /></p>
       {level === "flagged" && <><p>{t("vitals.flagged")}</p>{message && <Reviewed text={message} />}</>}
       {level === "within_range" && <p>{t("vitals.within")}</p>}
-      {level === "not_evaluated" && <><p>{t("vitals.notEvaluated")}</p><Link to="/patient/emergency">{t("emergency.open")}</Link></>}
+      {level === "not_evaluated" && <><p>{t("vitals.notEvaluated")}</p>{!assisted && <Link to="/patient/emergency">{t("emergency.open")}</Link>}</>}
     </div>
   );
 }
 
-/** M13 home vitals: manual BP and glucose, saved as patient_reported; plausibility confirmation; corrections keep the original. */
-export function Vitals() {
+/** M13 home vitals: manual BP and glucose, saved as patient_reported; plausibility confirmation; corrections keep the original.
+ * `patientId`: a verifier records what they measured for the present patient (primary care): no list, no corrections. */
+export function Vitals({ patientId }: { patientId?: string } = {}) {
   const { t, lang } = useI18n();
   const { api } = useSession();
-  const readings = useLoad(() => api.request<VitalReading[]>("GET", "/vitals"), []);
+  const readings = useLoad(() => patientId ? Promise.resolve([] as VitalReading[]) : api.request<VitalReading[]>("GET", "/vitals"), [patientId]);
   const [type, setType] = useState<VitalType>("bp");
   const [sys, setSys] = useState("");
   const [dia, setDia] = useState("");
@@ -78,7 +79,7 @@ export function Vitals() {
     setError(null);
     setSaved(null);
     try {
-      const path = correcting ? `/vitals/${correcting.id}/correct` : "/vitals";
+      const path = correcting ? `/vitals/${correcting.id}/correct` : patientId ? `/patients/${patientId}/vitals` : "/vitals";
       const result = await api.request<VitalSaved>("POST", path, { body: entry });
       setConfirmFor(null);
       setCorrecting(null);
@@ -130,9 +131,9 @@ export function Vitals() {
 
   return (
     <>
-      <h1>{t("vitals.title")}</h1>
-      <p className="notice">{t("vitals.intro")}</p>
-      {saved && <Result saved={saved} />}
+      <h1>{t(patientId ? "vf.vitals" : "vitals.title")}</h1>
+      <p className="notice">{t(patientId ? "vf.vitalsIntro" : "vitals.intro")}</p>
+      {saved && <Result saved={saved} assisted={!!patientId} />}
 
       <form ref={form} onSubmit={onSubmit} className="card section" noValidate aria-describedby={invalid ? "vital-invalid" : undefined}>
         {correcting && (
@@ -194,7 +195,7 @@ export function Vitals() {
         ) : <button type="submit" className="btn-primary">{t("vitals.save")}</button>}
       </form>
 
-      <Section id="readings" title={t("vitals.history")}>
+      {!patientId && <Section id="readings" title={t("vitals.history")}>
         {readings.loading ? <Loading /> : <ErrorNote error={readings.error} />}
         {!readings.loading && all.length === 0 && <p className="muted">{t("vitals.none")}</p>}
         <ul className="list">
@@ -202,7 +203,7 @@ export function Vitals() {
             <li key={r.id} className="card event patient_reported">
               <div className="row">
                 <strong>{t(r.vital_type === "bp" ? "vitals.bp" : "vitals.glucose")} · {formatDate(r.measured_at, lang)}</strong>
-                <ProvenanceBadge value="patient_reported" />
+                <ProvenanceBadge value="patient_reported" chw={r.source === "chw_measured"} />
               </div>
               <p>{show(r)}</p>
               {r.version > 1 && <p className="muted">{t("tl.corrected", { n: localDigits(String(r.version), lang) })}</p>}
@@ -215,7 +216,7 @@ export function Vitals() {
             </li>
           ))}
         </ul>
-      </Section>
+      </Section>}
     </>
   );
 }

@@ -12,6 +12,8 @@ safeguards 1-7, 2026-11-17). SYNTHETIC rules only in tests; no clinical number, 
 - A flagged or critical reading queues one patient notice in the same transaction (C3 retries it and records failures;
   safeguard 1); `not_evaluated` never queues one (safeguard 2). No quiet-hours bypass: there is no approved policy.
 - A correction is a new reading that supersedes the original, with a reason, actor and time; the original stays (V6, 5).
+- A verifier in an assisted session may record a reading they measured for the present patient: still `patient_reported`
+  (not verified, never device-verified), but its source says `chw_measured`, so it is never mixed up with the patient's own.
 """
 import hashlib
 import json
@@ -38,6 +40,8 @@ _DECIMAL = re.compile(r"^[0-9]{1,5}(\.[0-9]{1,2})?$")
 _KEYS = {"id", "vital_type", "value", "unit", "context", "measured_at", "confirmed"}
 NOTICE = {"critical": "VITAL_CRITICAL_PLACEHOLDER", "flagged": "VITAL_FLAGGED_PLACEHOLDER"}
 _RANK = {"critical": 2, "flagged": 1}
+SOURCE = {"verifier": ("chw_measured", "chw_measurement")}  # by actor role: (payload source, event source_type)
+OWN_SOURCE = ("manual_entry", "patient_entry")
 
 
 class Invalid(Exception):
@@ -173,7 +177,7 @@ def reading_view(row):
             "unit": p["unit"], "context": p["context"], "measured_at": p["measured_at"],
             "verification_status": row["verification_status"], "version": row["version"], "supersedes": row["supersedes"],
             "supersedes_reading_id": row["supersedes_reading_id"], "correction_reason": row["correction_reason"],
-            "recorded_at": row["recorded_at"]}
+            "recorded_at": row["recorded_at"], "source": p.get("source", OWN_SOURCE[0])}
 
 
 def saved_view(conn, row):
@@ -186,6 +190,7 @@ def saved_view(conn, row):
 def save(conn, patient_id, body, *, actor, of=None):
     """Save a new reading, or a correction of reading `of`. Returns (view, created)."""
     e = _entry(body, correction=of is not None)
+    source, source_type = SOURCE.get(actor.role, OWN_SOURCE)
     fingerprint = _fingerprint(e, of)
     try:
         with conn.transaction():
@@ -210,12 +215,12 @@ def save(conn, patient_id, body, *, actor, of=None):
             _check_plausible(conn, e)
             evaluation = _evaluate_or_not(conn, patient_id, e)
             payload = {"reading_id": str(e["id"]), "vital_type": e["vital_type"], "value": e["value"], "unit": e["unit"],
-                       "context": e["context"], "measured_at": e["measured_at"].isoformat(), "source": "manual_entry"}
+                       "context": e["context"], "measured_at": e["measured_at"].isoformat(), "source": source}
             if e["reason"]:
                 payload["correction_reason"] = e["reason"]
             event = events_provenance.append(
                 conn, patient_id=patient_id, event_type="vital_reading", event_date=e["measured_at"].astimezone(BD).date(),
-                date_precision="day", actor_id=actor.id, actor_role=actor.role, source_type="patient_entry",
+                date_precision="day", actor_id=actor.id, actor_role=actor.role, source_type=source_type,
                 verification_status="patient_reported", payload=payload,
                 supersedes=original["event_id"] if original else None)
             notice = None

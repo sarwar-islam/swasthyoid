@@ -256,7 +256,11 @@ export interface VitalReading extends Omit<VitalEntry, "confirmed" | "reason"> {
   supersedes_reading_id: string | null;
   correction_reason: string | null;
   recorded_at: string;
+  source: VitalSource; // who measured it; either way not verified
 }
+
+/** The patient's own entry, or a reading a verifier measured in an assisted session (primary care). */
+export type VitalSource = "manual_entry" | "chw_measured";
 
 /** Text a clinical reviewer approved, in both languages, or a REVIEWER-PENDING placeholder until one exists. */
 export interface ReviewedText {
@@ -284,6 +288,7 @@ export interface VitalSaved {
 export interface TriageState {
   session_id: string;
   state: "question" | "emergency" | "suggestion";
+  reason?: "red_flag" | "unavailable" | null; // an emergency's cause: a warning sign, or the check itself could not run
   question: { id: string; text: ReviewedText; options: Array<{ id: string; text: ReviewedText }> } | null;
   suggestion: { department: ReviewedText; reason: ReviewedText } | null;
 }
@@ -378,7 +383,7 @@ export interface Summary {
   model_id: string | null;
   fallback_reason: string | null;
   sections: Array<{ id: SummarySectionId; note: "not_recorded" | null; sentences: Cited[]; truncated: number }>;
-  patient_reported: Cited[]; // home vitals: a separate section, "reported by patient, not verified"
+  patient_reported: Array<Cited & { source?: VitalSource | null }>; // home vitals: a separate section, never verified
 }
 
 /** GET /patients/{id}/search?q= : events, never generated answers. FRD (M5), BUILT in P3: a doctor under a consent covering
@@ -478,7 +483,7 @@ export interface AssistSession {
 // ---- F5 clinical reviewer console (staff role `clinical_reviewer`, the backend's name). Never a patient's record.
 
 export type RuleType = "ddi" | "allergy" | "duplicate" | "drug_disease" | "class_lookback" | "vital_threshold" | "vital_plausibility"
-  | "red_flag" | "emergency_message";
+  | "red_flag" | "emergency_message" | "triage_guide";
 export type RuleStatus = "draft" | "approved" | "rejected" | "superseded";
 
 /** One version of a rule in the one registry (FRD M6: every change is a new version; only `approved` runs). Shape GAP.
