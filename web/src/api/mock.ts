@@ -165,7 +165,7 @@ function createState() {
       source_event_id: "e-med", log: [] },
     { id: "r-active", kind: "medicine", status: "active", as_written: "SYNTH-DRUG-001 · 0+0+1 (as written)", times: ["21:00"],
       source_event_id: "e-med", log: [{ action: "taken", at: iso(-20) }] },
-    { id: "r-follow", kind: "follow_up", status: "paused", as_written: "Follow-up visit (as written)", times: ["10:00"],
+    { id: "r-follow", kind: "follow_up", status: "paused", as_written: iso(24 * 14).slice(0, 10), times: [],
       source_event_id: "e-rx", log: [] },
   ];
   const emergency: EmergencyProfile = { enabled: false, fields: [], contacts: [],

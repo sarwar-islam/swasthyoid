@@ -2,6 +2,7 @@ import { Check, Clock, Pause, Play, SkipForward, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { Reminder, ReminderLogAction, ReminderStatus } from "../../api/types";
+import { AddToCalendar } from "../../components/AddToCalendar";
 import { ConfirmDialog, ErrorNote, Loading, Section } from "../../components/ui";
 import { formatDate, localDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
@@ -29,9 +30,12 @@ export function Reminders() {
   }
   const setStatus = (r: Reminder, status: ReminderStatus) => call("PATCH", `/reminders/${r.id}`, { status });
 
+  // a follow-up's words are its date (reminders/service.py)
+  const dateOf = (r: Reminder) => (r.kind === "follow_up" && /^\d{4}-\d{2}-\d{2}$/.test(r.as_written) ? r.as_written : null);
   const card = (r: Reminder) => (
     <li key={r.id} className="card">
-      <p><strong>{t(`rem.kind.${r.kind}` as Key)}</strong> · {r.as_written}</p>
+      <p><strong>{t(`rem.kind.${r.kind}` as Key)}</strong> · {dateOf(r) ? formatDate(dateOf(r)!, lang) : r.as_written}</p>
+      {dateOf(r) && <AddToCalendar date={dateOf(r)!} />}
       {r.times.length > 0 && <p className="muted">{t("rem.times", { times: localDigits(r.times.join(", "), lang) })}</p>}
       {r.log[0] && <p className="muted">{t("rem.last", { action: t(`rem.${r.log[0].action}` as Key), when: formatDate(r.log[0].at, lang) })}</p>}
       <Link to="/patient/timeline">{t("rem.source")}</Link>
