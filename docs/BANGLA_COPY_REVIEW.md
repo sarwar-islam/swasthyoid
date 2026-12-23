@@ -365,7 +365,7 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `err.confirmation_required` | এই মানটি অস্বাভাবিক দেখাচ্ছে। নিশ্চিত করুন। | This value looks unusual. Confirm it. |  |
 | `err.invalid_reading` | মান ও একক আবার দেখুন। | Check the value and the unit. |  |
 | `err.reading_id_conflict` | এই রিডিংটি আগে অন্য মান দিয়ে সংরক্ষিত হয়েছে। পাতাটি আবার খুলুন। | This reading was already saved with different values. Reload the page. |  |
-| `err.already_corrected` | এই রিডিং আগেই সংশোধন করা হয়েছে। সর্বশেষটি সংশোধন করুন। | This reading was already corrected. Correct the newest one. |  |
+| `err.already_corrected` | এটি আগেই সংশোধন করা হয়েছে। সর্বশেষটি সংশোধন করুন। | This was already corrected. Correct the newest one. |  |
 | `err.invalid_contact` | প্রত্যেকের নাম ও সঠিক ফোন নম্বর দিন। | Give each person a name and a valid phone number. |  |
 | `err.user_not_verified` | আপনার নিবন্ধন যাচাই হয়নি। | Your registration isn't verified. |  |
 | `err.patient_not_found` | এই Health ID-তে কোনো রোগী নেই। | No patient has this Health ID. |  |
@@ -550,6 +550,7 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `f.reference_range` | স্বাভাবিক সীমা | Reference range |  |
 | `f.dateHint` | দিন/মাস/বছর | day/month/year |  |
 | `f.reading` | রিডিং | Reading |  |
+| `f.dose_label` | ডোজ | Dose |  |
 
 ## tl
 
@@ -602,6 +603,7 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `tl.sourceUnavailable` | মূল নথি পাওয়া যাচ্ছে না | Source document not available |  |
 | `tl.eventId` | ইভেন্ট | Event |  |
 | `tl.docId` | নথি | Document |  |
+| `tl.vaccination` | টিকা | Vaccination |  |
 
 ## prov
 
@@ -898,8 +900,10 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `sum.fallback` | AI সারাংশ যাচাইয়ে টেকেনি, তাই টেমপ্লেট সারাংশ দেখানো হচ্ছে। | An AI summary didn't pass the check, so the template summary is shown. |  |
 | `sum.truncated` | আরও {n}টি দেখানো হয়নি। টাইমলাইনে দেখুন। | {n} more not shown. See the timeline. |  |
 | `sum.reported` | রোগীর নিজের দেওয়া, যাচাই হয়নি | Reported by patient, not verified |  |
-| `sum.reportedNote` | এগুলো রোগী নিজে মেপে লিখেছেন। যাচাই করা তথ্য হিসেবে ব্যবহার করবেন না। | The patient measured and entered these. Don't treat them as verified data. |  |
+| `sum.reportedNote` | এগুলো রোগীর নিজের মাপা বা লেখা। যাচাই করা তথ্য হিসেবে ব্যবহার করবেন না। | The patient measured or wrote these. Don't treat them as verified data. |  |
 | `sum.cite` | উৎস ঘটনা {n} | Source event {n} |  |
+| `sum.note` | রোগী যা বলতে চান | What the patient wants to say |  |
+| `sum.noteWhat` | রোগীর নিজের কথা, {date} তারিখে লেখা। যাচাই করা তথ্য নয়। | The patient's own words, written on {date}. Not verified. |  |
 
 ## chk
 
@@ -1185,6 +1189,7 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `audit.colAction` | কাজ | Action |  |
 | `audit.allow` | অনুমোদিত | Allowed |  |
 | `audit.deny` | প্রত্যাখ্যাত | Denied |  |
+| `audit.csv` | এই তালিকা CSV ফাইলে নামান | Download this list as a CSV file |  |
 
 ## staff
 
@@ -1284,6 +1289,7 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `inbox.answer` | সম্মতি পাতায় উত্তর দিন | Answer on the Consent page |  |
 | `inbox.history` | প্রবেশের ইতিহাস দেখুন | See access history |  |
 | `inbox.readings` | আপনার রিডিং দেখুন | See your readings |  |
+| `inbox.phoneChanged` | আপনার অ্যাকাউন্টের মোবাইল নম্বর বদলানো হয়েছে। এখন থেকে নতুন নম্বর দিয়ে লগইন করতে হবে। আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে: এখনই বদলান। | Your account's mobile number was changed. Sign in with the new number from now on. If this wasn't you, someone knows your password: change it now. |  |
 
 ## th
 
@@ -1343,9 +1349,9 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
-| `account.title` | পাসওয়ার্ড ও ইমেইল | Password and email |  |
-| `account.desc` | পাসওয়ার্ড বদলান, ইমেইল যোগ করুন বা বদলান | Change your password, add or change your email |  |
-| `account.intro` | দুটোর জন্যই এখনকার পাসওয়ার্ড আবার দিতে হবে। | Both need your current password again. |  |
+| `account.title` | পাসওয়ার্ড, মোবাইল নম্বর ও ইমেইল | Password, mobile number and email |  |
+| `account.desc` | পাসওয়ার্ড বা মোবাইল নম্বর বদলান, ইমেইল যোগ করুন বা বদলান | Change your password or mobile number, add or change your email |  |
+| `account.intro` | প্রতিটির জন্যই এখনকার পাসওয়ার্ড আবার দিতে হবে। | Each needs your current password again. |  |
 | `account.password` | পাসওয়ার্ড বদলান | Change password |  |
 | `account.current` | এখনকার পাসওয়ার্ড | Current password |  |
 | `account.signsOut` | পাসওয়ার্ড বদলালে অন্য সব ডিভাইস থেকে লগআউট হবে; এই ডিভাইসে লগইন থাকবে। | Changing the password signs out every other device; this one stays signed in. |  |
@@ -1542,3 +1548,53 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `cal.addDate` | {date} তারিখের ফলো-আপ ফোনের ক্যালেন্ডারে যোগ করুন | Add to my phone's calendar: follow-up on {date} |  |
 | `cal.hint` | ফাইলটি খুললে ক্যালেন্ডারে যোগ হবে। কখন মনে করাবে, তা ক্যালেন্ডারে দেখে নিন। এতে শুধু তারিখ থাকে, রোগ বা ওষুধের কথা থাকে না। | Open the file to add it, then check in your calendar when it will alert you. It holds only the date, nothing about illness or medicines. |  |
 | `cal.event` | ফলো-আপের দিন (SwasthyoID) | Follow-up day (SwasthyoID) |  |
+
+## vac
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `vac.title` | টিকার রেকর্ড | Vaccination record |  |
+| `vac.desc` | কোন টিকা কবে নিয়েছেন, লিখে রাখুন | Keep a note of which vaccines you had and when |  |
+| `vac.intro` | আপনি যে টিকাগুলো নিয়েছেন সেগুলো টিকা কার্ড দেখে এখানে লিখুন। এগুলো আপনার নিজের দেওয়া তথ্য হিসেবে দেখাবে। পরের টিকা কবে নেবেন, তা এখানে বলা হয় না; স্বাস্থ্যকর্মী বা ডাক্তারকে জিজ্ঞেস করুন। | Write down the vaccines you had, from your vaccination card. They always show as reported by you. This page doesn't say when the next one is due; ask a health worker or doctor. |  |
+| `vac.add` | টিকা যোগ করুন | Add a vaccination |  |
+| `vac.correct` | টিকার তথ্য সংশোধন করুন | Correct a vaccination |  |
+| `vac.correcting` | আগের লেখাটি সংশোধন করছেন। আগেরটি ইতিহাসে থেকে যাবে। | You're correcting an earlier entry. The earlier one stays in the history. |  |
+| `vac.correctOne` | সংশোধন করুন: {name} | Correct: {name} |  |
+| `vac.name` | টিকার নাম | Vaccine name |  |
+| `vac.nameHint` | কার্ডে যেভাবে লেখা আছে | As written on the card |  |
+| `vac.nameMissing` | টিকার নাম লিখুন। | Write the vaccine's name. |  |
+| `vac.date` | কবে নিয়েছেন | When you had it |  |
+| `vac.dateHint` | দিন/মাস/বছর। দিন মনে না থাকলে শুধু মাস/বছর, বা শুধু বছর। | day/month/year. If you don't remember the day, only month/year, or only the year. |  |
+| `vac.dateBad` | সঠিক তারিখ লিখুন, যেমন ১৭/০৮/২০২১, ০৮/২০২১ বা ২০২১। আজকের পরের তারিখ হবে না। | Enter a valid date, such as 17/08/2021, 08/2021 or 2021. It can't be after today. |  |
+| `vac.dose` | কোন ডোজ (থাকলে) | Which dose (if known) |  |
+| `vac.doseHint` | যেমন প্রথম ডোজ বা বুস্টার | For example first dose or booster |  |
+| `vac.place` | কোথায় নিয়েছেন (থাকলে) | Where you had it (if known) |  |
+| `vac.saved` | টিকার তথ্য রাখা হয়েছে। | Vaccination saved. |  |
+| `vac.list` | আপনার লেখা টিকা | Vaccinations you wrote down |  |
+| `vac.none` | কোনো টিকা লেখা নেই। এর মানে টিকা নেওয়া হয়নি, তা নয়। | No vaccination is written down. That doesn't mean you had none. |  |
+
+## vn
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `vn.title` | ডাক্তারকে যা বলব | What I want to tell the doctor |  |
+| `vn.desc` | সমস্যা আর প্রশ্ন আগে থেকে লিখে রাখুন | Write down your problems and questions beforehand |  |
+| `vn.intro` | ডাক্তারের সামনে অনেক কথা মনে থাকে না। এখানে লিখে রাখুন। যে ডাক্তারকে আপনি টাইমলাইন দেখার অনুমতি দেবেন, তিনি এই লেখা দেখবেন। | It's easy to forget things in front of a doctor. Write them here. A doctor you allow to see your timeline will see this text. |  |
+| `vn.label` | কী বলবেন বা জিজ্ঞেস করবেন | What to tell or ask |  |
+| `vn.hint` | যেমন কী কষ্ট হচ্ছে, কবে থেকে, কী জানতে চান। জরুরি হলে লিখে অপেক্ষা করবেন না, ৯৯৯-এ ফোন করুন। | For example what is troubling you, since when, and what you want to know. In an emergency don't write and wait: call 999. |  |
+| `vn.count` | {max} অক্ষরের মধ্যে {n}। | {n} of {max} characters. |  |
+| `vn.written` | শেষ লেখা: {date} | Last written: {date} |  |
+| `vn.saved` | লেখাটি রাখা হয়েছে। | Your text is saved. |  |
+| `vn.cleared` | লেখাটি মুছে ফেলা হয়েছে। | Your text was removed. |  |
+| `vn.edit` | লেখাটি বদলান | Change the text |  |
+
+## account
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `account.phone` | মোবাইল নম্বর | Mobile number |  |
+| `account.phoneNow` | এখনকার নম্বরের শেষ চার অঙ্ক: {tail} | Last four digits of the current number: {tail} |  |
+| `account.newPhone` | নতুন মোবাইল নম্বর | New mobile number |  |
+| `account.phoneHint` | এরপর এই নম্বর দিয়ে লগইন করবেন। নম্বরে কোনো কোড যায় না, তাই আরেকবার মিলিয়ে দেখুন। | You will sign in with this number. No code is sent to it, so check it once more. |  |
+| `account.savePhone` | নতুন নম্বর রাখুন | Save new number |  |
+| `account.phoneDone` | মোবাইল নম্বর বদলানো হয়েছে। এখন থেকে নতুন নম্বর দিয়ে লগইন করুন। | Mobile number changed. Sign in with the new number from now on. |  |

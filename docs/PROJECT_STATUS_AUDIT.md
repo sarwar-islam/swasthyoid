@@ -24,6 +24,10 @@ requests to the live site. No code, configuration, database, Git history or depl
 > tests (`docs/BROWSER_TEST_RESULTS.md`) and read-only live requests. The rest of this report still describes `1a38f5f`.
 > **This is a demonstration prototype on synthetic data.** "Fixed" means fixed for the prototype; section 12 lists what a
 > real-patient pilot would still need.
+>
+> **Update, 2026-12-23.** Built since then, and out of date where this report still calls them missing: profile editing, PDF
+> upload, the 24-hour doctor consent, the 30-minute assisted session, changing the mobile number, and the admin's audit file.
+> The demo now also raises a safety alert from a made-up rule on made-up drugs. Details: `docs/DECISIONS.md`.
 
 ---
 
@@ -139,7 +143,7 @@ backend on the Hugging Face Space `sarwarcss/swasthyoid-api`.
 | Forgot password, reset by email code | Partial | `/auth/password/forgot`, `/auth/password/reset` | Login "Forgot your password?" | `tests/test_api_password.py` (reset ends every session; one use only) | **PARTIALLY VERIFIED**: forgot answered 204 and a wrong code 403/401 on 2026-12-15 | No real email: `BREVO_API_KEY` and `EMAIL_FROM` are not set on the Space, so codes go to its log. Brevo sending is tested only with a mocked network call |
 | Password change while signed in | Complete in code, uncommitted | `POST /me/password` (account page, uncommitted) | `/patient/account` (`pages/patient/Account.tsx`, uncommitted) | `tests/test_api_account.py` (9), `pages/account.test.tsx` (4): passed locally | NOT deployed | Needs the current password. Ends every other device's session. This device's older token works until it expires (at most 15 minutes), because sessions are per device |
 | Email change with proof of the new address | Complete in code, uncommitted | `POST /me/email`, `/me/email/confirm`; `patients.email_pending_enc` | `/patient/account` | as above (expired, reused and replaced codes; rate limit) | NOT deployed | The old email stays in use until the code returns. The old address and the inbox are told |
-| Phone number change | **NOT IMPLEMENTED** | — | — | — | — | Waits for the owner (DECISIONS "Sign-in and sign-up pages") |
+| Phone number change | Complete (2026-12-23) | `POST /me/phone`, with the current password; the new number is not proven (no SMS), as at sign-up | `pages/patient/Account.tsx` | `patients.phone_hash`, `phone_enc` | `tests/test_api_account.py`, `own-entries.test.tsx` | DECISIONS 2026-12-23 |
 | Account recovery without email | **NOT IMPLEMENTED** | — | — | — | — | A patient without an email who forgets the password cannot get back in |
 | Role-based access | Complete | `api/deps.py` `require()`, `actor()` | `session.tsx` `RequireRole` | authorization tests across `tests/test_api_*.py` | Not checked live | 78 of 86 endpoints need a role (section 4) |
 | Route guards and session-aware home links | Complete | — | `RequireRole`, `useHome` (`session.tsx`) | `pages/home-link.test.tsx` (11) | Deployed in `1a38f5f`; not checked in a live browser session | — |
@@ -536,7 +540,8 @@ safety, emergency, vitals, triage, reminders. **31 tables:**
 **Found in this round's browser tests (2026-12-15)**
 - **D-08, the doctor's bar kept counting after a revocation:** fixed in PR 16. The workspace asks the server every 15 s and
   on tab focus; the server already refused every read.
-- **No audit export for admins:** not implemented. The audit page filters and shows entries.
+- **No audit export for admins:** done 2026-12-23. The audit page saves the entries it shows as a CSV file (newest 100 for the
+  filter, whole hashes, no names).
 - **Email and `PROXY_SECRET` are not set on the Space:** checked from its settings and log. Emails go to the log only.
   Email: not set up, by the owner's decision (2026-12-15). `PROXY_SECRET`: still an owner action; see
   `docs/BROWSER_TEST_RESULTS.md`.
@@ -568,7 +573,7 @@ safety, emergency, vitals, triage, reminders. **31 tables:**
 | D-RESET | Password recovery | **Decided:** email code; **email not set up** for the prototype (owner, 2026-12-15), codes read from the Space log | — | Configure Brevo before real patients | Owner | Real resets |
 | D-VERIFY | Email and phone verification at sign-up | Not verified, accepted risk | Email code at sign-up (free) / keep | Optionally prove the email at sign-up with the same code flow as the account page | Owner | Trust in the number |
 | D-RECOV | Account recovery without email | **Open** | Staff-assisted recovery at a clinic / none | Staff-assisted, once verifiers exist in the pilot | Owner | Pilot support |
-| D-PHONE | Changing the mobile number | **Open** | Via password + email code / staff-assisted | Password and email code | Owner | — |
+| D-PHONE | Changing the mobile number | Prototype: the current password (2026-12-23) | Via password + email code / staff-assisted | Proof of the new number before a pilot | Owner | — |
 | D-STAFF | Staff authentication | Phone code, no SMS | Keep code + gateway / add password / password + free authenticator app | Decide with D-SMS | Owner | Staff sign-in on real hosting |
 | D-MFA | Staff second factor | Not built | Free TOTP app / none | TOTP for admin and reviewer at least | Owner | Audit M-17 |
 | D-SMS (S2) | SMS gateway | **Open**; owner does not want to pay | Paid gateway / email codes / QR only | Email or QR for consent; decide staff codes | Owner | Staff codes, consent codes, reminders |
@@ -632,7 +637,7 @@ safety, emergency, vitals, triage, reminders. **31 tables:**
 | P1 | Admin page for the emergency-doctor flag (if M10 is approved) | Endpoint without UI | D-M10 | S | Code |
 | P2 | Timeline redesign (date range, drawer, banner, trends) | Product | Stash review | M | Code |
 | P2 | PDF upload | Many reports are PDFs | — | M | Code |
-| P2 | Profile editing; phone change; account recovery | Account self-service | D-PHONE, D-RECOV | M | Owner decision, code |
+| P2 | ~~Profile editing; phone change~~ Done; account recovery without an email | Account self-service | D-RECOV | M | Owner decision, code |
 | P2 | ~~Remove or hide `/portals` in production; manifest, theme-color~~ Done, PR 13; accessibility statement still open | Audit L-01, L-05, L-08 | — | S | Code, owner text |
 | P2 | Automated browser tests of the main journeys against a real server | No end-to-end automation | — | M | Code |
 | P2 | Error monitoring (free tier); ~~pinned dependencies~~ done, PR 14 | Audit L-02, L-03 | — | S | External config, code |
