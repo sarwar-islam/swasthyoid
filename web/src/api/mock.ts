@@ -1,7 +1,7 @@
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
-  ChangeEmailBody, ChangePasswordBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientProfile, PatientNotification, ResetBody, SignUpBody,
+  ChangeEmailBody, ChangePasswordBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientProfile, PatientNotification, ResetBody, SignUpBody,
   QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
   StaffVerifyBody, Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
@@ -50,6 +50,11 @@ type CareScope = (typeof CARE_SCOPES)[number];
 const CLOSED_DOCS: DocumentView["status"][] = ["verified", "rejected"];
 
 type Handler = (request: ApiRequest, params: Record<string, string>) => ApiResponse | Promise<ApiResponse>;
+const MEDICINES: Medicine[] = [
+  { name: "SYNTH-DRUG-003", ingredients: ["Synthol"], strength: "500 mg", form: "Tablet", company: "Synth Pharma" },
+  { name: "SYNTH-DRUG-003", ingredients: ["Synthol"], strength: "120 mg/5 ml", form: "Syrup", company: "Synth Pharma" },
+  { name: "SYNTH-DRUG-004", ingredients: ["Synthol", "Othersynth"], strength: "500 mg + 65 mg", form: "Tablet", company: "Synth Pharma" },
+];
 const ok = (body: unknown, status = 200): ApiResponse => ({ status, body });
 const error = (status: number, code: string, message: string, details: Record<string, unknown> = {}): ApiResponse =>
   ({ status, body: { code, message, details } });
@@ -1261,6 +1266,21 @@ export function mockTransport(): Transport {
       s.triage[p.id] += 1;
       return ok(triageStep(p.id, String((r.body as { answer?: unknown } | undefined)?.answer ?? ""), s.triage[p.id]));
     }]),
+    // "What is this medicine?" (swasthyoid/medicines.py): patients only; synthetic products and text, never a real medicine's
+    ["POST", "/medicines/search", (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const words = String((r.body as { query?: unknown } | undefined)?.query ?? "").toLowerCase().split(/\s+/).filter((w) => w.length >= 3);
+      if (!words.length) return error(422, "invalid_request", "Write at least 3 letters.");
+      const items = MEDICINES.filter((m) => words.some((w) => m.name.toLowerCase().startsWith(w) || m.ingredients.some((i) => i.toLowerCase().startsWith(w))));
+      return ok({ items, more: false } satisfies MedicineSearch);
+    }],
+    ["POST", "/medicines/about", (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const { ingredients = [] } = (r.body ?? {}) as { ingredients?: string[] };
+      return ok({ items: ingredients.map((ingredient): MedicineInfo => (ingredient === "Synthol" ? { ingredient, title: "Synthol (source name)",
+        summary: "SYNTHETIC TEXT: a made-up description for the demo, not about a real medicine.", url: "https://medlineplus.gov/druginformation.html" }
+        : { ingredient, title: null, summary: null, url: null })) });
+    }],
     ["GET", "/reminders", (r) => (authed(r) ? ok(s.reminders) : unauthenticated)],
     ["PATCH", "/reminders/{id}", (r, p) => {
       if (!authed(r)) return unauthenticated;

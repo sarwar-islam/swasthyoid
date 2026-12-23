@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (1068 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (1089 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -339,6 +339,7 @@ Generated from `web/src/i18n/strings.ts` (1068 strings). Do not edit the strings
 | `err.too_many_requests` | অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন। | Too many tries. Wait a little and try again. |  |
 | `err.network_unavailable` | সার্ভারে পৌঁছানো যাচ্ছে না। ইন্টারনেট সংযোগ দেখুন। | The server can't be reached. Check your internet connection. |  |
 | `err.timeout` | সার্ভার সময়মতো উত্তর দেয়নি। একটু পরে আবার চেষ্টা করুন। | The server did not answer in time. Try again in a little while. |  |
+| `err.medicine_source_unavailable` | ওষুধের তথ্যের উৎস এখন উত্তর দিচ্ছে না। একটু পরে আবার চেষ্টা করুন। | The medicine source is not answering now. Try again in a little while. |  |
 | `err.not_built` | এই অংশটি এখনো সার্ভারে চালু হয়নি। তাই এখানে কোনো তথ্য দেখানো হচ্ছে না। | This part isn't on the server yet, so nothing is shown here. |  |
 | `err.not_revocable` | এই সম্মতি এখন সক্রিয় নয়। | This consent isn't active now. |  |
 | `err.not_pending` | এই অনুরোধ আর খোলা নেই। | This request is no longer open. |  |
@@ -1457,3 +1458,28 @@ Generated from `web/src/i18n/strings.ts` (1068 strings). Do not edit the strings
 | `pc.intro` | প্রতিদিনের স্বাস্থ্যের যত্ন এক জায়গায়। এটি নির্দেশনা, রোগনির্ণয় নয়। | Everyday care for your health, in one place. This is guidance, not a diagnosis. |  |
 | `pc.clinic.title` | কমিউনিটি ক্লিনিকে | At a community clinic |  |
 | `pc.clinic` | স্বাস্থ্যকর্মী আপনার Health ID নেবেন, আর আপনার ফোনে আসা কোডটি আপনি তাঁকে বলবেন। তখন অল্প সময়ের জন্য তিনি আপনার রক্তচাপ বা শর্করা লিখতে, আপনার সাথে লক্ষণ যাচাই করতে আর কাগজ তুলে দিতে পারবেন। আপনার আগের রেকর্ড তিনি দেখতে পারবেন না, আর প্রতিটি কাজ আপনার access history-তে থাকবে। | The health worker takes your Health ID, and you tell them the code sent to your phone. For a short time they can then record your blood pressure or glucose, check your symptoms with you and upload your papers. They cannot see your earlier records, and every step shows in your access history. |  |
+
+## `med`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `med.title` | ওষুধ চিনুন | Know your medicine |  |
+| `med.desc` | ওষুধের উপাদান ও সাধারণ ব্যবহার জানুন | See what a medicine contains and what it is generally used for |  |
+| `med.warning` | এটি সাধারণ তথ্য, পরামর্শ নয়। ডাক্তারকে না জিজ্ঞেস করে কোনো ওষুধ শুরু, বন্ধ বা বদল করবেন না। মাত্রার জন্য আপনার প্রেসক্রিপশন দেখুন। | This is general information, not advice. Do not start, stop or change a medicine without asking your doctor. For the dose, see your prescription. |  |
+| `med.label` | ওষুধের নাম (ইংরেজিতে) | Medicine name (in English) |  |
+| `med.hint` | প্যাকেটে যেভাবে ইংরেজিতে লেখা আছে, সেভাবে লিখুন। কমপক্ষে ৩টি অক্ষর। | Write it as printed in English on the pack. At least 3 letters. |  |
+| `med.search` | খুঁজুন | Search |  |
+| `med.results` | মিলে যাওয়া ওষুধ | Matching medicines |  |
+| `med.pick` | নাম, শক্তি ও ধরন আপনার প্যাকেটের সঙ্গে মিলিয়ে নিন। কাছাকাছি নামের ওষুধ আলাদা হতে পারে। | Check the name, strength and form against your pack. Medicines with similar names can be different. |  |
+| `med.none` | এই নামে নিবন্ধিত কোনো ওষুধ পাওয়া যায়নি। প্যাকেট দেখে ইংরেজি বানানটি মিলিয়ে নিন। | No registered medicine was found with this name. Check the English spelling on the pack. |  |
+| `med.more` | আরও ওষুধ মিলেছে। পুরো নামটি লিখলে তালিকা ছোট হবে। | More medicines match. Write the full name for a shorter list. |  |
+| `med.ingredient` | উপাদান | Contains |  |
+| `med.company` | কোম্পানি | Company |  |
+| `med.use` | কেন ব্যবহার হয় | What it is used for |  |
+| `med.same` | একই উপাদানের আরও ওষুধ | More medicines with this ingredient |  |
+| `med.english` | বর্ণনাটি ইংরেজিতে; মূল উৎসে বাংলা নেই। | The description is in English; the source has no Bangla. |  |
+| `med.alsoCalled` | উৎসে নাম: {name} | Name at the source: {name} |  |
+| `med.noInfo` | এই উপাদানের বর্ণনা উৎসে পাওয়া যায়নি। ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন। | The source has no description for this ingredient. Ask your doctor or pharmacist. |  |
+| `med.read` | MedlinePlus-এ বিস্তারিত পড়ুন (ইংরেজি) | Read more on MedlinePlus (English) |  |
+| `med.source` | ওষুধের তালিকা: ঔষধ প্রশাসন অধিদপ্তর (DGDA), DGHS-এর সার্ভার থেকে। বর্ণনা: MedlinePlus, National Library of Medicine। | Medicine list: Directorate General of Drug Administration (DGDA), from the DGHS server. Descriptions: MedlinePlus, National Library of Medicine. |  |
+| `med.what` | এই ওষুধটি কী? | What is this medicine? |  |

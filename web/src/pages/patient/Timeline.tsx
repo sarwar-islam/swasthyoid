@@ -56,7 +56,7 @@ function RailDate({ date, precision }: { date: string; precision: string }) {
   );
 }
 
-function EventCard({ event, older, docBase }: { event: TimelineEvent; older: TimelineEvent[]; docBase: string | null }) {
+function EventCard({ event, older, docBase, own }: { event: TimelineEvent; older: TimelineEvent[]; docBase: string | null; own: boolean }) {
   const { t, lang } = useI18n();
   const { icon: Icon, tone } = LOOK[event.event_type];
   const { payload } = event;
@@ -87,6 +87,9 @@ function EventCard({ event, older, docBase }: { event: TimelineEvent; older: Tim
           {event.version > 1 && <span>{t("tl.corrected", { n: formatNumber(event.version, lang) })}</span>}
           {verified && !event.source_document_id && <span>{t("tl.sourceUnavailable")}</span>}
         </p>
+        {/* the name goes in the router state, not the address: a URL ends up in logs and history */}
+        {own && event.event_type === "medication" && payload.name_as_written && (
+          <Link to="/patient/medicines" state={{ query: payload.name_as_written }} aria-describedby={`ev-${event.event_id}`}>{t("med.what")}</Link>)}
       </div>
       {event.source_document_id && docBase && (
         <Link className="tl-open" to={`${docBase}/${event.source_document_id}`} aria-describedby={`ev-${event.event_id}`}>
@@ -266,7 +269,7 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
           <h2 id={`m-${m}`} className="tl-month-title" tabIndex={-1}>{monthLabel(m, lang)}</h2>
           <div className="tl-rail">
             {inMonth(m).map((e) => ("doc" in e ? <WaitingCard key={e.event_id} doc={e.doc} date={e.date} />
-              : <EventCard key={e.event_id} event={e} older={history(e)} docBase={docBase} />))}
+              : <EventCard key={e.event_id} event={e} older={history(e)} docBase={docBase} own={own} />))}
           </div>
         </section>
       ))}

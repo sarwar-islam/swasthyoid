@@ -3273,3 +3273,27 @@ Four findings from the audit of 2026-12-14, for the demonstration prototype (syn
   versions the tests ran with as lower bounds and stop before the next major version (for 0.x packages, the next
   minor). Exact pins were not used: the test environment and the OCR environment have different numpy versions, and
   the versions the Space resolves are not visible from here. The web app is already locked by `package-lock.json`.
+
+## Know your medicine (owner decision 2026-12-23)
+
+A patient can look up a medicine by name (`/patient/medicines`, from Primary care, the command menu and each medicine on
+their own timeline). Free of charge, from public sources, asked when the patient asks (`swasthyoid/medicines.py`).
+
+- **Sources.** Products: the DGDA drug registry on the DGHS terminology server (`tr.ocl.dghs.gov.bd`, no key). Descriptions:
+  MedlinePlus Connect, found through RxNorm (US National Library of Medicine, no key; at most 100 requests a minute). The
+  page names both. MedEx is not used: its terms forbid extracting or republishing its content, so the files in
+  `data/drug_catalog/` are not used either. This does not answer Q1 for the extraction catalog.
+- **Open before real use:** the registry is publicly readable but states no terms of reuse. The list is therefore not copied;
+  ask DGHS/DGDA for permission first.
+- **A wrong description is worse than none.** One is shown only when the ingredient is exactly one RxNorm ingredient and
+  MedlinePlus has a page with exactly that name for the way the product is used (by mouth, on the skin, eye, injection and
+  so on). Otherwise the page says there is no description. The form table is wording, not a clinical rule.
+- **Never one chosen product.** Every matching strength and form is listed for the patient to compare with the pack. Animal
+  and factory entries are left out.
+- **Not shown:** dose, price, interactions, or any text written or translated by an AI. Descriptions are the source's English;
+  Bangla ones need a clinical reviewer.
+- **Privacy.** Only the medicine's name leaves the server. Both routes are POST and the web passes the name in the router
+  state, so it is in no URL or access log. Patients only; no patient record is read or written, so there is no consent or
+  audit step. Answers are kept in memory for the day and never stored.
+- shortcut: the sources' limits are shared by all patients through one server address; add a per-patient cap when there is
+  real traffic.

@@ -22,6 +22,7 @@ import { More } from "./pages/patient/More";
 import { Profile, Records } from "./pages/patient/Profile";
 import { Account } from "./pages/patient/Account";
 import { HealthSummary } from "./pages/patient/HealthSummary";
+import { Medicines } from "./pages/patient/Medicines";
 import { PrimaryCare } from "./pages/patient/PrimaryCare";
 import { Reminders } from "./pages/patient/Reminders";
 import { Timeline } from "./pages/patient/Timeline";
@@ -134,6 +135,7 @@ export function AppRoutes() {
           <Route path="consent/qr/:ref" element={<QrConsentPage />} />
           <Route path="vitals" element={<Vitals />} />
           <Route path="care" element={<PrimaryCare />} />
+          <Route path="medicines" element={<Medicines />} />
           <Route path="reminders" element={<Reminders />} />
           <Route path="help" element={<Triage />} />
           <Route path="first-aid" element={<FirstAid />} />
