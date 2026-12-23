@@ -73,7 +73,7 @@ button:hover { border-color: var(--muted); }
 .side-nav a { padding: 0 var(--space-3); }
 .side-nav a[aria-current="page"] { background: var(--accent-soft); }
 @media (max-width: 767px) {
-  .staff-body { grid-template-columns: minmax(0, 1fr); } /* minmax: a wide child (a file input) must not widen the page */
+  .staff-body { grid-template-columns: minmax(0, 1fr); align-content: start; } /* minmax: a wide child (a file input) must not widen the page; start: a short page must not stretch the menu */
   .side-nav { border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
   .side-nav ul { flex-direction: row; }
 }
