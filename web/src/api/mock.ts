@@ -124,7 +124,7 @@ function createState() {
   ];
   const doc = (id: string, status: DocumentView["status"], hoursAgo: number, docType: DocType = "prescription", patient = MOCK_PATIENT_ID): DocumentView =>
     ({ id, patient_id: patient, doc_type: docType, status, uploaded_by: patient, created_at: iso(-hoursAgo),
-       images: [{ n: 1, content_type: "image/png", size_bytes: 48213, sha256: "0".repeat(64), quality_warnings: [] }] });
+       images: [{ n: 1, content_type: "image/png", size_bytes: 48213, sha256: `synthetic-${id}`, quality_warnings: [] }] });
   const documents: DocumentView[] = [
     doc("d-review", "needs_review", 2), doc("d-verified", "verified", 72), doc("d-failed", "extraction_failed", 30, "lab_report"),
     doc("d-reading", "extracting", 0.1),
@@ -591,7 +591,7 @@ export function mockTransport(): Transport {
     const created: DocumentView = { id: `d-${crypto.randomUUID().slice(0, 8)}`, patient_id: patientId,
       doc_type: (form.get("doc_type") as DocType) ?? "prescription", status: "uploaded", uploaded_by: who(r)!.sub,
       created_at: new Date().toISOString(),
-      images: images.map((f, i) => ({ n: i + 1, content_type: f.type || "image/png", size_bytes: f.size, sha256: "0".repeat(64),
+      images: images.map((f, i) => ({ n: i + 1, content_type: f.type || "image/png", size_bytes: f.size, sha256: `synthetic-${f.name}-${f.size}`,
         quality_warnings: poor.some((x) => x.page === i + 1) ? ["image_blurry"] : [] })) };
     s.records[patientId].documents.unshift(created);
     return ok(created, 201);
@@ -1240,10 +1240,10 @@ export function mockTransport(): Transport {
         correction_reason: reason, recorded_at: now, source };
       s.vitals.push(reading);
       s.vitalSaved[entry.id] = { fingerprint, evaluation };
-      s.records[MOCK_PATIENT_ID].timeline.unshift({ event_id: eventId, event_type: "vital_reading", date: now.slice(0, 10), date_precision: "day",
+      s.records[MOCK_PATIENT_ID].timeline.unshift({ event_id: eventId, event_type: "vital_reading", date: reading.measured_at.slice(0, 10), date_precision: "day",
         verification_status: "patient_reported", checked_by: null, source_document_id: null, recorded_at: now, version: reading.version, supersedes: reading.supersedes,
         payload: { reading_id: entry.id, vital_type: entry.vital_type, value: entry.value, unit: entry.unit, context: entry.context,
-                   source, ...(reason ? { correction_reason: reason } : {}) } });
+                   measured_at: reading.measured_at, source, ...(reason ? { correction_reason: reason } : {}) } });
       if (evaluation.level === "critical" || evaluation.level === "flagged") {
         notify(evaluation.level === "critical" ? "vital_critical" : "vital_flagged", null, [], null, MOCK_PATIENT_ID,
                { reading_id: entry.id, message: evaluation.message });

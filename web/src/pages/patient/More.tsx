@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, BriefcaseMedical, ClipboardList, FileText, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, Siren, Stethoscope, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, BriefcaseMedical, ChartLine, ClipboardCheck, ClipboardList, FileText, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, Siren, Stethoscope, UserRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Sessions } from "../../components/Sessions";
@@ -15,6 +15,8 @@ const TILES: Array<{ to: string; title: Key; desc: Key; icon: LucideIcon; flag?:
   { to: "/patient/records", title: "records.title", desc: "records.desc", icon: FileText },
   { to: "/patient/inbox", title: "nav.inbox", desc: "more.inbox.desc", icon: Bell },
   { to: "/patient/vitals", title: "more.vitals", desc: "more.vitals.desc", icon: HeartPulse },
+  { to: "/patient/trends", title: "tr.title", desc: "tr.desc", icon: ChartLine },
+  { to: "/patient/check", title: "rc.title", desc: "rc.desc", icon: ClipboardCheck },
   { to: "/patient/reminders", title: "more.reminders", desc: "more.reminders.desc", icon: AlarmClock },
   { to: "/patient/help", title: "more.help", desc: "more.help.desc", icon: LifeBuoy },
   { to: "/patient/first-aid", title: "more.firstAid", desc: "more.firstAid.desc", icon: BriefcaseMedical, flag: "firstAid" },

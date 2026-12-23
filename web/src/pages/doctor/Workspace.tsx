@@ -7,6 +7,7 @@ import { ErrorNote, Loading, markOf, ProvenanceBadge, Reviewed, Section } from "
 import { formatDate, formatDateTime, formatNumber, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { TimelineView } from "../patient/Timeline";
+import { TrendsView } from "../patient/Trends";
 import { useLoad, useSession } from "../../session";
 import { clock, useConsentLeft, useOpenPatients } from "./doctor";
 
@@ -41,6 +42,7 @@ export function Workspace() {
   const base = `/doctor/patients/${pid}`;
   const tabs: Array<[string, Key, boolean]> = [
     [base, "ws.summary", allows(consent, "timeline")], [`${base}/timeline`, "tl.title", allows(consent, "timeline")],
+    [`${base}/trends`, "tr.title", allows(consent, "timeline")],
     [`${base}/search`, "ws.search", allows(consent, "timeline")], [`${base}/alerts`, "nav.alerts", allows(consent, "safety")],
     [`${base}/thresholds`, "ws.thresholds", allows(consent, "safety")],
   ];
@@ -120,6 +122,11 @@ export function SummaryPage() {
 export function DoctorTimeline() {
   const { consent } = useCtx();
   return <TimelineView patientId={consent.patient_id} docBase={allows(consent, "documents") ? `/doctor/patients/${consent.patient_id}/documents` : null} />;
+}
+
+/** The same numbers over time, under the same timeline consent. */
+export function DoctorTrends() {
+  return <TrendsView patientId={useCtx().consent.patient_id} />;
 }
 
 /** M5 search: keyword, inside the consent only (the server filters by patient and categories); results are events, not answers. */

@@ -107,7 +107,7 @@ const PATIENT_COMMANDS: Command[] = [
   ...PATIENT_NAV.map(({ to, label }) => ({ to, label })),
   { to: "/patient/summary", label: "hs.title" }, { to: "/patient/records", label: "records.title" },
   { to: "/patient/profile", label: "me.title" }, { to: "/patient/account", label: "account.title" }, { to: "/patient/inbox", label: "nav.inbox" },
-  { to: "/patient/vitals", label: "more.vitals" }, { to: "/patient/medicines", label: "med.title" }, { to: "/patient/reminders", label: "more.reminders" },
+  { to: "/patient/vitals", label: "more.vitals" }, { to: "/patient/trends", label: "tr.title" }, { to: "/patient/check", label: "rc.title" }, { to: "/patient/medicines", label: "med.title" }, { to: "/patient/reminders", label: "more.reminders" },
   { to: "/patient/caregiving", label: "more.care" }, { to: "/patient/help", label: "more.help" },
   ...(flags.firstAid ? [{ to: "/patient/first-aid", label: "more.firstAid" as Key }] : []), { to: "/patient/emergency", label: "more.emergency" },
 ];
