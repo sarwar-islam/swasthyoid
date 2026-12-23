@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (1089 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (1129 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -329,6 +329,13 @@ Generated from `web/src/i18n/strings.ts` (1089 strings). Do not edit the strings
 | `hs.vitals` | বাসায় মাপা সাম্প্রতিক রিডিং | Recent home readings |  |
 | `hs.follow` | সামনের ফলো-আপ | Upcoming follow-ups |  |
 | `hs.none` | কোনো তথ্য রেকর্ড করা নেই | Not recorded yet |  |
+| `hs.allergy` | নথিতে লেখা এলার্জি | Allergies written in documents |  |
+| `hs.noAllergy` | কোনো এলার্জি রেকর্ড করা নেই। এর মানে এলার্জি নেই, তা নয়। | No allergy is recorded. That doesn't mean there is none. |  |
+| `hs.print` | ডাক্তারের জন্য ছাপান বা PDF করুন | Print or save as PDF for a doctor |  |
+| `hs.printWhy` | ডাক্তার দেখানোর সময় এই পাতাটি কাগজে নিয়ে যেতে পারেন। এতে আপনার নাম ও স্বাস্থ্যের তথ্য থাকে, তাই যত্নে রাখুন। | You can take this page on paper to a doctor's visit. It has your name and health information, so keep it safe. |  |
+| `hs.healthId` | হেলথ আইডি | Health ID |  |
+| `hs.dob` | জন্মতারিখ | Date of birth |  |
+| `hs.printed` | ছাপার তারিখ | Printed on |  |
 
 ## err
 
@@ -1483,3 +1490,46 @@ Generated from `web/src/i18n/strings.ts` (1089 strings). Do not edit the strings
 | `med.read` | MedlinePlus-এ বিস্তারিত পড়ুন (ইংরেজি) | Read more on MedlinePlus (English) |  |
 | `med.source` | ওষুধের তালিকা: ঔষধ প্রশাসন অধিদপ্তর (DGDA), DGHS-এর সার্ভার থেকে। বর্ণনা: MedlinePlus, National Library of Medicine। | Medicine list: Directorate General of Drug Administration (DGDA), from the DGHS server. Descriptions: MedlinePlus, National Library of Medicine. |  |
 | `med.what` | এই ওষুধটি কী? | What is this medicine? |  |
+
+## `tr`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `tr.title` | সময়ের সঙ্গে পরিবর্তন | Changes over time |  |
+| `tr.desc` | রক্তচাপ, শর্করা ও ল্যাবের ফলের গ্রাফ | Graphs of blood pressure, glucose and lab results |  |
+| `tr.intro` | রেকর্ডে যা লেখা আছে, গ্রাফে শুধু তা-ই। কোনো মান ভালো না খারাপ, তা এখানে বলা হয় না। | The graphs show only what is in the record. They don't say whether a value is good or bad. |  |
+| `tr.home` | বাসায় বা স্বাস্থ্যকর্মীর মাপা রিডিং | Readings taken at home or by a health worker |  |
+| `tr.labs` | নথি থেকে যাচাই করা ল্যাবের ফল | Lab results checked against documents |  |
+| `tr.none` | গ্রাফের জন্য একই ধরনের অন্তত দুটি মান লাগবে। | A graph needs at least two values of the same kind. |  |
+| `tr.latest` | সর্বশেষ | Latest |  |
+| `tr.noUnit` | একক লেখা নেই | no unit written |  |
+| `tr.chartLabel` | {name}: {n}টি মানের গ্রাফ। সব মান নিচের তালিকায় আছে। | {name}: graph of {n} values. Every value is in the table below. |  |
+| `tr.notNumbers` | {n}টি ফল সংখ্যায় লেখা নয়, তাই গ্রাফে নেই; তালিকায় আছে। | {n} results aren't written as numbers, so they are in the table but not the graph. |  |
+| `tr.table` | সব মান তালিকায় দেখুন | See every value in a table |  |
+| `tr.date` | তারিখ | Date |  |
+| `tr.value` | মান | Value |  |
+| `tr.source` | উৎস | Source |  |
+
+## `rc`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `rc.title` | রেকর্ড যাচাই | Check my record |  |
+| `rc.desc` | একই নথি দুবার, বাদ পড়া একক বা অমিল খুঁজে দেখুন | Find repeated documents, missing units and differences |  |
+| `rc.intro` | রেকর্ডে কোথায় আবার চোখ বোলানো দরকার, তা এখানে দেখায়। এটি নিজে কিছু বদলায় না, রোগ বা চিকিৎসা নিয়েও কিছু বলে না। | This shows where your record needs another look. It changes nothing by itself and says nothing about illness or treatment. |  |
+| `rc.clean` | এই পরীক্ষাগুলোতে কিছু পাওয়া যায়নি। তবু গুরুত্বপূর্ণ তথ্য আসল নথির সঙ্গে মিলিয়ে নিন। | These checks found nothing. Still compare important information with the original document. |  |
+| `rc.found` | {n}টি জায়গা দেখে নেওয়া দরকার | {n} things to look at |  |
+| `rc.review` | নথি যাচাই বাকি | Documents waiting for your check |  |
+| `rc.review.what` | আপনি নিশ্চিত না করা পর্যন্ত এগুলোর তথ্য টাইমলাইনে যাবে না। | Their information won't reach the timeline until you confirm it. |  |
+| `rc.failed` | নথি পড়া যায়নি | Documents that couldn't be read |  |
+| `rc.failed.what` | খুলে তথ্য নিজে লিখুন, অথবা আবার পড়তে দিন। | Open them to type the information yourself or try reading again. |  |
+| `rc.sameFile` | একই ফাইল একাধিকবার | The same file more than once |  |
+| `rc.sameFile.what` | হুবহু একই ছবি বা ফাইল একাধিকবার দেওয়া হয়েছে। | Exactly the same picture or file was uploaded more than once. |  |
+| `rc.sameEntry` | একই তথ্য একাধিকবার | The same entry more than once |  |
+| `rc.sameEntry.what` | একই তারিখে হুবহু একই তথ্য আছে। একই নথি দুবার তোলা হয়ে থাকতে পারে। | The same date has exactly the same information. A document may have been added twice. |  |
+| `rc.differ` | একই দিনে একই পরীক্ষার আলাদা ফল | Different results for one test on the same day |  |
+| `rc.differ.what` | পরীক্ষাটি দুবার হয়ে থাকতে পারে, আবার লেখার ভুলও হতে পারে। আসল নথির সঙ্গে মিলিয়ে দেখুন। | The test may have been done twice, or one may be a mistake. Compare them with the original documents. |  |
+| `rc.noUnit` | ফলের একক লেখা নেই | Results with no unit |  |
+| `rc.noUnit.what` | একক ছাড়া সংখ্যার মানে বোঝা যায় না। আসল নথিতে আছে কি না দেখুন। | A number can't be understood without its unit. See if the original document has it. |  |
+| `rc.noDose` | ওষুধ খাওয়ার নিয়ম লেখা নেই | Medicines with no instructions |  |
+| `rc.noDose.what` | আসল নথিতে নিয়ম আছে কি না দেখুন। না থাকলে ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন। | See if the original document has them. If not, ask your doctor or pharmacist. |  |
