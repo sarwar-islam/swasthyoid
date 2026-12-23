@@ -1,13 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import { Activity, ArrowDown, ArrowRight, BedDouble, CalendarClock, CalendarDays, ChartColumn, Check, ChevronDown, ClipboardList,
-  Clock, DoorOpen, EllipsisVertical, FileText, FlaskConical, HeartPulse, Info, LayoutGrid, MapPin, Pill, Search, SlidersHorizontal, Stethoscope,
+  Clock, DoorOpen, EllipsisVertical, FileText, FlaskConical, HeartPulse, Info, LayoutGrid, MapPin, Pill, Search, SlidersHorizontal, Stethoscope, Syringe,
   TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation } from "react-router";
 import type { DocType, DocumentView, EventType, TimelineEvent } from "../../api/types";
 import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge, type Mark } from "../../components/ui";
-import { formatDate, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
+import { formatDate, formatEventDate, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import { bn, type Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 
@@ -18,18 +18,18 @@ const LOOK: Record<EventType, { icon: LucideIcon; tone: string }> = {
   medication: { icon: Pill, tone: "blue" }, lab_result: { icon: FlaskConical, tone: "green" }, visit: { icon: Stethoscope, tone: "blue" },
   prescription: { icon: FileText, tone: "green" }, allergy: { icon: TriangleAlert, tone: "red" }, vital_reading: { icon: HeartPulse, tone: "purple" },
   diagnosis: { icon: ClipboardList, tone: "blue" }, follow_up: { icon: CalendarClock, tone: "blue" },
-  admission: { icon: BedDouble, tone: "blue" }, discharge: { icon: DoorOpen, tone: "green" },
+  admission: { icon: BedDouble, tone: "blue" }, discharge: { icon: DoorOpen, tone: "green" }, vaccination: { icon: Syringe, tone: "purple" },
 };
 const MAIN_TYPES: EventType[] = ["medication", "lab_result", "visit", "prescription", "allergy"];
-const MORE_TYPES: EventType[] = ["vital_reading", "follow_up", "admission", "discharge", "diagnosis"];
+const MORE_TYPES: EventType[] = ["vital_reading", "follow_up", "admission", "discharge", "diagnosis", "vaccination"];
 const DOC_AS: Partial<Record<DocType, EventType>> = { prescription: "prescription", lab_report: "lab_result", discharge_summary: "discharge" };
 const FIRST = 4; // the patient's page opens with the newest months that hold at least this many entries
 
-/** "2026-11" -> "নভেম্বর ২০২৬" / "November 2026": the month heading of a group. */
-function monthLabel(ym: string, lang: "bn" | "en"): string {
-  return localDigits(new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" })
-    .format(new Date(`${ym}-01T00:00:00Z`)), lang);
-}
+/** The heading an item goes under: its month, or only its year when no more is known. */
+const groupOf = (e: Item) => e.date.slice(0, "date_precision" in e && e.date_precision === "year" ? 4 : 7);
+/** "2026-11" -> "নভেম্বর ২০২৬" / "November 2026", "2021" -> "২০২১" / "2021": the heading of a group. */
+const monthLabel = (group: string, lang: "bn" | "en") =>
+  localDigits(formatEventDate({ date: group.length === 4 ? `${group}-01-01` : `${group}-01`, date_precision: group.length === 4 ? "year" : "month" }, lang), lang);
 
 /** Text as searched: Bangla digits as ASCII, case, accents' encoding and extra spaces aside. */
 const plain = (s: string) => toAsciiDigits(s.normalize("NFC")).toLowerCase();
@@ -42,16 +42,16 @@ const byDate = (a: Dated, b: Dated) =>
 /** Today in Bangladesh, as an event date. */
 const dhakaDay = (at: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(at));
 
-/** The date beside the rail: "20 December" over "Sun, 2026", with a "Today" mark. A date known only to its month or year gets no weekday. */
+/** The date beside the rail: "20 December" over "Sun, 2026", with a "Today" mark. A date known only to its month or year shows no more than that. */
 function RailDate({ date, precision }: { date: string; precision: string }) {
   const { t, lang } = useI18n();
   const part = (options: Intl.DateTimeFormatOptions) => localDigits(new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB",
     { ...options, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)), lang);
   return (
     <p className="tl-date">
-      {date === dhakaDay(new Date()) && <span className="tl-today">{t("tl.today")}</span>}
-      <strong>{part({ day: "2-digit", month: "long" })}</strong>
-      <span className="muted">{precision === "day" && `${part({ weekday: "short" })}, `}{part({ year: "numeric" })}</span>
+      {precision === "day" && date === dhakaDay(new Date()) && <span className="tl-today">{t("tl.today")}</span>}
+      <strong>{part(precision === "day" ? { day: "2-digit", month: "long" } : precision === "month" ? { month: "long" } : { year: "numeric" })}</strong>
+      {precision !== "year" && <span className="muted">{precision === "day" && `${part({ weekday: "short" })}, `}{part({ year: "numeric" })}</span>}
     </p>
   );
 }
@@ -183,21 +183,21 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
   const words = plain(search).split(/\s+/).filter(Boolean);
   // every word must be on the card: its type, date or values as written (never internal codes), or start one of its ids.
   // A number must start a number, so "5 December" is not the 15th; 4 characters for an id, as any digit is in some id.
-  const found = (said: string[], date: string, refs: string[]) => {
-    const text = plain([...said, formatDate(date, lang), date].join(" "));
+  const found = (said: string[], date: string, refs: string[], date_precision: TimelineEvent["date_precision"] = "day") => {
+    const text = plain([...said, formatEventDate({ date, date_precision }, lang), date_precision === "day" ? date : ""].join(" "));
     const ids = refs.map(plain);
     return words.every((w) => (/^\d+$/.test(w) ? new RegExp(`(^|\\D)${w}`).test(text) : text.includes(w))
       || (w.length >= 4 && ids.some((id) => id.startsWith(w))));
   };
   const entries = current.filter((e) => (filter === "all" || markOf(e) === filter) && (type === "all" || e.event_type === type)
-    && found([t(`tl.${e.event_type}` as Key), ...Object.values(e.payload)], e.date, [e.event_id, e.source_document_id ?? ""]));
+    && found([t(`tl.${e.event_type}` as Key), ...Object.values(e.payload)], e.date, [e.event_id, e.source_document_id ?? ""], e.date_precision));
   const waiting = (docs.data ?? []).filter((d) => d.status !== "verified" && d.status !== "rejected")
     .map((doc) => ({ doc, event_id: doc.id, date: dhakaDay(doc.created_at), recorded_at: doc.created_at }));
   const items: Item[] = [...entries, ...waiting.filter(({ doc, date }) => filter === "all" && (type === "all" || DOC_AS[doc.doc_type] === type)
     && found([t(`doc.${doc.doc_type}`), t("tl.badgeWaiting")], date, [doc.id]))];
   items.sort((a, b) => (sort === "newest" ? byDate(b, a) : byDate(a, b)));
-  const months = [...new Set(items.map((e) => e.date.slice(0, 7)))];
-  const inMonth = (m: string) => items.filter((e) => e.date.startsWith(m));
+  const months = [...new Set(items.map(groupOf))];
+  const inMonth = (m: string) => items.filter((e) => groupOf(e) === m);
   // looking for something, or arriving at one event: nothing stays folded away
   let open = months.length;
   if (own && !hash && !words.length && filter === "all" && type === "all") {

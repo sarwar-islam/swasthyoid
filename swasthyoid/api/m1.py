@@ -17,7 +17,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from swasthyoid import pii
-from swasthyoid.api import timeline
+from swasthyoid.api import entries, timeline
 from swasthyoid.api.deps import (
     Actor, ApiError, actor, client_info, get_code_sender, get_conn, get_email_sender, idempotent, person_labels, require,
 )
@@ -112,6 +112,11 @@ class ChangePasswordBody(BaseModel):
 class ChangeEmailBody(BaseModel):
     current_password: str = Field(max_length=200)
     new_email: str = Field(max_length=254, pattern=EMAIL_PATTERN)
+
+
+class ChangePhoneBody(BaseModel):
+    current_password: str = Field(max_length=200)
+    new_phone: str
 
 
 class EmailCodeBody(BaseModel):
@@ -327,6 +332,32 @@ def change_password(body: ChangePasswordBody, request: Request, response: Respon
     if email and send:
         background.add_task(send, email, "password_changed")
     return _signed_in(conn, request, response, a.id, a.device_id)
+
+
+@router.post("/me/phone")
+def change_phone(body: ChangePhoneBody, request: Request, background: BackgroundTasks, conn=Depends(get_conn),
+                 a: Actor = Depends(require("patient")), send=Depends(get_email_sender)):
+    """A new sign-in number, with the current password. As at sign-up the number is not checked (there is no SMS). The patient is
+    told in the inbox and, when the account has an email, by email; the Health ID and the sessions stay."""
+    _recheck(conn, request, a, body.current_password)
+    try:
+        new = pii.normalize_phone(body.new_phone)
+    except ValueError:
+        raise ApiError(422, "invalid_phone", "Enter a Bangladesh mobile number.")
+    _strong_enough(body.current_password, new)
+    try:
+        with conn.transaction():
+            conn.execute("UPDATE patients SET phone_hash = %s, phone_enc = %s, updated_at = clock_timestamp() WHERE id = %s",
+                         [pii.phone_hash(new), pii.encrypt(new), a.id])
+            notification.enqueue(conn, recipient_id=a.id, template_id="PHONE_CHANGED_PLACEHOLDER", payload={})
+            audit.append(conn, action="auth.phone_changed", result="allow", actor_id=a.id, actor_role="patient",
+                         patient_id=a.id, device_id=a.device_id, **client_info(request))
+    except psycopg.errors.UniqueViolation:
+        raise ApiError(409, "phone_registered", "This number already has an account.")
+    email = _email_of(conn, a.id)
+    if email and send:
+        background.add_task(send, email, "phone_changed")
+    return me(conn, a)
 
 
 class CloudAiBody(BaseModel):
@@ -785,13 +816,14 @@ def export(request: Request, conn=Depends(get_conn), a: Actor = Depends(require(
     audit.append(conn, action="patient.export", result="allow", actor_id=a.id, actor_role=a.role, patient_id=a.id,
                  device_id=a.device_id, **client_info(request))
     vitals = readings.listing(conn, a.id, limit=None)
-    home = {v["event_id"] for v in vitals}
+    vaccinations = [timeline.event_view(r) for r in events_provenance.timeline(conn, a.id, event_type="vaccination")]
+    home = {v["event_id"] for v in vitals + vaccinations}
     data = {
         "format": "swasthyoid-export",
         "exported_at": conn.execute("SELECT clock_timestamp()").fetchone()[0],
         "profile": me(conn, a),
         "events": [timeline.event_view(r) for r in events_provenance.timeline(conn, a.id) if r["id"] not in home],
-        "patient_reported": {"vitals": vitals},
+        "patient_reported": {"vitals": vitals, "vaccinations": vaccinations, "visit_note": entries.visit_note(conn, a.id)},
         "reminders": reminders.list_reminders(conn, a.id),
         "consents": list_consents(conn, a),
         "access_history": access_history(conn, a),

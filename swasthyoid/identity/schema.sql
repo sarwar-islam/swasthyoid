@@ -21,6 +21,9 @@ ALTER TABLE patients ADD COLUMN IF NOT EXISTS password_hash text;
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS email_enc text;
 -- a new email waiting for its code; the email above stays in use until then
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS email_pending_enc text;
+-- what the patient wants to tell the next doctor (api/entries.py): one text, encrypted; NULL when there is none
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS visit_note_enc text;
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS visit_note_at timestamptz;
 -- Wrong passwords of the last 15 minutes per number, also for numbers without an account; known_device: the device had signed
 -- in to the account before
 CREATE TABLE IF NOT EXISTS password_failures (

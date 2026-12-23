@@ -211,7 +211,7 @@ export type Provenance = "document_verified" | "patient_reported";
 /** Who checked an entry against the paper (audit C-05); null: nobody, the patient reported it. */
 export type CheckedBy = "staff" | "patient" | null;
 export type EventType = "visit" | "diagnosis" | "medication" | "lab_result" | "allergy" | "follow_up" | "prescription" | "vital_reading"
-  | "admission" | "discharge";
+  | "admission" | "discharge" | "vaccination";
 
 /** An item of GET /patients/{id}/timeline?from&to&type. BUILT (B4a; C4 mandatory fields, trimmed to what the UI shows). */
 export interface TimelineEvent {
@@ -227,6 +227,23 @@ export interface TimelineEvent {
   supersedes: string | null; // the event this one corrects
   payload: Record<string, string>;
 }
+
+// ---- what the patient writes themself (api/entries.py)
+
+/** POST /vaccinations, POST /vaccinations/{event_id}/correct (`reason` required there): a `vaccination` timeline event, always
+ * patient_reported. A day or month that is not known is sent as the first, with the precision saying so. */
+export interface VaccinationEntry {
+  name_as_written: string;
+  dose_label: string | null;
+  facility_name: string | null;
+  date: string;
+  date_precision: "day" | "month" | "year";
+  reason?: string;
+}
+/** GET, PUT /me/visit-note: one text for the next doctor; "" and null when there is none. */
+export interface VisitNote { text: string; written_at: string | null }
+/** POST /me/phone: a new sign-in number, with the current password; answers with the patient's own Me. */
+export interface ChangePhoneBody { current_password: string; new_phone: string }
 
 // ---- M13 home vitals (FRD section 7: POST /vitals, GET /vitals, POST /vitals/{id}/correct; BUILT in P6). The app makes the
 // reading id: a retry with the same id and data returns the saved result, other data with that id is 409 reading_id_conflict.
@@ -383,7 +400,8 @@ export interface Summary {
   model_id: string | null;
   fallback_reason: string | null;
   sections: Array<{ id: SummarySectionId; note: "not_recorded" | null; sentences: Cited[]; truncated: number }>;
-  patient_reported: Array<Cited & { source?: VitalSource | null }>; // home vitals: a separate section, never verified
+  patient_reported: Array<Cited & { source?: VitalSource | null }>; // home vitals and vaccinations: a separate section, never verified
+  patient_note: VisitNote | null; // the patient's own words for this visit, or null
 }
 
 /** GET /patients/{id}/search?q= : events, never generated answers. FRD (M5), BUILT in P3: a doctor under a consent covering
@@ -643,7 +661,7 @@ export interface QrConsentRequest {
  * later closed stays as history. */
 export type NotificationKind = "consent_request" | "consent_granted" | "caregiver_request" | "caregiver_granted" | "emergency_access"
   | "new_device" // a sign-in from a device new to the account
-  | "password_changed" | "email_changed" // from the account page; security notices
+  | "password_changed" | "email_changed" | "phone_changed" // from the account page; security notices
   | "vital_critical" | "vital_flagged"; // M13 (P6): a home reading an approved threshold rule fired on
 export interface PatientNotification {
   id: string;

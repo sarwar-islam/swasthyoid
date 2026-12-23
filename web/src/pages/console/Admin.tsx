@@ -1,9 +1,10 @@
-import { AlertTriangle, CheckCircle2, RefreshCw, ShieldAlert, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, RefreshCw, ShieldAlert, Upload } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { AuditPage as AuditData, CatalogImport, CredentialReview, DocStatus, StaffAccount, StaffCreateBody, WorkerMetrics } from "../../api/types";
 import { ConfirmDialog, ErrorNote, Loading, Section } from "../../components/ui";
 import { formatDateTime, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
+import { saveFile } from "../../save";
 import { useLoad, useSession } from "../../session";
 import { useAction } from "./console";
 
@@ -279,6 +280,11 @@ const short = (hash: string) => hash.slice(0, 8);
 
 /** C2 audit log, read only: metadata and the hash chain, never PHI or PII. The chain status is the server's verification of the
  * whole log; each row shows its own and its predecessor's hash. Filters run on the server. */
+const CSV_COLUMNS = ["id", "at", "actor_role", "actor_ref", "action", "purpose", "result", "reason", "patient_ref", "prev_hash", "entry_hash"] as const;
+/** The entries on the screen as CSV: the same metadata, whole hashes. A cell a spreadsheet would run as a formula is kept as text. */
+export const auditCsv = (entries: AuditData["entries"]) => [CSV_COLUMNS.join(","), ...entries.map((e) => CSV_COLUMNS.map((k) =>
+  `"${String(e[k] ?? "").replace(/^(?=[=+\-@\t\r])/, "'").replaceAll('"', '""')}"`).join(","))].join("\r\n");
+
 export function AuditPage() {
   const { t, lang } = useI18n();
   const { api } = useSession();
@@ -329,6 +335,9 @@ export function AuditPage() {
       {log.loading && !log.data ? <Loading /> : <ErrorNote error={log.error} />}
       {log.data && (log.data.entries.length === 0 ? <p className="muted section">{t("audit.none")}</p> : (
         // a wide table scrolls inside its own region, never the page (WCAG reflow allows it for data tables)
+        <>
+        <div className="actions section"><button type="button" onClick={() => saveFile("swasthyoid-audit.csv", "text/csv", auditCsv(log.data!.entries))}>
+          <Download size={18} aria-hidden="true" />{t("audit.csv")}</button></div>
         <div className="table-wrap section" role="region" aria-labelledby="audit-caption" tabIndex={0}>
           <table>
             <caption id="audit-caption">{t("audit.caption")}</caption>
@@ -353,6 +362,7 @@ export function AuditPage() {
             </tbody>
           </table>
         </div>
+        </>
       ))}
     </>
   );

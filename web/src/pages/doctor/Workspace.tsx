@@ -95,6 +95,13 @@ export function SummaryPage() {
       <p className={`mode-badge ${s.mode}`}>{t(s.mode === "template" ? "sum.template" : "sum.llm")} · {t("sum.generated", { date: formatDate(s.generated_at, lang) })}</p>
       {s.fallback_reason && <p className="notice">{t("sum.fallback")}</p>}
       <p className="muted">{t("sum.asWritten")}</p>
+      {s.patient_note && (
+        <section className="card reported-section" aria-labelledby="sum-note">
+          <h2 id="sum-note"><UserRound size={20} aria-hidden="true" />{t("sum.note")}</h2>
+          <p className="muted">{t("sum.noteWhat", { date: formatDate(s.patient_note.written_at!, lang) })}</p>
+          <p className="pre-line"><bdi>{s.patient_note.text}</bdi></p>
+        </section>
+      )}
       <div className="summary-grid">
         {s.sections.map((section) => (
           <Section key={section.id} id={`sum-${section.id}`} title={t(`sum.s.${section.id}` as Key)}>

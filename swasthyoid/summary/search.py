@@ -2,7 +2,7 @@
 
 Keyword search always: every word of the query must appear in one of the event's values as written (case, spacing and
 Bangla digits aside). The patient and the permitted statuses and event types are hard filters inside the SQL, so another
-patient's row is never read. Only current events: verified ones and patient-reported readings (D10).
+patient's row is never read. Only current events: verified ones and patient-reported readings and vaccinations (D10).
 Semantic search only when an embedding adapter is configured (D9: interface and test adapter only, no vector store): the
 same filtered rows are embedded and ranked, so the filters hold for it too. Any adapter problem leaves keyword results.
 """
@@ -20,14 +20,14 @@ LIMIT = 50           # engineering limits, not clinical values
 SEMANTIC_LIMIT = 10
 MAX_QUERY = 200
 TIMELINE_TYPES = ["visit", "diagnosis", "medication", "lab_result", "allergy", "follow_up", "prescription", "vital_reading",
-                  "admission", "discharge"]
+                  "admission", "discharge", "vaccination"]
 _BN, _ASCII = "০১২৩৪৫৬৭৮৯", "0123456789"
 
 # Values of one event as one text, Bangla digits as ASCII, lower case. Keys are never searched.
 _TEXT = "lower(translate(coalesce((SELECT string_agg(v.value, ' ') FROM jsonb_each_text(e.payload) v), ''), %s, %s))"
 _FILTER = """e.patient_id = %s AND e.event_type = ANY(%s)
              AND (e.verification_status = 'document_verified'
-                  OR (e.verification_status = 'patient_reported' AND e.event_type = 'vital_reading'))
+                  OR (e.verification_status = 'patient_reported' AND e.event_type = ANY(%s)))
              AND NOT EXISTS (SELECT 1 FROM events n WHERE n.supersedes = e.id)"""
 
 
@@ -50,7 +50,7 @@ def _like(term):
 def _rows(conn, patient_id, where="", params=()):
     return conn.cursor(row_factory=dict_row).execute(
         f"SELECT e.* FROM events e WHERE {_FILTER} {where} ORDER BY e.event_date DESC, e.recorded_at DESC, e.id LIMIT %s",
-        [patient_id, TIMELINE_TYPES, *params, LIMIT]).fetchall()
+        [patient_id, TIMELINE_TYPES, list(build.PATIENT_TYPES), *params, LIMIT]).fetchall()
 
 
 def _snippet(e):

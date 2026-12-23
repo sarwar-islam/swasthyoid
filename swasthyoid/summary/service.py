@@ -15,7 +15,7 @@ log = logging.getLogger(__name__)
 def _request(events):
     return {"interface_version": adapters.INTERFACE_VERSION, "rules": list(adapters.PROMPT_RULES),
             "sections": [s for s in build.SECTION_IDS if s != "diagnoses"],
-            "events": [{"event_id": str(e["id"]), "event_type": e["event_type"], "date": e["event_date"].isoformat(),
+            "events": [{"event_id": str(e["id"]), "event_type": e["event_type"], "date": build.stated_date(e),
                         "payload": e["payload"]} for e in events]}
 
 

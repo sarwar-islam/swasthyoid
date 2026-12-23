@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, BriefcaseMedical, ChartLine, ClipboardCheck, ClipboardList, FileText, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, Siren, Stethoscope, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, BriefcaseMedical, ChartLine, ClipboardCheck, ClipboardList, FileText, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, MessageSquareText, Siren, Stethoscope, Syringe, UserRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Sessions } from "../../components/Sessions";
@@ -6,6 +6,7 @@ import { ErrorNote } from "../../components/ui";
 import { flags } from "../../flags";
 import { useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
+import { saveFile } from "../../save";
 import { useSession } from "../../session";
 
 const TILES: Array<{ to: string; title: Key; desc: Key; icon: LucideIcon; flag?: keyof typeof flags }> = [
@@ -16,6 +17,8 @@ const TILES: Array<{ to: string; title: Key; desc: Key; icon: LucideIcon; flag?:
   { to: "/patient/inbox", title: "nav.inbox", desc: "more.inbox.desc", icon: Bell },
   { to: "/patient/vitals", title: "more.vitals", desc: "more.vitals.desc", icon: HeartPulse },
   { to: "/patient/trends", title: "tr.title", desc: "tr.desc", icon: ChartLine },
+  { to: "/patient/vaccinations", title: "vac.title", desc: "vac.desc", icon: Syringe },
+  { to: "/patient/visit-note", title: "vn.title", desc: "vn.desc", icon: MessageSquareText },
   { to: "/patient/check", title: "rc.title", desc: "rc.desc", icon: ClipboardCheck },
   { to: "/patient/reminders", title: "more.reminders", desc: "more.reminders.desc", icon: AlarmClock },
   { to: "/patient/help", title: "more.help", desc: "more.help.desc", icon: LifeBuoy },
@@ -37,11 +40,7 @@ export function More() {
     setError(null);
     setExported(false);
     try {
-      const data = await api.request<unknown>("GET", "/me/export");
-      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-      const link = Object.assign(document.createElement("a"), { href: url, download: "swasthyoid-export.json" });
-      link.click();
-      URL.revokeObjectURL(url);
+      saveFile("swasthyoid-export.json", "application/json", JSON.stringify(await api.request<unknown>("GET", "/me/export"), null, 2));
       setExported(true);
     } catch (e) {
       setError(e);

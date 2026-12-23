@@ -31,7 +31,7 @@ describe("account page", () => {
     expect(await axeViolations(container)).toEqual([]);
     cleanup();
     renderApp("/patient/more", { lang: "en", signedIn: true });
-    expect((await screen.findByRole("link", { name: /Password and email/ })).getAttribute("href")).toBe("/patient/account");
+    expect((await screen.findByRole("link", { name: /Password, mobile number and email/ })).getAttribute("href")).toBe("/patient/account");
   });
 
   it("a wrong current password and a weak new one are refused; the right one changes it and signs in again", async () => {

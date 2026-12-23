@@ -29,6 +29,13 @@ export function formatDate(iso: string, lang: Lang): string {
     .format(new Date(iso));
 }
 
+/** An entry's date as far as it is known: "17 August 2021", "August 2021" or "2021", never a made-up day. */
+export function formatEventDate(e: { date: string; date_precision: "day" | "month" | "year" }, lang: Lang): string {
+  if (e.date_precision === "day") return formatDate(e.date, lang);
+  return new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB", { year: "numeric", timeZone: "UTC",
+    ...(e.date_precision === "month" ? { month: "long" } : {}) }).format(new Date(e.date));
+}
+
 /** Date and time to the minute (audit and metrics), in the local digits. */
 export function formatDateTime(iso: string, lang: Lang): string {
   return localDigits(new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric",

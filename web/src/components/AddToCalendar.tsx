@@ -1,5 +1,6 @@
 import { CalendarPlus } from "lucide-react";
 import { formatDate, useI18n } from "../i18n/i18n";
+import { saveFile } from "../save";
 
 /** One all-day entry with an alert at 9 in the morning the day before. The same date always has the same UID, so adding it twice does
  * not make two entries. */
@@ -13,11 +14,7 @@ export const followUpFile = (date: string, title: string, now = new Date()) => [
  * screen, so the file holds the date only: no name, doctor, illness or medicine. `date` is YYYY-MM-DD. */
 export function AddToCalendar({ date }: { date: string }) {
   const { t, lang } = useI18n();
-  const save = () => {
-    const url = URL.createObjectURL(new Blob([followUpFile(date, t("cal.event"))], { type: "text/calendar" }));
-    Object.assign(document.createElement("a"), { href: url, download: `follow-up-${date}.ics` }).click();
-    URL.revokeObjectURL(url);
-  };
+  const save = () => saveFile(`follow-up-${date}.ics`, "text/calendar", followUpFile(date, t("cal.event")));
   return (
     <div className="no-print">
       <button type="button" onClick={save} aria-label={t("cal.addDate", { date: formatDate(date, lang) })}>

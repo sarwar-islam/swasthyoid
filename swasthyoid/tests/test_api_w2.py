@@ -278,7 +278,8 @@ def test_only_a_patient_exports_and_only_their_own_data(api, cast):  # noqa: F81
     stranger = login(api, "+8801700000009", profile={**PROFILE, "name": "Synthetic Patient 9"})
     mine = api.http.get(f"{V1}/me/export", headers=stranger).json()
     assert mine["profile"]["name"] == "Synthetic Patient 9"
-    assert mine["events"] == [] and mine["consents"] == [] and mine["patient_reported"] == {"vitals": []}
+    assert mine["events"] == [] and mine["consents"] == []
+    assert mine["patient_reported"] == {"vitals": [], "vaccinations": [], "visit_note": None}
 
 
 # ---- UX-3c active sessions
