@@ -4,7 +4,7 @@ A summary passes only if every clinical fact it states is traceable to the event
 1. sections are the fixed ones; the diagnoses section states nothing (D2: diagnoses are not recorded);
 2. every sentence cites at least one event, every cited event is one the caller may see, and each cited event backs a fact;
 3. every fact (drug, dose, unit, date, duration, result, name) names a cited event and equals, as written, that event's
-   field (`date` is the event's date);
+   field (`date` is the event's date, as far as it is known);
 4. once the stated facts are taken out of the text, no digit is left (no unbacked number, dose, date or duration), and
    no drug, allergen, test, facility or prescriber name known from the permitted events or the catalog is left (no
    unbacked or misattributed entity).
@@ -14,7 +14,7 @@ medication "active"). The prompt rules forbid it and the pre-pilot clinician rea
 import re
 
 from swasthyoid.capture.drugmatch import normalize
-from swasthyoid.summary.build import SECTION_IDS
+from swasthyoid.summary.build import SECTION_IDS, stated_date
 
 NAME_FIELDS = ("name_as_written", "allergy_text", "test_name", "facility_name", "prescriber_name")
 _DIGIT = re.compile(r"[0-9০-৯]")
@@ -34,7 +34,7 @@ def _fact_ok(fact, cited, events):
         return False
     event = events[fact["event_id"]]
     if fact.get("field") == "date":
-        return fact["value"] == event["event_date"].isoformat()
+        return fact["value"] == stated_date(event)
     held = event["payload"].get(fact.get("field"))
     return isinstance(held, (str, int, float)) and not isinstance(held, bool) and normalize(str(held)) == normalize(fact["value"])
 

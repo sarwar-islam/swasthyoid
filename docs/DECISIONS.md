@@ -3333,3 +3333,31 @@ offline copy of the record (health data left on a shared phone), FHIR export (no
   calendars use their own instead). No message is sent and nothing leaves the app until the patient opens the file. Calendars
   are synced and shown on lock screens, so the file holds the date only. Medicines are not offered: their clock times wait
   for the clinical reviewer.
+
+## The FRD's safety alert on the demo, and four missing pieces (owner decision 2026-12-23)
+
+The owner asked to finish the project before the presentation. FRD 1.4 was run end to end over the real API with the Space's own
+settings; every step passed except the conflict alert, because the Space had no drug catalog and no rule.
+
+- **Safety alert on the demo.** The seed adds one rule about two made-up ingredients, drafted by one synthetic reviewer and
+  approved by the other, and a second prescription that sets it off. `devtools/synthetic_catalog.csv` holds three made-up drugs,
+  and `deploy/hf-space/app.py` gives it to the safety worker. It is not a clinical rule and its text says so; real rules still
+  wait for the reviewer (FRD Q7). A real medicine is not in that catalog, so the doctor sees it listed as not checked.
+- **One conflict, one alert.** When two prescriptions were confirmed before the worker ran, each check raised its own alert for
+  the same pair. The second now points to the first, whatever its state, and each check still counts it. Checks of one patient
+  run one at a time.
+- **Acceptance test.** `tests/test_acceptance.py` runs FRD 1.4 with the settings read from the Space's own start script.
+- **Vaccination record** (`/patient/vaccinations`). A new event type `vaccination`, always `patient_reported`: name, date, dose and
+  place as typed. A date may be only a month or a year, and no page then shows a day. A correction needs a reason and keeps the
+  earlier version. It does not say which vaccine is due: that is a clinical rule. Only the patient writes it.
+- **What I want to tell the doctor** (`/patient/visit-note`). One text of at most 2,000 characters, encrypted. A doctor under a
+  timeline consent reads it at the top of the summary, marked as the patient's own words; it is also on the printed summary and
+  in the export. It is a draft for a conversation, not a record event, so saving replaces it and saving it empty removes it. The
+  audit says that it changed, never what it says.
+- **New mobile number** (account page). Needs the current password; a number that has an account is refused; the patient is told
+  in the inbox, and by email when there is one. Accepted for the prototype, as at sign-up: with no SMS the new number is not
+  proven, so a mistyped one cannot sign in later. The page says so and shows the last four digits.
+- **Audit file.** The console saves the audit entries on the screen as CSV, made in the browser. Same metadata, no new route.
+
+Still not built, and waiting for the owner: getting back into an account that has no email (needs a person to check who is
+asking), real clinical rules, SMS, hosting and the legal texts.

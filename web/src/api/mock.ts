@@ -1,7 +1,7 @@
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
-  ChangeEmailBody, ChangePasswordBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientProfile, PatientNotification, ResetBody, SignUpBody,
+  ChangeEmailBody, ChangePasswordBody, ChangePhoneBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientProfile, PatientNotification, ResetBody, SignUpBody, VaccinationEntry, VisitNote,
   QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
   StaffVerifyBody, Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
@@ -201,7 +201,7 @@ function createState() {
     capability_suspended: false });
 
   return { me, consents, history, documents, extractions, timeline, phones: new Set([MOCK_PHONE]), passwords: new Map([[MOCK_PHONE, MOCK_PASSWORD]]), account: MOCK_PHONE /* the number signed in last */, reviews: {} as Record<string, NonNullable<ReviewBody["fields"]>>,
-           vitals, reminders, emergency, triage: {} as Record<string, number>, records, histories, patientOf, codes,
+           visitNote: { text: "", written_at: null } as VisitNote, vitals, reminders, emergency, triage: {} as Record<string, number>, records, histories, patientOf, codes,
            // P6: what each reading id was saved with (its fingerprint) and its evaluation, for idempotent retries
            vitalSaved: Object.fromEntries(vitals.map((v) => [v.id, { fingerprint: "", evaluation: notEvaluated("no_applicable_threshold") }])) as
              Record<string, { fingerprint: string; evaluation: VitalEvaluation }>,
@@ -383,7 +383,7 @@ const SUMMARY_FIELDS: Partial<Record<TimelineEvent["event_type"], string[]>> = {
   medication: ["name_as_written", "strength", "form", "dose_instruction", "duration"], allergy: ["allergy_text"],
   lab_result: ["test_name", "result", "unit", "reference_range"], visit: ["facility_name", "admission_date", "discharge_date"],
   admission: ["facility_name", "admission_date"], discharge: ["facility_name", "discharge_date"],
-  follow_up: ["follow_up_date"], vital_reading: ["value", "unit", "context"],
+  follow_up: ["follow_up_date"], vital_reading: ["value", "unit", "context"], vaccination: ["name_as_written", "dose_label", "facility_name"],
 };
 const currentOf = (events: TimelineEvent[]) => events.filter((e) => !events.some((x) => x.supersedes === e.event_id));
 
@@ -391,7 +391,8 @@ const currentOf = (events: TimelineEvent[]) => events.filter((e) => !events.some
 function citedLine(e: TimelineEvent, fields = SUMMARY_FIELDS[e.event_type] ?? Object.keys(e.payload).sort()): Cited {
   const facts = fields.filter((f) => typeof e.payload[f] === "string" && e.payload[f].trim())
     .map((f) => ({ event_id: e.event_id, field: f, value: e.payload[f].trim() }));
-  if (!facts.some((f) => f.value === e.date)) facts.push({ event_id: e.event_id, field: "date", value: e.date }); // say a follow-up's date once
+  const date = e.date.slice(0, { day: 10, month: 7, year: 4 }[e.date_precision]); // no more than is known (summary/build.py stated_date)
+  if (!facts.some((f) => f.value === date)) facts.push({ event_id: e.event_id, field: "date", value: date }); // say a follow-up's date once
   return { text: facts.map((f) => f.value).join(" · "), citations: [e.event_id], facts, checked_by: e.checked_by };
 }
 
@@ -417,7 +418,9 @@ function templateSummary(events: TimelineEvent[]): Summary {
       section("visits", verified.filter((e) => ["visit", "admission", "discharge"].includes(e.event_type))),
       section("follow_ups", of("follow_up").filter((e) => e.date >= today)),
     ],
-    patient_reported: newest(current.filter((e) => e.verification_status === "patient_reported")).map((e) => citedLine(e)),
+    patient_reported: (["vital_reading", "vaccination"] as const).flatMap((type) =>
+      newest(current.filter((e) => e.event_type === type && e.verification_status === "patient_reported")).map((e) => citedLine(e))),
+    patient_note: null,
   };
 }
 
@@ -808,6 +811,50 @@ export function mockTransport(): Transport {
       notify("email_changed", null, []);
       return ok({ email: s.me.email });
     }],
+    ["POST", "/me/phone", (r) => {
+      if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
+      const body = r.body as ChangePhoneBody;
+      if (s.passwords.get(s.account) !== body.current_password) return error(403, "invalid_password", "The current password is wrong.");
+      const phone = bdMobile(body.new_phone);
+      if (!phone) return error(422, "invalid_phone", "Enter a Bangladesh mobile number.");
+      if (s.phones.has(phone)) return error(409, "phone_registered", "This number already has an account.");
+      s.phones.delete(s.account);
+      s.passwords.delete(s.account);
+      s.phones.add(phone);
+      s.passwords.set(phone, body.current_password);
+      s.account = phone;
+      s.me.phone_tail = phone.slice(-4);
+      notify("phone_changed", null, []);
+      return ok(s.me);
+    }],
+    // as the server (api/entries.py): the patient's own note and vaccinations
+    ["GET", "/me/visit-note", (r) => (authed(r) ? ok(s.visitNote) : who(r) ? roleDenied() : unauthenticated)],
+    ["PUT", "/me/visit-note", (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const text = String((r.body as { text?: unknown }).text ?? "").trim();
+      if (text.length > 2000) return error(422, "invalid_request", "At most 2000 characters.");
+      s.visitNote = { text, written_at: text ? new Date().toISOString() : null };
+      return ok(s.visitNote);
+    }],
+    ...(["/vaccinations", "/vaccinations/{id}/correct"] as const).map((path): [Method, string, Handler] => ["POST", path, (r, p) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const b = r.body as VaccinationEntry;
+      const today = new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
+      if (!b.name_as_written?.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(b.date) || b.date < "1900-01-01" || b.date > today) {
+        return error(422, "invalid_request", "Check the details.");
+      }
+      if (p.id && !b.reason?.trim()) return error(422, "reason_required", "A correction needs a reason.");
+      const old = p.id ? s.timeline.find((e) => e.event_id === p.id && e.event_type === "vaccination") : undefined;
+      if (p.id && !old) return error(404, "not_found", "No vaccination with this id.");
+      if (old && s.timeline.some((e) => e.supersedes === old.event_id)) return error(409, "already_corrected", "This entry was already corrected.");
+      const event: TimelineEvent = { event_id: `e-vac-${crypto.randomUUID().slice(0, 8)}`, event_type: "vaccination", date: b.date, date_precision: b.date_precision,
+        verification_status: "patient_reported", checked_by: null, source_document_id: null, recorded_at: new Date().toISOString(),
+        version: old ? old.version + 1 : 1, supersedes: old?.event_id ?? null,
+        payload: Object.fromEntries(Object.entries({ name_as_written: b.name_as_written.trim(), dose_label: b.dose_label, facility_name: b.facility_name,
+          correction_reason: b.reason }).filter((x): x is [string, string] => Boolean(x[1]))) };
+      s.timeline.unshift(event);
+      return ok(event, 201);
+    }]),
     ["PUT", "/me/cloud-ai", (r) => {
       if (!authed(r)) return unauthenticated;
       const on = (r.body as { opt_in?: unknown })?.opt_in;
@@ -930,7 +977,7 @@ export function mockTransport(): Transport {
       Object.assign(t, { version: t.version + 1, updated_at: new Date().toISOString(), updated_by_name: doctorOf(r)!.name });
       return ok(thresholdsOf(p.id));
     }],
-    ["GET", "/patients/{id}/summary", (r, p) => consentFor(r, p.id, "timeline", "summary.read") ?? ok(templateSummary(s.timeline))],
+    ["GET", "/patients/{id}/summary", (r, p) => consentFor(r, p.id, "timeline", "summary.read") ?? ok({ ...templateSummary(s.timeline), patient_note: s.visitNote.text ? s.visitNote : null })],
     // P3, as the server: every word must appear in the event's values (keys never), current events only; a document link only
     // under a consent that also covers `documents`
     ["GET", "/patients/{id}/search", (r, p) => {
@@ -1177,14 +1224,18 @@ export function mockTransport(): Transport {
     })],
     // verifiers never read timelines (FRD section 2)
     ["GET", "/patients/{id}/timeline", (r, p) =>
-      gate(r, p.id, { doctor: "timeline", care: "view_timeline" }, "timeline.read") ?? ok(s.records[p.id]?.timeline ?? [])],
+      gate(r, p.id, { doctor: "timeline", care: "view_timeline" }, "timeline.read") ?? ok((s.records[p.id]?.timeline ?? []).filter((e) => {
+        const type = new URLSearchParams(r.path.split("?")[1] ?? "").get("type");
+        return !type || e.event_type === type;
+      }))],
     // W2, as the server: the patient's own data; home vitals apart from verified events, no document images
     ["GET", "/me/export", (r) => {
       if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
-      const home = new Set(s.vitals.map((v) => v.event_id));
+      const vaccinations = s.timeline.filter((e) => e.event_type === "vaccination");
+      const home = new Set([...s.vitals, ...vaccinations].map((v) => v.event_id));
       return ok({ format: "swasthyoid-export", exported_at: new Date().toISOString(), profile: s.me,
                   events: (s.records[MOCK_PATIENT_ID]?.timeline ?? []).filter((e) => !home.has(e.event_id)),
-                  patient_reported: { vitals: s.vitals }, reminders: s.reminders, consents: s.consents.filter((c) => s.patientOf[c.id] === MOCK_PATIENT_ID),
+                  patient_reported: { vitals: s.vitals, vaccinations, visit_note: s.visitNote.text ? s.visitNote : null }, reminders: s.reminders, consents: s.consents.filter((c) => s.patientOf[c.id] === MOCK_PATIENT_ID),
                   access_history: s.history, not_included: ["document_images"] });
     }],
     // V5: patients only; anyone else signed in is refused by role, as the server

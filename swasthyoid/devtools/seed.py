@@ -8,10 +8,13 @@ path as a person would: RBAC, consent, audit, and for documents the actual M3 wo
 confirm). The admin is created with identity.accounts.seed_admin, as in a deployment (never over HTTP).
 
 Seeded: an admin, two clinical reviewers, a verifier, a verified doctor (emergency capability OFF), a patient and a second
-person account for trying caregiver mode; a prescription and three lab reports, confirmed, and the prescription's page
-sent a second time and left in review; home readings over three months. Dates count back from today, so the record always
-looks recent and the follow-up is still to come. Every value is made up. No clinical rule is seeded (FRD Q7): alert and threshold screens show their empty states. One-time codes are
-captured in memory here and never printed or stored.
+person account for trying caregiver mode; two prescriptions and three lab reports, confirmed, and the first prescription's page
+sent a second time and left in review; home readings over three months; one vaccination and a note
+for the doctor. Dates count back from today, so the record always
+looks recent and the follow-up is still to come. Every value is made up. No clinical rule is seeded (FRD Q7). For the safety
+alert of FRD 1.4 there is one made-up rule about two made-up ingredients (synthetic_catalog.csv), written by one synthetic
+reviewer and approved by the other, and a second prescription that sets it off. One-time codes are captured in memory here and
+never printed or stored.
 """
 import os
 import secrets
@@ -37,12 +40,23 @@ RX = {"prescriber_name": "Dr. SYNTH Prescriber", "facility_name": "SYNTH Clinic"
       "allergy_text": "SYNTH-ALLERGEN-01", "advice_text": "SYNTH advice as written",
       "medications": [{"name_as_written": "SYNTH-DRUG-001 500 mg", "dose_instruction": "1+0+1"},
                       {"name_as_written": "SYNTH-DRUG-002 10 mg", "dose_instruction": "0+0+1"}]}
+RX2_DAYS_AGO = 12
+RX2 = {"prescriber_name": "Dr. SYNTH Second", "facility_name": "SYNTH Hospital",
+       "medications": [{"name_as_written": "SYNTH-DRUG-003 5 mg", "dose_instruction": "0+1+0"}]}
+# not a clinical rule: neither ingredient exists. Severity is needed for an alert and means nothing here
+DEMO_RULE = {"rule_type": "ddi", "severity": "major",
+             "definition": {"schema": 1, "ingredients": ["SYNTH-INGREDIENT-A", "SYNTH-INGREDIENT-C"]},
+             "explanation": {"en": "Demo only: SYNTH-DRUG-001 and SYNTH-DRUG-003 are made up, and so is this conflict. "
+                                   "It shows how an alert works; it says nothing about any real medicine.",
+                             "bn": "শুধু demo: SYNTH-DRUG-001 আর SYNTH-DRUG-003 বানানো নাম, এই সংঘাতও বানানো। "
+                                   "সতর্কতা কীভাবে আসে তা দেখানোর জন্য; কোনো আসল ওষুধের কথা নয়।"}}
 TEST_A = {"test_name": "SYNTH-TEST-A", "unit": "SYNTH-UNIT", "reference_range": "SYNTH-RANGE"}
 # days ago, tests; the newest has a result with no unit, for "Check my record"
 LABS = ((85, [{**TEST_A, "result": "6.4"}]), (45, [{**TEST_A, "result": "6.1"}]),
         (10, [{**TEST_A, "result": "5.8"}, {"test_name": "SYNTH-TEST-B", "result": "42"}]))
 # days ago, value
 BP = ((84, "142/90"), (72, "139/91"), (60, "141/88"), (48, "136/87"), (36, "137/85"), (24, "133/86"), (12, "134/84"), (2, "131/83"))
+NOTE = "SYNTH demo: মাঝে মাঝে মাথা ঘোরে। নতুন ওষুধটা কতদিন খেতে হবে? (বানানো লেখা)"
 GLUCOSE = ((80, "7.2"), (52, "6.8"), (25, "6.9"), (4, "6.5"))
 
 
@@ -100,6 +114,8 @@ def run(out=print):
                                   (PHONES.reviewer2, "clinical_reviewer", "SYNTH Reviewer Two"),
                                   (PHONES.verifier, "verifier", "SYNTH Health Worker")):
             call("POST", "/admin/staff", admin, json={"role": role, "name": name, "phone": phone})
+        rule = call("POST", "/rules", login(PHONES.reviewer, account="staff"), json=DEMO_RULE)
+        call("POST", f"/rules/{rule['id']}/approve", login(PHONES.reviewer2, account="staff"))
         doctor = login(PHONES.doctor, account="staff", staff={"role": "doctor", "name": "Dr. SYNTH Doctor"})
         credential = call("POST", "/credentials", doctor, json={"type": "BMDC", "number": "SYNTH-BMDC-0105"})
         call("POST", f"/credentials/{credential['id']}/document", doctor,
@@ -130,11 +146,14 @@ def run(out=print):
                 call("POST", f"/documents/{doc['id']}/confirm", patient)
             return doc["id"]
 
+        def prescription(rx, *foot):
+            return _page("SYNTHETIC PRESCRIPTION (DEMO)", f"{rx['prescriber_name']}, {rx['facility_name']}", f"Date: {rx['prescription_date']}",
+                         *(f"{m['name_as_written']}   {m['dose_instruction']}" for m in rx["medications"]), *foot)
+
         rx = {**RX, "prescription_date": day(RX_DAYS_AGO), "follow_up_date": day(-FOLLOW_UP_IN_DAYS)}
-        rx_page = _page("SYNTHETIC PRESCRIPTION (DEMO)", f"{rx['prescriber_name']}, {rx['facility_name']}", f"Date: {rx['prescription_date']}",
-                        *(f"{m['name_as_written']}   {m['dose_instruction']}" for m in rx["medications"]),
-                        f"Allergy: {rx['allergy_text']}", rx["advice_text"], f"Follow-up: {rx['follow_up_date']}")
-        confirmed = [document("prescription", rx_page, rx)]
+        rx2 = {**RX2, "prescription_date": day(RX2_DAYS_AGO)}
+        rx_page = prescription(rx, f"Allergy: {rx['allergy_text']}", rx["advice_text"], f"Follow-up: {rx['follow_up_date']}")
+        confirmed = [document("prescription", rx_page, rx), document("prescription", prescription(rx2), rx2)]
         for ago, tests in LABS:
             page = _page("SYNTHETIC LAB REPORT (DEMO)", "SYNTH Laboratory", f"Date: {day(ago)}",
                          *(" ".join(filter(None, (t["test_name"], t["result"], t.get("unit")))) for t in tests))
@@ -145,6 +164,9 @@ def run(out=print):
                 at = datetime.combine(now.date() - timedelta(days=ago), time(8), BD)
                 call("POST", "/vitals", patient, json={"id": str(uuid.uuid4()), "vital_type": vital_type, "value": value,
                                                        "unit": unit, "context": context, "measured_at": at.isoformat()})
+        call("POST", "/vaccinations", patient, json={"name_as_written": "SYNTH-VACCINE-01", "dose_label": "SYNTH dose 1",
+                                                     "facility_name": "SYNTH Clinic", "date": day(400), "date_precision": "month"})
+        call("PUT", "/me/visit-note", patient, json={"text": NOTE})
         me = call("GET", "/me", patient)
     finally:
         app.dependency_overrides.pop(deps.get_code_sender, None)
@@ -156,7 +178,7 @@ def run(out=print):
         out(f"  {role:10} {phone}")
     out(f"  patient and caregiver password {password} (synthetic accounts only; staff sign in with a code)")
     out(f"  patient Health ID {me['health_id']}; {len(confirmed)} documents confirmed, 1 waiting in review, "
-        f"{len(BP) + len(GLUCOSE)} home readings; no rules seeded")
+        f"{len(BP) + len(GLUCOSE)} home readings; one made-up safety rule, no clinical rule")
     return summary
 
 

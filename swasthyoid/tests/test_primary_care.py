@@ -67,7 +67,7 @@ def test_a_verifier_in_session_records_a_reading_kept_apart_from_the_patients_ow
 def test_the_summary_line_says_who_measured_a_reading():
     def event(source):
         return {"id": uuid4(), "event_type": "vital_reading", "verification_status": "patient_reported",
-                "event_date": date(2026, 12, 22), "recorded_at": datetime.now(timezone.utc), "actor_role": "verifier",
+                "event_date": date(2026, 12, 22), "date_precision": "day", "recorded_at": datetime.now(timezone.utc), "actor_role": "verifier",
                 "verified_by": None, "patient_id": uuid4(),
                 "payload": {"value": "120/80", "unit": "mmHg", "context": "resting", "source": source}}
     lines = build.patient_reported([event("chw_measured"), event("manual_entry")])

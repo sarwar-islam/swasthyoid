@@ -64,6 +64,11 @@ EMAILS = {
                       "আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে।\n\n"
                       "The email of your SwasthyoID account was changed. Reset codes now go to the new address. If this "
                       "was not you, someone else knows your password."),
+    "phone_changed": ("Your SwasthyoID mobile number was changed",
+                      "আপনার SwasthyoID অ্যাকাউন্টের মোবাইল নম্বর বদলানো হয়েছে। এখন থেকে নতুন নম্বর দিয়ে সাইন ইন করতে হবে। "
+                      "আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে।\n\n"
+                      "The mobile number of your SwasthyoID account was changed. Sign in with the new number from now on. If this "
+                      "was not you, someone else knows your password."),
 }
 
 
@@ -196,6 +201,7 @@ INBOX_KINDS = {
     "NEW_DEVICE_PLACEHOLDER": "new_device",  # a sign-in from a device new to the account (identity/sessions.py)
     "PASSWORD_CHANGED_PLACEHOLDER": "password_changed",  # from the account page (api/m1.py), not by a reset code
     "EMAIL_CHANGED_PLACEHOLDER": "email_changed",
+    "PHONE_CHANGED_PLACEHOLDER": "phone_changed",
     # M13 (P6): a home reading an approved threshold rule called critical or flagged. The text is that rule version's own
     # approved explanation, read when shown. No quiet-hours bypass: there is no approved policy (safeguard 2).
     "VITAL_CRITICAL_PLACEHOLDER": "vital_critical",

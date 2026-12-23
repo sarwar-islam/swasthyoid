@@ -26,6 +26,8 @@ import { RecordCheck } from "./pages/patient/RecordCheck";
 import { Trends } from "./pages/patient/Trends";
 import { Medicines } from "./pages/patient/Medicines";
 import { PrimaryCare } from "./pages/patient/PrimaryCare";
+import { Vaccinations } from "./pages/patient/Vaccinations";
+import { VisitNote } from "./pages/patient/VisitNote";
 import { Reminders } from "./pages/patient/Reminders";
 import { Timeline } from "./pages/patient/Timeline";
 import { EmergencyPage, FirstAid, Triage } from "./pages/patient/Triage";
@@ -140,6 +142,8 @@ export function AppRoutes() {
           <Route path="consent/qr/:ref" element={<QrConsentPage />} />
           <Route path="vitals" element={<Vitals />} />
           <Route path="care" element={<PrimaryCare />} />
+          <Route path="vaccinations" element={<Vaccinations />} />
+          <Route path="visit-note" element={<VisitNote />} />
           <Route path="medicines" element={<Medicines />} />
           <Route path="reminders" element={<Reminders />} />
           <Route path="help" element={<Triage />} />

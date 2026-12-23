@@ -51,8 +51,8 @@ def test_the_seed_fills_an_empty_database_once_through_the_real_workflow(dev_db)
         assert conn.execute("SELECT bool_or(emergency_enabled) FROM users").fetchone()[0] is False  # M10 stays off
         assert conn.execute("SELECT count(*) FROM patients").fetchone()[0] == 2
         assert conn.execute("SELECT count(*) FROM patients WHERE password_hash IS NOT NULL").fetchone()[0] == 2
-        assert sorted(r[0] for r in conn.execute("SELECT status FROM documents")) == ["needs_review"] + ["verified"] * 4
-        assert conn.execute("SELECT count(*) FROM verifications").fetchone()[0] == 4
+        assert sorted(r[0] for r in conn.execute("SELECT status FROM documents")) == ["needs_review"] + ["verified"] * 5
+        assert conn.execute("SELECT count(*) FROM verifications").fetchone()[0] == 5
         types = {r[0] for r in conn.execute("SELECT event_type FROM events WHERE verification_status = 'document_verified'")}
         assert {"prescription", "medication", "allergy", "follow_up", "lab_result"} <= types
         # what the demo shows: a line of lab results and of home readings, a follow-up still to come, one page sent twice
@@ -64,8 +64,15 @@ def test_the_seed_fills_an_empty_database_once_through_the_real_workflow(dev_db)
         assert days == [("bp", len(seed.BP), 82), ("glucose", len(seed.GLUCOSE), 76)]
         assert conn.execute("SELECT bool_and(event_date > current_date) FROM events WHERE event_type = 'follow_up'").fetchone()[0] is True
         assert conn.execute("SELECT count(*) FROM (SELECT FROM document_images GROUP BY sha256 HAVING count(*) > 1) x").fetchone()[0] == 1
-        assert conn.execute("SELECT count(*) FROM rules").fetchone()[0] == 0  # no clinical rule (FRD Q7)
+        # one made-up rule for the demo alert, by one reviewer and approved by the other; no clinical rule (FRD Q7)
+        [(status, definition, en, author, approver)] = conn.execute(
+            "SELECT status, definition, explanation_en, created_by, reviewed_by FROM rules").fetchall()
+        assert status == "approved" and author != approver and "made up" in en
+        assert all(name.startswith("SYNTH-INGREDIENT-") for name in definition["ingredients"])
         assert conn.execute("SELECT count(*) FROM consents").fetchone()[0] == 0
+        assert conn.execute("SELECT date_precision, payload->>'name_as_written', verification_status FROM events "
+                            "WHERE event_type = 'vaccination'").fetchall() == [("month", "SYNTH-VACCINE-01", "patient_reported")]
+        assert conn.execute("SELECT count(*) FROM patients WHERE visit_note_enc IS NOT NULL").fetchone()[0] == 1
         logged = {r[0] for r in conn.execute("SELECT action FROM audit_logs")}
         assert {"auth.login", "document.confirm"} <= logged
         audit_count = conn.execute("SELECT count(*) FROM audit_logs").fetchone()[0]

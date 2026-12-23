@@ -30,7 +30,7 @@ describe("W2 download my data", () => {
       expect(await screen.findByText(done)).toBeTruthy();
       expect(clicked).toEqual(["swasthyoid-export.json"]);
       const data = JSON.parse(await saved[0].text());
-      expect(Object.keys(data.patient_reported)).toEqual(["vitals"]);
+      expect(Object.keys(data.patient_reported)).toEqual(["vitals", "vaccinations", "visit_note"]);
       expect(data.not_included).toEqual(["document_images"]);
       expect(Array.isArray(data.events) && Array.isArray(data.consents) && Array.isArray(data.access_history)).toBe(true);
       expect(await axeViolations(container)).toEqual([]);

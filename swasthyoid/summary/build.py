@@ -1,7 +1,7 @@
 """M5 doctor summary (P3; FRD M5, section 8.4; owner decisions D1-D3, D8 and correction 2, 2026-11-17).
 
 Built only from the events the caller may see: current (not superseded) `document_verified` events, plus
-`patient_reported` vital readings in their own section. Every sentence carries `facts`: each value it states, the event
+`patient_reported` vital readings and vaccinations in their own section. Every sentence carries `facts`: each value it states, the event
 it comes from and the field. The text is those values as written, nothing added, so the template summary can never state
 what its cited events do not hold. The provenance validator (validate.py) checks this for the template and for any LLM
 text alike. Nothing is coded, interpreted, merged or ranked as clinically important:
@@ -30,7 +30,9 @@ FIELDS = {
     "discharge": ("facility_name", "discharge_date"),
     "follow_up": ("follow_up_date",),
     "vital_reading": ("value", "unit", "context"),  # M13 (P6): the reading as entered; never a judgement of it
+    "vaccination": ("name_as_written", "dose_label", "facility_name"),  # as the patient wrote it; never what is due
 }
+PATIENT_TYPES = ("vital_reading", "vaccination")  # the types shown as `patient_reported`
 SECTION_OF = {"medication": "medications_recorded", "allergy": "allergies", "lab_result": "labs", "visit": "visits",
               "admission": "visits", "discharge": "visits",
               "follow_up": "follow_ups"}
@@ -41,11 +43,16 @@ def permitted_events(conn, patient_id):
     Raw store read: the route has passed RBAC -> C1 -> C2."""
     return [e for e in events_provenance.current_events(conn, patient_id)
             if e["verification_status"] == "document_verified"
-            or (e["verification_status"] == "patient_reported" and e["event_type"] == "vital_reading")]
+            or (e["verification_status"] == "patient_reported" and e["event_type"] in PATIENT_TYPES)]
 
 
 def _value(v):
     return v.strip() if isinstance(v, str) and v.strip() else str(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def stated_date(event):
+    """The event's date as far as it is known: one known only to its month or year is not stated as a day."""
+    return event["event_date"].isoformat()[:{"day": 10, "month": 7, "year": 4}[event["date_precision"]]]
 
 
 def sentence(event, fields):
@@ -53,7 +60,7 @@ def sentence(event, fields):
     eid = str(event["id"])
     facts = [{"event_id": eid, "field": f, "value": _value(event["payload"].get(f))} for f in fields]
     facts = [f for f in facts if f["value"] is not None]
-    when = event["event_date"].isoformat()
+    when = stated_date(event)
     if when not in (f["value"] for f in facts):  # a follow-up's own date is its event date: say it once
         facts.append({"event_id": eid, "field": "date", "value": when})
     return {"text": " · ".join(f["value"] for f in facts), "citations": [eid], "facts": facts,
@@ -87,8 +94,10 @@ def template(events, today: date):
 
 
 def patient_reported(events):
-    """Home readings, separate and never interpreted: values and dates only (FRD M5), in every mode."""
-    readings = [e for e in _newest_first(events) if e["verification_status"] == "patient_reported"]
+    """Home readings and the patient's own vaccinations, separate and never interpreted: values and dates only (FRD M5), in
+    every mode. The limit is per type, so many readings never push a vaccination out."""
+    own = [e for e in _newest_first(events) if e["verification_status"] == "patient_reported"]
+    shown = [e for t in PATIENT_TYPES for e in [e for e in own if e["event_type"] == t][:SECTION_LIMIT]]
     # `source` says who measured it (the patient, or a verifier: chw_measured); still not verified either way
     return [{**sentence(e, FIELDS.get(e["event_type"], tuple(sorted(e["payload"])))), "source": e["payload"].get("source")}
-            for e in readings[:SECTION_LIMIT]]
+            for e in shown]

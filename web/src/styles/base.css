@@ -203,6 +203,7 @@ dl.metrics { grid-template-columns: minmax(0, 1fr) auto; }
 dl.metrics > div { display: contents; }
 dl.facts dd, dl.metrics dd { margin: 0; overflow-wrap: anywhere; }
 dl.metrics dd { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.pre-line { white-space: pre-line; overflow-wrap: anywhere; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-2) 0 0; }
 .filters { display: grid; gap: 0 var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); align-items: end; }
 .filters .btn-primary { margin-bottom: var(--space-4); }

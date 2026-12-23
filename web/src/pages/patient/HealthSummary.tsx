@@ -1,9 +1,9 @@
 import { Printer } from "lucide-react";
 import { Link } from "react-router";
-import type { EventType, Me, TimelineEvent } from "../../api/types";
+import type { EventType, Me, TimelineEvent, VisitNote } from "../../api/types";
 import { AddToCalendar } from "../../components/AddToCalendar";
 import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge } from "../../components/ui";
-import { formatDate, useI18n } from "../../i18n/i18n";
+import { formatDate, formatEventDate, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 
@@ -16,6 +16,7 @@ const FIELDS: Partial<Record<EventType, string[]>> = {
   lab_result: ["test_name", "result", "unit", "reference_range"],
   follow_up: ["follow_up_date"],
   vital_reading: ["value", "unit", "context"],
+  vaccination: ["name_as_written", "dose_label", "facility_name"],
 };
 const RECENT = 5;
 
@@ -28,6 +29,7 @@ export function HealthSummary() {
   const { api, claims } = useSession();
   const events = useLoad(() => api.request<TimelineEvent[]>("GET", `/patients/${claims?.sub}/timeline`), [claims?.sub]);
   const me = useLoad(() => api.request<Me>("GET", "/me"), []);
+  const note = useLoad(() => api.request<VisitNote>("GET", "/me/visit-note"), []);
   const all = events.data ?? [];
   const current = all.filter((e) => !all.some((x) => x.supersedes === e.event_id)).sort((a, b) => b.date.localeCompare(a.date));
   const verified = (type: EventType) => current.filter((e) => e.event_type === type && e.verification_status === "document_verified");
@@ -39,6 +41,7 @@ export function HealthSummary() {
     { id: "hs-labs", title: "hs.labs", rows: verified("lab_result").slice(0, RECENT) },
     { id: "hs-vitals", title: "hs.vitals",
       rows: current.filter((e) => e.event_type === "vital_reading" && e.verification_status === "patient_reported").slice(0, RECENT) },
+    { id: "hs-vac", title: "vac.title", rows: current.filter((e) => e.event_type === "vaccination"), none: "vac.none" },
     { id: "hs-follow", title: "hs.follow",
       rows: verified("follow_up").filter((e) => (e.payload.follow_up_date ?? e.date) >= today).reverse() },
   ];
@@ -55,11 +58,19 @@ export function HealthSummary() {
         <p>{t("hs.printWhy")}</p>
         <div className="actions">
           {/* never a sheet that does not say whose it is, or one with parts still missing */}
-          <button type="button" className="btn-primary" disabled={!me.data || events.loading || !!events.error} onClick={() => window.print()}>
+          <button type="button" className="btn-primary" disabled={!me.data || !note.data || events.loading || !!events.error} onClick={() => window.print()}>
             <Printer size={18} aria-hidden="true" />{t("hs.print")}</button>
           <Link className="btn" to="/patient/check">{t("rc.title")}</Link>
         </div>
       </div>
+      <ErrorNote error={note.error} onRetry={note.reload} />
+      {note.data?.text && (
+        <section className="card section" aria-labelledby="hs-note">
+          <h2 id="hs-note">{t("vn.title")}</h2>
+          <p className="pre-line"><bdi>{note.data.text}</bdi></p>
+          <Link className="no-print" to="/patient/visit-note">{t("vn.edit")}</Link>
+        </section>
+      )}
       {events.loading ? <Loading lines={3} /> : <ErrorNote error={events.error} onRetry={events.reload} />}
       {!events.loading && !events.error && sections.map(({ id, title, rows, none }) => (
         <section key={id} className="card section" aria-labelledby={id}>
@@ -71,7 +82,7 @@ export function HealthSummary() {
                   <Link to={`/patient/timeline#event-${e.event_id}`}>
                     <bdi>{(FIELDS[e.event_type] ?? []).map((k) => e.payload[k]).filter(Boolean).join(" · ")}</bdi>
                   </Link>
-                  <span className="muted"> · {formatDate(e.date, lang)}</span>
+                  <span className="muted"> · {formatEventDate(e, lang)}</span>
                   <br />
                   <ProvenanceBadge value={markOf(e)} chw={byChw(e)} />
                   {id === "hs-follow" && <AddToCalendar date={e.payload.follow_up_date ?? e.date} />}

@@ -195,3 +195,31 @@ def test_a_bad_profile_changes_nothing(api, patient, body):  # noqa: F811
 def test_only_a_patient_has_a_profile_to_edit(api):  # noqa: F811
     doctor = login(api, DOCTOR, account="staff", staff={"role": "doctor", "name": "Synthetic Doctor"})
     assert edit(api, doctor, name="X Y", dob="1985-06-30", sex="M").status_code == 403
+
+
+def test_a_new_number_needs_the_password_and_signs_in_from_then_on(api, patient, mail):  # noqa: F811
+    def change(phone, current=GOOD):
+        r = api.http.post(f"{V1}/me/phone", headers=patient, json={"current_password": current, "new_phone": phone})
+        return r.status_code, r.json().get("code")
+
+    new = "01700000077"
+    assert change(new, "not the password") == (403, "invalid_password")
+    assert change("12345") == (422, "invalid_phone")
+    assert sign_in(api) == (200, None)
+    assert change(new) == (200, None)
+    assert me(api, patient)["phone_tail"] == "0077"  # this session goes on
+    old = api.http.post(f"{V1}/auth/password/login", json={"phone": PATIENT, "password": GOOD, "device_id": "dev-1"})
+    now = api.http.post(f"{V1}/auth/password/login", json={"phone": new, "password": GOOD, "device_id": "dev-1"})
+    assert (old.status_code, now.status_code) == (401, 200)
+    assert "phone_changed" in kinds(api, patient) and (EMAIL, "phone_changed", None) in mail
+    assert audit_reasons(api, "auth.phone_changed") == [None]
+
+
+def test_a_number_that_has_an_account_is_not_taken_over(api, patient):  # noqa: F811
+    other = "01700000078"
+    r = api.http.post(f"{V1}/auth/password/register", json={"phone": other, "password": OTHER, "device_id": "dev-9", "profile": {
+        "name": "SYNTH Other", "dob": "1990-01-01", "sex": "F"}})
+    assert r.status_code == 201
+    r = api.http.post(f"{V1}/me/phone", headers=patient, json={"current_password": GOOD, "new_phone": other})
+    assert (r.status_code, r.json()["code"]) == (409, "phone_registered")
+    assert sign_in(api) == (200, None)

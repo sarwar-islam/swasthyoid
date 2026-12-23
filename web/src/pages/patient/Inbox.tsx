@@ -30,7 +30,7 @@ export function Inbox() {
   const TEXT: Record<Exclude<PatientNotification["kind"], "emergency_access">, Key> = {
     consent_request: "inbox.consent", consent_granted: "inbox.consentGranted",
     caregiver_request: "inbox.caregiver", caregiver_granted: "inbox.caregiverGranted",
-    new_device: "inbox.newDevice", password_changed: "inbox.passwordChanged", email_changed: "inbox.emailChanged",
+    new_device: "inbox.newDevice", password_changed: "inbox.passwordChanged", email_changed: "inbox.emailChanged", phone_changed: "inbox.phoneChanged",
     vital_critical: "vitals.critical", vital_flagged: "vitals.flagged", // M13: the approved rule text follows (P6)
   };
   const text = (n: PatientNotification) => n.kind === "emergency_access"
@@ -63,7 +63,7 @@ export function Inbox() {
               ) : n.kind === "emergency_access"
                 ? <Link to="/patient/consent#history">{t("inbox.history")}</Link>
                 : n.kind === "new_device" ? <Link to="/patient/more">{t("sessions.title")}</Link>
-                : n.kind === "password_changed" || n.kind === "email_changed" ? <Link to="/patient/account">{t("account.title")}</Link>
+                : ["password_changed", "email_changed", "phone_changed"].includes(n.kind) ? <Link to="/patient/account">{t("account.title")}</Link>
                 : <Link to="/patient/consent">{t(n.kind === "caregiver_request" ? "inbox.answer" : "pqr.toConsent")}</Link>}
               {!n.read_at && <button type="button" aria-describedby={`note-${n.id}`} onClick={() => markRead(n)}>{t("inbox.read")}</button>}
             </div>

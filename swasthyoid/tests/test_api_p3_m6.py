@@ -94,10 +94,10 @@ def test_a_check_runs_once_and_writes_alerts_and_its_result(api, b5):
     assert mine["unrecognised"] == [{"event_id": unknown, "reason": "not_in_catalog", "scope": "prescription",
                                      "name_as_written": "SYNTH-NOT-IN-CATALOG"}]
     assert {n["check"] for n in mine["not_run"]} == {"drug_disease", "allergy_class", "duplicate_class", "class_lookback"}
-    assert got[str(old_doc)]["status"] == "completed"
+    assert (got[str(old_doc)]["status"], got[str(old_doc)]["alert_count"]) == ("completed", 1)
     alerts = api.http.get(f"{V1}/patients/{b5.patient_id}/safety-alerts", headers=b5.doctor).json()
-    mine = sorted((a["severity"], sorted(a["evidence_event_ids"])) for a in alerts if a["source_document_id"] == str(doc))
-    assert mine == [("contraindicated", sorted([new_a, allergy])), ("major", sorted([new_a, old_b]))]
+    # all of the patient's alerts: both prescriptions found the same pair, and the doctor sees it once
+    assert sorted((a["severity"], sorted(a["evidence_event_ids"])) for a in alerts) == [("contraindicated", sorted([new_a, allergy])), ("major", sorted([new_a, old_b]))]
     assert outcomes(api, doc) == [(1, "completed", None)]
     logged = api.conn.execute("SELECT action, result, reason FROM audit_logs WHERE action LIKE 'safety.check.%%' "
                               "ORDER BY seq").fetchall()
