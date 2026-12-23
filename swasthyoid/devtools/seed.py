@@ -8,13 +8,16 @@ path as a person would: RBAC, consent, audit, and for documents the actual M3 wo
 confirm). The admin is created with identity.accounts.seed_admin, as in a deployment (never over HTTP).
 
 Seeded: an admin, two clinical reviewers, a verifier, a verified doctor (emergency capability OFF), a patient and a second
-person account for trying caregiver mode; two confirmed documents (a prescription and a lab report) and a third left in
-review. No clinical rule is seeded (FRD Q7): alert and threshold screens show their empty states. One-time codes are
+person account for trying caregiver mode; a prescription and three lab reports, confirmed, and the prescription's page
+sent a second time and left in review; home readings over three months. Dates count back from today, so the record always
+looks recent and the follow-up is still to come. Every value is made up. No clinical rule is seeded (FRD Q7): alert and threshold screens show their empty states. One-time codes are
 captured in memory here and never printed or stored.
 """
 import os
 import secrets
 import sys
+import uuid
+from datetime import datetime, time, timedelta
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -23,33 +26,41 @@ from swasthyoid import db
 from swasthyoid.api import deps
 from swasthyoid.api.main import app
 from swasthyoid.identity import accounts
+from swasthyoid.vitals.readings import BD
 
 V1 = "/api/v1"
 PHONES = SimpleNamespace(admin="+8801900000101", reviewer="+8801900000102", reviewer2="+8801900000103",
                          verifier="+8801900000104", doctor="+8801900000105", patient="+8801700000101",
                          caregiver="+8801700000102")
-RX = {"prescription_date": "2026-11-02", "prescriber_name": "Dr. SYNTH Prescriber", "facility_name": "SYNTH Clinic",
-      "allergy_text": "SYNTH-ALLERGEN-01", "follow_up_date": "2026-12-02", "advice_text": "SYNTH advice as written",
+RX_DAYS_AGO, FOLLOW_UP_IN_DAYS = 30, 14
+RX = {"prescriber_name": "Dr. SYNTH Prescriber", "facility_name": "SYNTH Clinic",
+      "allergy_text": "SYNTH-ALLERGEN-01", "advice_text": "SYNTH advice as written",
       "medications": [{"name_as_written": "SYNTH-DRUG-001 500 mg", "dose_instruction": "1+0+1"},
                       {"name_as_written": "SYNTH-DRUG-002 10 mg", "dose_instruction": "0+0+1"}]}
-LAB = {"report_date": "2026-11-05", "lab_name": "SYNTH Laboratory",
-       "tests": [{"test_name": "SYNTH-TEST-A", "result": "5.8", "unit": "SYNTH-UNIT", "reference_range": "SYNTH-RANGE"}]}
+TEST_A = {"test_name": "SYNTH-TEST-A", "unit": "SYNTH-UNIT", "reference_range": "SYNTH-RANGE"}
+# days ago, tests; the newest has a result with no unit, for "Check my record"
+LABS = ((85, [{**TEST_A, "result": "6.4"}]), (45, [{**TEST_A, "result": "6.1"}]),
+        (10, [{**TEST_A, "result": "5.8"}, {"test_name": "SYNTH-TEST-B", "result": "42"}]))
+# days ago, value
+BP = ((84, "142/90"), (72, "139/91"), (60, "141/88"), (48, "136/87"), (36, "137/85"), (24, "133/86"), (12, "134/84"), (2, "131/83"))
+GLUCOSE = ((80, "7.2"), (52, "6.8"), (25, "6.9"), (4, "6.5"))
 
 
 class Refused(Exception):
     pass
 
 
-def _page():
-    """A synthetic certificate page as JPEG, drawn here: the Space ships without tests/. Same paper, size and print as the
+def _page(*lines):
+    """A synthetic page with these lines as JPEG, drawn here: the Space ships without tests/. Same paper, size and print as the
     test pages (tests/evaluation/generate.py render), so it passes the upload quality checks."""
     import io
 
     from PIL import Image, ImageDraw, ImageFont
     image = Image.new("L", (1000, 1400), 225)
     draw, font = ImageDraw.Draw(image), ImageFont.load_default(size=34)
-    for y, text in enumerate(("SYNTHETIC CERTIFICATE (DEMO)", "Name: Dr. SYNTH Doctor", "BMDC: SYNTH-BMDC-0105",
-                              "Not a real registration", "Issued for the demo seed only")):
+    # the same foot on every page: a page with very little print is refused as blurred
+    for y, text in enumerate((*lines, "", "Made up for the SwasthyoID demo seed.", "No real person, clinic, drug or test is named here.",
+                              "Please do not use this page for any decision.")):
         draw.text((60, 80 + 90 * y), text, fill=20, font=font)
     out = io.BytesIO()
     image.save(out, format="JPEG", quality=92)
@@ -92,7 +103,8 @@ def run(out=print):
         doctor = login(PHONES.doctor, account="staff", staff={"role": "doctor", "name": "Dr. SYNTH Doctor"})
         credential = call("POST", "/credentials", doctor, json={"type": "BMDC", "number": "SYNTH-BMDC-0105"})
         call("POST", f"/credentials/{credential['id']}/document", doctor,
-             files={"file": ("credential.jpg", _page(), "image/jpeg")})  # approval needs it (audit H-03)
+             files={"file": ("credential.jpg", _page(
+                 "SYNTHETIC CERTIFICATE (DEMO)", "Name: Dr. SYNTH Doctor", "BMDC: SYNTH-BMDC-0105", "Not a real registration"), "image/jpeg")})  # approval needs it (audit H-03)
         call("POST", f"/credentials/{credential['id']}/approve", admin)
         password = secrets.token_urlsafe(9)  # patients sign in with a password (2026-12-15); a new one per seed, shown below
 
@@ -104,17 +116,35 @@ def run(out=print):
         patient = sign_up(PHONES.patient, name="SYNTH Patient One", dob="1958-03-14", sex="F")
         sign_up(PHONES.caregiver, name="SYNTH Caregiver", dob="1985-07-01", sex="M")
 
-        def document(doc_type, fields=None):
+        now = datetime.now(BD)
+
+        def day(ago):
+            return (now.date() - timedelta(days=ago)).isoformat()
+
+        def document(doc_type, page, fields=None):
             doc = call("POST", "/documents", patient, data={"doc_type": doc_type},
-                       files=[("images", ("page.jpg", _page(), "image/jpeg"))])
+                       files=[("images", ("page.jpg", page, "image/jpeg"))])
             call("POST", f"/documents/{doc['id']}/manual-entry", patient)
             if fields is not None:
                 call("PUT", f"/documents/{doc['id']}/review", patient, json={"fields": fields})
                 call("POST", f"/documents/{doc['id']}/confirm", patient)
             return doc["id"]
 
-        confirmed = [document("prescription", RX), document("lab_report", LAB)]
-        waiting = document("prescription")  # left in review, for the patient or a verifier to check by hand
+        rx = {**RX, "prescription_date": day(RX_DAYS_AGO), "follow_up_date": day(-FOLLOW_UP_IN_DAYS)}
+        rx_page = _page("SYNTHETIC PRESCRIPTION (DEMO)", f"{rx['prescriber_name']}, {rx['facility_name']}", f"Date: {rx['prescription_date']}",
+                        *(f"{m['name_as_written']}   {m['dose_instruction']}" for m in rx["medications"]),
+                        f"Allergy: {rx['allergy_text']}", rx["advice_text"], f"Follow-up: {rx['follow_up_date']}")
+        confirmed = [document("prescription", rx_page, rx)]
+        for ago, tests in LABS:
+            page = _page("SYNTHETIC LAB REPORT (DEMO)", "SYNTH Laboratory", f"Date: {day(ago)}",
+                         *(" ".join(filter(None, (t["test_name"], t["result"], t.get("unit")))) for t in tests))
+            confirmed.append(document("lab_report", page, {"report_date": day(ago), "lab_name": "SYNTH Laboratory", "tests": tests}))
+        waiting = document("prescription", rx_page)  # the same page again, left in review for the patient or a verifier
+        for vital_type, unit, context, readings in (("bp", "mmHg", "home", BP), ("glucose", "mmol/L", "fasting", GLUCOSE)):
+            for ago, value in readings:
+                at = datetime.combine(now.date() - timedelta(days=ago), time(8), BD)
+                call("POST", "/vitals", patient, json={"id": str(uuid.uuid4()), "vital_type": vital_type, "value": value,
+                                                       "unit": unit, "context": context, "measured_at": at.isoformat()})
         me = call("GET", "/me", patient)
     finally:
         app.dependency_overrides.pop(deps.get_code_sender, None)
@@ -125,7 +155,8 @@ def run(out=print):
     for role, phone in vars(PHONES).items():
         out(f"  {role:10} {phone}")
     out(f"  patient and caregiver password {password} (synthetic accounts only; staff sign in with a code)")
-    out(f"  patient Health ID {me['health_id']}; 2 documents confirmed, 1 waiting in review; no rules seeded")
+    out(f"  patient Health ID {me['health_id']}; {len(confirmed)} documents confirmed, 1 waiting in review, "
+        f"{len(BP) + len(GLUCOSE)} home readings; no rules seeded")
     return summary
 
 

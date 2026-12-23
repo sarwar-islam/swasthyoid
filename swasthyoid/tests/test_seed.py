@@ -51,10 +51,19 @@ def test_the_seed_fills_an_empty_database_once_through_the_real_workflow(dev_db)
         assert conn.execute("SELECT bool_or(emergency_enabled) FROM users").fetchone()[0] is False  # M10 stays off
         assert conn.execute("SELECT count(*) FROM patients").fetchone()[0] == 2
         assert conn.execute("SELECT count(*) FROM patients WHERE password_hash IS NOT NULL").fetchone()[0] == 2
-        assert sorted(r[0] for r in conn.execute("SELECT status FROM documents")) == ["needs_review", "verified", "verified"]
-        assert conn.execute("SELECT count(*) FROM verifications").fetchone()[0] == 2
+        assert sorted(r[0] for r in conn.execute("SELECT status FROM documents")) == ["needs_review"] + ["verified"] * 4
+        assert conn.execute("SELECT count(*) FROM verifications").fetchone()[0] == 4
         types = {r[0] for r in conn.execute("SELECT event_type FROM events WHERE verification_status = 'document_verified'")}
         assert {"prescription", "medication", "allergy", "follow_up", "lab_result"} <= types
+        # what the demo shows: a line of lab results and of home readings, a follow-up still to come, one page sent twice
+        labs = conn.execute("SELECT count(DISTINCT event_date) FROM events WHERE payload->>'test_name' = 'SYNTH-TEST-A' "
+                            "AND payload->>'unit' = 'SYNTH-UNIT'").fetchone()[0]
+        assert labs == len(seed.LABS)
+        days = conn.execute("SELECT payload->>'vital_type', count(DISTINCT event_date), max(event_date) - min(event_date) FROM events "
+                            "WHERE event_type = 'vital_reading' AND verification_status = 'patient_reported' GROUP BY 1 ORDER BY 1").fetchall()
+        assert days == [("bp", len(seed.BP), 82), ("glucose", len(seed.GLUCOSE), 76)]
+        assert conn.execute("SELECT bool_and(event_date > current_date) FROM events WHERE event_type = 'follow_up'").fetchone()[0] is True
+        assert conn.execute("SELECT count(*) FROM (SELECT FROM document_images GROUP BY sha256 HAVING count(*) > 1) x").fetchone()[0] == 1
         assert conn.execute("SELECT count(*) FROM rules").fetchone()[0] == 0  # no clinical rule (FRD Q7)
         assert conn.execute("SELECT count(*) FROM consents").fetchone()[0] == 0
         logged = {r[0] for r in conn.execute("SELECT action FROM audit_logs")}
