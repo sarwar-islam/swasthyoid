@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (1129 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -1533,3 +1533,12 @@ Generated from `web/src/i18n/strings.ts` (1129 strings). Do not edit the strings
 | `rc.noUnit.what` | একক ছাড়া সংখ্যার মানে বোঝা যায় না। আসল নথিতে আছে কি না দেখুন। | A number can't be understood without its unit. See if the original document has it. |  |
 | `rc.noDose` | ওষুধ খাওয়ার নিয়ম লেখা নেই | Medicines with no instructions |  |
 | `rc.noDose.what` | আসল নথিতে নিয়ম আছে কি না দেখুন। না থাকলে ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন। | See if the original document has them. If not, ask your doctor or pharmacist. |  |
+
+## `cal`
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `cal.add` | ফোনের ক্যালেন্ডারে যোগ করুন | Add to my phone's calendar |  |
+| `cal.addDate` | {date} তারিখের ফলো-আপ ফোনের ক্যালেন্ডারে যোগ করুন | Add to my phone's calendar: follow-up on {date} |  |
+| `cal.hint` | ফাইলটি খুললে ক্যালেন্ডারে যোগ হবে। কখন মনে করাবে, তা ক্যালেন্ডারে দেখে নিন। এতে শুধু তারিখ থাকে, রোগ বা ওষুধের কথা থাকে না। | Open the file to add it, then check in your calendar when it will alert you. It holds only the date, nothing about illness or medicines. |  |
+| `cal.event` | ফলো-আপের দিন (SwasthyoID) | Follow-up day (SwasthyoID) |  |

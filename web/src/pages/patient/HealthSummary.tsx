@@ -1,6 +1,7 @@
 import { Printer } from "lucide-react";
 import { Link } from "react-router";
 import type { EventType, Me, TimelineEvent } from "../../api/types";
+import { AddToCalendar } from "../../components/AddToCalendar";
 import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge } from "../../components/ui";
 import { formatDate, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
@@ -73,6 +74,7 @@ export function HealthSummary() {
                   <span className="muted"> · {formatDate(e.date, lang)}</span>
                   <br />
                   <ProvenanceBadge value={markOf(e)} chw={byChw(e)} />
+                  {id === "hs-follow" && <AddToCalendar date={e.payload.follow_up_date ?? e.date} />}
                 </li>
               ))}
             </ul>

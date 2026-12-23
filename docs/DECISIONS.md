@@ -3319,3 +3319,17 @@ timeline, JSON export, and emergency access (off until the clinical reviewer and
 
 Not built: voice input (Chrome sends the speech to an outside service, so health details would leave without consent), an
 offline copy of the record (health data left on a shared phone), FHIR export (no system to receive it yet).
+
+## A demo patient that is always ready, and follow-ups in the phone's calendar (owner decision 2026-12-23)
+
+- **Demo patient.** A Space restart wipes the data, and the seed's patient had one lab result and no home readings, so the
+  graphs and the record check had nothing to show. The seed (`swasthyoid/devtools/seed.py`) now gives that patient three
+  months of blood pressure and glucose, three lab reports of one test, a result with no unit, and the prescription's page sent
+  a second time and left in review. Dates count back from the day of the seed and the follow-up is 14 days ahead. All of it
+  still goes through the real routes, and every value is made up. The synthetic pages now carry the text that was entered, so
+  the photo and the record agree. Sign-in is unchanged: a new random password per seed, in the Space's log.
+- **Calendar.** A written follow-up date can be saved as an `.ics` file from the health summary and from its reminder: one
+  all-day entry with an alert at 9 in the morning the day before (an ordinary appointment alert, not a clinical rule; some
+  calendars use their own instead). No message is sent and nothing leaves the app until the patient opens the file. Calendars
+  are synced and shown on lock screens, so the file holds the date only. Medicines are not offered: their clock times wait
+  for the clinical reviewer.
