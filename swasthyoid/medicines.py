@@ -1,0 +1,142 @@
+"""What a medicine is, for a patient who asks (owner decision 2026-12-23): general facts from public sources, never advice.
+
+- Bangladesh's registered products (brand, ingredient, strength, form, company) come from the DGDA drug registry on the
+  DGHS terminology server.
+- What an ingredient is used for comes from MedlinePlus Connect (US National Library of Medicine), found through RxNorm.
+
+Only the medicine's name leaves this server: no patient, account or address. Nothing is stored; answers stay in this
+process's memory for the day. A wrong description is worse than none, so one is shown only when the ingredient resolves to
+exactly one RxNorm ingredient AND MedlinePlus has a page with that very name for the way the product is used. (Asking
+MedlinePlus for a salt such as "Metformin Hydrochloride" answers with other medicines first.) No dose, price or interaction
+is given, and nothing here feeds the timeline, reminders or safety checks.
+"""
+import html
+import re
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
+from functools import lru_cache
+
+import httpx
+
+REGISTRY = "https://tr.ocl.dghs.gov.bd/api/orgs/MoHFW/sources/DGDA-Drugs/concepts/"
+RXNORM = "https://rxnav.nlm.nih.gov/REST/"
+MEDLINEPLUS = "https://connect.medlineplus.gov/service"
+RXCUI = "2.16.840.1.113883.6.88"
+TIMEOUT = 20.0  # seconds a request; the web waits 30 for the whole answer
+MAX_ITEMS = 30
+MAX_INGREDIENTS = 8  # multivitamins list more; the first ones are looked up
+NOT_FOR_PATIENTS = {"raw materials", "pellets", "bolus"}  # factory material, and the registry's animal-only form
+# how a prescription starts a line ("Tab. ..."): never part of a name to look for
+FORM_WORDS = {"tab", "tabs", "tablet", "cap", "caps", "capsule", "syp", "syr", "syrup", "inj", "injection", "susp", "suspension"}
+# How the registry words a form -> the ending of MedlinePlus's page for that use. First match wins, so "Eye Ointment" is for
+# the eye and "Inhalation Capsule" is not swallowed. The unsuffixed page is about the medicine taken by mouth.
+USES = ((r"inject|infusion", " injection"), (r"\beye\b|ophthalm", " ophthalmic"), (r"\bear\b", " otic"), (r"nasal", " nasal"),
+        (r"inhal|nebuli", " oral inhalation"), (r"vagin", " vaginal"), (r"supposit|rectal", " rectal"),
+        (r"cream|ointment|lotion|shampoo|\bgel\b", " topical"),
+        (r"tablet|capsule|syrup|suspension|paediatric drops|sachet|oral (solution|powder|drops)", ""))
+
+
+class Unavailable(Exception):
+    """A source did not answer usefully. Carries nothing: the caller must not log what was asked."""
+
+
+def _get(url, **params):
+    try:
+        r = httpx.get(url, params=params, timeout=TIMEOUT, follow_redirects=True)
+        r.raise_for_status()
+        return r.json()
+    except (httpx.HTTPError, ValueError):
+        raise Unavailable from None
+
+
+def _words(text):
+    return re.findall(r"[^\W_]+", text.casefold())
+
+
+def _item(concept):
+    """A registry concept as a product, or None when it is not a medicine for people."""
+    x = concept.get("extras") or {}
+    name, form = (x.get("trade_name") or "").strip(), (x.get("dosage_form") or "").strip()
+    if (concept.get("concept_class") != "Drug" or concept.get("retired") or not name
+            or form.casefold() in NOT_FOR_PATIENTS or "vet" in _words(name)):
+        return None
+    # the registry writes "Hydrochlorothiazide + Losartan Potassium  25 mg + 100 mg": two spaces before the strength
+    generic, _, strength = (x.get("generic_content_raw") or "").strip().partition("  ")
+    return {"name": name, "ingredients": [g.strip() for g in generic.split(" + ") if g.strip()], "strength": strength.strip(),
+            "form": form, "company": (x.get("company") or "").split(",")[0].strip()}  # without the factory's town
+
+
+@lru_cache(maxsize=256)
+def _search(query, day):
+    said = _words(query)
+    names = [w for w in said if len(w) >= 3 and not w[0].isdigit() and w not in FORM_WORDS]
+    numbers = {w for w in said if w[0].isdigit()}
+    if not names:
+        return {"items": [], "more": False}
+    with ThreadPoolExecutor(2) as pool:  # by brand, and by ingredient (one word: the registry reads several as "any of")
+        found = pool.map(lambda p: _get(REGISTRY, verbose="true", **p),
+                         ({"q": query, "limit": 50}, {"extras.generic_content_raw": max(names, key=len), "limit": 100}))
+        concepts = [c for page in found for c in page]
+    products = {}
+    for item in filter(None, map(_item, concepts)):
+        brand, inside = _words(item["name"]), _words(" ".join(item["ingredients"]))
+        in_brand = sum(any(b.startswith(n) for b in brand) for n in names)
+        in_generic = sum(any(i.startswith(n) for i in inside) for n in names)
+        if not in_brand and not in_generic:
+            continue  # the registry also answers with names that only sound alike
+        same = sum(n in brand for n in names)
+        fits = len(numbers & set(_words(item["name"] + " " + item["strength"])))
+        rank = (-same, -in_brand, -in_generic, -fits, len(brand), len(item["ingredients"]))
+        key = tuple(str(v).casefold() for v in item.values())
+        products.setdefault(key, (rank, item))
+    ordered = [item for _, item in sorted(products.values(), key=lambda p: p[0])]
+    return {"items": ordered[:MAX_ITEMS], "more": len(ordered) > MAX_ITEMS}
+
+
+def search(query):
+    """Registered products whose brand or ingredient matches, closest first. Never one chosen answer: the patient picks."""
+    return _search(" ".join(query.split()).casefold(), date.today())
+
+
+def _ending(form):
+    return next((ending for pattern, ending in USES if re.search(pattern, form.casefold())), None)
+
+
+@lru_cache(maxsize=512)
+def _pages(ingredient, day):
+    """(MedlinePlus's own name for the ingredient, its pages), or None when RxNorm does not know it as one ingredient."""
+    ids = _get(RXNORM + "rxcui.json", name=ingredient, search=2).get("idGroup", {}).get("rxnormId") or []
+    base = {}
+    for rxcui in ids[:3]:
+        groups = _get(f"{RXNORM}rxcui/{rxcui}/related.json", tty="IN").get("relatedGroup", {}).get("conceptGroup") or []
+        base.update((p["rxcui"], p["name"]) for g in groups for p in g.get("conceptProperties") or [])
+    if len(base) != 1:
+        return None
+    (rxcui, name), = base.items()
+    feed = _get(MEDLINEPLUS, **{"mainSearchCriteria.v.cs": RXCUI, "mainSearchCriteria.v.c": rxcui,
+                                "knowledgeResponseType": "application/json"}).get("feed", {})
+    return name.casefold(), feed.get("entry") or []
+
+
+def _about(ingredient, form):
+    ending, found = _ending(form), None
+    if ending is not None and (pages := _pages(ingredient.casefold(), date.today())):
+        name, entries = pages
+        found = next((e for e in entries if e["title"]["_value"].casefold() == name + ending), None)
+    nothing = {"ingredient": ingredient, "title": None, "summary": None, "url": None}
+    if not found:
+        return nothing
+    url = found["link"][0]["href"].split("?")[0]
+    text = " ".join(html.unescape(re.sub(r"<[^>]*>", " ", found["summary"]["_value"])).split())
+    if not text or not url.startswith("https://medlineplus.gov/"):
+        return nothing
+    return {"ingredient": ingredient, "title": found["title"]["_value"], "summary": text, "url": url}
+
+
+def about(ingredients, form):
+    """For each ingredient, what MedlinePlus says it is used for, or nulls when there is no exact page for this use."""
+    try:
+        with ThreadPoolExecutor(4) as pool:
+            return list(pool.map(lambda i: _about(i, form), ingredients[:MAX_INGREDIENTS]))
+    except (KeyError, IndexError, TypeError, AttributeError):  # an answer in a shape we do not know
+        raise Unavailable from None

@@ -696,3 +696,23 @@ export interface WorkerMetrics {
 export interface ChangePasswordBody { current_password: string; new_password: string } // answer: a TokenPair, as at sign-in
 export interface ChangeEmailBody { current_password: string; new_email: string } // 204; a code goes to new_email
 export interface EmailCodeBody { code: string }
+
+/** A product in the DGDA registry (POST /medicines/search), as registered. */
+export interface Medicine {
+  name: string;
+  ingredients: string[];
+  strength: string;
+  form: string;
+  company: string;
+}
+export interface MedicineSearch {
+  items: Medicine[]; // closest first; never one chosen answer
+  more: boolean;
+}
+/** What MedlinePlus says about one ingredient, used this way; nulls when it has no exact page (POST /medicines/about). */
+export interface MedicineInfo {
+  ingredient: string;
+  title: string | null;
+  summary: string | null;
+  url: string | null;
+}

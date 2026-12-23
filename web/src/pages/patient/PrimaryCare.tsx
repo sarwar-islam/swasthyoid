@@ -1,4 +1,4 @@
-import { AlarmClock, ClipboardList, HeartPulse, IdCard, LifeBuoy, Siren, type LucideIcon } from "lucide-react";
+import { AlarmClock, ClipboardList, HeartPulse, IdCard, LifeBuoy, Pill, Siren, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
 import { flags } from "../../flags";
 import { useI18n } from "../../i18n/i18n";
@@ -7,6 +7,7 @@ import type { Key } from "../../i18n/strings";
 const TILES: Array<{ to: string; title: Key; desc: Key; icon: LucideIcon; flag?: keyof typeof flags }> = [
   { to: "/patient/help", title: "more.help", desc: "more.help.desc", icon: LifeBuoy },
   { to: "/patient/vitals", title: "more.vitals", desc: "more.vitals.desc", icon: HeartPulse },
+  { to: "/patient/medicines", title: "med.title", desc: "med.desc", icon: Pill },
   { to: "/patient/reminders", title: "more.reminders", desc: "more.reminders.desc", icon: AlarmClock },
   { to: "/patient/summary", title: "hs.title", desc: "hs.desc", icon: ClipboardList },
   { to: "/patient/emergency", title: "more.emergency", desc: "more.emergency.desc", icon: Siren },
