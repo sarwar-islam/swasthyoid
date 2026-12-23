@@ -167,12 +167,12 @@ def test_a_bad_session_length_refuses_to_open(api, m10, monkeypatch):
 
 def test_a_closed_session_is_reviewed_and_unjustified_suspends_the_capability(api, m10, monkeypatch):
     capable(api, m10)
-    close_soon(monkeypatch)
+    monkeypatch.setenv("EMERGENCY_SESSION_MINUTES", "0.05")  # 3 s: a busy computer needs over 120 ms for the open-session checks
     session = access(api, m10).json()["session_id"]
     assert api.http.get(REVIEWS, headers=m10.reviewer).json() == []  # still open: not in the queue yet
     review = f"{REVIEWS}/{session}/review"
     assert api.http.post(review, headers=m10.reviewer, json={"decision": "justified"}).status_code == 404
-    time.sleep(0.3)
+    time.sleep(3.1)
 
     item = api.http.get(REVIEWS, headers=m10.reviewer).json()[0]
     assert (item["id"], item["status"], item["doctor_name"], item["reason"], item["facility"]) == (
