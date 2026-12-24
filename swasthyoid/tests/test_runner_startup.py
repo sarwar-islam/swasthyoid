@@ -314,7 +314,7 @@ def test_an_empty_database_exits_1_names_the_missing_tables_and_runs_no_ddl(blan
     assert catalog(blank_database) == []
     done = run_runner("--once", env=clean_env(DATABASE_URL=blank_database))
     assert done.returncode == 1 and done.stdout == ""
-    assert "code=schema_unavailable missing=document_images,document_readings,documents,extraction_raw_texts,extractions" in done.stderr
+    assert "code=schema_unavailable missing=cloud_ai_calls,document_images,document_readings,documents,extraction_raw_texts,extractions" in done.stderr
     assert catalog(blank_database) == []  # still empty: the runner created nothing
 
 

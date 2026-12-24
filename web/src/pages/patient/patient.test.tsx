@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MOCK_PATIENT_ID, MOCK_PASSWORD, MOCK_PHONE, mockTransport } from "../../api/mock";
 import type { ApiRequest, Transport } from "../../api/client";
 import { axeViolations, renderApp } from "../../test-utils";
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
   localStorage.clear();
 });
@@ -89,6 +90,44 @@ describe("M2 capture", () => {
     click("Upload");
     await waitFor(() => expect(seen.filter((r) => r.path === "/documents" && r.method === "POST")
       .map((r) => (r.body as FormData).getAll("images").length)).toEqual([10]));
+  });
+
+  it("a failed upload sent again keeps its key, so it cannot become a second document; other photos get a new key", async () => {
+    const inner = mockTransport();
+    const keys: (string | undefined)[] = [];
+    const transport: Transport = async (r) => {
+      if (r.method !== "POST" || r.path !== "/documents") return inner(r);
+      keys.push(r.headers["Idempotency-Key"]);
+      return { status: 503, body: { code: "service_unavailable", message: "x", details: {} } };
+    };
+    renderApp("/patient/capture", { lang: "en", signedIn: true, transport });
+    pick(["page.png"]);
+    for (const n of [1, 2]) {
+      click(/^Upload/);
+      await waitFor(() => expect(keys.length).toBe(n));
+      await waitFor(() => expect((screen.getByRole("button", { name: /^Upload/ }) as HTMLButtonElement).disabled).toBe(false));
+    }
+    pick(["other.png"]);
+    click(/^Upload/);
+    await waitFor(() => expect(keys.length).toBe(3));
+    expect(keys[0]).toBeTruthy();
+    expect([keys[1] === keys[0], keys[2] === keys[0]]).toEqual([true, false]);
+  });
+
+  it("a made-up sample paper is said to be made up and is uploaded like the patient's own photo", async () => {
+    const { seen, transport } = spy();
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => (asked.push(url), new Response("synthetic")));
+    renderApp("/patient/capture", { lang: "en", signedIn: true, transport });
+    expect(screen.getByText(/These four papers are made up/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Document type"), { target: { value: "lab_report" } });
+    fireEvent.click(screen.getByText("Printed Bangla").closest("button")!); // inside a closed <details>
+    await waitFor(() => expect((screen.getByLabelText("Document type") as HTMLSelectElement).value).toBe("prescription"));
+    click(/^Upload/);
+    await waitFor(() => expect(seen.some((r) => r.path === "/documents" && r.method === "POST")).toBe(true));
+    const form = seen.find((r) => r.path === "/documents" && r.method === "POST")!.body as FormData;
+    expect((form.get("images") as File).name).toBe("sample-bangla-printed.jpg");
+    expect(asked).toEqual(["/samples/bangla-printed.jpg"]);
   });
 
   it("retake clears the photos instead of uploading", async () => {

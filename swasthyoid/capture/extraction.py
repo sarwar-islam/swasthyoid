@@ -8,6 +8,8 @@ The OCR engine is the adapter named by OCR_ADAPTER (capture/ocr.py, step 4A). Be
 claimed, an isolated probe checks that it is available; if not, nothing is claimed and documents
 stay `uploaded` (Option A). Outside test mode no adapter is ever available until an OCR interface
 version beyond the test-only version 0 is approved (D18) and the owner approves integration.
+OCR_ADAPTER_PRESCRIPTION can name a second adapter, for prescriptions only (Q5b): the one that reads Bangla and handwriting
+misread the figures of a printed lab report that the ordinary one read correctly (docs/OCR_ORUS.md).
 
 DEPRECATED, test mode only: an engine passed in as a callable,
 engine(pages, doc_type) -> {"engine": name, "raw_text": str, "fields": {...}}, where a field is
@@ -48,7 +50,8 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from swasthyoid import runtime_mode
-from swasthyoid.capture import documents, drugmatch, extraction_crypto, imaging, ocr, parsers, reading
+from swasthyoid.capture import (crosscheck, documents, drugmatch, extraction_crypto, imaging, ocr, parsers, reading,
+                                structuring)
 from swasthyoid.core import audit
 
 log = logging.getLogger(__name__)
@@ -297,28 +300,96 @@ def _cloud_ai(conn, doc, pages, spec, fields, ai, threshold, ai_threshold):
              doc["id"], len(asked), len(answers), filled)
 
 
-def _cloud_read(conn, doc, pages, reader):
-    """The whole-document reading for a patient who opted in (DECISIONS Q5a R3): one call, checked by reading.validate,
-    returned for storing with the extraction; None when not opted in or when it failed (the fixed fields and manual entry
-    then apply). The `cloud_ai.send` audit entry comes first. Logs ids, counts and codes only."""
+# Engines that read Bangla and English, printed and handwritten: their lines are put into a whole reading on the server
+# (capture/structuring.py, DECISIONS Q5b), for every patient. Another engine's text goes through the parsers only.
+LAYOUT_ENGINES = frozenset({"orus-ocr"})
+ON_SERVER = "on_server"
+
+
+def _code_of(e):
+    """A failure of the cloud step as a fixed code: a ProviderError's and a ReadingInvalid's argument is one."""
+    return type(e).__name__ + (f":{e.args[0]}" if type(e).__name__ in ("ProviderError", "ReadingInvalid") and e.args else "")
+
+
+def _own_read(doc, got, pages, identity):
+    """The reading made on this server from the OCR's lines; None when no part of a prescription was recognised, or when
+    putting the lines into items failed (the fixed fields and manual entry then apply)."""
+    try:
+        sizes = [imaging.shown_size(page) for page in pages]
+        raw = structuring.structure(got, sizes)
+        if raw is None:
+            log.info("reading: code=nothing_recognised document=%s", doc["id"])
+            return None
+        checked = {**reading.validate(raw, pages=len(pages)), "lines": structuring.transcript(got, sizes)}
+    except Exception as e:
+        log.warning("reading: code=failed document=%s reason=%s", doc["id"], type(e).__name__)
+        return None
+    log.info("reading: code=read document=%s items=%d lines=%d", doc["id"], len(checked["items"]), len(checked["lines"]))
+    return {"checked": checked, "provider": ON_SERVER, "model": f"{identity['model_version']}; {structuring.MODEL}",
+            "prompt": structuring.VERSION}
+
+
+def _unsure(own):
+    """A reading to put second: no medicine found, or an average line the OCR itself is unsure of."""
+    scores = [line["confidence"] for line in own["checked"]["lines"] if line["confidence"] is not None]
+    return not any(i["category"] == "medication" for i in own["checked"]["items"]) \
+        or (bool(scores) and sum(scores) / len(scores) < structuring.UNSURE)
+
+
+def _from_transcription(raw, pages):
+    """A model that only copied the text off the ORIGINAL photos: the same rules as our own reading put it into items."""
+    got, sizes = reading.transcribed(raw, pages), [(1, 1)] * pages  # no boxes to place
+    items = structuring.structure(got, sizes)
+    if items is None:
+        raise reading.ReadingInvalid("nothing_recognised")
+    return {**reading.validate(items, pages=pages), "lines": structuring.transcript(got, sizes)}
+
+
+def _count_calls(conn, calls):
+    """The cloud requests just made, for the administrator's status page: provider, model, outcome code and time only."""
+    for call in calls:
+        conn.execute("INSERT INTO cloud_ai_calls (provider, model, outcome, ms) VALUES (%s, %s, %s, %s)",
+                     [call["provider"], call["model"], call["outcome"][:100], call["ms"]])
+    calls.clear()
+
+
+def _cloud_read(conn, doc, pages, reader, own=None, transcribe=False):
+    """The cloud reading for a patient who opted in (DECISIONS Q5a R3), checked by reading.validate, returned for storing with
+    the extraction. The `cloud_ai.send` audit entry comes first. Logs ids, counts and codes only.
+    With transcribe (a prescription this server can read itself, Q5b) the cloud only copies the text and is compared with
+    `own`; otherwise it reads the whole document. A failure leaves `own` as it is, saying so, or None (the fixed fields and
+    manual entry then apply)."""
     opted_in = conn.execute("SELECT cloud_ai_opt_in FROM patients WHERE id = %s", [doc["patient_id"]]).fetchone()[0]
     if opted_in is not True:
         log.info("cloud_ai: code=skipped reason=not_opted_in document=%s", doc["id"])
-        return None
+        return own
     audit.append(conn, action="cloud_ai.send", result="allow", patient_id=doc["patient_id"], purpose="CLOUD_AI",
                  resource_type="document", resource_id=doc["id"])
     try:
-        raw, model = reader["read"](pages, reading.PROMPT)
-        checked = reading.validate(raw, pages=len(pages))
+        if transcribe:
+            checked, model, name = reader["read"](pages, reading.TRANSCRIBE, lambda raw: _from_transcription(raw, len(pages)))
+        else:
+            checked, model, name = reader["read"](pages, reading.PROMPT, lambda raw: reading.validate(raw, pages=len(pages)))
     except Exception as e:
-        reason = type(e).__name__ + (f":{e.args[0]}" if type(e).__name__ in ("ProviderError", "ReadingInvalid")
-                                     and e.args else "")
-        log.info("cloud_ai: code=failed document=%s reason=%s", doc["id"], reason)
-        return None
+        log.info("cloud_ai: code=failed document=%s reason=%s", doc["id"], _code_of(e))
+        if own is not None:
+            own["checked"]["second"] = {"state": "failed", "reason": _code_of(e)[:100]}
+        return own
+    finally:
+        _count_calls(conn, reader.get("calls", []))
     log.info("cloud_ai: code=read document=%s items=%d dropped=%d stripped=%d summary=%s", doc["id"],
              len(checked["items"]), len(checked["dropped"]), len(checked["stripped"]),
              "yes" if checked["summary"] else "no")
-    return {"checked": checked, "provider": reader["name"], "model": model or reader["model"]}
+    cloud = {"checked": checked, "provider": name, "model": model,
+             "prompt": reading.TRANSCRIBE_VERSION if transcribe else reading.PROMPT_VERSION}
+    if own is None:
+        return cloud
+    first, second = (cloud, own) if _unsure(own) else (own, cloud)
+    marked = crosscheck.compare(first["checked"], second["checked"])
+    first["checked"].update(second={"state": "compared", "differences": marked}, summary=structuring.summary(first["checked"]["items"]))
+    log.info("reading: code=compared document=%s first=%s differences=%d", doc["id"], first["provider"], marked)
+    return {"checked": first["checked"], "provider": f"{first['provider']}+{second['provider']}",
+            "model": f"{first['model']}; {second['model']}", "prompt": f"{first['prompt']}; {second['prompt']}"}
 
 
 def _match_medications(fields, catalog):
@@ -492,6 +563,20 @@ def _engine(engine, o):
         log.warning("ocr adapter unavailable: code=%s stage=probe ref=%s duration_ms=%d", e.code,
                     os.environ.get("OCR_ADAPTER") or "-", (time.monotonic() - started) * 1000)
         return None, None
+    return functools.partial(ocr.run_attempt, config), config
+
+
+def _engine_for(job, engine, config, o):
+    """The adapter OCR_ADAPTER_PRESCRIPTION names, for a prescription; otherwise, and when that one is unavailable, the
+    ordinary one that was checked before the claim."""
+    ref = os.environ.get("OCR_ADAPTER_PRESCRIPTION")
+    if config is None or not ref or job["doc_type"] != "prescription":
+        return engine, config
+    try:
+        config = ocr.check_available(o["availability_timeout"], ref)
+    except ocr.AdapterError as e:
+        log.warning("prescription ocr adapter unavailable, the ordinary one reads: code=%s stage=probe document=%s", e.code, job["id"])
+        return engine, config
     return functools.partial(ocr.run_attempt, config), config
 
 
@@ -678,6 +763,7 @@ def _attempt(conn, job, engine, ai, o, config=None):
     the lease expiry makes the document due again. config is the checked adapter, or None for
     the deprecated test-only engine callable."""
     try:
+        engine, config = _engine_for(job, engine, config, o)
         images = documents.get(conn, job["id"])["images"]
         pages = [documents.read_image(conn, job["id"], i["n"])[1] for i in images]
         # reading ran without a heartbeat: confirm, and extend, the lease before the engine starts
@@ -703,8 +789,14 @@ def _attempt(conn, job, engine, ai, o, config=None):
             # fields come from parsers (step 6B), not from OCR; items and positions are never stored
             fields, raw_text, name = structure(spec, parsers.parse(job["doc_type"], got, patient_name=True), o["threshold"]), \
                 ocr.raw_text_v0(got), config["identity"]["engine_id"]
-        # an opted-in patient's document is read whole (Q5a R3); otherwise the field-filling cloud step as before
-        read = _cloud_read(conn, job, pages, o["reader"]) if o["reader"] is not None else None
+        # a prescription is read whole on this server when the OCR reads Bangla (Q5b); an opted-in patient's document also
+        # by the cloud (Q5a R3); without a reader the field-filling cloud step as before
+        whole = config is not None and config["identity"]["engine_id"] in LAYOUT_ENGINES and job["doc_type"] == "prescription"
+        read = _own_read(job, got, used, config["identity"]) if whole else None
+        if o["reader"] is not None:
+            if not _renew(conn, job, o["lease"]):  # the providers' time limits together fit in one lease
+                raise LeaseLost()
+            read = _cloud_read(conn, job, pages, o["reader"], read, transcribe=whole)
         if o["reader"] is None:
             _cloud_ai(conn, job, pages, spec, fields, ai, o["threshold"], o["ai_threshold"])
         if o["catalog"] is not None and "medications" in spec:
@@ -719,7 +811,7 @@ def _attempt(conn, job, engine, ai, o, config=None):
             _store(conn, job["id"], job["version"], name, fields, raw_text, config, applied)
             if read is not None:
                 reading.store(conn, job["id"], read["checked"], provider=read["provider"], model=read["model"],
-                              prompt_version=reading.PROMPT_VERSION)
+                              prompt_version=read["prompt"])
             conn.execute(
                 "UPDATE documents SET status = 'needs_review', extraction_claim = NULL, extraction_error = NULL, "
                 "next_extraction_at = NULL, updated_at = clock_timestamp() WHERE id = %s", [job["id"]])
@@ -833,11 +925,12 @@ def start_manual_entry(conn, document_id, *, actor, context=None, threshold=CONF
 
 
 def _unread_by_ai(conn, document_id):
-    """In review, opted in, no AI reading, and nothing checked yet that a new reading could replace."""
+    """In review, opted in, no cloud reading, and nothing checked yet that a new reading could replace."""
     return conn.execute(
         "SELECT 1 FROM documents d JOIN patients p ON p.id = d.patient_id WHERE d.id = %s AND d.status = 'needs_review' "
-        "AND p.cloud_ai_opt_in AND NOT EXISTS (SELECT 1 FROM document_readings r WHERE r.document_id = d.id) "
-        "AND NOT EXISTS (SELECT 1 FROM document_reviews r WHERE r.document_id = d.id)", [document_id]).fetchone() is not None
+        "AND p.cloud_ai_opt_in "
+        "AND NOT EXISTS (SELECT 1 FROM document_readings r WHERE r.document_id = d.id AND r.provider <> %s) "
+        "AND NOT EXISTS (SELECT 1 FROM document_reviews r WHERE r.document_id = d.id)", [document_id, ON_SERVER]).fetchone() is not None
 
 
 def can_reread(conn, document_id, *, ai_available):

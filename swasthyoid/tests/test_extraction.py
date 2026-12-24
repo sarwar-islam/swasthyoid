@@ -434,12 +434,12 @@ def test_every_cloud_ai_outcome_leaves_one_log_line_without_content(x, caplog):
 # ---- whole-document reading for an opted-in patient (DECISIONS Q5a R3, docs/PRESCRIPTION_READING_PLAN.md step 3)
 
 def reader_spy(calls, answer=None, fail=False):
-    def read(pages, prompt):
+    def read(pages, prompt, check):
         calls.append((pages, prompt))
         if fail:
             raise ConnectionError("provider down")
-        return answer, "synthetic/model:free"
-    return {"name": "synthetic", "model": "synthetic/default", "read": read}
+        return check(answer), "synthetic/model:free", "synthetic"
+    return {"read": read}
 
 
 READ = {"summary": {"bn": "একটি ওষুধ।", "en": "One medicine."},

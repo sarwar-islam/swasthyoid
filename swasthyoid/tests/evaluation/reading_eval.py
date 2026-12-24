@@ -148,7 +148,7 @@ def score(case, got):
 
 
 def run(cases, reader):
-    """Reads every case with the reader (cloud_ai.reader() shape) and scores it. A failed call scores as nothing read."""
+    """Reads every case with the reader ({"name", "model", "read"}; read(pages, prompt) gives (raw answer, model)) and scores it. A failed call scores as nothing read."""
     rows = []
     for case in cases:
         error, started = None, time.monotonic()
@@ -200,11 +200,12 @@ def main(argv=None):
                                      "read": ai.read}))
             print(flush=True)
         return 0
-    reader = cloud_ai.reader()
-    if reader is None:
-        print("no provider key set (OPENROUTER_API_KEY, GROQ_API_KEY or GEMINI_API_KEY)", file=sys.stderr)
+    chain = cloud_ai.reader()
+    if chain is None:
+        print("no provider key set (see DEPLOYMENT.md, cloud AI)", file=sys.stderr)
         return 2
-    print_report(run(cases, reader))
+    print_report(run(cases, {"name": ",".join(n for n, _ in cloud_ai.configured()), "model": "the first that answers",
+                             "read": lambda pages, prompt: chain["read"](pages, prompt, lambda raw: raw)[:2]}))
     return 0
 
 

@@ -38,7 +38,7 @@ def test_the_request_carries_the_pages_and_a_schema_and_the_key_only_in_a_header
     got = ai([JPEG, PNG], "prescription", ["medications", "prescriber_name"])
     assert got == {"prescriber_name": leaf("Dr. SYNTH"), "medications": answer["medications"]}
     (request,) = seen
-    assert request.url.path.endswith("/models/gemini-2.5-flash:generateContent")
+    assert request.url.path.endswith("/models/gemini-3.8-flash:generateContent")
     assert "synthetic-test-key" not in str(request.url) and request.headers["x-goog-api-key"] == "synthetic-test-key"
     body = json.loads(request.content)
     images = [p["inline_data"] for p in body["contents"][0]["parts"] if "inline_data" in p]
@@ -64,7 +64,7 @@ def test_a_refusal_or_a_strange_answer_raises_so_the_fields_stay_for_the_patient
 
 
 def test_the_runner_sends_to_gemini_only_with_a_key_and_reuses_the_review_threshold(monkeypatch):
-    from swasthyoid.capture import extraction
+    from swasthyoid.capture import cloud_ai, extraction
     from swasthyoid.workers import extract
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
@@ -73,7 +73,7 @@ def test_the_runner_sends_to_gemini_only_with_a_key_and_reuses_the_review_thresh
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     options = extract.cloud_ai_options()
     assert callable(options["ai"]) and options["ai_threshold"] == extraction.CONFIDENCE_THRESHOLD
-    assert callable(options["reader"]["read"]) and options["reader"]["name"] == "gemini"
+    assert callable(options["reader"]["read"]) and cloud_ai.name() == "gemini"
 
 
 def test_a_refusal_logs_googles_reason_but_never_the_key(monkeypatch, caplog):

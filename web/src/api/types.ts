@@ -173,11 +173,15 @@ export interface ExtractionResponse {
   /** Why there may be no reading (R10): the patient's opt-in, whether a provider is configured, and whether
    * /retry-extraction would read this document in review with the AI again. */
   cloud_ai?: { opted_in: boolean; available: boolean; can_reread?: boolean };
+  /** An already verified document with exactly the same photos: confirming this one is refused (422 duplicate_document). */
+  duplicate_of?: string | null;
 }
 
 export type ReadingStatus = "present" | "illegible" | "ambiguous" | "conflicting";
 export type AttributeStatus = ReadingStatus | "not_mentioned" | "not_applicable";
-export interface ReadingAttribute { original_text: string | null; normalized: string | null; status: AttributeStatus }
+/** `second`: only where a second, independent reader read this differently (capture/crosscheck.py): its text, or null when it
+ * found nothing there. The patient settles it against the paper; it is never sent back. */
+export interface ReadingAttribute { original_text: string | null; normalized: string | null; status: AttributeStatus; second?: string | null }
 /** One piece of information the AI found on the paper (capture/reading.py): only what is written, never a pre-made box. */
 export interface ReadingItem {
   id: string;
@@ -188,6 +192,7 @@ export interface ReadingItem {
   status: ReadingStatus;
   source: { page: number; box: number[] | null };
   attributes: Record<string, ReadingAttribute>;
+  second?: string | null;
 }
 export interface Reading {
   version: string;
@@ -195,6 +200,10 @@ export interface Reading {
   items: ReadingItem[];
   dropped: Array<{ index: number; reason: string }>;
   stripped: Array<{ item?: string; path: string; reason: string }>;
+  /** The page's text line by line, with the OCR's own certainty about the letters (null: the reader gives none). */
+  lines?: Array<{ page: number; text: string; confidence: number | null; box: number[] | null }>;
+  /** What became of the second reader, when one was asked. */
+  second?: { state: "compared"; differences: number } | { state: "failed"; reason: string };
 }
 
 /** PUT /documents/{id}/review then POST /documents/{id}/confirm or /reject. BUILT (B4a): confirm needs a saved check and the
@@ -699,8 +708,21 @@ export interface VitalThresholds {
   fields: ThresholdField[];
 }
 
+/** One cloud-AI provider, by the calls really made: a key alone is "untested", never "working". */
+export interface ProviderState {
+  provider: string;
+  state: "no_key" | "untested" | "working" | "rate_limited" | "refused" | "failing";
+  model: string | null;
+  last_success: string | null;
+  last_outcome: string | null;
+  calls_24h: number;
+  failed_24h: number;
+  average_ms_24h: number | null;
+}
+
 /** GET /internal/metrics (admin). BUILT (api/internal.py, workers/monitoring.py; owner decision D13). Counts only. */
 export interface WorkerMetrics {
+  cloud_ai: ProviderState[]; // in the order they are asked
   at: string;
   documents: Record<DocStatus, number>;
   worker: {

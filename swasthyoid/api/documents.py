@@ -155,6 +155,8 @@ def get_extraction(document_id: UUID, request: Request, conn=Depends(get_conn), 
     opted_in = conn.execute("SELECT cloud_ai_opt_in FROM patients WHERE id = %s", [doc["patient_id"]]).fetchone()[0]
     return {"document_id": doc["id"], "status": doc["status"], "threshold": extraction.CONFIDENCE_THRESHOLD,
             "extraction": _latest(conn, document_id), "reading": read, "reading_review": checked,
+            # the same photos were already checked and saved: confirming this copy is refused (duplicate_document)
+            "duplicate_of": documents.verified_twin(conn, doc) if doc["status"] == "needs_review" else None,
             # why there may be no reading (R10): the patient's opt-in and whether a provider is configured
             "cloud_ai": {"opted_in": opted_in is True, "available": cloud_ai.available(),
                          "can_reread": extraction.can_reread(conn, document_id, ai_available=cloud_ai.available())}}

@@ -18,6 +18,7 @@ import urllib.request
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 
+from swasthyoid.capture import cloud_ai as providers
 from swasthyoid.capture import extraction
 
 log = logging.getLogger(__name__)
@@ -81,6 +82,27 @@ def by_status(conn):
     """Documents per status (every status in STATUSES, 0 when none)."""
     counts = dict(conn.execute("SELECT status, count(*) FROM documents GROUP BY status").fetchall())
     return {status: int(counts.get(status, 0)) for status in STATUSES}
+
+
+def cloud_ai(conn):
+    """The cloud-AI providers in the order they are asked, from the calls really made (cloud_ai_calls): a key alone never
+    counts as working. `state`: no_key, untested (a key, no call yet), working, rate_limited, refused or failing, each by the
+    last call. Free quota left is not here: the providers do not tell it in one common way. No document, no patient, no key."""
+    seen = {r[0]: r[1:] for r in conn.execute(
+        "SELECT provider, max(at) FILTER (WHERE outcome = 'ok'), (array_agg(outcome ORDER BY id DESC))[1], "
+        "(array_agg(model ORDER BY id DESC))[1], count(*) FILTER (WHERE at > clock_timestamp() - interval '1 day'), "
+        "count(*) FILTER (WHERE outcome <> 'ok' AND at > clock_timestamp() - interval '1 day'), "
+        "round(avg(ms) FILTER (WHERE outcome = 'ok' AND at > clock_timestamp() - interval '1 day')) "
+        "FROM cloud_ai_calls GROUP BY provider").fetchall()}
+    keys, out = dict(providers.configured()), []
+    for name in providers.order():
+        last_ok, outcome, model, calls, failed, ms = seen.get(name, (None, None, None, 0, 0, None))
+        state = ("no_key" if name not in keys else "untested" if outcome is None else "working" if outcome == "ok"
+                 else "rate_limited" if outcome == "status_429" else "refused" if outcome in providers.REFUSED else "failing")
+        out.append({"provider": name, "state": state, "model": model or (keys[name].model if name in keys else None),
+                    "last_success": last_ok and last_ok.isoformat(), "last_outcome": outcome, "calls_24h": calls,
+                    "failed_24h": failed, "average_ms_24h": None if ms is None else int(ms)})
+    return out
 
 
 @dataclass(frozen=True)

@@ -206,6 +206,16 @@ describe("admin", () => {
     expect(await screen.findByRole("heading", { name: "Worker" })).toBeTruthy();
   });
 
+  it("shows each outside AI service by its last real call: a key alone is never shown as working", async () => {
+    asAdmin("/console/metrics");
+    const list = within((await screen.findByRole("heading", { name: "Outside AI services" })).closest("section")!).getAllByRole("listitem");
+    expect(list.map((li) => within(li).getByRole("heading").textContent)).toEqual(["Google Gemini", "Cloudflare Workers AI", "Groq", "OpenRouter"]);
+    expect(within(list[0]).getByText("Refused by the service") && within(list[0]).getByText("status_403")).toBeTruthy();
+    expect(within(list[1]).getByText("Key set, not tested yet") && within(list[1]).getByText("Never")).toBeTruthy();
+    expect(within(list[2]).getByText("Worked on the last call") && within(list[2]).getByText("6.2 seconds")).toBeTruthy();
+    expect(within(list[3]).getByText("No key")).toBeTruthy();
+  });
+
   it("approves a pending verifier, creates a reviewer account, and suspends only with a reason", async () => {
     const { seen, transport } = spy();
     asAdmin("/console/staff", "en", transport);

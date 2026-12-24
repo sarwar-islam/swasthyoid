@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mockTransport } from "../../api/mock";
 import type { ApiRequest, Transport } from "../../api/client";
-import type { DocumentView, ReadingItem } from "../../api/types";
+import type { DocumentView, ExtractionResponse, Reading, ReadingItem } from "../../api/types";
 import { axeViolations, renderApp } from "../../test-utils";
 
 afterEach(() => {
@@ -26,7 +26,8 @@ const ITEMS: ReadingItem[] = [
 const PAGE = { content_type: "image/png", size_bytes: 1, sha256: "0".repeat(64), quality_warnings: [] };
 
 /** The mock, with an AI reading (two pages) on a document, recording every request. */
-function withReading(review: ReadingItem[] | null = null, path = "/documents/d-review", items: ReadingItem[] = ITEMS) {
+function withReading(review: ReadingItem[] | null = null, path = "/documents/d-review", items: ReadingItem[] = ITEMS, more: Partial<ExtractionResponse> = {},
+  extra: Partial<Reading> = {}, provider = "synthetic") {
   const inner = mockTransport();
   const seen: ApiRequest[] = [];
   const transport: Transport = async (r) => {
@@ -36,10 +37,10 @@ function withReading(review: ReadingItem[] | null = null, path = "/documents/d-r
       return { ...res, body: { ...(res.body as DocumentView), images: [{ n: 1, ...PAGE }, { n: 2, ...PAGE }] } };
     }
     if (r.method !== "GET" || r.path !== `${path}/extraction`) return res;
-    return { ...res, body: { ...(res.body as object), reading_review: review && { items: review },
-      reading: { version: 3, provider: "synthetic", model: "synthetic/model:free", created_at: "2026-12-17T00:00:00Z",
+    return { ...res, body: { ...(res.body as object), reading_review: review && { items: review }, ...more,
+      reading: { version: 3, provider, model: "synthetic/model:free", created_at: "2026-12-17T00:00:00Z",
         reading: { version: "reading/1", items, dropped: [], stripped: [],
-          summary: { bn: "১০/০৫/২০১৮ তারিখের প্রেসক্রিপশন, একটি ওষুধ।", en: "Prescription of 10/05/2018 with one medicine." } } } } };
+          summary: { bn: "১০/০৫/২০১৮ তারিখের প্রেসক্রিপশন, একটি ওষুধ।", en: "Prescription of 10/05/2018 with one medicine." }, ...extra } } } };
   };
   return { transport, seen };
 }
@@ -336,5 +337,78 @@ describe("the reading verification screen (docs/PRESCRIPTION_READING_PLAN.md 7)"
     expect(screen.getByRole("heading", { name: "ওষুধ" })).toBeTruthy();
     expect(screen.getByText("পাতা ১/২")).toBeTruthy();
     expect(within(screen.getByRole("article", { name: "Cap. SYNTH-DRUG 20" })).getAllByText("উল্লেখ নেই")).toHaveLength(5);
+  });
+});
+
+describe("two readers of one prescription (DECISIONS Q5b)", () => {
+  const MED: ReadingItem = { ...ITEMS[2], label: "Tab. SYNTH 500 mg", original_text: "Tab. SYNTH 500 mg", status: "conflicting", second: "Tab. SYNTH 50 mg",
+    attributes: { frequency: attr("১+০+১"), duration: { ...attr("৭ দিন", "conflicting"), second: "১ দিন" },
+      dose: { ...attr(null, "conflicting"), second: "২ চামচ" } } as ReadingItem["attributes"] };
+  const LINES = [{ page: 1, text: "Tab. SYNTH 500 mg", confidence: 0.914, box: null }, { page: 1, text: "১+০+১ ৭ দিন", confidence: null, box: null }];
+  const show = (items: ReadingItem[], extra: Partial<Reading>, provider = "on_server+synthetic", more: Partial<ExtractionResponse> = {}) => {
+    const t = withReading(null, "/documents/d-review", items, more, extra, provider);
+    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport: t.transport });
+    return t;
+  };
+  const whole = (at: HTMLElement) => within(at).getByRole("checkbox", { name: "I checked this against the photo" }) as HTMLInputElement;
+
+  it("shows both texts as equal choices and lets nothing be ticked until the patient settles each difference", async () => {
+    const { seen } = show([ITEMS[0], MED], { second: { state: "compared", differences: 3 }, lines: LINES });
+    expect(await screen.findByText(/They differ in 3 places/)).toBeTruthy();
+    let med = card("Tab. SYNTH 500 mg");
+    expect(within(med).getByText("First settle where the two readers differ: 3 left")).toBeTruthy();
+    expect(whole(med).disabled).toBe(true);
+    expect(numberTicks(med).map((b) => b.getAttribute("aria-label"))).toEqual(["Same on the paper: How often ১+০+১"]); // a disputed number has no tick
+    expect(await axeViolations(document.body)).toEqual([]);
+    const choice = (name: string) => within(within(med).getByRole("group", { name: `${name}: what the two readers read` }));
+    expect(choice("How long").getAllByRole("button").map((b) => b.textContent)).toEqual(["৭ দিন", "১ দিন"]);
+    fireEvent.click(choice("How long").getByRole("button", { name: "৭ দিন" }));
+    fireEvent.click(choice("Dose").getByRole("button", { name: "Nothing written" }));
+    fireEvent.click(choice("Name").getByRole("button", { name: "Tab. SYNTH 50 mg" }));
+    med = card("Tab. SYNTH 50 mg");
+    expect(within(med).queryByRole("group")).toBeNull();
+    expect(within(med).getByText("First match each number with the paper: 1 left")).toBeTruthy(); // a number chosen against the paper is matched
+    tickAll();
+    fireEvent.click(screen.getByRole("button", { name: "All correct, confirm" }));
+    await waitFor(() => expect(seen.some((r) => r.method === "PUT")).toBe(true));
+    const sent = JSON.parse(JSON.stringify((seen.find((r) => r.method === "PUT")!.body as { reading: { items: ReadingItem[] } }).reading.items[1])) as ReadingItem;
+    expect([sent.label, sent.original_text, sent.status]).toEqual(["Tab. SYNTH 50 mg", "Tab. SYNTH 50 mg", "present"]);
+    expect([sent.attributes.duration.original_text, sent.attributes.dose.original_text]).toEqual(["৭ দিন", null]);
+    expect(JSON.stringify(sent)).not.toMatch("second");
+  });
+
+  it("typing the right text settles a difference too, and a medicine only one reader found is asked about", async () => {
+    show([ITEMS[0], { ...MED, second: null, attributes: { duration: MED.attributes.duration } }], {});
+    const med = await screen.findByRole("article", { name: "Tab. SYNTH 500 mg" });
+    expect(within(med).getByText(/Only one of the two readers found this medicine/)).toBeTruthy();
+    fireEvent.click(within(med).getByRole("button", { name: "It is on the paper" }));
+    fireEvent.click(within(med).getByRole("button", { name: "Edit" }));
+    fireEvent.change(within(med).getByLabelText("How long"), { target: { value: "১৭ দিন" } });
+    fireEvent.click(within(med).getByRole("button", { name: "Done editing" }));
+    expect(within(med).queryByText(/two readers/)).toBeNull();
+    tickAll();
+    expect(whole(med).checked).toBe(true);
+  });
+
+  it("shows the text as read, with the letters' certainty kept apart from whether the information is right", async () => {
+    show([ITEMS[0]], { lines: LINES }, "on_server");
+    expect(await screen.findByText(/The photo was not sent anywhere else/)).toBeTruthy();
+    expect(screen.getByText("The text as read from the paper (2 lines)")).toBeTruthy();
+    expect(screen.getByText("91% sure of the letters")).toBeTruthy();
+    expect(screen.getByText("certainty not known")).toBeTruthy(); // never a made-up number
+    expect(screen.getByText(/It does not say whether the information is right/)).toBeTruthy();
+  });
+
+  it.each([["ProviderError:status_429", /its limit is used up/], ["ProviderError:status_403", /the service refused/],
+    ["ProviderError:too_slow", /did not answer in time/], ["ReadingInvalid:no_pages", /gave no usable answer/]])(
+    "says why the second reader failed (%s) and never claims two readings", async (reason, words) => {
+      show([ITEMS[0]], { second: { state: "failed", reason }, lines: LINES }, "on_server");
+      expect((await screen.findByText(words)).textContent).toMatch("only our own server's reading");
+      expect(screen.queryByText(/The photo was not sent/)).toBeNull();
+    });
+
+  it("photos already in the record are pointed out, with the way to the earlier document", async () => {
+    show([ITEMS[0]], {}, "on_server", { duplicate_of: "d-verified" });
+    expect((await screen.findByRole("link", { name: "See the earlier one" })).getAttribute("href")).toBe("/patient/documents/d-verified");
   });
 });

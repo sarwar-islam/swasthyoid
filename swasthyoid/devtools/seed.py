@@ -8,8 +8,8 @@ path as a person would: RBAC, consent, audit, and for documents the actual M3 wo
 confirm). The admin is created with identity.accounts.seed_admin, as in a deployment (never over HTTP).
 
 Seeded: an admin, two clinical reviewers, a verifier, a verified doctor (emergency capability OFF), a patient and a second
-person account for trying caregiver mode; two prescriptions and three lab reports, confirmed, and the first prescription's page
-sent a second time and left in review; home readings over three months; one vaccination and a note
+person account for trying caregiver mode; two prescriptions and three lab reports, confirmed, a third prescription left in
+review, and the first prescription's page sent a second time (for "Check my record"; it cannot be confirmed again); home readings over three months; one vaccination and a note
 for the doctor. Dates count back from today, so the record always
 looks recent and the follow-up is still to come. Every value is made up. No clinical rule is seeded (FRD Q7). For the safety
 alert of FRD 1.4 there is one made-up rule about two made-up ingredients (synthetic_catalog.csv), written by one synthetic
@@ -43,6 +43,8 @@ RX = {"prescriber_name": "Dr. SYNTH Prescriber", "facility_name": "SYNTH Clinic"
 RX2_DAYS_AGO = 12
 RX2 = {"prescriber_name": "Dr. SYNTH Second", "facility_name": "SYNTH Hospital",
        "medications": [{"name_as_written": "SYNTH-DRUG-003 5 mg", "dose_instruction": "0+1+0"}]}
+RX3 = {"prescriber_name": "Dr. SYNTH Third", "facility_name": "SYNTH Clinic",
+       "medications": [{"name_as_written": "SYNTH-DRUG-002 10 mg", "dose_instruction": "0+0+1"}]}
 # not a clinical rule: neither ingredient exists. Severity is needed for an alert and means nothing here
 DEMO_RULE = {"rule_type": "ddi", "severity": "major",
              "definition": {"schema": 1, "ingredients": ["SYNTH-INGREDIENT-A", "SYNTH-INGREDIENT-C"]},
@@ -158,7 +160,8 @@ def run(out=print):
             page = _page("SYNTHETIC LAB REPORT (DEMO)", "SYNTH Laboratory", f"Date: {day(ago)}",
                          *(" ".join(filter(None, (t["test_name"], t["result"], t.get("unit")))) for t in tests))
             confirmed.append(document("lab_report", page, {"report_date": day(ago), "lab_name": "SYNTH Laboratory", "tests": tests}))
-        waiting = document("prescription", rx_page)  # the same page again, left in review for the patient or a verifier
+        document("prescription", rx_page)  # the same page again: "Check my record" shows it, and confirming it is refused
+        waiting = document("prescription", prescription({**RX3, "prescription_date": day(3)}))  # left in review for the patient or a verifier
         for vital_type, unit, context, readings in (("bp", "mmHg", "home", BP), ("glucose", "mmol/L", "fasting", GLUCOSE)):
             for ago, value in readings:
                 at = datetime.combine(now.date() - timedelta(days=ago), time(8), BD)
@@ -177,7 +180,7 @@ def run(out=print):
     for role, phone in vars(PHONES).items():
         out(f"  {role:10} {phone}")
     out(f"  patient and caregiver password {password} (synthetic accounts only; staff sign in with a code)")
-    out(f"  patient Health ID {me['health_id']}; {len(confirmed)} documents confirmed, 1 waiting in review, "
+    out(f"  patient Health ID {me['health_id']}; {len(confirmed)} documents confirmed, 2 waiting in review, "
         f"{len(BP) + len(GLUCOSE)} home readings; one made-up safety rule, no clinical rule")
     return summary
 

@@ -4,15 +4,16 @@
 1. PostgreSQL in /tmp (packages.txt installs it), unless DATABASE_URL is a Space secret.
 2. The synthetic seed (devtools/seed.py), which also applies the schema.
 3. The workers as child processes, restarted after a failure (not after exit 2, a configuration error): extract with
-   PaddleOCR (English, test mode: adapter contract version 0 is test-only, D18), safety, deliver (in-app).
+   PaddleOCR (English) and, for prescriptions, Orus-OCR (Bangla, English and mixed; docs/OCR_ORUS.md), both in test mode
+   (adapter contract version 0 is test-only, D18); safety; deliver (in-app).
 4. The FastAPI app on port 7860, with a small Gradio status page at /ui. The web app (Vercel) proxies /api here.
 
-The PaddleOCR weights are downloaded on first start (paddleocr_prepare.py) and pinned by their SHA-256 manifest in an
-approved list built from exactly those files. Sign-in codes go to the Space log (no SMS gateway until S2). Without
+The OCR weights are downloaded on first start and pinned by their SHA-256 manifest in an approved list built from exactly
+those files; Orus-OCR's must also match the hashes recorded in devtools/orus_prepare.py. Sign-in codes go to the Space log (no SMS gateway until S2). Without
 DATABASE_URL every restart starts from an empty database with fresh throwaway keys.
 
-Local smoke run: set DATABASE_URL (an empty database), SPACE_DATA (a writable folder) and PADDLEOCR_PYTHON (an interpreter
-with paddleocr), then `python deploy/hf-space/app.py` from the repository root.
+Local smoke run: set DATABASE_URL (an empty database), SPACE_DATA (a writable folder), PADDLEOCR_PYTHON and ORUS_PYTHON
+(interpreters with each engine's packages), then `python deploy/hf-space/app.py` from the repository root.
 """
 try:  # ZeroGPU hardware expects the spaces package and at least one GPU function; OCR here runs on the CPU
     import spaces
@@ -24,6 +25,7 @@ except ImportError:
     pass
 
 import glob
+import json
 import os
 import pathlib
 import secrets
@@ -38,6 +40,8 @@ from starlette.requests import Request
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE if (HERE / "swasthyoid").is_dir() else HERE.parents[1]  # the Space root, or the repository when run locally
 DATA = pathlib.Path(os.environ.get("SPACE_DATA", "/tmp/swasthyoid"))
+ORUS = DATA / "models" / "orus-ocr-0.1"
+ORUS_PYTHON = os.environ.get("ORUS_PYTHON", sys.executable)
 MODELS = DATA / "models" / "paddleocr-en"
 APPROVED = DATA / "models" / "approved.json"
 PADDLE_PYTHON = os.environ.get("PADDLEOCR_PYTHON", sys.executable)
@@ -86,17 +90,35 @@ def run(*args, **extra):
     return subprocess.run([sys.executable, *args], cwd=ROOT, env={**os.environ, **extra})
 
 
-def prepare_models():
-    """Download the weights once and build the approved list from exactly those files."""
+def approve(module, *folders):
+    """The approved-list entries for prepared model files, as that adapter's own command prints them."""
+    printed = subprocess.run([sys.executable, "-m", module, *map(str, folders)], cwd=ROOT, stdout=subprocess.PIPE, check=True).stdout
+    return json.loads(printed)["adapters"]
+
+
+def paddle():
+    """PaddleOCR (English), the ordinary engine: its weights downloaded once. (settings, approved-list entries)."""
     if not (MODELS / "recognizer").is_dir():
         MODELS.mkdir(parents=True, exist_ok=True)
         with open(DATA / "models" / "prepared.json", "w", encoding="utf-8") as out:
             subprocess.run([PADDLE_PYTHON, "-I", str(ROOT / "swasthyoid/capture/adapters/paddleocr_prepare.py"),
                             "--out", str(MODELS)], stdout=out, check=True)
-    with open(APPROVED, "w", encoding="utf-8") as out:
-        subprocess.run([sys.executable, "-m", "swasthyoid.capture.adapters.paddleocr_adapter", "--root", str(MODELS),
-                        "--recognizer", str(MODELS / "recognizer"), "--detector", str(MODELS / "detector")],
-                       cwd=ROOT, stdout=out, check=True)
+    return ({"OCR_ADAPTER": "swasthyoid.capture.adapters.paddleocr_adapter:paddleocr_en", "PADDLEOCR_PYTHON": PADDLE_PYTHON,
+             "PADDLEOCR_MODEL_DIR": str(MODELS / "recognizer"), "PADDLEOCR_DETECTOR_DIR": str(MODELS / "detector"),
+             "PADDLEOCR_MODEL_REVISION": "space-download", "PADDLEOCR_DETECTOR_REVISION": "space-download"},
+            approve("swasthyoid.capture.adapters.paddleocr_adapter", "--root", MODELS, "--recognizer", MODELS / "recognizer",
+                    "--detector", MODELS / "detector"))
+
+
+def orus():
+    """Orus-OCR, for prescriptions: its files downloaded once. (settings, approved-list entries). Its packages are tried
+    here, so a build without them is noticed now and not at the first document."""
+    subprocess.run([ORUS_PYTHON, "-I", "-c", "import cv2, indra_ocr.lm, onnxruntime"], check=True)
+    if not (ORUS / "LICENSE").is_file():  # the last file orus_prepare.py writes: without it the download stopped halfway
+        shutil.rmtree(ORUS, ignore_errors=True)
+        subprocess.run([sys.executable, "-m", "swasthyoid.devtools.orus_prepare", "--out", str(ORUS)], cwd=ROOT, check=True)
+    return ({"OCR_ADAPTER_PRESCRIPTION": "swasthyoid.capture.adapters.orus:orus_ocr", "ORUS_PYTHON": ORUS_PYTHON,
+             "ORUS_MODEL_DIR": str(ORUS)}, approve("swasthyoid.capture.adapters.orus", ORUS))
 
 
 def keep(name, module, **extra):
@@ -114,15 +136,18 @@ def keep(name, module, **extra):
 
 def extract_worker():
     try:
-        prepare_models()
+        settings, approved = paddle()
     except Exception as e:  # fail closed: no OCR, documents go to manual entry
         say(f"OCR models unavailable ({type(e).__name__}); extraction stays off")
         return
-    keep("extract", "swasthyoid.workers.extract", APP_ENV="test", SWASTHYOID_TEST_MODE_CONFIRM="1",
-         EXTRACTION_POLL_SECONDS="5", OCR_ADAPTER="swasthyoid.capture.adapters.paddleocr_adapter:paddleocr_en",
-         OCR_ADAPTERS_APPROVED=str(APPROVED), PADDLEOCR_PYTHON=PADDLE_PYTHON,
-         PADDLEOCR_MODEL_DIR=str(MODELS / "recognizer"), PADDLEOCR_DETECTOR_DIR=str(MODELS / "detector"),
-         PADDLEOCR_MODEL_REVISION="space-download", PADDLEOCR_DETECTOR_REVISION="space-download")
+    try:
+        more, entries = orus()
+        settings, approved = {**settings, **more}, approved + entries
+    except Exception as e:  # prescriptions are then read by PaddleOCR, in English only
+        say(f"Orus-OCR unavailable ({type(e).__name__}); Bangla is not read")
+    APPROVED.write_text(json.dumps({"adapters": approved}), encoding="utf-8")
+    keep("extract", "swasthyoid.workers.extract", APP_ENV="test", SWASTHYOID_TEST_MODE_CONFIRM="1", EXTRACTION_POLL_SECONDS="5",
+         OCR_ADAPTERS_APPROVED=str(APPROVED), **settings)
 
 
 def start_workers():

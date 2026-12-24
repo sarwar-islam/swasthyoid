@@ -248,6 +248,19 @@ CREATE TABLE IF NOT EXISTS document_readings (
     created_at        timestamptz NOT NULL DEFAULT clock_timestamp(),
     UNIQUE (document_id, version)
 );
+
+-- One row per request to a cloud-AI provider (DECISIONS Q5b), for the administrator's status page. No document, patient or
+-- content: which document was sent is in the audit log (cloud_ai.send).
+CREATE TABLE IF NOT EXISTS cloud_ai_calls (
+    id       bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    provider text NOT NULL CHECK (provider <> ''),
+    model    text NOT NULL CHECK (model <> ''),
+    outcome  text NOT NULL CHECK (outcome <> ''),  -- 'ok' or a fixed failure code
+    ms       int NOT NULL CHECK (ms >= 0),
+    at       timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS cloud_ai_calls_recent ON cloud_ai_calls (provider, at DESC);
+
 DROP TRIGGER IF EXISTS document_readings_no_change ON document_readings;
 CREATE TRIGGER document_readings_no_change BEFORE UPDATE OR DELETE ON document_readings
     FOR EACH ROW EXECUTE FUNCTION append_only();

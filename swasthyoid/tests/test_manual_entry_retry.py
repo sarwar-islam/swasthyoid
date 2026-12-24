@@ -294,11 +294,11 @@ def unread(c, monkeypatch):
 def ai_reader(error=None):
     item = {"category": "doctor", "label": "Doctor", "original_text": "Dr. SYNTH", "status": "present", "source": {"page": 1}}
 
-    def read(pages, prompt):
+    def read(pages, prompt, check):
         if error:
             raise error
-        return {"items": [item], "summary": None}, "synthetic/model:free"
-    return {"name": "synthetic", "model": "synthetic/model:free", "read": read}
+        return check({"items": [item], "summary": None}), "synthetic/model:free", "synthetic"
+    return {"read": read}
 
 
 def view(c, doc_id):

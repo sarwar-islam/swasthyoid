@@ -64,3 +64,31 @@ def test_on_the_space_the_workers_start_only_after_the_api_has_applied_the_schem
     after_api_start = main.split("target=uvicorn.run")[1]  # the Space path: the API thread is started here
     assert after_api_start.index("wait_healthy(") < after_api_start.index("start_workers(")
     assert "keep(" not in main.split("import gradio as gr")[0]  # nothing starts a worker before the API is up
+
+
+def test_the_space_reads_prescriptions_with_orus_and_without_it_as_before(monkeypatch, tmp_path):
+    import importlib.util
+    import subprocess
+    import sys
+    monkeypatch.setenv("SPACE_DATA", str(tmp_path))
+    monkeypatch.setattr(sys, "path", list(sys.path))  # app.py adds the root for itself
+    spec = importlib.util.spec_from_file_location("space_app", ROOT / "deploy/hf-space/app.py")
+    app = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(app)
+    broken, kept = "", []
+
+    def run(command, **_):
+        if broken and any(broken in part for part in command):
+            raise subprocess.CalledProcessError(1, "synthetic")
+        return subprocess.CompletedProcess(command, 0, json.dumps({"adapters": [{"ref": command[2]}]}).encode())
+
+    monkeypatch.setattr(app.subprocess, "run", run)
+    monkeypatch.setattr(app, "keep", lambda name, module, **settings: kept.append(
+        (settings["OCR_ADAPTER"].split(":")[1], settings.get("OCR_ADAPTER_PRESCRIPTION", ":-").split(":")[1],
+         len(json.loads(pathlib.Path(settings["OCR_ADAPTERS_APPROVED"]).read_text(encoding="utf-8"))["adapters"]))))
+    (tmp_path / "models").mkdir()
+    for broken in ("", "indra_ocr", "orus_prepare", "paddleocr_adapter"):  # noqa: B007 (read by run)
+        app.extract_worker()
+    assert kept == [("paddleocr_en", "orus_ocr", 2), ("paddleocr_en", "-", 1), ("paddleocr_en", "-", 1)]  # the last: nothing starts
+    needed = (ROOT / "deploy/hf-space/requirements.txt").read_text(encoding="utf-8").splitlines()
+    assert {"onnxruntime>=1.32.0,<2", "indra-ocr==1.1.2"} <= set(needed)

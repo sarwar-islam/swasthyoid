@@ -369,6 +369,7 @@ export function AuditPage() {
 }
 
 const DOC_STATUSES: DocStatus[] = ["uploaded", "extracting", "needs_review", "extraction_failed", "verified", "rejected"];
+const PROVIDER_NAMES: Record<string, string> = { gemini: "Google Gemini", cloudflare: "Cloudflare Workers AI", groq: "Groq", openrouter: "OpenRouter" };
 const WORKER_KEYS: Array<keyof WorkerMetrics["worker"]> = ["due", "in_flight", "lease_expired", "waiting_backoff", "failed", "failed_retryable",
   "failed_permanent", "failed_budget_exhausted", "failed_no_retry_last_hour", "due_over_15_minutes", "attempts_open_runs", "ocr_executions_total"];
 
@@ -405,6 +406,29 @@ export function MetricsPage() {
             </dl>
           </Section>
         </div>
+      )}
+      {m && (
+        <Section id="met-ai" title={t("met.ai")}>
+          <p className="muted">{t("met.aiNote")}</p>
+          <ol className="list">
+            {m.cloud_ai.map((p) => (
+              <li key={p.provider} className="card">
+                <div className="row">
+                  <h3>{PROVIDER_NAMES[p.provider] ?? p.provider}</h3>
+                  <span className={`badge ${p.state === "working" ? "item-checked" : p.state === "no_key" || p.state === "untested" ? "st-muted" : "item-unclear"}`}>
+                    {t(`met.ai.${p.state}` as Key)}</span>
+                </div>
+                <dl className="metrics">
+                  <div><dt>{t("met.ai.model")}</dt><dd>{p.model ?? "—"}</dd></div>
+                  <div><dt>{t("met.ai.lastSuccess")}</dt><dd>{p.last_success ? formatDateTime(p.last_success, lang) : t("met.ai.never")}</dd></div>
+                  {p.last_outcome && p.last_outcome !== "ok" && <div><dt>{t("met.ai.lastError")}</dt><dd>{p.last_outcome}</dd></div>}
+                  <div><dt>{t("met.ai.calls")}</dt><dd>{t("met.ai.callsOf", { n: formatNumber(p.calls_24h, lang), failed: formatNumber(p.failed_24h, lang) })}</dd></div>
+                  <div><dt>{t("met.ai.time")}</dt><dd>{p.average_ms_24h === null ? "—" : t("met.ai.seconds", { n: formatNumber(Math.round(p.average_ms_24h / 100) / 10, lang) })}</dd></div>
+                </dl>
+              </li>
+            ))}
+          </ol>
+        </Section>
       )}
     </>
   );

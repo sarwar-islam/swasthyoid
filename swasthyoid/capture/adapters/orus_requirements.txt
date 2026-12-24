@@ -1,0 +1,6 @@
+# Optional: the packages of orus_runner.py, for a SEPARATE virtual environment. Not referenced by pyproject.toml and not
+# installed by CI. The versions are the ones the runner was tried with on 2026-12-24 (docs/OCR_ORUS.md).
+onnxruntime>=1.32.0,<2
+indra-ocr==1.1.2
+opencv-python-headless>=5.0.0.93,<6
+numpy>=2.3.5,<3
