@@ -1,8 +1,8 @@
-import { HeartPulse } from "lucide-react";
 import { lazy, Suspense, type ComponentType } from "react";
 import type React from "react";
 import { Link, Navigate, Route, Routes } from "react-router";
 import { LanguageToggle, ThemeSelect } from "./components/Controls";
+import { BoatMark } from "./components/River";
 import { flags } from "./flags";
 import { useI18n } from "./i18n/i18n";
 import type { Key } from "./i18n/strings";
@@ -90,7 +90,7 @@ function PortalChooser() {
   return (
     <div className="shell" data-portal="patient">
       <header className="topbar">
-        <span className="brand"><HeartPulse size={22} aria-hidden="true" />{t("app.name")}</span>
+        <span className="brand"><BoatMark />{t("app.name")}</span>
         <div className="controls"><LanguageToggle /><ThemeSelect /></div>
       </header>
       <main id="main" className="content">

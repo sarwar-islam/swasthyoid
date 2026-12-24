@@ -1,11 +1,11 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, ArrowDown, ArrowRight, BedDouble, CalendarClock, CalendarDays, ChartColumn, Check, ChevronDown, ClipboardList,
-  Clock, DoorOpen, EllipsisVertical, FileText, FlaskConical, HeartPulse, Info, LayoutGrid, MapPin, Pill, Search, SlidersHorizontal, Stethoscope, Syringe,
-  TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowRight, BedDouble, CalendarClock, ChartColumn, ClipboardList, Clock, DoorOpen, EllipsisVertical, FileText,
+  FlaskConical, HeartPulse, LayoutGrid, MapPin, Pill, Search, SlidersHorizontal, Stethoscope, Syringe, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation } from "react-router";
 import type { DocType, DocumentView, EventType, TimelineEvent } from "../../api/types";
+import { BoatMark, Water } from "../../components/River";
 import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge, type Mark } from "../../components/ui";
 import { formatDate, formatEventDate, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import { bn, type Key } from "../../i18n/strings";
@@ -14,14 +14,12 @@ import { useLoad, useSession } from "../../session";
 type Filter = "all" | Mark;
 // the value that names an entry; an entry without one is named by its type
 const TITLE_KEYS = ["name_as_written", "test_name", "diagnosis_text", "allergy_text", "value"];
-const LOOK: Record<EventType, { icon: LucideIcon; tone: string }> = {
-  medication: { icon: Pill, tone: "blue" }, lab_result: { icon: FlaskConical, tone: "green" }, visit: { icon: Stethoscope, tone: "blue" },
-  prescription: { icon: FileText, tone: "green" }, allergy: { icon: TriangleAlert, tone: "red" }, vital_reading: { icon: HeartPulse, tone: "purple" },
-  diagnosis: { icon: ClipboardList, tone: "blue" }, follow_up: { icon: CalendarClock, tone: "blue" },
-  admission: { icon: BedDouble, tone: "blue" }, discharge: { icon: DoorOpen, tone: "green" }, vaccination: { icon: Syringe, tone: "purple" },
+export const LOOK: Record<EventType, LucideIcon> = {
+  medication: Pill, lab_result: FlaskConical, visit: Stethoscope, prescription: FileText, allergy: TriangleAlert, vital_reading: HeartPulse,
+  diagnosis: ClipboardList, follow_up: CalendarClock, admission: BedDouble, discharge: DoorOpen, vaccination: Syringe,
 };
-const MAIN_TYPES: EventType[] = ["medication", "lab_result", "visit", "prescription", "allergy"];
-const MORE_TYPES: EventType[] = ["vital_reading", "follow_up", "admission", "discharge", "diagnosis", "vaccination"];
+const TYPES: EventType[] = ["medication", "lab_result", "visit", "prescription", "allergy", "vital_reading", "follow_up", "admission",
+  "discharge", "diagnosis", "vaccination"];
 const DOC_AS: Partial<Record<DocType, EventType>> = { prescription: "prescription", lab_report: "lab_result", discharge_summary: "discharge" };
 const FIRST = 4; // the patient's page opens with the newest months that hold at least this many entries
 
@@ -36,34 +34,49 @@ const plain = (s: string) => toAsciiDigits(s.normalize("NFC")).toLowerCase();
 type Dated = Pick<TimelineEvent, "date" | "recorded_at" | "event_id">;
 type Item = TimelineEvent | (Dated & { doc: DocumentView });
 /** Newest last: the date, then when it was recorded, then the id, so same-day entries keep one order. */
-const byDate = (a: Dated, b: Dated) =>
+export const byDate = (a: Dated, b: Dated) =>
   a.date.localeCompare(b.date) || a.recorded_at.localeCompare(b.recorded_at) || a.event_id.localeCompare(b.event_id);
+/** The entries as they stand now: a corrected one is there once, in its latest version. */
+export const currentOf = (all: TimelineEvent[]) => {
+  const superseded = new Set(all.map((e) => e.supersedes));
+  return all.filter((e) => !superseded.has(e.event_id));
+};
+
+/** The value that names an entry, and the one its unit belongs to (a unit sits beside its number). */
+function valuesOf({ payload }: TimelineEvent) {
+  const titleKey = TITLE_KEYS.find((k) => payload[k]);
+  const unitOf = titleKey === "value" ? "value" : payload.result ? "result" : null;
+  return { titleKey, unitOf, withUnit: (k: string) => (k === unitOf && payload.unit ? `${payload[k]} ${payload.unit}` : payload[k]) };
+}
+/** An entry's name in the record's own words; null when it has none. */
+export const titleOf = (e: TimelineEvent) => {
+  const { titleKey, withUnit } = valuesOf(e);
+  return titleKey ? withUnit(titleKey) : null;
+};
 
 /** Today in Bangladesh, as an event date. */
 const dhakaDay = (at: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(at));
 
-/** The date beside the rail: "20 December" over "Sun, 2026", with a "Today" mark. A date known only to its month or year shows no more than that. */
-function RailDate({ date, precision }: { date: string; precision: string }) {
+/** The date line: "20 December 2026, Sun", with a "Today" mark. A date known only to its month or year shows no more than that. */
+function DateLine({ date, precision }: { date: string; precision: string }) {
   const { t, lang } = useI18n();
   const part = (options: Intl.DateTimeFormatOptions) => localDigits(new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB",
     { ...options, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)), lang);
   return (
     <p className="tl-date">
       {precision === "day" && date === dhakaDay(new Date()) && <span className="tl-today">{t("tl.today")}</span>}
-      <strong>{part(precision === "day" ? { day: "2-digit", month: "long" } : precision === "month" ? { month: "long" } : { year: "numeric" })}</strong>
-      {precision !== "year" && <span className="muted">{precision === "day" && `${part({ weekday: "short" })}, `}{part({ year: "numeric" })}</span>}
+      {part(precision === "day" ? { day: "numeric", month: "long", year: "numeric" } : precision === "month" ? { month: "long", year: "numeric" } : { year: "numeric" })}
+      {precision === "day" && `, ${part({ weekday: "short" })}`}
     </p>
   );
 }
 
 function EventCard({ event, older, docBase, own }: { event: TimelineEvent; older: TimelineEvent[]; docBase: string | null; own: boolean }) {
   const { t, lang } = useI18n();
-  const { icon: Icon, tone } = LOOK[event.event_type];
+  const Icon = LOOK[event.event_type];
   const { payload } = event;
   const category = t(`tl.${event.event_type}` as Key);
-  const titleKey = TITLE_KEYS.find((k) => payload[k]);
-  const unitOf = titleKey === "value" ? "value" : payload.result ? "result" : null; // a unit sits beside its number
-  const withUnit = (k: string) => (k === unitOf && payload.unit ? `${payload[k]} ${payload.unit}` : payload[k]);
+  const { titleKey, unitOf, withUnit } = valuesOf(event);
   const rest = Object.keys(payload).filter((k) => k !== titleKey && k !== "facility_name" && !(k === "unit" && unitOf) && payload[k] !== event.date);
   const named = rest.filter((k) => `f.${k}` in bn);
   const internal = rest.filter((k) => !named.includes(k));
@@ -72,29 +85,28 @@ function EventCard({ event, older, docBase, own }: { event: TimelineEvent; older
     : event.event_type === "lab_result" ? ["tl.openReport", ChartColumn]
     : event.event_type === "admission" || event.event_type === "discharge" ? ["tl.openDischarge", FileText] : ["tl.open", FileText];
   return (
-    <article id={`event-${event.event_id}`} tabIndex={-1} className={`card event ${event.verification_status} tone-${tone}`} aria-labelledby={`ev-${event.event_id}`}>
-      <span className="tl-marker" aria-hidden="true">{event.event_type === "medication" && markOf(event) === "staff" && <Check size={14} strokeWidth={3} />}</span>
-      <RailDate date={event.date} precision={event.date_precision} />
-      <span className="tl-icon" aria-hidden="true"><Icon size={30} /></span>
-      <div className="tl-body">
-        <ProvenanceBadge value={markOf(event)} chw={byChw(event)} />
-        {/* the record's own words, as written; nothing is made up when there is none. Values keep their own digits (owner decision 2026-11-17) */}
-        <h3 id={`ev-${event.event_id}`} className="tl-heading">{titleKey ? <bdi>{withUnit(titleKey)}</bdi> : category}</h3>
-        <p className="tl-meta muted">
-          {titleKey && <span>{category}</span>}
-          {payload.facility_name && <span><MapPin size={16} aria-hidden="true" /> <bdi>{payload.facility_name}</bdi></span>}
-          {named.map((k) => <span key={k}>{t(`f.${k}` as Key)}: <bdi>{withUnit(k)}</bdi></span>)}
-          {event.version > 1 && <span>{t("tl.corrected", { n: formatNumber(event.version, lang) })}</span>}
-          {verified && !event.source_document_id && <span>{t("tl.sourceUnavailable")}</span>}
-        </p>
+    <article id={`event-${event.event_id}`} tabIndex={-1} className={`card event ${markOf(event)}${event.source_document_id ? " sheet" : ""}`} aria-labelledby={`ev-${event.event_id}`}>
+      <span className="tl-icon" aria-hidden="true"><Icon size={24} /></span>
+      <DateLine date={event.date} precision={event.date_precision} />
+      {/* the record's own words, as written; nothing is made up when there is none. Values keep their own digits (owner decision 2026-11-17) */}
+      <h3 id={`ev-${event.event_id}`} className="tl-heading">{titleKey ? <bdi>{withUnit(titleKey)}</bdi> : category}</h3>
+      <p className="tl-meta">
+        {titleKey && <span>{category}</span>}
+        {payload.facility_name && <span><MapPin size={16} aria-hidden="true" /> <bdi>{payload.facility_name}</bdi></span>}
+        {named.map((k) => <span key={k}>{t(`f.${k}` as Key)}: <bdi>{withUnit(k)}</bdi></span>)}
+        {event.version > 1 && <span>{t("tl.corrected", { n: formatNumber(event.version, lang) })}</span>}
+        {verified && !event.source_document_id && <span>{t("tl.sourceUnavailable")}</span>}
+      </p>
+      <ProvenanceBadge value={markOf(event)} chw={byChw(event)} />
+      <div className="tl-links">
+        {event.source_document_id && docBase && (
+          <Link className="tl-open" to={`${docBase}/${event.source_document_id}`} aria-describedby={`ev-${event.event_id}`}>
+            <OpenIcon size={18} aria-hidden="true" />{t(open)}</Link>
+        )}
         {/* the name goes in the router state, not the address: a URL ends up in logs and history */}
         {own && event.event_type === "medication" && payload.name_as_written && (
-          <Link to="/patient/medicines" state={{ query: payload.name_as_written }} aria-describedby={`ev-${event.event_id}`}>{t("med.what")}</Link>)}
+          <Link className="tl-open" to="/patient/medicines" state={{ query: payload.name_as_written }} aria-describedby={`ev-${event.event_id}`}>{t("med.what")}</Link>)}
       </div>
-      {event.source_document_id && docBase && (
-        <Link className="tl-open" to={`${docBase}/${event.source_document_id}`} aria-describedby={`ev-${event.event_id}`}>
-          <OpenIcon size={18} aria-hidden="true" />{t(open)}<ArrowRight size={18} aria-hidden="true" /></Link>
-      )}
       {older.length > 0 && (
         <details className="tl-history">
           <summary>{t("tl.history")}</summary>
@@ -124,18 +136,14 @@ function WaitingCard({ doc, date }: { doc: DocumentView; date: string }) {
   const { t } = useI18n();
   const reading = doc.status === "uploaded" || doc.status === "extracting";
   return (
-    <article className="card event waiting tone-warn" aria-labelledby={`doc-${doc.id}`}>
-      <span className="tl-marker" aria-hidden="true" />
-      <RailDate date={date} precision="day" />
-      <span className="tl-icon" aria-hidden="true"><FileText size={30} /></span>
-      <div className="tl-body">
-        <span className="badge badge-waiting"><Clock size={16} aria-hidden="true" />{t("tl.badgeWaiting")}</span>
-        <h3 id={`doc-${doc.id}`} className="tl-heading">{t("tl.newDoc", { type: t(`doc.${doc.doc_type}`) })}</h3>
-        <p className="tl-meta muted">{t(reading ? "tl.docReading" : doc.status === "needs_review" ? "tl.docReview" : "tl.docFailed")}</p>
-      </div>
-      {reading ? <span className="tl-open"><Clock size={18} aria-hidden="true" />{t("tl.waiting")}</span>
-        : <Link className="tl-open" to={`/patient/documents/${doc.id}`} aria-describedby={`doc-${doc.id}`}>
-            <Clock size={18} aria-hidden="true" />{t("tl.checkNow")}<ArrowRight size={18} aria-hidden="true" /></Link>}
+    <article className="card event waiting sheet" aria-labelledby={`doc-${doc.id}`}>
+      <BoatMark width={74} className="tl-boat" />
+      <DateLine date={date} precision="day" />
+      <h3 id={`doc-${doc.id}`} className="tl-heading">{t("tl.newDoc", { type: t(`doc.${doc.doc_type}`) })}</h3>
+      <span className="badge badge-waiting"><Clock size={18} aria-hidden="true" />{t("tl.badgeWaiting")}</span>
+      <p className="tl-meta">{t(reading ? "tl.docReading" : doc.status === "needs_review" ? "tl.docReview" : "tl.docFailed")}</p>
+      {!reading && <Link className="btn btn-primary" to={`/patient/documents/${doc.id}`} aria-describedby={`doc-${doc.id}`}>
+        {t("tl.checkNow")}<ArrowRight size={20} aria-hidden="true" /></Link>}
     </article>
   );
 }
@@ -149,7 +157,7 @@ export function Timeline() {
 
 /** A timeline for any portal. `docBase` null hides source links (the viewer may not see documents). The event named in the URL
  * hash (a summary citation) is scrolled to and focused. `own`: the patient's page also shows their unverified documents as waiting,
- * and opens older months on request; everyone else sees the whole verified timeline at once. */
+ * and opens older months on request; everyone else sees the whole verified timeline at once. A doctor starts with the filters open. */
 export function TimelineView({ patientId, docBase, title = false, own = false }:
   { patientId: string; docBase: string | null; title?: boolean; own?: boolean }) {
   const { t, lang } = useI18n();
@@ -161,7 +169,7 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
   const [type, setType] = useState<"all" | EventType>("all");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(!own && !title);
   const [extra, setExtra] = useState(0);
   const { hash } = useLocation();
   useEffect(() => {
@@ -173,13 +181,12 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
   }, [hash, loading]);
 
   const all = events.data ?? [];
-  const superseded = new Set(all.map((e) => e.supersedes).filter(Boolean));
   const history = (e: TimelineEvent): TimelineEvent[] => {
     const chain: TimelineEvent[] = [];
     for (let prev = all.find((x) => x.event_id === e.supersedes); prev; prev = all.find((x) => x.event_id === prev!.supersedes)) chain.push(prev);
     return chain;
   };
-  const current = all.filter((e) => !superseded.has(e.event_id));
+  const current = currentOf(all);
   const words = plain(search).split(/\s+/).filter(Boolean);
   // every word must be on the card: its type, date or values as written (never internal codes), or start one of its ids.
   // A number must start a number, so "5 December" is not the 15th; 4 characters for an id, as any digit is in some id.
@@ -209,9 +216,11 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
     flushSync(() => setExtra(extra + 1)); // the button is gone after this, so focus moves to the month it opened
     document.getElementById(`m-${next}`)?.focus();
   };
-  const moreActive = filter !== "all" || (type !== "all" && MORE_TYPES.includes(type)); // a filter in use is never hidden
+  const said = { all: "tl.all", staff: "prov.staff", patient: "prov.patient", patient_reported: "tl.reported" } as const;
+  const inUse = [type !== "all" && t(`tl.${type}` as Key), filter !== "all" && t(said[filter])].filter(Boolean);
+  const clear = <button type="button" className="btn-link" onClick={() => { setFilter("all"); setType("all"); setSearch(""); }}>{t("tl.clearFilters")}</button>;
   const typeChip = (f: "all" | EventType) => {
-    const Icon = f === "all" ? LayoutGrid : LOOK[f].icon;
+    const Icon = f === "all" ? LayoutGrid : LOOK[f];
     return (
       <label key={f}>
         <input type="radio" name="event-type" value={f} checked={type === f} onChange={() => setType(f)} />
@@ -221,66 +230,70 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
   };
 
   return (
-    <div className="tl">
-      {title && <h1 className="tl-h1"><Activity size={34} aria-hidden="true" />{t("tl.heading")}</h1>}
-      {own && <p className="muted">{t("tl.intro")}</p>}
-      <div className="tl-toolbar">
+    <div>
+      {title && <h1>{t("tl.heading")}</h1>}
+      <div className="tl-find">
         <div className="tl-search">
-          <Search size={22} aria-hidden="true" />
+          <Search size={20} aria-hidden="true" />
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("tl.searchHint")} aria-label={t("tl.search")} />
         </div>
-        <div className="tl-sort">
-          <SlidersHorizontal size={20} aria-hidden="true" />
-          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={t("tl.sort")}>
-            <option value="newest">{t("tl.newest")}</option>
-            <option value="oldest">{t("tl.oldest")}</option>
-          </select>
-          <ChevronDown size={18} aria-hidden="true" />
-        </div>
+        <button type="button" aria-expanded={more} onClick={() => setMore(!more)}><SlidersHorizontal size={20} aria-hidden="true" />{t("tl.more")}</button>
       </div>
-      <fieldset className="segmented chips tl-chips">
-        <legend className="sr-only">{t("tl.type")}</legend>
-        {(["all", ...MAIN_TYPES] as const).map(typeChip)}
-        <button type="button" className="tl-more-btn" aria-expanded={more || moreActive} disabled={moreActive} onClick={() => setMore(!more)}>
-          {t("tl.more")}<ChevronDown size={18} aria-hidden="true" /></button>
-        {(more || moreActive) && MORE_TYPES.map(typeChip)}
-      </fieldset>
-      {(more || moreActive) && (
-        <fieldset className="segmented chips tl-chips">
-          <legend className="sr-only">{t("tl.filter")}</legend>
-          {(["all", "staff", "patient", "patient_reported"] as const).map((f) => (
-            <label key={f}>
-              <input type="radio" name="provenance" value={f} checked={filter === f} onChange={() => setFilter(f)} />
-              {t(f === "all" ? "tl.all" : f === "patient_reported" ? "tl.reported" : `prov.${f}`)}
-            </label>
-          ))}
-        </fieldset>
+      {more && (
+        <div className="tl-panel">
+          <fieldset className="segmented chips tl-chips">
+            <legend>{t("tl.type")}</legend>
+            {(["all", ...TYPES] as const).map(typeChip)}
+          </fieldset>
+          <fieldset className="segmented chips tl-chips">
+            <legend>{t("tl.filter")}</legend>
+            {(["all", "staff", "patient", "patient_reported"] as const).map((f) => (
+              <label key={f}>
+                <input type="radio" name="provenance" value={f} checked={filter === f} onChange={() => setFilter(f)} />
+                {t(said[f])}
+              </label>
+            ))}
+          </fieldset>
+          <div className="field">
+            <label htmlFor="tl-sort">{t("tl.sort")}</label>
+            <select id="tl-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+              <option value="newest">{t("tl.newest")}</option>
+              <option value="oldest">{t("tl.oldest")}</option>
+            </select>
+          </div>
+        </div>
       )}
+      {/* a filter in use is always said, also with the panel closed: a short list never looks like the whole record */}
+      {!more && inUse.length > 0 && items.length > 0 && <p>{t("tl.filter")}: <strong>{inUse.join(" · ")}</strong> {clear}</p>}
       {loading ? <Loading lines={3} /> : <><ErrorNote error={events.error} onRetry={events.reload} />
         {!events.error && <ErrorNote error={docs.error} onRetry={docs.reload} />}</>}
       {/* empty never means healthy: it only says no records are here yet */}
       {!loading && !events.error && !docs.error && current.length + waiting.length === 0 && <p className="muted">{t("tl.empty")}</p>}
       {!loading && current.length + waiting.length > 0 && items.length === 0 && (
-        <p className="muted">{t("tl.noMatch")} <button type="button" className="btn-link" onClick={() => { setFilter("all"); setType("all"); setSearch(""); }}>
-          {t("tl.clearFilters")}</button></p>
+        <p className="muted">{t("tl.noMatch")} {clear}</p>
       )}
-      {!loading && months.slice(0, open).map((m) => (
-        <section key={m} className="tl-month" aria-labelledby={`m-${m}`}>
-          <h2 id={`m-${m}`} className="tl-month-title" tabIndex={-1}>{monthLabel(m, lang)}</h2>
-          <div className="tl-rail">
-            {inMonth(m).map((e) => ("doc" in e ? <WaitingCard key={e.event_id} doc={e.doc} date={e.date} />
-              : <EventCard key={e.event_id} event={e} older={history(e)} docBase={docBase} own={own} />))}
-          </div>
-        </section>
-      ))}
-      {!loading && next && (
-        <section className="tl-month">
-          <div className="tl-next">
-            <h2 className="tl-month-title"><CalendarDays size={24} aria-hidden="true" />{monthLabel(next, lang)}</h2>
-            <button type="button" className="tl-next-btn" onClick={showNext}>{t(sort === "newest" ? "tl.older" : "tl.newer")}<ArrowDown size={18} aria-hidden="true" /></button>
-          </div>
-          <p className="tl-note"><Info size={22} aria-hidden="true" />{t("tl.foldedNote", { n: formatNumber(months.length - open, lang) })}</p>
-        </section>
+      {!loading && months.length > 0 && (
+        <div className="tl-river">
+          <Water />
+          {months.slice(0, open).map((m) => (
+            <section key={m} className="tl-month" aria-labelledby={`m-${m}`}>
+              <h2 id={`m-${m}`} className="tl-month-title" tabIndex={-1}>{monthLabel(m, lang)}</h2>
+              <div className="tl-rail">
+                {inMonth(m).map((e) => ("doc" in e ? <WaitingCard key={e.event_id} doc={e.doc} date={e.date} />
+                  : <EventCard key={e.event_id} event={e} older={history(e)} docBase={docBase} own={own} />))}
+              </div>
+            </section>
+          ))}
+          {next && (
+            <section className="tl-month" aria-labelledby="tl-folded">
+              <h2 id="tl-folded" className="tl-month-title">{monthLabel(next, lang)}</h2>
+              <div className="tl-next">
+                <button type="button" onClick={showNext}>{t(sort === "newest" ? "tl.older" : "tl.newer")}<ArrowDown size={20} aria-hidden="true" /></button>
+                <p>{t("tl.foldedNote", { n: formatNumber(months.length - open, lang) })}</p>
+              </div>
+            </section>
+          )}
+        </div>
       )}
     </div>
   );

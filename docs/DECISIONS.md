@@ -3361,3 +3361,36 @@ settings; every step passed except the conflict alert, because the Space had no 
 
 Still not built, and waiting for the owner: getting back into an account that has no email (needs a person to check who is
 asking), real clinical rules, SMS, hosting and the legal texts.
+
+## The new look: "River and earth" (owner decision 2026-12-24)
+
+The owner asked for a new UI, colours and front end for the whole website, warm and easy ("আপন ও সহজ"), and chose direction ক of the
+three in `design-brief/step-1/`. Only the front end changed: no server route, rule, consent check or audit call was edited.
+
+- **The picture.** Papers travel down a river. The timeline is the river; a paper nobody has checked yet is a paper boat still on the
+  water; a permission is a bamboo bridge. The drawings (`web/src/components/River.tsx`) are decoration, hidden from screen readers: the
+  words beside them say everything.
+- **Light is the default now**, dark stays a choice. The saved choice has a new name (`swasthyoid.theme.v3`), so everyone starts light
+  once. The pre-rendered landing page is light; somebody who chose dark sees it light for a moment on `/` before the app draws it.
+- **One new package**, `@fontsource/baloo-da-2` (Bangla headings, one weight, served from our own site). It came with the chosen design.
+- **Safety alerts are read when a doctor opens a record**, not only on the alerts tab, so the bar can say how many are open. This is one
+  more audited read, and one more line in the patient's access history, for each record opened with the safety category. Without that
+  category nothing is asked. If the read fails, the bar says so; it never shows "no alerts".
+- **Words kept.** The design said "কাগজ তুলুন"; the app keeps "নথি তুলুন", because that word is used on every page. 21 new strings,
+  2 changed, 2 removed; `BANGLA_COPY_REVIEW.md` was made again from `strings.ts` (1193 strings). That also added rows for strings from
+  earlier work that had been missed, such as the vaccination page.
+
+Where things moved:
+
+| Before | Now |
+|---|---|
+| Language, colours, sign out in the patient's top bar on a phone | Top of "আরও". On a computer they stay in the top bar. The top bar of a phone holds the name and 999 |
+| Consent: one long page | Three parts: "এখন" (who can see the record, time left, stop), "অনুরোধ" (doctors and caregivers who ask, code entry), "আগের ও সেটিং" (access history, closed permissions, cloud AI switch). Links in notices open the right part |
+| Timeline: filters always open for the patient | Behind "বাছাই". A filter in use is said in a line with "সব দেখান". Open from the start for a doctor |
+| Health ID on Home in a card | On the river scene at the top of Home, with the copy button and the same explanation |
+| Doctor's summary in one column, alerts only on their tab | Two columns: open alert first, then facts, each with its source; the patient's own words apart, dashed. The latest dates as a river at the end |
+| Staff menu across the top | Down the left side on a computer; still across the top on a phone |
+
+Checked on this machine with the synthetic mock, not on the live site: every page of the patient, doctor, health worker, reviewer and
+admin at 320, 375, 768 and 1280 px, in Bangla and English, light and dark (not every combination), and the pages behind the M10 flag.
+No sideways scroll; the lowest text contrast found is 5.5:1.

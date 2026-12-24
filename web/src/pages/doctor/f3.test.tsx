@@ -348,6 +348,38 @@ describe("M6 safety alerts", () => {
       { action: "acknowledge" }, { action: "override", reason: "Synthetic reason" }]);
   });
 
+  it("open alerts are counted beside the Health ID on every part of the record, and the most severe one tops the summary", async () => {
+    asDoctor("/doctor", "en");
+    await openPatient(["Timeline", "Safety information"]);
+    const bar = screen.getByRole("region", { name: "Patient record" });
+    const pill = await within(bar).findByRole("link", { name: "Open alerts: 2" });
+    expect(pill.className).toMatch("pill-red"); // one of them is major
+    const top = (await screen.findByRole("heading", { name: "Open alerts: 2" })).closest("section")!;
+    expect(within(top).getByText("Major")).toBeTruthy();
+    fireEvent.click(pill);
+    const list = () => screen.getAllByRole("listitem").filter((li) => li.className.includes("alert-item"));
+    await waitFor(() => expect(list()).toHaveLength(2));
+    fireEvent.click(within(list().find((li) => within(li).queryByText("Major"))!).getByRole("button", { name: "Acknowledge" }));
+    expect((await within(bar).findByRole("link", { name: "Open alerts: 1" })).className).toMatch("pill-amber");
+  });
+
+  it("alerts that could not be loaded are said beside the Health ID and on the summary: it never looks clean", async () => {
+    const inner = mockTransport();
+    const transport: Transport = async (r) => (r.path.endsWith("/safety-alerts") ? { status: 503, body: { code: "service_unavailable", message: "x" } } : inner(r));
+    asDoctor("/doctor", "en", transport);
+    await openPatient(["Timeline", "Safety information"]);
+    await waitFor(() => expect(screen.getAllByText("Alerts could not be loaded")).toHaveLength(2));
+  });
+
+  it("without the safety category the alerts are neither read nor counted", async () => {
+    const { seen, transport } = spy();
+    asDoctor("/doctor", "en", transport);
+    await openPatient(["Timeline"]);
+    await screen.findByRole("heading", { name: "Medications recorded" });
+    expect(seen.some((r) => r.path.endsWith("/safety-alerts"))).toBe(false);
+    expect(screen.queryByText(/^Open alerts|could not be loaded/)).toBeNull();
+  });
+
   it("the Safety alerts menu lists alerts for open patients with the safety category", async () => {
     asDoctor("/doctor", "en");
     await openPatient(["Timeline", "Safety information"]);

@@ -1,10 +1,12 @@
-import { Ban, CheckCircle2, QrCode, ShieldOff } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Activity, Ban, Camera, CheckCircle2, CircleStop, FileText, History, QrCode, ShieldCheck, type LucideIcon } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
 import type { AccessEntry, Consent, Me, QrConsentRequest } from "../../api/types";
-import { ConfirmDialog, ErrorNote, Loading, Section } from "../../components/ui";
-import { formatDate, formatDateTime, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
+import { TimeLeft } from "../../components/clock";
+import { Bridge } from "../../components/River";
+import { ConfirmDialog, ErrorNote, Loading, RowLink, Section } from "../../components/ui";
+import { formatDateTime, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 
@@ -122,11 +124,41 @@ function QrCodeEntry() {
   );
 }
 
-/** M1/C1 Consent Center: who can see the record, one-tap revoke (confirmed), waiting requests, caregiver approvals, the
- * cloud-AI opt-in (not available: FRD question 5 is open) and the access history from the audit log. */
+const CAN: Record<string, LucideIcon> = { timeline: Activity, documents: FileText, safety: ShieldCheck, upload_documents: Camera,
+  view_documents: FileText, view_timeline: Activity };
+
+/** A permission the patient gave: to whom, for what, for how long, and the button that takes it back. */
+function Pass({ name, note, categories, until, onStop }:
+  { name: string; note?: ReactNode; categories: string[]; until: string | null | undefined; onStop: () => void }) {
+  const { t } = useI18n();
+  return (
+    <li className="card sheet pass">
+      <h3>{name}</h3>
+      {note}
+      <p>{t("consent.can")}</p>
+      <ul className="can">
+        {categories.map((k) => {
+          const Icon = CAN[k] ?? FileText;
+          return <li key={k}><Icon size={22} aria-hidden="true" /><span>{t(`cat.${k}` as Key)}</span></li>;
+        })}
+      </ul>
+      {until && <p className="time-left"><TimeLeft until={until} /></p>}
+      <button type="button" className="btn-stop" onClick={onStop}><CircleStop size={24} aria-hidden="true" />{t("consent.revoke")}</button>
+      <p className="hint">{t("consent.revokeHint")}</p>
+    </li>
+  );
+}
+
+const TABS = [["now", "consent.tab.now"], ["requests", "consent.tab.requests"], ["past", "consent.tab.past"]] as const;
+
+/** M1/C1 Consent Center, in three parts. Now: who can see the record, one-tap revoke (confirmed). Requests: doctors and caregivers
+ * who wait for an answer, and the code of a doctor's QR. Past: the access history from the audit log, closed consents, and the
+ * cloud-AI opt-in (not available: FRD question 5 is open). */
 export function ConsentCenter() {
   const { t, lang } = useI18n();
   const { api, claims } = useSession();
+  const [params] = useSearchParams(); // the part is in the address, so a link can open it and Back works
+  const tab = TABS.find(([id]) => id === params.get("tab"))?.[0] ?? "now";
   const consents = useLoad(() => api.request<Consent[]>("GET", "/consents"), []);
   const me = useLoad(() => api.request<Me>("GET", "/me"), []);
   const [cloudOn, setCloudOn] = useState<boolean | null>(null); // the answer to the last change, until /me loads again
@@ -137,6 +169,7 @@ export function ConsentCenter() {
   const [revoking, setRevoking] = useState<Consent[] | null>(null); // every active consent of one doctor
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState<string | null>(null);
+  useEffect(() => { setError(null); setDone(null); }, [tab]); // a message belongs to the part it was given on
 
   const what = (c: Consent) => c.allowed_categories.map((k) => t(`cat.${k}` as Key)).join(", ");
   const name = (c: Consent) => c.grantee_name ?? t("history.someone");
@@ -146,7 +179,9 @@ export function ConsentCenter() {
   for (const c of all) if (c.purpose === "TIMELINE" && c.status === "active") byDoctor.set(c.grantee_id, [...(byDoctor.get(c.grantee_id) ?? []), c]);
   const doctors = [...byDoctor.values()];
   const pendingDoctors = all.filter((c) => c.purpose === "TIMELINE" && c.status === "pending");
-  const caregivers = all.filter((c) => c.purpose === "CAREGIVER" && (c.status === "pending" || c.status === "active"));
+  const caregivers = all.filter((c) => c.purpose === "CAREGIVER" && c.status === "active");
+  const pendingCaregivers = all.filter((c) => c.purpose === "CAREGIVER" && c.status === "pending");
+  const waiting = pendingDoctors.length + pendingCaregivers.length;
   const past = all.filter((c) => CLOSED.includes(c.status));
 
   async function act(path: string | string[], message: string | null = null) {
@@ -162,121 +197,128 @@ export function ConsentCenter() {
     }
   }
 
-  const revokeButton = (c: Consent[]) => (
-    <button type="button" className="btn-danger" onClick={() => setRevoking(c)}><ShieldOff size={18} aria-hidden="true" />{t("consent.revoke")}</button>
-  );
-
   return (
     <>
       <h1>{t("consent.title")}</h1>
+      <nav className="tabs" aria-label={t("consent.parts")}>
+        {TABS.map(([id, label]) => (
+          <Link key={id} to={id === "now" ? "/patient/consent" : `?tab=${id}`} aria-current={tab === id ? "page" : undefined}>{t(label)}
+            {id === "requests" && waiting > 0 && <> <span className="num">{formatNumber(waiting, lang)}</span></>}</Link>
+        ))}
+      </nav>
       <ErrorNote error={error ?? consents.error} />
       {done && <p className="ok-note" role="status">{done}</p>}
       {consents.loading && <Loading />}
 
-      <QrCodeEntry />
-
-      <Section id="doctors" title={t("consent.doctors")}>
-        {!consents.loading && doctors.length === 0 && <p className="muted">{t("consent.noDoctors")}</p>}
-        <ul className="list">
-          {doctors.map((group) => {
-            const c = group[0];
-            const parts = [...new Set(group.flatMap((g) => g.allowed_categories))];
-            const ends = group.map((g) => g.expires_at).filter((e): e is string => !!e).sort().at(-1);
-            return (
-              <li key={c.grantee_id} className="card">
-                <p><strong>{name(c)}</strong></p>
-                <p className="muted">{t("consent.sees", { what: what({ ...c, allowed_categories: parts }) })}</p>
-                {ends && <p className="muted">{t("consent.expires", { date: formatDate(ends, lang) })}</p>}
-                {revokeButton(group)}
-              </li>
-            );
-          })}
-        </ul>
-      </Section>
-
-      {pendingDoctors.length > 0 && (
-        <Section id="pending" title={t("consent.pending")}>
-          <ul className="list">
-            {pendingDoctors.map((c) => <li key={c.id} className="card notice">{t(c.method === "qr" ? "consent.pendingDoctorQr" : "consent.pendingDoctor", { name: name(c) })}</li>)}
-          </ul>
-        </Section>
-      )}
-
-      {caregivers.length > 0 && (
-        <Section id="caregivers" title={t("consent.caregivers")}>
-          <ul className="list">
-            {caregivers.map((c) => (
-              <li key={c.id} className="card">
-                <p>{t("consent.caregiverAsk", { name: name(c), tail: localDigits(c.grantee_phone_tail ?? "", lang),
-                  days: formatNumber(c.requested_days ?? 0, lang), what: what(c) })}</p>
-                {c.status === "pending" ? (
-                  <div className="actions">
-                    <button type="button" className="btn-primary" onClick={() => act(`/caregiver-authorizations/${c.id}/approve`)}>
-                      <CheckCircle2 size={18} aria-hidden="true" />{t("consent.approve")}
-                    </button>
-                    <button type="button" onClick={() => act(`/caregiver-authorizations/${c.id}/decline`)}><Ban size={18} aria-hidden="true" />{t("consent.decline")}</button>
-                  </div>
-                ) : (
-                  <>
-                    {c.expires_at && <p className="muted">{t("consent.expires", { date: formatDate(c.expires_at, lang) })}</p>}
-                    {revokeButton([c])}
-                  </>
-                )}
-              </li>
+      {tab === "now" && <>
+        <section aria-labelledby="doctors">
+          <h2 id="doctors" className="sr-only">{t("consent.doctors")}</h2>
+          {consents.data && <Bridge open={doctors.length > 0} />}
+          {consents.data && doctors.length === 0 && <p className="notice section">{t("consent.noDoctors")}</p>}
+          <ul className="pass-list">
+            {doctors.map((group) => (
+              <Pass key={group[0].grantee_id} name={name(group[0])} categories={[...new Set(group.flatMap((g) => g.allowed_categories))]}
+                    until={group.map((g) => g.expires_at).filter((e): e is string => !!e).sort().at(-1)} onStop={() => setRevoking(group)} />
             ))}
           </ul>
-        </Section>
-      )}
-
-      <Section id="cloud" title={t("cloud.title")}>
-        <label className="switch">
-          <input type="checkbox" role="switch" checked={cloudOn ?? me.data?.cloud_ai_opt_in ?? false}
-                 disabled={!me.data?.cloud_ai_available && !me.data?.cloud_ai_opt_in} aria-describedby="cloud-note"
-                 onChange={async (e) => {
-                   const on = e.target.checked;
-                   setError(null);
-                   try {
-                     setCloudOn((await api.request<Me>("PUT", "/me/cloud-ai", { body: { opt_in: on } })).cloud_ai_opt_in);
-                   } catch (err) {
-                     setError(err);
-                   }
-                 }} />
-          {t("cloud.title")}
-        </label>
-        <p id="cloud-note" className="muted">{t(me.data?.cloud_ai_available ? "cloud.note" : "cloud.off")}</p>
-      </Section>
-
-      <Section id="history" title={t("history.title")}>
-        {history.loading ? <Loading /> : <ErrorNote error={history.error} />}
-        {history.data?.length === 0 && <p className="muted">{t("history.empty")}</p>}
-        <ul className="list">
-          {history.data && fold(history.data).map(({ entry: h, count }, i) => {
-            const outcome = outcomeOf(h);
-            const part = partOf(h.action);
-            return (
-            <li key={`${h.at}-${i}`} className="card row">
-              <span><strong>{outcome === "sent" ? t("history.cloudAi") : h.actor_name ?? (h.actor_id ? t("history.someone") : "SwasthyoID")}</strong><br />
-                {(part || count > 1) && <>{[part && t(part), count > 1 && t("history.times", { n: formatNumber(count, lang) })].filter(Boolean).join(" · ")}<br /></>}
-                <span className="muted">{formatDateTime(h.at, lang)}</span></span>
-              <span className={`chip ${outcome === "allow" ? "chip-verified" : outcome === "deny" ? "chip-extraction_failed" : ""}`}>
-                {outcome === "allow" && <CheckCircle2 size={14} aria-hidden="true" />}
-                {outcome === "deny" && <Ban size={14} aria-hidden="true" />}
-                {t(`history.${outcome}`)}
-              </span>
-            </li>
-            );
-          })}
+        </section>
+        {caregivers.length > 0 && (
+          <Section id="caregivers" title={t("consent.caregivers")}>
+            <ul className="pass-list below">
+              {caregivers.map((c) => (
+                <Pass key={c.id} name={name(c)} note={c.grantee_phone_tail && <p>{t("consent.phoneTail", { tail: localDigits(c.grantee_phone_tail, lang) })}</p>}
+                      categories={c.allowed_categories} until={c.expires_at} onStop={() => setRevoking([c])} />
+              ))}
+            </ul>
+          </Section>
+        )}
+        <ul className="rows section">
+          <li><RowLink to="/patient/consent?tab=requests" icon={QrCode} title={t("pqr.enterTitle")}><span className="muted">{t("pqr.codeHint")}</span></RowLink></li>
+          <li><RowLink to="/patient/consent?tab=past" icon={History} title={t("history.title")} /></li>
         </ul>
-      </Section>
+      </>}
 
-      {past.length > 0 && (
-        <details className="section">
-          <summary>{t("consent.past")}</summary>
+      {tab === "requests" && <>
+        {consents.data && waiting === 0 && <p className="notice">{t("consent.noPending")}</p>}
+        {pendingDoctors.length > 0 && (
+          <Section id="pending" title={t("consent.pending")}>
+            <ul className="list">
+              {pendingDoctors.map((c) => <li key={c.id} className="card">{t(c.method === "qr" ? "consent.pendingDoctorQr" : "consent.pendingDoctor", { name: name(c) })}</li>)}
+            </ul>
+          </Section>
+        )}
+        {pendingCaregivers.length > 0 && (
+          <Section id="caregivers" title={t("consent.caregivers")}>
+            <ul className="list">
+              {pendingCaregivers.map((c) => (
+                <li key={c.id} className="card">
+                  <p>{t("consent.caregiverAsk", { name: name(c), tail: localDigits(c.grantee_phone_tail ?? "", lang),
+                    days: formatNumber(c.requested_days ?? 0, lang), what: what(c) })}</p>
+                  <div className="actions">
+                    <button type="button" className="btn-primary" onClick={() => act(`/caregiver-authorizations/${c.id}/approve`, t("pqr.approved"))}>
+                      <CheckCircle2 size={18} aria-hidden="true" />{t("consent.approve")}
+                    </button>
+                    <button type="button" onClick={() => act(`/caregiver-authorizations/${c.id}/decline`, t("pqr.declined"))}><Ban size={18} aria-hidden="true" />{t("consent.decline")}</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+        <QrCodeEntry />
+      </>}
+
+      {tab === "past" && <>
+        <Section id="history" title={t("history.title")}>
+          {history.loading ? <Loading /> : <ErrorNote error={history.error} />}
+          {history.data?.length === 0 && <p className="muted">{t("history.empty")}</p>}
           <ul className="list">
-            {past.map((c) => <li key={c.id} className="muted">{name(c)} · {t(`consent.status.${c.status}` as Key)}</li>)}
+            {history.data && fold(history.data).map(({ entry: h, count }, i) => {
+              const outcome = outcomeOf(h);
+              const part = partOf(h.action);
+              return (
+              <li key={`${h.at}-${i}`} className="card row">
+                <span><strong>{outcome === "sent" ? t("history.cloudAi") : h.actor_name ?? (h.actor_id ? t("history.someone") : "SwasthyoID")}</strong><br />
+                  {(part || count > 1) && <>{[part && t(part), count > 1 && t("history.times", { n: formatNumber(count, lang) })].filter(Boolean).join(" · ")}<br /></>}
+                  <span className="muted">{formatDateTime(h.at, lang)}</span></span>
+                <span className={`chip ${outcome === "allow" ? "chip-verified" : outcome === "deny" ? "chip-extraction_failed" : ""}`}>
+                  {outcome === "allow" && <CheckCircle2 size={14} aria-hidden="true" />}
+                  {outcome === "deny" && <Ban size={14} aria-hidden="true" />}
+                  {t(`history.${outcome}`)}
+                </span>
+              </li>
+              );
+            })}
           </ul>
-        </details>
-      )}
+        </Section>
+
+        {past.length > 0 && (
+          <details className="section">
+            <summary>{t("consent.past")}</summary>
+            <ul className="list">
+              {past.map((c) => <li key={c.id} className="muted">{name(c)} · {t(`consent.status.${c.status}` as Key)}</li>)}
+            </ul>
+          </details>
+        )}
+
+        <Section id="cloud" title={t("cloud.title")}>
+          <label className="switch">
+            <input type="checkbox" role="switch" checked={cloudOn ?? me.data?.cloud_ai_opt_in ?? false}
+                   disabled={!me.data?.cloud_ai_available && !me.data?.cloud_ai_opt_in} aria-describedby="cloud-note"
+                   onChange={async (e) => {
+                     const on = e.target.checked;
+                     setError(null);
+                     try {
+                       setCloudOn((await api.request<Me>("PUT", "/me/cloud-ai", { body: { opt_in: on } })).cloud_ai_opt_in);
+                     } catch (err) {
+                       setError(err);
+                     }
+                   }} />
+            {t("cloud.title")}
+          </label>
+          <p id="cloud-note" className="muted">{t(me.data?.cloud_ai_available ? "cloud.note" : "cloud.off")}</p>
+        </Section>
+      </>}
 
       <ConfirmDialog open={!!revoking} title={revoking ? t("consent.revokeAsk", { name: name(revoking[0]) }) : ""}
                      confirmLabel={t("consent.revokeYes")} onCancel={() => setRevoking(null)}

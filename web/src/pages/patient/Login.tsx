@@ -1,4 +1,3 @@
-import { HeartPulse } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
@@ -6,6 +5,7 @@ import { apiMode } from "../../api";
 import { MOCK_ADMIN_PHONE, MOCK_CODE, MOCK_DOCTOR_PHONE, MOCK_PASSWORD, MOCK_PHONE, MOCK_REVIEWER_PHONE, MOCK_VERIFIER_PHONE } from "../../api/mockConstants";
 import type { PatientProfile, TokenPair } from "../../api/types";
 import { LanguageToggle, ThemeSelect } from "../../components/Controls";
+import { BoatMark } from "../../components/River";
 import { SkipLink } from "../../shells/Shells";
 import { ErrorNote } from "../../components/ui";
 import { localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
@@ -235,7 +235,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     <div className="shell" data-portal={staff ? "staff" : "patient"}>
       <SkipLink />
       <header className="topbar">
-        <Link to={claims ? homeOf(claims.role) : "/"} className="brand"><HeartPulse size={22} aria-hidden="true" />{t("app.name")} <small>{t(`portal.${portal}`)}</small></Link>
+        <Link to={claims ? homeOf(claims.role) : "/"} className="brand"><BoatMark />{t("app.name")} <small>{t(`portal.${portal}`)}</small></Link>
         <div className="controls"><LanguageToggle /><ThemeSelect /></div>
       </header>
       <main id="main" className="content auth" tabIndex={-1}>

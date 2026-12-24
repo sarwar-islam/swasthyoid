@@ -1,6 +1,7 @@
-import { AlertTriangle, CheckCircle2, Copy, FileCheck2, Phone, Siren, UserCheck, UserRound } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, Copy, FileCheck2, Phone, Siren, UserCheck, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import type { CheckedBy, DocStatus, Provenance, ReviewedText } from "../api/types";
 import { EMERGENCY_MESSAGE } from "../content/reviewerPending";
@@ -129,12 +130,20 @@ export function ConfirmDialog({ open, title, confirmLabel, cancelLabel, onConfir
   );
 }
 
-export function Section({ title, children, id }: { title: string; children: ReactNode; id: string }) {
+export function Section({ title, children, id, className = "" }: { title: string; children: ReactNode; id: string; className?: string }) {
   return (
-    <section aria-labelledby={id} className="section">
+    <section aria-labelledby={id} className={`section ${className}`.trim()}>
       <h2 id={id}>{title}</h2>
       {children}
     </section>
+  );
+}
+
+/** A row that leads somewhere: a round icon, its name, and what helps to choose it. */
+export function RowLink({ to, icon: Icon, title, children }: { to: string; icon: LucideIcon; title: ReactNode; children?: ReactNode }) {
+  return (
+    <Link to={to} className="rowlink"><span className="disc"><Icon size={24} aria-hidden="true" /></span>
+      <span><strong>{title}</strong>{children && <> {children}</>}</span><ChevronRight size={22} aria-hidden="true" /></Link>
   );
 }
 

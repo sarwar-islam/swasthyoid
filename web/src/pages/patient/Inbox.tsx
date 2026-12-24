@@ -61,10 +61,10 @@ export function Inbox() {
                   <Link to="/patient/vitals">{t("inbox.readings")}</Link>
                 </>
               ) : n.kind === "emergency_access"
-                ? <Link to="/patient/consent#history">{t("inbox.history")}</Link>
+                ? <Link to="/patient/consent?tab=past">{t("inbox.history")}</Link>
                 : n.kind === "new_device" ? <Link to="/patient/more">{t("sessions.title")}</Link>
                 : ["password_changed", "email_changed", "phone_changed"].includes(n.kind) ? <Link to="/patient/account">{t("account.title")}</Link>
-                : <Link to="/patient/consent">{t(n.kind === "caregiver_request" ? "inbox.answer" : "pqr.toConsent")}</Link>}
+                : <Link to={`/patient/consent${n.kind === "caregiver_request" || n.kind === "consent_request" ? "?tab=requests" : ""}`}>{t(n.kind === "caregiver_request" ? "inbox.answer" : "pqr.toConsent")}</Link>}
               {!n.read_at && <button type="button" aria-describedby={`note-${n.id}`} onClick={() => markRead(n)}>{t("inbox.read")}</button>}
             </div>
           </li>

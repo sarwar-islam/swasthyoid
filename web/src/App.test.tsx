@@ -1,12 +1,13 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import axe from "axe-core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_TOKEN, renderApp, REVIEWER_TOKEN } from "./test-utils";
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
+  vi.unstubAllGlobals();
 });
 
 const renderAt = (path: string, lang: "bn" | "en" = "bn") => renderApp(path, { lang, signedIn: true });
@@ -31,6 +32,23 @@ describe("portal shells", () => {
     expect(within(nav).getByRole("link", { name: "হোম" }).getAttribute("aria-current")).toBe("page");
   });
 
+  it("on a phone the top bar holds only the name and 999; language, colours and sign-out are on the More page", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    renderAt("/patient", "en");
+    const header = within(screen.getByRole("banner"));
+    expect(header.getAllByRole("link")).toHaveLength(2);
+    expect(header.queryAllByRole("button")).toHaveLength(0);
+    cleanup();
+    renderAt("/patient/more", "en");
+    const page = within(screen.getByRole("main"));
+    expect(page.getByRole("combobox", { name: "Theme" })).toBeTruthy();
+    fireEvent.click(page.getByRole("button", { name: "Sign out" }));
+    expect(screen.getByRole("alertdialog").textContent).toMatch("Sign out now?");
+    fireEvent.click(screen.getByRole("button", { name: "No, go back" }));
+    fireEvent.click(page.getByRole("button", { name: "Change language: বাংলা" }));
+    expect(document.documentElement.lang).toBe("bn");
+  });
+
   it("switches to English and back, and sets the page language", () => {
     renderAt("/patient");
     fireEvent.click(screen.getByRole("button", { name: "ভাষা বদলান: English" }));
@@ -40,11 +58,12 @@ describe("portal shells", () => {
     expect(document.documentElement.lang).toBe("bn");
   });
 
-  it("with no saved choice the site is dark, also for a device in light mode; an old saved Device does not count", () => {
-    localStorage.setItem("swasthyoid.theme", "system"); // older builds saved this for everyone
+  it("with no saved choice the site is light, also for a device in dark mode; what older builds saved does not count", () => {
+    localStorage.setItem("swasthyoid.theme", "system"); // older builds saved these for everyone
+    localStorage.setItem("swasthyoid.theme.v2", "dark");
     renderAt("/doctor", "en");
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    expect((screen.getByRole("combobox", { name: "Theme" }) as HTMLSelectElement).value).toBe("dark");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect((screen.getByRole("combobox", { name: "Theme" }) as HTMLSelectElement).value).toBe("light");
   });
 
   it("the theme choice sets data-theme, and Device removes it", () => {

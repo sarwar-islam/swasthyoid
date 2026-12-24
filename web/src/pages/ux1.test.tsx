@@ -14,7 +14,7 @@ describe("UX-1 timeline", () => {
     it(`groups by month on a rail, filters by type, and says when nothing matches (${lang})`, async () => {
       const { container } = renderApp("/patient/timeline", { lang, signedIn: true });
       await screen.findAllByRole("article");
-      fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "More" : "আরও" }));
+      fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Filter" : "বাছাই" }));
       const all = screen.getAllByRole("article").length;
       expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0); // one per month
       expect(screen.getAllByText(lang === "en" ? "Event" : "ইভেন্ট", { exact: false, selector: ".id-chip" }).length).toBe(screen.getAllByRole("article").filter((a) => a.id).length);
@@ -86,6 +86,7 @@ describe("UX-1 timeline", () => {
     expect(newest.filter(Boolean)).toHaveLength(9);
     const months = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     const newestMonths = months();
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), { target: { value: "oldest" } });
     while (screen.queryByRole("button", { name: "Show the next month" })) fireEvent.click(screen.getByRole("button", { name: "Show the next month" }));
     expect(titles()).toEqual([...newest].reverse());
@@ -95,12 +96,18 @@ describe("UX-1 timeline", () => {
   it("shows a hospital stay as an admission and a discharge, each with its own filter", async () => {
     renderApp("/patient/timeline", { lang: "en", signedIn: true });
     await screen.findAllByRole("article");
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     const types = within(screen.getByRole("group", { name: "Show by type" }));
     fireEvent.click(types.getByLabelText("Admission"));
     expect(titles()).toEqual(["event-e-adm"]);
     fireEvent.click(types.getByLabelText("Discharge"));
     expect(titles()).toEqual(["event-e-dis"]);
+    // with the filters closed again, the page still says that it shows only a part
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(titles()).toEqual(["event-e-dis"]);
+    expect(screen.getByText("Discharge", { selector: "p strong" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show everything" }));
+    expect(titles().length).toBeGreaterThan(1);
   });
 
   it("shows the patient's unverified documents as waiting, never as verified and never with what was read from them", async () => {
@@ -115,7 +122,7 @@ describe("UX-1 timeline", () => {
     }
     expect(within(cards[1]).getByRole("link", { name: "Check it" }).getAttribute("href")).toBe("/patient/documents/d-review");
     expect(within(cards[0]).queryByRole("link")).toBeNull(); // still being read: nothing to do yet
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     fireEvent.click(screen.getByLabelText("Checked by the patient"));
     expect(titles().every(Boolean)).toBe(true);
   });

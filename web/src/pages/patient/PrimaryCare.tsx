@@ -1,10 +1,8 @@
-import { AlarmClock, ClipboardList, HeartPulse, IdCard, LifeBuoy, MessageSquareText, Pill, Siren, Syringe, type LucideIcon } from "lucide-react";
-import { Link } from "react-router";
-import { flags } from "../../flags";
+import { AlarmClock, ClipboardList, HeartPulse, IdCard, LifeBuoy, MessageSquareText, Pill, Siren, Syringe } from "lucide-react";
 import { useI18n } from "../../i18n/i18n";
-import type { Key } from "../../i18n/strings";
+import { TileList, type Tile } from "./More";
 
-const TILES: Array<{ to: string; title: Key; desc: Key; icon: LucideIcon; flag?: keyof typeof flags }> = [
+const TILES: Tile[] = [
   { to: "/patient/help", title: "more.help", desc: "more.help.desc", icon: LifeBuoy },
   { to: "/patient/vitals", title: "more.vitals", desc: "more.vitals.desc", icon: HeartPulse },
   { to: "/patient/medicines", title: "med.title", desc: "med.desc", icon: Pill },
@@ -24,13 +22,7 @@ export function PrimaryCare() {
     <>
       <h1>{t("pc.title")}</h1>
       <p className="notice">{t("pc.intro")}</p>
-      <ul className="tiles">
-        {TILES.filter((tile) => !tile.flag || flags[tile.flag]).map(({ to, title, desc, icon: Icon }) => (
-          <li key={to}>
-            <Link to={to} className="card"><Icon size={28} aria-hidden="true" /><span><strong>{t(title)}</strong><br /><span className="muted">{t(desc)}</span></span></Link>
-          </li>
-        ))}
-      </ul>
+      <TileList tiles={TILES} />
       <section className="card section" aria-labelledby="clinic-title">
         <h2 id="clinic-title">{t("pc.clinic.title")}</h2>
         <p>{t("pc.clinic")}</p>

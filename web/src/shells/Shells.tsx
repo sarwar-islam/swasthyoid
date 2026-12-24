@@ -1,12 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import { Activity, BadgeCheck, Camera, Database, FileSearch, Gavel, HeartPulse, Home, Inbox, KeyRound, LayoutGrid,
-  LifeBuoy, ListChecks, ScrollText, ShieldAlert, ShieldCheck, Siren, UserPlus, UserRound, Users } from "lucide-react";
+  LifeBuoy, ListChecks, LogOut, Phone, ScrollText, ShieldAlert, ShieldCheck, Siren, UserPlus, UserRound, Users } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { CommandMenu, type Command } from "../components/CommandMenu";
+import { BoatMark } from "../components/River";
 import { ConfirmDialog, Loading } from "../components/ui";
 import { leaveReasons } from "../leave";
-import { LanguageToggle, ThemeSelect } from "../components/Controls";
+import { LanguageToggle, ThemeSelect, useNarrow } from "../components/Controls";
 import { flags } from "../flags";
 import { useI18n } from "../i18n/i18n";
 import { homeOf, useSession } from "../session";
@@ -63,9 +64,10 @@ export const STAFF_NAV: Record<"doctor" | "verifier" | "console", { title: Key; 
   ] },
 };
 
-function TopBar({ subtitle, commands }: { subtitle: Key; commands: Command[] }) {
+/** Sign out, asked first; it says what would be lost (a session with a patient, or a form not sent yet). */
+export function SignOut() {
   const { t } = useI18n();
-  const { claims, signOut } = useSession();
+  const { signOut } = useSession();
   const { pathname } = useLocation();
   // UX-2: typing in a form on the page makes it unsaved until it is sent or the page changes
   const dirty = useRef(false);
@@ -84,17 +86,36 @@ function TopBar({ subtitle, commands }: { subtitle: Key; commands: Command[] }) 
   }, [pathname]);
   const [ask, setAsk] = useState<{ assist: boolean; unsaved: boolean } | null>(null);
   return (<>
-    <header className="topbar">
-      <Link to={claims ? homeOf(claims.role) : "/"} className="brand"><HeartPulse size={22} aria-hidden="true" />{t("app.name")} <small>{t(subtitle)}</small></Link>
-      <div className="controls">{claims && <CommandMenu items={commands} />}<LanguageToggle /><ThemeSelect />{claims && <button type="button" onClick={() => setAsk({ assist: leaveReasons().includes("assist"), unsaved: dirty.current })}>
-        {t("common.signOut")}</button>}</div>
-    </header>
+    <button type="button" onClick={() => setAsk({ assist: leaveReasons().includes("assist"), unsaved: dirty.current })}>
+      <LogOut size={18} aria-hidden="true" />{t("common.signOut")}</button>
     <ConfirmDialog open={ask !== null} title={t("logout.confirm")} confirmLabel={t("logout.yes")} danger={Boolean(ask?.assist || ask?.unsaved)}
                    onCancel={() => setAsk(null)} onConfirm={() => { setAsk(null); signOut(); }}>
       {ask?.assist && <p className="error-note">{t("logout.assist")}</p>}
       {ask?.unsaved && <p className="error-note">{t("logout.unsaved")}</p>}
     </ConfirmDialog>
   </>);
+}
+
+/** The name, and the controls. The patient's has the 999 call on every page, and on a phone nothing else. */
+function TopBar({ subtitle, commands, patient = false }: { subtitle?: Key; commands: Command[]; patient?: boolean }) {
+  const { t } = useI18n();
+  const { claims } = useSession();
+  const narrow = useNarrow();
+  return (
+    <header className="topbar">
+      <Link to={claims ? homeOf(claims.role) : "/"} className="brand"><BoatMark />{t("app.name")}{subtitle && <> <small>{t(subtitle)}</small></>}</Link>
+      {!(patient && narrow) && (
+        <div className="controls">{claims && <CommandMenu items={commands} />}<LanguageToggle /><ThemeSelect />{claims && <SignOut />}</div>
+      )}
+      {patient && <Emergency />}
+    </header>
+  );
+}
+
+/** The 999 call. tel: works with no server at all: the emergency route never depends on the backend. */
+export function Emergency() {
+  const { t } = useI18n();
+  return <a className="sos" href="tel:999"><Phone size={18} strokeWidth={2.4} aria-hidden="true" />{t("emergency.bar")}</a>;
 }
 
 export function SkipLink() {
@@ -112,22 +133,18 @@ const PATIENT_COMMANDS: Command[] = [
   ...(flags.firstAid ? [{ to: "/patient/first-aid", label: "more.firstAid" as Key }] : []), { to: "/patient/emergency", label: "more.emergency" },
 ];
 
-/** Patient app: mobile-first, the emergency bar on every screen, a bottom bar of five. */
+/** Patient app: mobile-first, the 999 call on every screen, a bottom bar of five (a side menu on wide screens). */
 export function PatientShell() {
   const { t } = useI18n();
   return (
     <div className="shell" data-portal="patient">
       <SkipLink />
-      <TopBar subtitle="portal.patient" commands={PATIENT_COMMANDS} />
-      {/* tel: works with no server at all: the emergency route never depends on the backend */}
-      <div role="region" aria-label={t("emergency.title")}>
-        <a className="emergency-bar" href="tel:999"><Siren size={20} aria-hidden="true" />{t("emergency.bar")}</a>
-      </div>
+      <TopBar commands={PATIENT_COMMANDS} patient />
       <main id="main" className="content" tabIndex={-1}><Outlet /></main>
       <nav className="bottom-nav" aria-label={t("a11y.mainNav")}>
         <ul>
           {PATIENT_NAV.map(({ to, label, icon: Icon }) => (
-            <li key={to}><NavLink to={to} end><Icon size={22} aria-hidden="true" />{t(label)}</NavLink></li>
+            <li key={to}><NavLink to={to} end><Icon size={24} aria-hidden="true" />{t(label)}</NavLink></li>
           ))}
         </ul>
       </nav>
@@ -144,8 +161,8 @@ export function StaffShell({ portal }: { portal: keyof typeof STAFF_NAV }) {
   return (
     <div className="shell" data-portal="staff">
       <SkipLink />
-      <TopBar subtitle={title} commands={items.map(({ to, label }) => ({ to, label }))} />
-      <div className="staff-body">
+      <div className="side">
+        <TopBar subtitle={title} commands={items.map(({ to, label }) => ({ to, label }))} />
         <nav className="side-nav" aria-label={t("a11y.mainNav")}>
           <ul>
             {items.map(({ to, label, icon: Icon }) => (
@@ -153,8 +170,8 @@ export function StaffShell({ portal }: { portal: keyof typeof STAFF_NAV }) {
             ))}
           </ul>
         </nav>
-        <main id="main" className="content" tabIndex={-1}><Suspense fallback={<Loading lines={3} />}><Outlet /></Suspense></main>
       </div>
+      <main id="main" className="content" tabIndex={-1}><Suspense fallback={<Loading lines={3} />}><Outlet /></Suspense></main>
     </div>
   );
 }

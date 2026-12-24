@@ -1,12 +1,20 @@
 import { Siren } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import type { EmergencySession } from "../../api/types";
+import type { DoctorConsent, EmergencySession } from "../../api/types";
 import { ErrorNote, Loading, Section } from "../../components/ui";
 import { localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useSession } from "../../session";
 import { clock, StatusChipStaff, useMe, useOpenPatients, useSecondsLeft } from "./doctor";
-import { AlertsList } from "./Workspace";
+import { AlertsList, useAlerts } from "./Workspace";
+
+function PatientAlerts({ consent }: { consent: DoctorConsent }) {
+  return (
+    <Section id={`alerts-${consent.patient_id}`} title={consent.health_id}>
+      <AlertsList alerts={useAlerts(consent)} base={`/doctor/patients/${consent.patient_id}`} canOpenDocs={consent.allowed_categories.includes("documents")} />
+    </Section>
+  );
+}
 
 /** M6 alerts for every patient opened in this session whose consent covers safety information. */
 export function AllAlerts() {
@@ -18,11 +26,7 @@ export function AllAlerts() {
       <h1>{t("nav.alerts")}</h1>
       <p className="muted">{t("al.allPatients")}</p>
       {covered.length === 0 && <p className="muted">{t("open.none")}</p>}
-      {covered.map((c) => (
-        <Section key={c.id} id={`alerts-${c.patient_id}`} title={c.health_id}>
-          <AlertsList patientId={c.patient_id} base={`/doctor/patients/${c.patient_id}`} canOpenDocs={c.allowed_categories.includes("documents")} />
-        </Section>
-      ))}
+      {covered.map((c) => <PatientAlerts key={c.id} consent={c} />)}
     </>
   );
 }
