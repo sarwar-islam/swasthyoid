@@ -245,8 +245,33 @@ def test_the_metrics_endpoint_is_admin_only_and_holds_counts_only(api, people): 
     r = api.http.get(f"{V1}/internal/metrics", headers=people.admin)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert set(body) == {"at", "documents", "worker"} and r.headers["Cache-Control"] == "no-store"
+    assert set(body) == {"at", "documents", "worker", "cloud_ai"} and r.headers["Cache-Control"] == "no-store"
     assert set(body["documents"]) == set(monitoring.STATUSES) and list(body["worker"]) == list(monitoring.METRICS)
     assert all(isinstance(v, int) for v in [*body["documents"].values(), *body["worker"].values()])
     for headers, code in ((people.patient, 403), (people.doctor, 403), ({}, 401)):
         assert api.http.get(f"{V1}/internal/metrics", headers=headers).status_code == code
+
+
+def test_a_provider_is_working_only_after_a_call_that_worked(api, people, monkeypatch):  # noqa: F811
+    for name in ("CLOUDFLARE_API_TOKEN", "OPENROUTER_API_KEY", "CLOUD_AI_ORDER"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "synthetic-key-1")
+    monkeypatch.setenv("GROQ_API_KEY", "synthetic-key-2")
+
+    def states():
+        r = api.http.get(f"{V1}/internal/metrics", headers=people.admin)
+        assert "synthetic-key" not in r.text
+        return {p["provider"]: p for p in r.json()["cloud_ai"]}
+    first = states()
+    assert list(first) == ["gemini", "cloudflare", "groq", "openrouter"]
+    assert {k: v["state"] for k, v in first.items()} == \
+        {"gemini": "untested", "cloudflare": "no_key", "groq": "untested", "openrouter": "no_key"}
+    call = "INSERT INTO cloud_ai_calls (provider, model, outcome, ms, at) VALUES (%s, %s, %s, %s, now() - %s * interval '1 hour')"
+    for row in (("gemini", "g-1", "ok", 9000, 30), ("gemini", "g-1", "ok", 2000, 3), ("gemini", "g-1", "status_403", 100, 1),
+                ("groq", "q-1", "status_429", 50, 2), ("groq", "q-1", "ok", 3000, 1)):
+        api.conn.execute(call, row)
+    now = states()
+    assert (now["gemini"]["state"], now["gemini"]["calls_24h"], now["gemini"]["failed_24h"], now["gemini"]["average_ms_24h"]) == \
+        ("refused", 2, 1, 2000)
+    assert now["gemini"]["last_success"] and now["gemini"]["last_outcome"] == "status_403"
+    assert (now["groq"]["state"], now["groq"]["model"], now["groq"]["failed_24h"]) == ("working", "q-1", 1)

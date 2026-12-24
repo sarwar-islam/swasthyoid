@@ -227,6 +227,9 @@ export function DocumentPage({ toTimeline = "/patient/timeline" }: { toTimeline?
           {d.images.map((img) => <PageImage key={img.n} api={api} id={d.id} n={img.n} />)}
         </section>
       )}
+      {d.status === "needs_review" && extraction.data?.duplicate_of && (
+        <p className="notice" role="note">{t("docpage.duplicate")} {toTimeline && <Link to={`/patient/documents/${extraction.data.duplicate_of}`}>{t("docpage.duplicateLink")}</Link>}</p>
+      )}
       {d.status === "needs_review" && extraction.data && !extraction.data.reading && extraction.data.cloud_ai && (
         // why there is no AI reading (R10): the patient is told what to do, not left with empty boxes
         <p className="notice" role="note">{!extraction.data.cloud_ai.opted_in

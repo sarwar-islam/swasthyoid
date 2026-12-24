@@ -72,7 +72,7 @@ def chat_provider(name, url, key_variable, model_variable, default_model, *, fal
                   schemas=None):
     """The cloud-AI step over an OpenAI-style chat-completions API (Groq, OpenRouter): None when key_variable is not set.
     fallbacks are tried in order when the model fails or is busy (OpenRouter's `models` list);
-    extra is added to the request body.
+    extra is added to the request body; a None in it takes that part out.
     Raises ProviderError for any failure; the caller then leaves the fields for the patient to type."""
     key = os.environ.get(key_variable, "").strip()
     if not key:
@@ -81,21 +81,22 @@ def chat_provider(name, url, key_variable, model_variable, default_model, *, fal
     if schemas is None:
         from swasthyoid.capture.extraction import SCHEMAS as schemas  # imported here: extraction imports nothing from us
 
-    def ask(pages, text):
-        """(the JSON object answered, the model that answered) for one prompt over the pages."""
+    def ask(pages, text, limit=TOTAL_TIMEOUT):
+        """(the JSON object answered, the model that answered) for one prompt over the pages, within limit seconds."""
         parts = [{"type": "text", "text": text}] + [
             {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + _jpeg(p)}} for p in pages[:MAX_IMAGES]]
         body = {"model": model, "temperature": 0, "response_format": {"type": "json_object"},
                 "messages": [{"role": "user", "content": parts}], **(extra or {})}
         if fallbacks:
             body["models"] = list(dict.fromkeys([model, *fallbacks]))
-        http = client or httpx.Client(timeout=TIMEOUT)
+        body = {k: v for k, v in body.items() if v is not None}
+        http = client or httpx.Client(timeout=min(TIMEOUT, limit))
         started, chunks = time.monotonic(), []
         try:
             with http.stream("POST", url, headers={"Authorization": f"Bearer {key}"}, json=body) as r:
                 for chunk in r.iter_bytes():
                     chunks.append(chunk)
-                    if time.monotonic() - started > TOTAL_TIMEOUT:
+                    if time.monotonic() - started > limit:
                         raise ProviderError("too_slow")
             r = httpx.Response(r.status_code, content=b"".join(chunks))
         except httpx.HTTPError as e:

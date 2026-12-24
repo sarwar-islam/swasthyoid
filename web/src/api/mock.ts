@@ -1581,7 +1581,14 @@ export function mockTransport(): Transport {
         lease_expired: 1, failed: documents.extraction_failed, failed_permanent: 0, failed_budget_exhausted: 0,
         failed_retryable: documents.extraction_failed, waiting_backoff: 0, attempts_open_runs: documents.extracting, ocr_executions_total: 12,
         failed_no_retry_last_hour: 0, due_over_15_minutes: 0 };
-      return ok({ at: new Date().toISOString(), documents, worker } satisfies WorkerMetrics);
+      // synthetic provider states, MOCK ONLY: one of each kind an admin can meet
+      const none = { model: null, last_success: null, last_outcome: null, calls_24h: 0, failed_24h: 0, average_ms_24h: null };
+      const cloud_ai: WorkerMetrics["cloud_ai"] = [
+        { provider: "gemini", state: "refused", model: "synthetic-model-1", last_success: null, last_outcome: "status_403", calls_24h: 2, failed_24h: 2, average_ms_24h: null },
+        { ...none, provider: "cloudflare", state: "untested", model: "synthetic-model-2" },
+        { provider: "groq", state: "working", model: "synthetic-model-3", last_success: new Date().toISOString(), last_outcome: "ok", calls_24h: 4, failed_24h: 1, average_ms_24h: 6200 },
+        { ...none, provider: "openrouter", state: "no_key" }];
+      return ok({ at: new Date().toISOString(), documents, worker, cloud_ai } satisfies WorkerMetrics);
     }],
     ["GET", "/me/emergency-profile", (r) => (authed(r) ? ok(s.emergency) : unauthenticated)],
     ["PUT", "/me/emergency-profile", (r) => {

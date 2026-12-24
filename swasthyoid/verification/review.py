@@ -181,6 +181,10 @@ def confirm(conn, document_id, *, actor, context=None):
     """needs_review -> verified, with its events and correction record, in one transaction. Returns the event ids."""
     with conn.transaction():
         doc = _in_review(conn, document_id)
+        # one paper, one set of events: two copies confirmed at once wait for each other here
+        conn.execute("SELECT 1 FROM patients WHERE id = %s FOR NO KEY UPDATE", [doc["patient_id"]])
+        if documents.verified_twin(conn, doc):
+            raise Invalid("duplicate_document", None)
         review = _latest_review(conn, document_id)
         if review is None or review["reviewed_by"] != actor.id:  # nobody puts their name on another person's check (C-05)
             raise Invalid("review_required", None)

@@ -172,6 +172,13 @@ def process(data, *, exif=False, deskew=False, denoise=False, contrast=False):
     return out.getvalue(), applied
 
 
+def shown_size(data):
+    """(width, height) of the page as a person sees it: a phone's EXIF turn counted, no pixel decoded."""
+    with Image.open(io.BytesIO(data)) as image:
+        width, height = image.size
+        return (height, width) if image.getexif().get(0x0112, 1) in (5, 6, 7, 8) else (width, height)
+
+
 def strip_metadata(data):
     """(bytes, content_type) of a COPY of the image with all metadata removed (EXIF including GPS, XMP, ICC profile, PNG
     text): the EXIF orientation is applied first, so the picture looks the same. JPEG is re-encoded (quality 95) and PNG

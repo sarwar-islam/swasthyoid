@@ -16,8 +16,8 @@ router = APIRouter()
 
 @router.get("/internal/metrics")
 def metrics(response: Response, conn=Depends(get_conn), a: Actor = Depends(require("admin"))):
-    """Documents per status and the worker counts (monitoring.METRICS), read now. `adapter_unavailable_cycles` is known only
+    """Documents per status, the worker counts (monitoring.METRICS) and the cloud-AI providers' state, read now. `adapter_unavailable_cycles` is known only
     inside a running worker and is not here."""
     response.headers["Cache-Control"] = "no-store"
     return {"at": datetime.now(timezone.utc).isoformat(), "documents": monitoring.by_status(conn),
-            "worker": monitoring.snapshot(conn)}
+            "worker": monitoring.snapshot(conn), "cloud_ai": monitoring.cloud_ai(conn)}

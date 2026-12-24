@@ -522,11 +522,11 @@ def probe(ref, entry, timeout):
     return checksum, validate_identity(identity)  # never trust the child's copy
 
 
-def check_available(timeout=None):
-    """Before any claim: the configured adapter as a plain dict, or AdapterError (unavailable)."""
+def check_available(timeout=None, ref=None):
+    """Before any claim: the configured adapter (OCR_ADAPTER, or `ref`) as a plain dict, or AdapterError (unavailable)."""
     runtime_mode.check_test_mode_config()
     test_mode = runtime_mode.is_test_mode()
-    ref = os.environ.get("OCR_ADAPTER")
+    ref = ref or os.environ.get("OCR_ADAPTER")
     if not (ref and _REF.fullmatch(ref)):
         raise AdapterError("engine_unavailable")
     entry = load_allowlist().get(ref)

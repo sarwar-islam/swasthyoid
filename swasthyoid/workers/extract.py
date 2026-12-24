@@ -57,7 +57,7 @@ POLL_VARIABLE = "EXTRACTION_POLL_SECONDS"
 # The tables and columns that the worker's run_due() path reads or writes, derived from its SQL
 # (capture/extraction.py: claim, _renew, _fail, _attempt, _store, _next_version;
 # capture/documents.py: get, _images, read_image). patients and audit_logs are not listed: they are touched only when
-# GROQ_API_KEY or GEMINI_API_KEY is set (cloud_ai_options), and they live in the core schema, which the API applies before the runner starts.
+# an outside AI service's key is set (cloud_ai_options), and they live in the core schema, which the API applies before the runner starts.
 REQUIRED_SCHEMA = {
     "documents": ("id", "patient_id", "doc_type", "status", "created_at", "updated_at",
                   "extraction_attempts", "next_extraction_at", "extraction_error", "extraction_claim",
@@ -69,6 +69,7 @@ REQUIRED_SCHEMA = {
     "extraction_raw_texts": ("extraction_id", "document_id", "ciphertext"),
     "document_readings": ("id", "document_id", "version", "provider", "model", "prompt_version", "validator_version",
                           "reading"),
+    "cloud_ai_calls": ("provider", "model", "outcome", "ms"),
 }
 
 

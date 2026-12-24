@@ -8,7 +8,7 @@ import httpx
 import pytest
 from PIL import Image
 
-from swasthyoid.capture import cloud_ai, extraction, gemini, groq
+from swasthyoid.capture import extraction, gemini, groq
 from swasthyoid.tests.images import JPEG, PNG
 
 SPEC = {"prescriber_name": "text", "medications": [{"name_as_written": "text", "dose_instruction": "text"}]}
@@ -88,16 +88,6 @@ def test_a_refusal_logs_groqs_reason_but_never_the_key(monkeypatch, caplog):
     assert "synthetic-secret-key" not in caplog.text
 
 
-def test_groq_is_used_when_its_key_is_set_else_gemini_else_none(monkeypatch):
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    assert cloud_ai.provider() is None and cloud_ai.available() is False
-    monkeypatch.setenv("GEMINI_API_KEY", "g")
-    assert cloud_ai.provider().__module__ == "swasthyoid.capture.gemini" and cloud_ai.available() is True
-    monkeypatch.setenv("GROQ_API_KEY", "q")  # both set: Groq, since the Gemini free tier can refuse a whole project
-    assert cloud_ai.provider().__module__ == "swasthyoid.capture.groq"
-
-
 # ---- OpenRouter: the same OpenAI-style request, another address, key and model
 
 def test_openrouter_sends_the_same_request_to_its_own_address_with_its_own_key(monkeypatch):
@@ -125,14 +115,6 @@ def test_an_openrouter_refusal_is_logged_under_its_own_name_without_the_key(monk
         ai([JPEG], "prescription", ["prescriber_name"])
     assert "openrouter refused: status=429" in caplog.text and "free-models-per-day" in caplog.text
     assert "synthetic-router-key" not in caplog.text
-
-
-def test_openrouter_is_picked_first_then_groq_then_gemini(monkeypatch):
-    for name in ("OPENROUTER_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY"):
-        monkeypatch.setenv(name, "k")
-    assert cloud_ai.name() == "openrouter" and cloud_ai.available()
-    monkeypatch.delenv("OPENROUTER_API_KEY")
-    assert cloud_ai.name() == "groq"
 
 
 def test_openrouter_names_only_free_fallback_models_so_a_busy_one_is_skipped(monkeypatch):

@@ -2,7 +2,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, EyeOff, HelpCircle, MinusCirc
   Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Client } from "../../api/client";
-import type { AttributeStatus, DocumentView, ExtractionResponse, ReadingAttribute, ReadingItem, ReadingStatus } from "../../api/types";
+import type { AttributeStatus, DocumentView, ExtractionResponse, Reading, ReadingAttribute, ReadingItem, ReadingStatus } from "../../api/types";
 import { ConfirmDialog, ErrorNote } from "../../components/ui";
 import { formatNumber, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
@@ -30,10 +30,12 @@ const NUMBER_ATTRIBUTES = ["dose", "quantity", "frequency", "duration"];
 const numbersOf = (item: ReadingItem) => (item.category === "medication"
   ? NUMBER_ATTRIBUTES.filter((a) => /\p{Nd}/u.test(item.attributes[a]?.original_text ?? "")) : []);
 const unmatched = (row: Row) => numbersOf(row).filter((a) => !row.ticks.includes(a));
+/** How many places of an item two readers read differently and the patient has not settled yet. */
+const conflicts = (item: ReadingItem) => [item, ...Object.values(item.attributes)].filter((v) => v.second !== undefined).length;
 /** The row after an edit: a number that changed must be matched again, and an unmatched number unchecks the medicine. */
 function settle(next: Row, before: Row): Row {
   const row = { ...next, ticks: next.ticks.filter((a) => next.attributes[a]?.original_text === before.attributes[a]?.original_text) };
-  return { ...row, checked: row.checked && unmatched(row).length === 0 };
+  return { ...row, checked: row.checked && unmatched(row).length === 0 && conflicts(row) === 0 };
 }
 type Filter = "all" | "medication" | "review";
 type Focus = { id: string; page: number; box: number[] | null; name: string };
@@ -56,15 +58,37 @@ function ItemBadge({ row }: { row: Row }) {
   return <span className={`badge item-${kind}`}>{t(`reading.b.${kind}` as Key)}</span>;
 }
 
+/** Two readers read a place differently: both texts, side by side and equal, and the patient says which one is on the paper. */
+function Choose({ of, ours, second, onPick }: { of: string; ours: string | null; second: string | null; onPick: (text: string | null) => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="choose" role="group" aria-label={t("reading.two.of", { name: of })}>
+      <p className="hint">{t("reading.two.ask")}</p>
+      {[ours, second].map((text, i) => <button key={i} type="button" onClick={() => onPick(text)}>{text ?? t("reading.two.nothing")}</button>)}
+    </div>
+  );
+}
+
 /** The written words of one item, attribute by attribute: a compact card body, not a form. With onTicks, each number of a
- * medicine has its own "same on the paper" tick. */
-function ItemFacts({ item, ticks = [], onTicks }: { item: ReadingItem; ticks?: string[]; onTicks?: (ticks: string[]) => void }) {
+ * medicine has its own "same on the paper" tick; with onPick, a place two readers read differently is settled here. */
+function ItemFacts({ item, ticks = [], onTicks, onPick }: { item: ReadingItem; ticks?: string[]; onTicks?: (ticks: string[]) => void;
+  onPick?: (next: ReadingItem, attribute?: string) => void }) {
   const { t } = useI18n();
   const attributes = attributesOf(item);
   const numbers = onTicks ? numbersOf(item) : [];
   return (
     <>
       <p className="item-text"><span className="muted">{t("reading.text")}: </span>{item.original_text || "—"} <StatusBadge status={item.status} /></p>
+      {onPick && item.second === null && (
+        <div className="choose">
+          <p className="hint">{t("reading.two.one")}</p>
+          <button type="button" onClick={() => onPick({ ...item, status: "present", second: undefined })}>{t("reading.two.there")}</button>
+        </div>
+      )}
+      {onPick && item.second && (
+        <Choose of={t("reading.label")} ours={item.label || item.original_text} second={item.second} onPick={(name) => onPick({ ...item, label: name,
+          original_text: item.label ? item.original_text.replace(item.label, name!) : name!, normalized: null, status: "present", second: undefined })} />
+      )}
       {attributes.length > 0 && (
         <dl className="item-attrs">
           {attributes.map((a) => {
@@ -74,7 +98,11 @@ function ItemFacts({ item, ticks = [], onTicks }: { item: ReadingItem; ticks?: s
                 <dt>{t(`reading.attr.${a}` as Key)}</dt>
                 <dd>
                   {v.original_text && <span className={numbers.includes(a) ? "item-number" : undefined}>{v.original_text} </span>}<StatusBadge status={v.status} />
-                  {onTicks && numbers.includes(a) && (
+                  {onPick && v.second !== undefined && (
+                    <Choose of={t(`reading.attr.${a}` as Key)} ours={v.original_text} second={v.second} onPick={(text) => onPick({ ...item,
+                      attributes: { ...item.attributes, [a]: text ? { original_text: text, normalized: null, status: "present" } : NOT_WRITTEN } }, a)} />
+                  )}
+                  {onTicks && numbers.includes(a) && v.second === undefined && (
                     <label className="check">
                       <input type="checkbox" checked={ticks.includes(a)}
                              aria-label={`${t("reading.numberSame")}: ${t(`reading.attr.${a}` as Key)} ${v.original_text}`}
@@ -99,9 +127,9 @@ function AttributeInput({ id, name, value, onChange }: { id: string; name: strin
       <label htmlFor={id}>{t(`reading.attr.${name}` as Key)}</label>
       {/* typing text makes it written; clearing it makes it "not mentioned" (never a guessed value) */}
       <input id={id} value={value.original_text ?? ""} onChange={(e) => onChange({ original_text: e.target.value || null, normalized: null,
-        status: e.target.value ? (value.status === "not_mentioned" || value.status === "not_applicable" ? "present" : value.status) : "not_mentioned" })} />
+        status: e.target.value ? (value.second !== undefined || value.status === "not_mentioned" || value.status === "not_applicable" ? "present" : value.status) : "not_mentioned" })} />
       <select aria-label={t("reading.statusOf", { name: t(`reading.attr.${name}` as Key) })} value={value.status}
-              onChange={(e) => onChange({ ...value, status: e.target.value as AttributeStatus })}>
+              onChange={(e) => onChange({ ...value, status: e.target.value as AttributeStatus, second: undefined })}>
         {ATTRIBUTE_STATUSES.map((s) => <option key={s} value={s}>{t(`reading.st.${s}` as Key)}</option>)}
       </select>
     </div>
@@ -115,7 +143,8 @@ function ItemEditor({ row, onChange }: { row: Row; onChange: (r: Row) => void })
     <div className="item-editor">
       <div className="field">
         <label htmlFor={`${id}-label`}>{t("reading.label")}</label>
-        <input id={`${id}-label`} value={row.label ?? ""} onChange={(e) => onChange({ ...row, label: e.target.value || null })} />
+        <input id={`${id}-label`} value={row.label ?? ""} onChange={(e) => onChange({ ...row, label: e.target.value || null,
+          ...(row.second !== undefined ? { status: "present" as const, second: undefined } : {}) })} />
       </div>
       <div className="field">
         <label htmlFor={`${id}-text`}>{t("reading.text")}</label>
@@ -199,6 +228,41 @@ export function Viewer({ api, doc, focus }: { api: Client; doc: DocumentView; fo
   );
 }
 
+/** Who read the paper, and what became of the second reader: a failure is said, never hidden behind the first reading. */
+function ReadBy({ provider, second }: { provider: string; second: Reading["second"] }) {
+  const { t, lang } = useI18n();
+  const why = second?.state !== "failed" ? null : /429/.test(second.reason) ? "limit" : /40[0134]/.test(second.reason) ? "refused"
+    : /slow|timeout/i.test(second.reason) ? "slow" : "other";
+  return (
+    <p className="notice" role="note">
+      {why ? t("reading.by.failed", { why: t(`reading.why.${why}` as Key) })
+        : second?.state === "compared" ? (second.differences ? t("reading.by.differ", { n: formatNumber(second.differences, lang) }) : t("reading.by.agree"))
+        : t(provider === "on_server" ? "reading.by.own" : "reading.by.cloud")}
+    </p>
+  );
+}
+
+/** The page's text as it was read, before it was put into items. The percentage is the OCR's certainty about the letters only. */
+function ReadLines({ lines, model }: { lines: NonNullable<Reading["lines"]>; model: string }) {
+  const { t, lang } = useI18n();
+  return (
+    <details className="read-lines">
+      <summary>{t("reading.lines", { n: formatNumber(lines.length, lang) })}</summary>
+      <p className="hint">{t("reading.linesNote")}</p>
+      <ul>
+        {lines.map((l, i) => (
+          <li key={i}><span>{l.text}</span> <span className="muted">{l.confidence === null ? t("reading.linesUnknown")
+            : t("reading.linesSure", { n: formatNumber(Math.round(l.confidence * 100), lang) })}</span></li>
+        ))}
+      </ul>
+      {model.includes("orus-ocr") && (
+        <p className="hint">{t("reading.credit")} <a href="https://huggingface.co/mhabrar/Orus-OCR-V0" target="_blank" rel="noreferrer">Orus-OCR 0.1</a>
+          {" · "}<a href="https://huggingface.co/datalab-to/indra-ocr" target="_blank" rel="noreferrer">Indra OCR</a></p>
+      )}
+    </details>
+  );
+}
+
 /** M3 for a dynamic AI reading (DECISIONS Q5a, docs/PRESCRIPTION_READING_PLAN.md 7): the original on one side; the AI's
  * summary (a review aid, never a record) and compact cards of only the items the AI found on the other. The patient edits,
  * deletes or adds items, ticks each as checked against the photo, and confirms; nothing reaches the record before, and the
@@ -266,6 +330,7 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
         <h2 id="check-title">{t("reading.title")}</h2>
         {header.length > 0 && <p className="reading-header">{header.join(" · ")} <span className="muted">({t("reading.header")})</span></p>}
         <p className="muted">{t("reading.intro")}</p>
+        {(reading.reading.lines || reading.reading.second) && <ReadBy provider={reading.provider} second={reading.reading.second} />}
         {summary && (
           <div className="card summary-card" role="note" aria-labelledby="summary-title">
             <h3 id="summary-title">{t("reading.summary")}</h3>
@@ -273,6 +338,7 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
             <p className="muted">{t("reading.summaryMeta", { v: formatNumber(reading.version, lang) })}</p>
           </div>
         )}
+        {reading.reading.lines && <ReadLines lines={reading.reading.lines} model={reading.model} />}
         {rows.length === 0 && <p className="notice" role="note">{t("reading.empty")}</p>}
         {dateProblem && <p className="error-note" role="note" id="date-problem">
           {dateProblem === "many" ? t("reading.manyDates", { n: formatNumber(dates, lang) }) : t("reading.noDate")}</p>}
@@ -300,7 +366,11 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
                   const before = ai.get(r.id);
                   const name = r.label || t(`reading.cat.${group(r.category)}` as Key);
                   const replace = (next: Row) => rows.map((x, j) => (j === i ? settle(next, r) : x));
-                  const missing = unmatched(r).length;
+                  const missing = unmatched(r).length, open = conflicts(r);
+                  const pick = (item: ReadingItem, a?: string) => { // choosing a number against the paper also matches it
+                    const next = settle({ ...item, checked: r.checked, ticks: r.ticks }, r);
+                    commit(rows.map((x, j) => (j === i ? { ...next, ticks: a ? [...new Set([...next.ticks, a])] : next.ticks } : x)));
+                  };
                   const show = () => setFocus({ id: r.id, page: r.source.page, box: r.source.box, name });
                   return (
                     // tap-to-verify: a click anywhere on the card shows its page; the "see page" button is the keyboard way
@@ -311,7 +381,7 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
                       </div>
                       {editing === r.id
                         ? <ItemEditor row={r} onChange={(next) => setRows(replace(next))} />
-                        : <ItemFacts item={r} ticks={r.ticks} onTicks={(ticks) => commit(replace({ ...r, ticks }))} />}
+                        : <ItemFacts item={r} ticks={r.ticks} onTicks={(ticks) => commit(replace({ ...r, ticks }))} onPick={pick} />}
                       {!before ? <p className="hint">{t("reading.aiAdded")}</p>
                         : before.original_text !== r.original_text && <p className="hint">{t("reading.aiRead", { text: before.original_text })}</p>}
                       <div className="actions">
@@ -324,9 +394,10 @@ export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: E
                           <Trash2 size={16} aria-hidden="true" />{t("reading.remove")}
                         </button>
                       </div>
-                      {missing > 0 && <p className="hint" id={`left-${r.id}`}>{t("reading.numbersLeft", { n: formatNumber(missing, lang) })}</p>}
+                      {(open > 0 || missing > 0) && <p className="hint" id={`left-${r.id}`}>
+                        {open > 0 ? t("reading.two.left", { n: formatNumber(open, lang) }) : t("reading.numbersLeft", { n: formatNumber(missing, lang) })}</p>}
                       <label className="check">
-                        <input type="checkbox" checked={r.checked} disabled={missing > 0} aria-describedby={missing > 0 ? `left-${r.id}` : undefined}
+                        <input type="checkbox" checked={r.checked} disabled={open > 0 || missing > 0} aria-describedby={open > 0 || missing > 0 ? `left-${r.id}` : undefined}
                                onChange={(e) => commit(replace({ ...r, checked: e.target.checked }))} />
                         {t("reading.checked")}
                       </label>

@@ -45,6 +45,7 @@ Questions are copied from FRD section 12. Options are listed only where the FRD 
   several keys are set: OpenRouter, Groq, Gemini. Free models' providers may log what is sent: synthetic data only.
   2026-12-17: free models are often busy (429), so each OpenRouter request lists all free vision models as
   fallbacks (`openrouter.FREE_VISION_MODELS`); only `:free` models, so a fallback never costs money.
+  2026-12-24: the order and the models are replaced by Q5b.
 - **Owner:** project owner
 - **Date:** 2026-12-16
 
@@ -70,6 +71,34 @@ Questions are copied from FRD section 12. Options are listed only where the FRD 
   lifetime budget, audited as `document.retry`, and the worker checks the opt-in and audits `cloud_ai.send` again.
 - **Owner:** project owner
 - **Date:** 2026-12-17
+
+## Q5b — Prescriptions are read on this server first; the cloud is a second pair of eyes
+
+- **Status:** DECIDED (owner, 2026-12-24, by handing over the implementation specification for multilingual prescription
+  reading), for the free demo with synthetic and specimen documents only. R1 and R3 to R6 of Q5a stand. R2 (the provider order) is
+  replaced by the order below.
+- **Context:** the server's OCR read English only and the cloud part asked one provider only, so Bangla handwriting depended on
+  one weak, often busy free model, and one failed request ended in manual entry.
+- **Own reading.** Orus-OCR 0.1 reads every prescription on the server's CPU, for every patient; nothing leaves the server
+  (`OCR_ADAPTER_PRESCRIPTION`, `docs/OCR_ORUS.md`). Its text is kept line by line and put into items by fixed rules
+  (`capture/structuring.py`), not by a model. Lab reports and discharge summaries stay with PaddleOCR, which read the figures of a
+  printed lab report correctly where Orus did not.
+- **Second reading.** For a patient who opted in, a cloud model only copies the text off the original photos; the same rules put it
+  into items, and `capture/crosscheck.py` marks every difference `conflicting` with both texts. Neither is preferred, and
+  two readings that agree are still unverified: the patient settles it from the paper.
+- **Providers:** Gemini (`gemini-3.8-flash`; `gemini-2.5-flash` is deprecated), Cloudflare Workers AI (`@cf/qwen/qwen3.8-27b`,
+  new), Groq, OpenRouter, in this order (`CLOUD_AI_ORDER` changes it); each failure moves on to the next (rules in
+  `capture/cloud_ai.py`). The administrator sees each provider's state from its last real call (`cloud_ai_calls`: provider, model,
+  outcome code and time only); a key alone is shown as "untested".
+- **Signs of a misreading** (two scripts' digits in one dose line, a unit with no number, a plus read as a dot) are marked for a
+  close look whatever the OCR's own confidence. They are reading checks, not clinical rules, and change no value.
+- **One paper, one set of events.** The same photos cannot be confirmed twice (`duplicate_document`), and an upload sent again
+  after a lost connection gives the same document.
+- **No stored demo answers.** The sample papers on the upload page are read live like any other; when a reader fails, the page says so.
+- **Not taken over from the specification:** "Diagnosis" as a timeline event. R5 stands until the owner lifts it.
+- **Licence limit:** Orus-OCR and the detector inside it are for non-commercial use. A commercial product needs another reader.
+- **Owner:** project owner
+- **Date:** 2026-12-24
 
 ## Q7 — Which clinician signs off rules, red flags, thresholds and emergency messages?
 

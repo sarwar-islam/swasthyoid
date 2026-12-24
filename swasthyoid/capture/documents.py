@@ -182,6 +182,17 @@ def get(conn, document_id):
     return row and {**row, "images": _images(conn, document_id)}
 
 
+def verified_twin(conn, doc):
+    """The id of the patient's already verified document with exactly the same pages as `doc`, or None. The original files are
+    compared by hash, so a new photo of the same paper is not found: that one the patient sees on the timeline."""
+    row = conn.execute(
+        "SELECT d.id FROM documents d WHERE d.patient_id = %s AND d.id <> %s AND d.status = 'verified' AND "
+        "(SELECT array_agg(i.sha256 ORDER BY i.n) FROM document_images i WHERE i.document_id = d.id) = "
+        "(SELECT array_agg(i.sha256 ORDER BY i.n) FROM document_images i WHERE i.document_id = %s) "
+        "ORDER BY d.created_at LIMIT 1", [doc["patient_id"], doc["id"], doc["id"]]).fetchone()
+    return row and row[0]
+
+
 def list_for_patient(conn, patient_id):
     rows = conn.cursor(row_factory=dict_row).execute(
         "SELECT * FROM documents WHERE patient_id = %s ORDER BY created_at DESC, id", [patient_id]).fetchall()

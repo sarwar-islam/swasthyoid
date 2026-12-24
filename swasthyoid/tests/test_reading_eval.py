@@ -119,3 +119,52 @@ def test_only_free_models_can_be_compared(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "synthetic-key")
     with pytest.raises(SystemExit):
         ev.main(["--models", "a/paid"])
+
+
+def test_the_default_run_asks_the_configured_providers(monkeypatch, capsys):
+    from swasthyoid.capture import cloud_ai
+    for name in ("GEMINI_API_KEY", "CLOUDFLARE_API_TOKEN", "GROQ_API_KEY", "OPENROUTER_API_KEY", "CLOUD_AI_ORDER"):
+        monkeypatch.delenv(name, raising=False)
+    assert ev.main([]) == 2
+    monkeypatch.setenv("GROQ_API_KEY", "synthetic-key")
+    monkeypatch.setattr(cloud_ai, "reader", lambda: {"calls": [], "read": lambda pages, prompt, check: (check({"items": []}), "m", "groq")})
+    assert ev.main([]) == 0 and "provider=groq" in capsys.readouterr().out
+
+
+# ---- the prescription readers on the made-up papers (rx_samples.py, rx_eval.py)
+
+def test_the_made_up_papers_cover_the_scripts_and_say_what_is_written_on_them():
+    from swasthyoid.tests.evaluation import rx_samples as rx
+    assert {p[:2] for p in rx.PAPERS} == {"bn", "en", "mx", "ho"}
+    assert sum(len(rx.styles(p)) for p in rx.PAPERS) + len(rx.POOR) >= 30
+    for name, paper in rx.PAPERS.items():
+        text, drawn = "\n".join(rx._lines(paper)), rx.page(paper, rx.styles(name)["print"])
+        for item in rx.expected(paper):
+            written = [a["original_text"] for a in (item.get("attributes") or {}).values() if a["original_text"]] or [item["original_text"]]
+            assert all(t in text and rx.html.escape(t) in drawn for t in written)
+
+
+def test_text_errors_do_not_depend_on_the_order_of_the_lines():
+    from swasthyoid.tests.evaluation import rx_eval as rx
+    assert rx.nearest("abc", "xxabcxx") == (0, "abc") and rx.nearest("abcd", "xxabxdxx") == (1, "abxd")
+    got = rx.text_errors("Tab. Synthol\n১+০+১ ৭ দিন", "১+০+১ ৯ দিন\nTab. Synthol")
+    assert got["cer"] == [1, 23] and got["wer"] == [1, 5] and got["cer_latin"][0] == 0 and got["cer_bangla"][0] == 1
+
+
+def test_a_wrong_part_is_counted_apart_from_a_wrong_part_the_patient_is_warned_about():
+    from swasthyoid.tests.evaluation import rx_eval as rx
+    want = [ev._med("Tab. Synthol 500 mg", frequency="১+০+১", duration="৭ দিন")]
+    read = json.loads(json.dumps(want))
+    read[0].update(id="i1", label="Tab. Synthol 50 mg", original_text="Tab. Synthol 50 mg")
+    read[0]["attributes"]["duration"].update(original_text="৯ দিন", status="ambiguous")
+    rows = rx.medicines(want, {"items": read})
+    assert rows == [("name", True, False), ("strength", False, False), ("frequency", True, False), ("duration", False, True)]
+    total = rx.summary([{"error": None, "rows": rows, "f1": 1.0, "text": rx.text_errors("a", "a")}])
+    assert (total["wrong"], total["wrong_unmarked"], total["strength"], total["frequency"]) == (2, 1, 0.0, 1.0)
+    assert all(not right and not marked for _, right, marked in rx.medicines(want, {"items": []}))  # not found: wrong, no warning
+
+
+def test_the_report_must_be_written_outside_the_repository():
+    from swasthyoid.tests.evaluation import rx_eval as rx
+    with pytest.raises(SystemExit):
+        rx.main(["cases", "--out", str(rx.Path(rx.__file__).parent / "report.json")])

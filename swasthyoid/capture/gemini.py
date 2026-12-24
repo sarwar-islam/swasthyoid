@@ -4,7 +4,7 @@ extraction._cloud_ai calls the provider only for a patient who opted in (patient
 and only for fields the OCR could not read well; it writes the `cloud_ai.send` audit entry first. Every answer then goes
 through the same checks as an OCR reading, and the patient confirms every field before anything reaches the timeline.
 
-Off unless GEMINI_API_KEY is set. GEMINI_MODEL picks the model (default gemini-2.5-flash). The key travels only in the
+Off unless GEMINI_API_KEY is set. GEMINI_MODEL picks the model (default gemini-3.8-flash). The key travels only in the
 x-goog-api-key header, never in a URL or a log line. On the free tier Google may use what is sent to improve its
 products: synthetic documents only.
 """
@@ -71,11 +71,11 @@ def provider(*, client=None, schemas=None):
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         return None
-    model = os.environ.get("GEMINI_MODEL", "").strip() or "gemini-2.5-flash"
+    model = os.environ.get("GEMINI_MODEL", "").strip() or "gemini-3.8-flash"
     if schemas is None:
         from swasthyoid.capture.extraction import SCHEMAS as schemas  # imported here: extraction imports nothing from us
 
-    def ask(pages, text, schema=None):
+    def ask(pages, text, schema=None, limit=TIMEOUT):
         """(the JSON object answered, the model) for one prompt over the pages; schema constrains the answer if given."""
         parts = [{"text": text}] + [{"inline_data": {"mime_type": _media_type(p), "data": base64.b64encode(p).decode()}}
                                     for p in pages]
@@ -83,7 +83,7 @@ def provider(*, client=None, schemas=None):
                 "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
         if schema is not None:
             body["generationConfig"]["responseSchema"] = schema
-        http = client or httpx.Client(timeout=TIMEOUT)
+        http = client or httpx.Client(timeout=min(TIMEOUT, limit))
         try:
             r = http.post(URL.format(model=model), headers={"x-goog-api-key": key}, json=body)
         except httpx.HTTPError as e:

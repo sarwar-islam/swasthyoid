@@ -52,8 +52,38 @@ PROMPT = (
 )
 
 
+# Pass 1 only, for a second, independent reading of the original photos (DECISIONS Q5b): the words, not their meaning.
+# capture/structuring.py does pass 2 for both readers, so a difference between them is a difference in what was read.
+TRANSCRIBE_VERSION = "transcribe-prompt/1"
+TRANSCRIBE = (
+    "You copy text from photos of one medical prescription from Bangladesh, printed or handwritten, in Bangla, English or "
+    "both. Write down every line exactly as it is written: same letters, same script, same digits (keep ০-৯ as ০-৯ and 0-9 as "
+    "0-9), same units and abbreviations, one line per written line. Do not translate, correct, complete, explain or leave out "
+    "anything. Where you cannot read a word or a number, write [?] in its place; never guess a dose. Keep the reading order: "
+    "the header first, then the left column from top to bottom, then the right column (Rx) from top to bottom, then the foot. "
+    'Answer with one JSON object only: {"pages": [{"page": 1, "lines": ["...", "..."]}]}, one entry per photo, in order.'
+)
+
+
 class ReadingInvalid(Exception):
     """The reading as a whole is malformed; args[0] is a fixed reason code, never document content."""
+
+
+def transcribed(raw, pages):
+    """A transcription answer as an OCR result (capture/ocr.py's shape, without boxes or confidence: the model gives none).
+    A page the model left out is empty. ReadingInvalid when it is not a transcription or holds no text at all."""
+    given = raw.get("pages") if isinstance(raw, dict) else None
+    if not isinstance(given, list) or not all(isinstance(p, dict) and isinstance(p.get("lines"), list) for p in given):
+        raise ReadingInvalid("no_lines")
+    out = [{"page_number": n, "items": []} for n in range(1, pages + 1)]
+    for index, page in enumerate(given[:pages]):
+        n = page.get("page")
+        n = n if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= pages else index + 1
+        out[n - 1]["items"] += [{"text": line.strip()[:MAX_TEXT]} for line in page["lines"][:MAX_ITEMS]
+                                if isinstance(line, str) and line.strip()]
+    if not any(p["items"] for p in out):
+        raise ReadingInvalid("no_lines")
+    return {"pages": out}
 
 
 def _numbers(text):

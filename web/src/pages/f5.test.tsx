@@ -198,12 +198,32 @@ describe("admin", () => {
       .every((row) => within(row).getByText("Denied"))).toBe(true));
   });
 
+  it("still shows the metrics when the server is older and sends no AI status", async () => {
+    const inner = mockTransport();
+    asAdmin("/console/metrics", "en", async (r) => {
+      const answer = await inner(r);
+      return r.path === "/internal/metrics" ? { ...answer, body: { ...(answer.body as object), cloud_ai: undefined } } : answer;
+    });
+    expect(await screen.findByRole("heading", { name: "Documents by status" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Outside AI services" })).toBeNull();
+  });
+
   it("shows the worker metrics and the expired-lease alert", async () => {
     asAdmin("/console/metrics");
     expect((await screen.findByRole("alert")).textContent).toMatch("Expired leases: 1");
     expect(screen.getByText("Needs checking").nextElementSibling?.textContent).toMatch(/^\d+$/);
     click("Read again");
     expect(await screen.findByRole("heading", { name: "Worker" })).toBeTruthy();
+  });
+
+  it("shows each outside AI service by its last real call: a key alone is never shown as working", async () => {
+    asAdmin("/console/metrics");
+    const list = within((await screen.findByRole("heading", { name: "Outside AI services" })).closest("section")!).getAllByRole("listitem");
+    expect(list.map((li) => within(li).getByRole("heading").textContent)).toEqual(["Google Gemini", "Cloudflare Workers AI", "Groq", "OpenRouter"]);
+    expect(within(list[0]).getByText("Refused by the service") && within(list[0]).getByText("status_403")).toBeTruthy();
+    expect(within(list[1]).getByText("Key set, not tested yet") && within(list[1]).getByText("Never")).toBeTruthy();
+    expect(within(list[2]).getByText("Worked on the last call") && within(list[2]).getByText("6.2 seconds")).toBeTruthy();
+    expect(within(list[3]).getByText("No key")).toBeTruthy();
   });
 
   it("approves a pending verifier, creates a reviewer account, and suspends only with a reason", async () => {

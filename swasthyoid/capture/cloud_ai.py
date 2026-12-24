@@ -1,31 +1,99 @@
-"""Which cloud-AI provider the extraction step uses: the first whose key is set, in this order: OpenRouter
-(OPENROUTER_API_KEY), Groq (GROQ_API_KEY), Gemini (GEMINI_API_KEY). Gemini is last because its free tier can refuse a
-whole project (DECISIONS.md Q5)."""
-from swasthyoid.capture import gemini, groq, openrouter
+"""Which cloud-AI providers the extraction step uses, and in what order (DECISIONS Q5b): every one whose key is set, by
+default Gemini, Cloudflare Workers AI, Groq, OpenRouter. CLOUD_AI_ORDER changes the order ("groq,gemini"); a provider left out
+of it is off. When one fails the next is asked, with the same original photos.
 
-PROVIDERS = (("openrouter", openrouter.provider), ("groq", groq.provider), ("gemini", gemini.provider))
+What a failure means: a busy or broken server (500, 502, 503, 504, no connection) is tried again twice, one and two seconds
+later; a rate limit rests the provider for a minute; a refused key, model or project (400, 401, 403, 404) rests it for an hour,
+so it is not asked again and again; a slow or unusable answer goes straight to the next. The whole chain fits in one
+extraction lease. Every call is counted (cloud_ai_calls) by provider, model, outcome code and time, never with content.
+"""
+import logging
+import os
+import time
+
+from swasthyoid.capture import cloudflare, gemini, groq, openrouter
+from swasthyoid.capture.gemini import ProviderError
+from swasthyoid.capture.reading import ReadingInvalid
+
+log = logging.getLogger(__name__)
+
+PROVIDERS = {"gemini": gemini.provider, "cloudflare": cloudflare.provider, "groq": groq.provider,
+             "openrouter": openrouter.provider}
+CHAIN_SECONDS = 240.0     # all providers together; the extraction lease is 5 minutes
+PROVIDER_SECONDS = 100.0  # one provider, while another is still waiting behind it
+LEAST_SECONDS = 10.0      # with less than this left, no further provider is asked
+RETRY_AFTER = (1.0, 2.0)
+_AGAIN = {"status_500", "status_502", "status_503", "status_504", "ConnectError", "ConnectTimeout", "RemoteProtocolError",
+          "ReadError"}
+REFUSED = {"status_400", "status_401", "status_403", "status_404"}
+# shortcut: kept in this process, so two workers each learn it on their own; move to the database with more workers
+_resting = {}  # provider -> the monotonic time it may be asked again
 
 
-def _first():
-    for name, make in PROVIDERS:
-        if (ai := make()) is not None:
-            return name, ai
-    return None, None
+def order():
+    """The provider names in the order they are asked, with a key or without."""
+    names = [n.strip().lower() for n in os.environ.get("CLOUD_AI_ORDER", "").split(",") if n.strip()]
+    known = list(dict.fromkeys(n for n in names if n in PROVIDERS))
+    if len(known) != len(names):
+        log.warning("cloud_ai: code=order_has_unknown_or_repeated_names used=%s", ",".join(known) or "default")
+    return known or list(PROVIDERS)
+
+
+def configured():
+    """[(name, provider)] of the providers whose key is set, in order. A key says nothing about whether the provider works."""
+    return [(name, ai) for name in order() if (ai := PROVIDERS[name]()) is not None]
 
 
 def name():
-    return _first()[0]
+    return next((n for n, _ in configured()), None)
 
 
 def provider():
-    return _first()[1]
+    return next((ai for _, ai in configured()), None)
 
 
 def available():
     return provider() is not None
 
 
+def _ask(name_, ai, pages, prompt, check, deadline, last, calls):
+    """One provider's checked answer and model, or the exception it ended with."""
+    for wait in (*RETRY_AFTER, None):
+        left = deadline - time.monotonic()
+        started, model, outcome = time.monotonic(), ai.model, "ok"
+        try:
+            answer, model = ai.read(pages, prompt, limit=left if last else min(PROVIDER_SECONDS, left))
+            return check(answer), model
+        except Exception as e:  # only these two carry a fixed code; any other message could hold content
+            outcome = str(e.args[0]) if isinstance(e, (ProviderError, ReadingInvalid)) and e.args else type(e).__name__
+            if outcome not in _AGAIN or wait is None or deadline - time.monotonic() < LEAST_SECONDS + wait:
+                rest = 3600 if outcome in REFUSED else 60 if outcome == "status_429" or outcome in _AGAIN else 0
+                _resting[name_] = time.monotonic() + rest
+                raise
+        finally:
+            ms = round((time.monotonic() - started) * 1000)
+            calls.append({"provider": name_, "model": model or ai.model, "outcome": outcome, "ms": ms})
+            log.info("cloud_ai: code=called provider=%s model=%s outcome=%s ms=%d", name_, model or ai.model, outcome, ms)
+        time.sleep(wait)
+
+
+def _read(chain, calls, pages, prompt, check):
+    deadline, failure = time.monotonic() + CHAIN_SECONDS, ProviderError("all_resting")
+    awake = [(n, ai) for n, ai in chain if _resting.get(n, 0) <= time.monotonic()]
+    for i, (name_, ai) in enumerate(awake):
+        if deadline - time.monotonic() < LEAST_SECONDS:
+            break
+        try:
+            answer, model = _ask(name_, ai, pages, prompt, check, deadline, i == len(awake) - 1, calls)
+            return answer, model, name_
+        except Exception as e:
+            failure = e
+    raise failure
+
+
 def reader():
-    """The whole-document reader of the first configured provider: {"name", "model", "read"}, or None."""
-    name_, ai = _first()
-    return None if ai is None else {"name": name_, "model": ai.model, "read": ai.read}
+    """The whole-document reader over every configured provider, or None: {"read", "calls"}. read(pages, prompt, check) gives
+    (check(answer), model, provider name) from the first provider whose answer passes check, which raises ReadingInvalid for
+    an unusable one; when all fail it raises the last failure. calls collects one entry per request for the caller to store."""
+    chain, calls = configured(), []
+    return {"read": lambda pages, prompt, check: _read(chain, calls, pages, prompt, check), "calls": calls} if chain else None

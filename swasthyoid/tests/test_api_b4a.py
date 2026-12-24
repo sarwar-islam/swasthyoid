@@ -98,6 +98,26 @@ def test_check_then_confirm_writes_the_mapped_events_once(b):
     assert "SYNTH" not in reason  # counts only in the audit log
 
 
+def test_the_same_photos_confirmed_once_never_give_a_second_set_of_events(b):
+    """The same pages uploaded again (a new upload, not a retried one) are a second document: it says which one it repeats and
+    cannot be confirmed. Another patient's same pages are no duplicate."""
+    first, second = in_review(b), in_review(b)
+    view = lambda doc_id: b.http.get(f"{V1}/documents/{doc_id}/extraction", headers=b.patient).json()["duplicate_of"]  # noqa: E731
+    assert view(second) is None  # nothing is verified yet
+    for doc_id in (first, second):
+        assert put(b, doc_id, RX).status_code == 200
+    assert b.http.post(f"{V1}/documents/{first}/confirm", headers=b.patient).status_code == 200
+    assert view(second) == first and view(first) is None
+    r = b.http.post(f"{V1}/documents/{second}/confirm", headers=b.patient)
+    assert (r.status_code, r.json()["code"]) == (422, "duplicate_document")
+    assert len(events(b, first)) == 4 and events(b, second) == []
+    assert b.http.post(f"{V1}/documents/{second}/reject", headers=b.patient).json()["status"] == "rejected"
+    other = patient(b, "+8801700000009")
+    theirs = in_review(b, other)
+    assert put(b, theirs, RX, other).status_code == 200
+    assert b.http.post(f"{V1}/documents/{theirs}/confirm", headers=other).status_code == 200
+
+
 def test_confirm_needs_a_saved_check_and_the_documents_date(b):
     doc_id = in_review(b)
     r = b.http.post(f"{V1}/documents/{doc_id}/confirm", headers=b.patient)

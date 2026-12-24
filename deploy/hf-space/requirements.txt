@@ -12,3 +12,5 @@ httpx~=0.28.1
 paddleocr==3.7.0
 paddlepaddle==3.3.1
 opencv-python-headless>=5.0.0.93,<6
+onnxruntime>=1.32.0,<2
+indra-ocr==1.1.2

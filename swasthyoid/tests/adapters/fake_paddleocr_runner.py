@@ -46,6 +46,12 @@ def main():
             pages.append({"page_number": page["page_number"], "status": "undecodable", "lines": []})
         elif MODE == "wrong_page":
             pages.append({"page_number": page["page_number"] + 5, "status": "ok", "lines": []})
+        elif MODE == "prescription":  # a made-up Bangla and English prescription, as Orus would answer
+            pages.append({"page_number": page["page_number"], "status": "ok", "lines": [
+                {"text": text, "score": score, "poly": box(20, 20 + 60 * n)} for n, (text, score) in enumerate([
+                    ("ডা. নমুনা চিকিৎসক", 0.97), ("তারিখ: ১২/১১/২০২৬", 0.96), ("Rx", 0.99),
+                    ("Tab. Synthol 500 mg", 0.95), ("১+০+১ খাবারের পরে ৭ দিন", 0.93),
+                    ("Cap. Madeup 20 mg", 0.94), ("১+০+০ ১৪ দিন", 0.62), ("উপদেশ: পানি খাবেন", 0.95)])]})
         elif MODE == "empty":
             pages.append({"page_number": page["page_number"], "status": "ok", "lines": []})
         elif MODE == "bad_poly":

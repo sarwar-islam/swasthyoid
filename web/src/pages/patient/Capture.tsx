@@ -11,6 +11,8 @@ import { useLoad, useSession } from "../../session";
 const DOC_TYPES: DocType[] = ["prescription", "lab_report", "discharge_summary", "other"];
 const MAX_FILES = 10; // both limits are the server's (capture/documents.py), said here before anything is sent
 const MAX_BYTES = 10 * 1024 * 1024;
+// invented papers (public/samples, drawn by swasthyoid/tests/evaluation/rx_samples.py): they take the same way as the patient's own
+const SAMPLES = ["bangla-printed", "mixed-handwriting", "english-handwriting", "tilted-photo"] as const;
 
 /** M2 capture: upload, then the Phase 5 quality warning with the approved Bangla guidance, a retake, or "upload anyway". Hard
  * errors (wrong file type, damaged, too large) are never bypassed, by the server or here. With `patientId` it uploads for that
@@ -26,6 +28,8 @@ export function Capture({ patientId, docBase = "/patient/documents", listTitle }
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  // one key per chosen set of files: sending them again after a lost connection gives the same document, not a second one
+  const sendKey = useMemo(() => crypto.randomUUID(), [files, docType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a photo gets a thumbnail; a PDF (the server turns its pages into pictures) is shown by its name
   const canPreview = typeof URL.createObjectURL === "function";
@@ -49,7 +53,8 @@ export function Capture({ patientId, docBase = "/patient/documents", listTitle }
     form.append("upload_anyway", anyway ? "true" : "false");
     files.forEach((f) => form.append("images", f, f.name));
     try {
-      const created = await api.request<DocumentView>("POST", patientId ? `/patients/${patientId}/documents` : "/documents", { body: form });
+      const created = await api.request<DocumentView>("POST", patientId ? `/patients/${patientId}/documents` : "/documents",
+        { body: form, idempotencyKey: anyway ? `${sendKey}-anyway` : sendKey });
       if (docBase) navigate(`${docBase}/${created.id}`);
       else {
         retake();
@@ -60,6 +65,20 @@ export function Capture({ patientId, docBase = "/patient/documents", listTitle }
       else setError(e);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function pickSample(name: string) {
+    setWarning(null);
+    setError(null);
+    try {
+      const reply = await fetch(`/samples/${name}.jpg`);
+      if (!reply.ok) throw new Error(name);
+      if (input.current) input.current.value = "";
+      setDocType("prescription");
+      setFiles([new File([await reply.blob()], `sample-${name}.jpg`, { type: "image/jpeg" })]);
+    } catch (e) {
+      setError(e);
     }
   }
 
@@ -93,6 +112,21 @@ export function Capture({ patientId, docBase = "/patient/documents", listTitle }
                  onChange={(e) => { setFiles(Array.from(e.target.files ?? [])); setWarning(null); setError(null); }} />
           <span id="pages-tip" className="hint">{t("capture.tip")}</span>
         </div>
+        {!patientId && (
+          <details className="samples">
+            <summary>{t("capture.samples")}</summary>
+            <p className="hint">{t("capture.samplesNote")}</p>
+            <ul className="thumbs">
+              {SAMPLES.map((name) => (
+                <li key={name}>
+                  <button type="button" onClick={() => pickSample(name)}>
+                    <img src={`/samples/${name}.jpg`} alt="" loading="lazy" />{t(`capture.sample.${name}`)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {previews.some((p, i) => p || files[i].type === "application/pdf") && (
           <ul className="thumbs">
             {files.map((f, i) => (
