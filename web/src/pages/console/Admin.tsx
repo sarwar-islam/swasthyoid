@@ -407,7 +407,7 @@ export function MetricsPage() {
           </Section>
         </div>
       )}
-      {m && (
+      {m?.cloud_ai && (
         <Section id="met-ai" title={t("met.ai")}>
           <p className="muted">{t("met.aiNote")}</p>
           <ol className="list">

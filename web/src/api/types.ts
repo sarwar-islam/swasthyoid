@@ -722,7 +722,7 @@ export interface ProviderState {
 
 /** GET /internal/metrics (admin). BUILT (api/internal.py, workers/monitoring.py; owner decision D13). Counts only. */
 export interface WorkerMetrics {
-  cloud_ai: ProviderState[]; // in the order they are asked
+  cloud_ai?: ProviderState[]; // in the order they are asked; a server from before 2026-12-24 does not send it
   at: string;
   documents: Record<DocStatus, number>;
   worker: {

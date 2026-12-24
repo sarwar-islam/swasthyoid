@@ -198,6 +198,16 @@ describe("admin", () => {
       .every((row) => within(row).getByText("Denied"))).toBe(true));
   });
 
+  it("still shows the metrics when the server is older and sends no AI status", async () => {
+    const inner = mockTransport();
+    asAdmin("/console/metrics", "en", async (r) => {
+      const answer = await inner(r);
+      return r.path === "/internal/metrics" ? { ...answer, body: { ...(answer.body as object), cloud_ai: undefined } } : answer;
+    });
+    expect(await screen.findByRole("heading", { name: "Documents by status" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Outside AI services" })).toBeNull();
+  });
+
   it("shows the worker metrics and the expired-lease alert", async () => {
     asAdmin("/console/metrics");
     expect((await screen.findByRole("alert")).textContent).toMatch("Expired leases: 1");
