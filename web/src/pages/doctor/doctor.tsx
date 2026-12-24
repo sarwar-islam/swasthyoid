@@ -3,8 +3,11 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { Link, Outlet } from "react-router";
 import { ApiError } from "../../api/client";
 import type { DoctorConsent, StaffMe } from "../../api/types";
-import { localDigits, useI18n } from "../../i18n/i18n";
+import { useSecondsLeft } from "../../components/clock";
+import { useI18n } from "../../i18n/i18n";
 import { useLoad, useSession } from "../../session";
+
+export { clock, useSecondsLeft } from "../../components/clock";
 
 /** Consents this doctor confirmed in this tab. Only their ids are kept, in sessionStorage, so a reload asks the server again
  * and keeps the record open while the consent is active. The server stays the judge of every read; this list only remembers
@@ -25,18 +28,6 @@ export function useOpenPatients() {
   const value = useContext(OpenPatients);
   if (!value) throw new Error("useOpenPatients needs the doctor portal");
   return value;
-}
-
-/** Seconds left until `iso` (0 once passed), ticking every second. */
-export function useSecondsLeft(iso: string | null): number {
-  // worked out on every render, so a consent that arrives later (after a reload) never shows a stale 0 ("ended") first
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!iso) return;
-    const timer = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(timer);
-  }, [iso]);
-  return iso ? Math.max(0, Math.floor((Date.parse(iso) - Date.now()) / 1000)) : 0;
 }
 
 /** Seconds left on an opened patient's consent; 0 once it is no longer active. D-08: asks the server again every 15 s and when the
@@ -60,11 +51,6 @@ export function useConsentLeft(consent: DoctorConsent | undefined): number {
     return () => { current = false; window.clearInterval(timer); window.removeEventListener("focus", check); };
   }, [consent?.id, active]); // re-arm only when the consent or its state changes
   return useSecondsLeft(active ? consent.expires_at : null);
-}
-
-export function clock(seconds: number, lang: "bn" | "en"): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return localDigits(`${pad(Math.floor(seconds / 3600))}:${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}`, lang);
 }
 
 /** The signed-in staff member's own status (GET /me for staff: APPROVED, not built; mocked). */

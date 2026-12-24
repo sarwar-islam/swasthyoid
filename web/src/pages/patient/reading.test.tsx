@@ -232,7 +232,7 @@ describe("the reading verification screen (docs/PRESCRIPTION_READING_PLAN.md 7)"
     renderApp("/patient/documents/d-review", { lang: "en", signedIn: true });
     const note = await screen.findByText(/AI reading is off/);
     expect(note.getAttribute("role")).toBe("note");
-    expect(within(note).getByRole("link", { name: "Go to the consent page" }).getAttribute("href")).toBe("/patient/consent");
+    expect(within(note).getByRole("link", { name: "Go to the consent page" }).getAttribute("href")).toBe("/patient/consent?tab=past");
     expect(await screen.findByLabelText("Doctor's name")).toBeTruthy();
   });
 

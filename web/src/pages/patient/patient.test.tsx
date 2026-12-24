@@ -204,7 +204,7 @@ describe("M3 verification", () => {
 describe("M4 timeline", () => {
   it("labels every entry's provenance, hides corrected versions under history, and filters self-reported entries", async () => {
     renderApp("/patient/timeline", { lang: "en", signedIn: true });
-    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Filter" }));
     // audit C-05: what the patient checked never carries the verifier's mark, and each can be shown alone
     const [staff, own] = ["Checked by a verifier", "Checked by the patient"];
     for (const [mark, other] of [[staff, own], [own, staff]]) {
@@ -291,16 +291,18 @@ describe("M1/C1 Consent Center", () => {
   });
 
   it("a pending doctor request explains the code, and caregiver requests can be approved", async () => {
-    renderApp("/patient/consent", { lang: "en", signedIn: true });
+    renderApp("/patient/consent?tab=requests", { lang: "en", signedIn: true });
     expect(await screen.findByText(/wants to see your record\. If you agree, tell only them the code/)).toBeTruthy();
     expect(screen.getByText(/phone …0042\) asks for 30 days: upload documents, view timeline/)).toBeTruthy();
     click("Allow");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Allow" })).toBeNull());
+    expect(screen.getByText(/^Access allowed/)).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Parts of this page" })).getByRole("link", { name: "Now" }));
     expect(screen.getAllByRole("button", { name: "Stop access" })).toHaveLength(2); // doctor + the now-active caregiver
   });
 
   it("cloud AI cannot be switched on where the server has none, and says why", async () => {
-    renderApp("/patient/consent", { lang: "en", signedIn: true });
+    renderApp("/patient/consent?tab=past", { lang: "en", signedIn: true });
     const toggle = (await screen.findAllByRole("switch"))[0] as HTMLInputElement;
     await waitFor(() => expect(screen.getByText(/not set up on this server/)).toBeTruthy());
     expect([toggle.checked, toggle.disabled]).toEqual([false, true]);
@@ -315,7 +317,7 @@ describe("M1/C1 Consent Center", () => {
       const res = await inner(r);
       return r.method === "GET" && r.path === "/me" ? { ...res, body: { ...(res.body as object), cloud_ai_available: true } } : res;
     };
-    renderApp("/patient/consent", { lang: "en", signedIn: true, transport });
+    renderApp("/patient/consent?tab=past", { lang: "en", signedIn: true, transport });
     expect(await screen.findByText(/sent to a cloud AI service \(OpenRouter, Groq or Google Gemini\)/)).toBeTruthy();
     const toggle = (await screen.findAllByRole("switch"))[0] as HTMLInputElement;
     await waitFor(() => expect(toggle.disabled).toBe(false));
@@ -332,7 +334,7 @@ describe("M1/C1 Consent Center", () => {
       const res = await inner(r);
       return r.path === "/me/access-history" ? { ...res, body: [own, ...(res.body as object[])] } : res;
     };
-    renderApp("/patient/consent", { lang: "en", signedIn: true, transport });
+    renderApp("/patient/consent?tab=past", { lang: "en", signedIn: true, transport });
     const history = within((await screen.findByText("Who saw your information, and when")).closest("section")!);
     expect((await history.findAllByText("Allowed")).length).toBeGreaterThan(0); // allowed, not "viewed": a request or an edit is not a view
     expect(history.getByText("Blocked")).toBeTruthy();
@@ -351,7 +353,7 @@ describe("M1/C1 Consent Center", () => {
       const res = await inner(r);
       return r.path === "/me/access-history" ? { ...res, body: rows } : res;
     };
-    renderApp("/patient/consent", { lang: "en", signedIn: true, transport });
+    renderApp("/patient/consent?tab=past", { lang: "en", signedIn: true, transport });
     const history = within((await screen.findByText("Who saw your information, and when")).closest("section")!);
     const items = await history.findAllByRole("listitem");
     expect(items).toHaveLength(3); // three timeline opens in a row are one line
@@ -372,7 +374,7 @@ describe("M1/C1 Consent Center", () => {
       const res = await inner(r);
       return r.path === "/me/access-history" ? { ...res, body: rows } : res;
     };
-    renderApp("/patient/consent", { lang: "en", signedIn: true, transport });
+    renderApp("/patient/consent?tab=past", { lang: "en", signedIn: true, transport });
     const history = within((await screen.findByText("Who saw your information, and when")).closest("section")!);
     const items = (await history.findAllByRole("listitem")).map((x) => x.textContent!);
     expect(items).toHaveLength(6); // a request and an ending in a row stay two lines
@@ -394,7 +396,7 @@ describe("M1/C1 Consent Center", () => {
       const res = await inner(r);
       return r.path === "/me/access-history" ? { ...res, body: rows } : res;
     };
-    renderApp("/patient/consent", { lang: "en", signedIn: true, transport });
+    renderApp("/patient/consent?tab=past", { lang: "en", signedIn: true, transport });
     const history = within((await screen.findByText("Who saw your information, and when")).closest("section")!);
     const items = await history.findAllByRole("listitem");
     expect(items).toHaveLength(1);
@@ -403,7 +405,8 @@ describe("M1/C1 Consent Center", () => {
 });
 
 describe("accessibility of every F1 page", () => {
-  it.each(["/patient/login", "/patient", "/patient/capture", "/patient/documents/d-review", "/patient/timeline", "/patient/consent"])(
+  it.each(["/patient/login", "/patient", "/patient/capture", "/patient/documents/d-review", "/patient/timeline", "/patient/consent",
+    "/patient/consent?tab=requests", "/patient/consent?tab=past", "/patient/more"])(
     "%s has no axe violations once loaded", async (path) => {
       const { container } = renderApp(path, { signedIn: path !== "/patient/login" });
       await screen.findAllByRole("heading", { level: 1 });

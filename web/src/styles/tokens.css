@@ -1,94 +1,117 @@
-/* SwasthyoID design tokens (owner-approved design system, 2026-11-15). Every text/background pair below is >= 4.5:1. */
+/* SwasthyoID design tokens: "নদী ও মাটি" (river and clay), chosen by the owner on 2026-12-24. Every text/background pair is >= 4.5:1. */
 :root {
-  --bg: #f7fafb;
+  --bg: #faf9f6;              /* paper */
   --surface: #ffffff;
-  --surface-2: #eef4f6;
-  --ink: #0f2a35;
-  --muted: #475569;
-  --line: #d5e2e6;
-  --primary: #0e7490;          /* patient app */
-  --primary-soft: #e0f2f6;
-  --clinical: #1e40af;         /* staff portals */
-  --clinical-soft: #e8edfb;
+  --surface-2: #f4f0e6;
+  --surface-3: #ffffff;       /* raised layers: menus, dialogs */
+  --sand: #f1eadb;            /* a quiet block that is not a paper */
+  --ink: #1b2a3d;
+  --muted: #525c6b;
+  --line: #d9d2c3;
+  --primary: #1d3557;         /* river blue: every portal */
+  --primary-soft: #e1e9f1;
   --on-fill: #ffffff;
-  --verified: #047857;
-  --verified-soft: #ecfdf5;
-  --verified-line: #6ee7b7;
-  --reported: #6b21a8;
-  --reported-soft: #f3e8ff;
-  --reported-line: #a855f7;
-  --warn: #92400e;
-  --warn-soft: #fef3c7;
-  --warn-line: #d97706;
-  --low-confidence: #92400e;
-  --low-confidence-soft: #fffbeb;
-  --low-confidence-line: #d97706;
-  --danger: #b91c1c;
-  --danger-soft: #fef2f2;
+  --verified: #0b6b4b;
+  --verified-soft: #e0f2e7;
+  --verified-line: #6db894;
+  --reported: #6a2c91;
+  --reported-soft: #f5edf9;
+  --reported-line: #9a5bc0;
+  --warn: #7a4400;
+  --warn-soft: #ffedc7;
+  --warn-line: #c98200;
+  --low-confidence: #7a4400;
+  --low-confidence-soft: #fff6e0;
+  --low-confidence-line: #c98200;
+  --danger: #a81e17;
+  --danger-soft: #fce6e2;
+  --danger-line: #dc8379;
   --emergency: #b42318;
   --focus: #1d4ed8;
 
+  /* the drawings: river, banks, boat, bridge; and the folded corner of a paper */
+  --sky: #e4ebf0;
+  --river: #2f5c8a;
+  --river-light: #7fa5c8;
+  --bank: #e6d9bd;
+  --far: #b4c0ca;
+  --fold: #e2d8c3;
+  --boat: #ffffff;
+  --boat-2: #dfe5ea;
+  --draw: #1b2a3d;
+  --pole: #1b2a3d;
+  --deck: #e2d8c3;
+  /* the staff apps' side menu */
+  --side: #1d3557;
+  --side-ink: #ffffff;
+  --side-muted: #c3d1e0;
+  --side-on: #335075;
+
   /* One stack for both languages: Atkinson has no Bengali glyphs, so Latin renders in Atkinson and Bangla falls through to
-     Hind Siliguri, even inside one sentence. */
+     Hind Siliguri, even inside one sentence. Headings: Bangla in Baloo Da 2; Latin (medicine names) stays in Atkinson. */
   --font-sans: "Atkinson Hyperlegible", "Hind Siliguri", system-ui, sans-serif;
+  --font-heading: "Baloo Da 2", "Atkinson Hyperlegible", "Hind Siliguri", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
   --leading-body: 1.6;
   --leading-heading: 1.3;
   --leading-body-bn: 1.7;     /* room for matras above and below and for stacked conjuncts (যুক্তাক্ষর) */
   --leading-heading-bn: 1.35;
 
-  --radius: 10px;
-  --radius-lg: 14px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-sm: 8px;
+  --radius-inner: 12px;       /* a box inside a card */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
-  --target: 44px;             /* minimum touch target */
   --space-7: 40px;
   --space-8: 48px;            /* every space is a multiple of 4px */
-  --dur-fast: 120ms;
+  --target: 44px;             /* minimum touch target */
   --dur: 180ms;
-  --dur-slow: 280ms;
   --ease: cubic-bezier(.2, .7, .2, 1);
   --weight-regular: 400;
   --weight-semibold: 600;
   --weight-bold: 700;
   --measure: 68ch;            /* readable line length */
-  --hairline: 1px;
-  --radius-sm: 6px;
-  --radius-inner: calc(var(--radius-lg) - var(--space-1)); /* a box inside a card: outer radius minus the gap */
-  --surface-3: #e3edf0;       /* raised layers: menus, dialogs */
-  --shadow-1: 0 1px 2px rgb(15 42 53 / .04), 0 4px 16px rgb(15 42 53 / .06);
-  --shadow-2: 0 2px 6px rgb(15 42 53 / .06), 0 16px 40px rgb(15 42 53 / .12);
+  --hairline: 1.5px;
+  --shadow-2: 0 2px 6px rgb(27 42 61 / .08), 0 16px 40px rgb(27 42 61 / .16); /* only what floats: dialogs, menus */
   --focus-ring: 0 0 0 3px var(--focus);
   color-scheme: light;
 }
 
+/* the dark theme is written twice: for a device in dark mode, and for the choice in the app. Change both. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0b1517; --surface: #111e21; --surface-2: #17282c; --surface-3: #1e3338;
-    --shadow-1: 0 1px 2px rgb(0 0 0 / .3), 0 4px 16px rgb(0 0 0 / .25); --shadow-2: 0 2px 6px rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .45);
-    --ink: #e2e8f0; --muted: #a3b3bd; --line: #2a3e44;
-    --primary: #5eead4; --primary-soft: #133a3d; --clinical: #93b4ff; --clinical-soft: #1a2647; --on-fill: #04141a;
-    --verified: #6ee7b7; --verified-soft: #0f2e25; --verified-line: #2f7d62;
-    --reported: #d8b4fe; --reported-soft: #2a1740; --reported-line: #9333ea;
-    --warn: #fcd34d; --warn-soft: #3a2a0c; --warn-line: #b7791f;
-    --low-confidence: #fcd34d; --low-confidence-soft: #33260b; --low-confidence-line: #b7791f;
-    --danger: #fca5a5; --danger-soft: #3b1515; --emergency: #b42318; --focus: #93b4ff;
+    --bg: #12151a; --surface: #1c2129; --surface-2: #232932; --surface-3: #262d38; --sand: #262a31;
+    --ink: #ece9e2; --muted: #b1b8c2; --line: #3a414c;
+    --primary: #a9c4e6; --primary-soft: #223247; --on-fill: #0f1b2b;
+    --verified: #82dab0; --verified-soft: #15332a; --verified-line: #3f8b6a;
+    --reported: #d9b8f2; --reported-soft: #2b1e36; --reported-line: #9461b8;
+    --warn: #f6cb74; --warn-soft: #37290e; --warn-line: #b98316;
+    --low-confidence: #f6cb74; --low-confidence-soft: #2e2410; --low-confidence-line: #b98316;
+    --danger: #ffb1a6; --danger-soft: #411a16; --danger-line: #b9574c; --emergency: #b42318; --focus: #93b4ff;
+    --sky: #182130; --river: #2a4d78; --river-light: #5b83b3; --bank: #33322f; --far: #2b3646; --fold: #414955;
+    --boat: #f1ece0; --boat-2: #c9c6bd; --draw: #0f1b2b; --pole: #c4b48d; --deck: #4a4335;
+    --side: #1a2230; --side-ink: #ece9e2; --side-muted: #b1b8c2; --side-on: #2c3a50;
+    --shadow-2: 0 2px 6px rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .45);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0b1517; --surface: #111e21; --surface-2: #17282c; --surface-3: #1e3338;
-    --shadow-1: 0 1px 2px rgb(0 0 0 / .3), 0 4px 16px rgb(0 0 0 / .25); --shadow-2: 0 2px 6px rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .45);
-    --ink: #e2e8f0; --muted: #a3b3bd; --line: #2a3e44;
-  --primary: #5eead4; --primary-soft: #133a3d; --clinical: #93b4ff; --clinical-soft: #1a2647; --on-fill: #04141a;
-  --verified: #6ee7b7; --verified-soft: #0f2e25; --verified-line: #2f7d62;
-  --reported: #d8b4fe; --reported-soft: #2a1740; --reported-line: #9333ea;
-  --warn: #fcd34d; --warn-soft: #3a2a0c; --warn-line: #b7791f;
-  --low-confidence: #fcd34d; --low-confidence-soft: #33260b; --low-confidence-line: #b7791f;
-  --danger: #fca5a5; --danger-soft: #3b1515; --emergency: #b42318; --focus: #93b4ff;
+  --bg: #12151a; --surface: #1c2129; --surface-2: #232932; --surface-3: #262d38; --sand: #262a31;
+  --ink: #ece9e2; --muted: #b1b8c2; --line: #3a414c;
+  --primary: #a9c4e6; --primary-soft: #223247; --on-fill: #0f1b2b;
+  --verified: #82dab0; --verified-soft: #15332a; --verified-line: #3f8b6a;
+  --reported: #d9b8f2; --reported-soft: #2b1e36; --reported-line: #9461b8;
+  --warn: #f6cb74; --warn-soft: #37290e; --warn-line: #b98316;
+  --low-confidence: #f6cb74; --low-confidence-soft: #2e2410; --low-confidence-line: #b98316;
+  --danger: #ffb1a6; --danger-soft: #411a16; --danger-line: #b9574c; --emergency: #b42318; --focus: #93b4ff;
+  --sky: #182130; --river: #2a4d78; --river-light: #5b83b3; --bank: #33322f; --far: #2b3646; --fold: #414955;
+  --boat: #f1ece0; --boat-2: #c9c6bd; --draw: #0f1b2b; --pole: #c4b48d; --deck: #4a4335;
+  --side: #1a2230; --side-ink: #ece9e2; --side-muted: #b1b8c2; --side-on: #2c3a50;
+  --shadow-2: 0 2px 6px rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .45);
   color-scheme: dark;
 }

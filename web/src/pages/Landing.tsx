@@ -2,6 +2,7 @@ import { Activity, ArrowRight, ArrowUp, Camera, Check, ClipboardList, Eye, FileC
   ScrollText, ShieldCheck, Siren, Stethoscope, UserCheck, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { BoatMark, Scene } from "../components/River";
 import { LanguageToggle, ThemeSelect } from "../components/Controls";
 import { ProvenanceBadge, StatusChip } from "../components/ui";
 import { flags } from "../flags";
@@ -96,7 +97,7 @@ export function Landing() {
       <SkipLink />
       <div className="scroll-progress" aria-hidden="true" style={{ "--progress": scrolled } as React.CSSProperties} />
       <header className="topbar land-top">
-        <Link to={home ?? "/"} className="brand"><HeartPulse size={22} aria-hidden="true" />{t("app.name")}</Link>
+        <Link to={home ?? "/"} className="brand"><BoatMark />{t("app.name")}</Link>
         <nav id="land-nav" aria-label={t("land.nav")} className={`land-nav${menu ? " open" : ""}`} onClick={() => setMenu(false)}>
           {SECTIONS.map(({ href, label }) => <a key={href} href={href}>{t(label)}</a>)}
         </nav>
@@ -112,6 +113,7 @@ export function Landing() {
       </div>
 
       <main id="main" className="land-main" tabIndex={-1}>
+        <div className="hero-river">
         <section className="hero land-wrap" aria-labelledby="hero">
           <div className="hero-copy">
             <h1 id="hero">{t("land.hero")}</h1>
@@ -124,6 +126,8 @@ export function Landing() {
           </div>
           <Preview />
         </section>
+        <Scene />
+        </div>
 
         <section id="how" className="land-band" aria-labelledby="how-title">
           <div className="land-wrap">
@@ -201,7 +205,7 @@ export function Landing() {
       <footer className="land-footer">
         <div className="land-wrap footer-grid">
           <div>
-            <span className="brand"><HeartPulse size={20} aria-hidden="true" />{t("app.name")}</span>
+            <span className="brand"><BoatMark />{t("app.name")}</span>
             <p className="muted">{t("app.synthetic")}</p>
           </div>
           <nav aria-label={t("land.footerNav")} className="footer-links">

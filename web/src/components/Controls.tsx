@@ -1,6 +1,17 @@
 import { Languages } from "lucide-react";
+import { useSyncExternalStore } from "react";
 import { useI18n } from "../i18n/i18n";
 import { useTheme, type Theme } from "../theme";
+
+const narrow = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(max-width: 1023px)") : null);
+
+/** Whether the patient's app shows its phone layout (the bottom bar). There the top bar holds only the name and 999, and these
+ * controls live on the More page. */
+export const useNarrow = () => useSyncExternalStore((changed) => {
+  const query = narrow();
+  query?.addEventListener("change", changed);
+  return () => query?.removeEventListener("change", changed);
+}, () => narrow()?.matches ?? false, () => false);
 
 export function LanguageToggle() {
   const { lang, setLang, t } = useI18n();

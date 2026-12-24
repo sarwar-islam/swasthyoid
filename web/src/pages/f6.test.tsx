@@ -143,7 +143,7 @@ describe("F6 screens", () => {
     const qr = (await qrOf(inner));
     await client(inner, PATIENT_TOKEN).request("POST", `/consents/qr/${qr}/approve`);
     await act(() => vi.advanceTimersByTimeAsync(3500));
-    expect(await screen.findByRole("heading", { level: 1, name: "Patient record" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Patient record" })).toBeTruthy();
   });
 
   it("patient: the QR link shows who asks and for what, and approving says so", async () => {
@@ -167,7 +167,7 @@ describe("F6 screens", () => {
   it("patient: the short code typed on the Consent page opens the same request; a QR link survives signing in", async () => {
     const t = mockTransport();
     const req = await qrRequest(t);
-    renderApp("/patient/consent", { lang: "en", signedIn: true, transport: t });
+    renderApp("/patient/consent?tab=requests", { lang: "en", signedIn: true, transport: t });
     expect(await screen.findByText(/asked by QR to see your record/)).toBeTruthy(); // not "the code from the SMS"
     expect(screen.getAllByText(/code from the SMS/)).toHaveLength(1); // the seeded code request only
     fireEvent.change(await screen.findByLabelText("Code shown on the doctor's screen"), { target: { value: req.qr.short_code.toLowerCase() } });

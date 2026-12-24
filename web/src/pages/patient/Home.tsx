@@ -1,9 +1,19 @@
-import { Bell, Camera, ClipboardCheck, ShieldQuestion, Stethoscope } from "lucide-react";
+import { AlarmClock, ArrowRight, Bell, ChevronRight, ClipboardCheck, Clock, HeartPulse, MessageCircleQuestionMark, ShieldQuestion, Stethoscope, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
-import type { Consent, DocumentView, Me, PatientNotification } from "../../api/types";
-import { CopyButton, ErrorNote, Loading, Section } from "../../components/ui";
-import { formatNumber, useI18n } from "../../i18n/i18n";
+import type { Consent, DocumentView, Me, PatientNotification, TimelineEvent } from "../../api/types";
+import { TimeLeft } from "../../components/clock";
+import { PaperThumb, PhonePaper, Scene } from "../../components/River";
+import { byChw, CopyButton, ErrorNote, Loading, markOf, ProvenanceBadge, RowLink, Section } from "../../components/ui";
+import { formatDate, formatEventDate, formatNumber, useI18n } from "../../i18n/i18n";
+import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
+import { byDate, currentOf, LOOK, titleOf } from "./Timeline";
+
+const CARE: Array<{ to: string; label: Key; icon: LucideIcon }> = [
+  { to: "/patient/vitals", label: "home.care.vitals", icon: HeartPulse },
+  { to: "/patient/reminders", label: "more.reminders", icon: AlarmClock },
+  { to: "/patient/help", label: "more.help", icon: MessageCircleQuestionMark },
+];
 
 export function Home() {
   const { t, lang } = useI18n();
@@ -12,45 +22,99 @@ export function Home() {
   const docs = useLoad(() => api.request<DocumentView[]>("GET", `/patients/${claims?.sub}/documents`), [claims?.sub]);
   const consents = useLoad(() => api.request<Consent[]>("GET", "/consents"), []);
   const notes = useLoad(() => api.request<PatientNotification[]>("GET", "/notifications"), []);
+  const events = useLoad(() => api.request<TimelineEvent[]>("GET", `/patients/${claims?.sub}/timeline`), [claims?.sub]);
 
-  const toVerify = docs.data?.filter((d) => d.status === "needs_review").length ?? 0;
+  const toVerify = docs.data?.filter((d) => d.status === "needs_review") ?? [];
   const waiting = consents.data?.filter((c) => c.status === "pending").length ?? 0;
   const unread = notes.data?.filter((n) => !n.read_at).length ?? 0;
+  // everyone who can see the record now, once each: a doctor who asked twice has two consents
+  const viewers = [...new Map((consents.data ?? []).filter((c) => c.status === "active").map((c) => [c.grantee_id, c])).values()];
+  const recent = currentOf(events.data ?? []).sort((a, b) => byDate(b, a)).slice(0, 2);
+  const paper = toVerify[0]; // the paper that waits longest for the patient's eyes comes first
 
   return (
     <>
-      <h1>{me.data ? t("home.welcome", { name: me.data.name }) : t("nav.home")}</h1>
-      <section className="card" aria-labelledby="hid">
-        <h2 id="hid">{t("home.healthId")}</h2>
-        {me.loading ? <Loading /> : me.data ? (
-          <>
-            {/* the ID is shown in ASCII digits: it is typed on a doctor's keyboard */}
-            <p className="health-id" lang="en">{me.data.health_id}</p>
-            <p className="muted">{t("home.healthIdNote")}</p>
-            <CopyButton value={me.data.health_id} label="home.copy" />
-          </>
-        ) : <p className="muted">{t("home.healthIdMissing")}</p>}
-      </section>
+      <div className="scene">
+        <h1>{me.data ? t("home.welcome", { name: me.data.name }) : t("nav.home")}</h1>
+        <section aria-labelledby="hid">
+          {me.loading ? <Loading /> : <>
+            <div className="id-line">
+              <div>
+                <h2 id="hid" className="id-label">{t("home.healthId")}</h2>
+                {/* the ID is shown in ASCII digits: it is typed on a doctor's keyboard */}
+                {me.data ? <span className="health-id" lang="en">{me.data.health_id}</span> : <p>{t("home.healthIdMissing")}</p>}
+              </div>
+              {me.data && <CopyButton value={me.data.health_id} label="home.copy" />}
+            </div>
+            {me.data && <p>{t("home.healthIdNote")}</p>}
+          </>}
+        </section>
+        <Scene />
+      </div>
 
-      <Section id="todo" title={t("home.todo")}>
-        <ErrorNote error={docs.error ?? consents.error} />
-        <ul className="list">
-          {unread > 0 && (
-            <li><Link className="card row" to="/patient/inbox"><span><Bell size={20} aria-hidden="true" /> {t("home.inbox", { n: formatNumber(unread, lang) })}</span></Link></li>
-          )}
-          {toVerify > 0 && (
-            <li><Link className="card row" to="/patient/capture"><span><ClipboardCheck size={20} aria-hidden="true" /> {t("home.toVerify", { n: formatNumber(toVerify, lang) })}</span></Link></li>
-          )}
-          {waiting > 0 && (
-            <li><Link className="card row" to="/patient/consent"><span><ShieldQuestion size={20} aria-hidden="true" /> {t("home.toConsent", { n: formatNumber(waiting, lang) })}</span></Link></li>
-          )}
-          {!docs.loading && !consents.loading && toVerify === 0 && waiting === 0 && unread === 0 && <li className="muted">{t("home.nothing")}</li>}
-        </ul>
-        <div className="actions">
-          <Link className="btn btn-primary" to="/patient/capture"><Camera size={20} aria-hidden="true" />{t("home.capture")}</Link>
-          <Link className="btn" to="/patient/care"><Stethoscope size={20} aria-hidden="true" />{t("pc.title")}</Link>
+      <div className="over-river">
+        {paper && (
+          <section className="card sheet" aria-labelledby="paper">
+            <div className="focus-paper">
+              <PaperThumb />
+              <div>
+                <span className="badge badge-waiting"><Clock size={18} aria-hidden="true" />{t("status.needs_review")}</span>
+                <h2 id="paper">{t(`doc.${paper.doc_type}`)}</h2>
+                <p className="muted">{formatDate(paper.created_at, lang)}</p>
+              </div>
+            </div>
+            <Link className="btn btn-primary btn-lg wide-btn" to={`/patient/documents/${paper.id}`}>{t("home.compare")}<ArrowRight size={22} aria-hidden="true" /></Link>
+          </section>
+        )}
+        <Link className="add-paper" to="/patient/capture"><PhonePaper /><span><strong>{t("home.capture")}</strong>{t("home.captureHint")}</span>
+          <ChevronRight size={22} aria-hidden="true" /></Link>
+      </div>
+
+      <div className="two-col">
+        <div>
+          <Section id="todo" title={t("home.todo")}>
+            <ErrorNote error={docs.error ?? consents.error ?? notes.error} />
+            <ul className="rows">
+              {unread > 0 && <li><RowLink to="/patient/inbox" icon={Bell} title={t("home.inbox", { n: formatNumber(unread, lang) })} /></li>}
+              {toVerify.length > 0 && <li><RowLink to="/patient/capture" icon={ClipboardCheck} title={t("home.toVerify", { n: formatNumber(toVerify.length, lang) })} /></li>}
+              {waiting > 0 && <li><RowLink to="/patient/consent?tab=requests" icon={ShieldQuestion} title={t("home.toConsent", { n: formatNumber(waiting, lang) })} /></li>}
+            </ul>
+            {!docs.loading && !consents.loading && !notes.loading && !docs.error && !consents.error && !notes.error
+              && toVerify.length === 0 && waiting === 0 && unread === 0 && <p className="muted">{t("home.nothing")}</p>}
+          </Section>
+          <Section id="who" title={t("consent.title")}>
+            {consents.data && viewers.length === 0 && <p className="muted">{t("consent.nobody")}</p>}
+            <ul className="rows">
+              {viewers.map((c) => (
+                <li key={c.grantee_id}><RowLink to="/patient/consent" icon={Stethoscope} title={c.grantee_name ?? t("history.someone")}>
+                  {c.expires_at && <span className="muted"><TimeLeft until={c.expires_at} /></span>}</RowLink></li>
+              ))}
+            </ul>
+          </Section>
         </div>
-      </Section>
+        <div>
+          <Section id="recent" title={t("home.recent")}>
+            <ErrorNote error={events.error} onRetry={events.reload} />
+            {events.loading && <Loading />}
+            {events.data && recent.length === 0 && <p className="muted">{t("tl.empty")}</p>}
+            <ul className="rows">
+              {recent.map((e) => (
+                <li key={e.event_id}>
+                  <RowLink to={`/patient/timeline#event-${e.event_id}`} icon={LOOK[e.event_type]} title={<bdi>{titleOf(e) ?? t(`tl.${e.event_type}` as Key)}</bdi>}>
+                    <span className="muted">{formatEventDate(e, lang)}</span><br /><ProvenanceBadge value={markOf(e)} chw={byChw(e)} />
+                  </RowLink>
+                </li>
+              ))}
+            </ul>
+          </Section>
+          <Section id="care" title={t("home.care")}>
+            <ul className="trio">
+              {CARE.map(({ to, label, icon: Icon }) => <li key={to}><Link to={to}><i><Icon size={32} aria-hidden="true" /></i>{t(label)}</Link></li>)}
+            </ul>
+            <ul className="rows"><li><RowLink to="/patient/care" icon={Stethoscope} title={t("pc.title")} /></li></ul>
+          </Section>
+        </div>
+      </div>
     </>
   );
 }

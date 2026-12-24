@@ -1,10 +1,12 @@
-import { AlertOctagon, Clock, Search as SearchIcon, ShieldCheck, UserRound } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { AlertOctagon, Clock, FlaskConical, Pill, Search as SearchIcon, ShieldCheck, Stethoscope, TriangleAlert, UserRound,
+  type LucideIcon } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, type Client } from "../../api/client";
 import type { Cited, DoctorConsent, DocumentView, SafetyAlert, SafetyCheck, SearchHit, Summary as SummaryData, VitalThresholds } from "../../api/types";
+import { FlowWater } from "../../components/River";
 import { ErrorNote, Loading, markOf, ProvenanceBadge, Reviewed, Section } from "../../components/ui";
-import { formatDate, formatDateTime, formatNumber, toAsciiDigits, useI18n } from "../../i18n/i18n";
+import { formatDate, formatDateTime, formatEventDate, formatNumber, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { TimelineView } from "../patient/Timeline";
 import { TrendsView } from "../patient/Trends";
@@ -14,18 +16,37 @@ import { clock, useConsentLeft, useOpenPatients } from "./doctor";
 interface Ctx {
   consent: DoctorConsent;
   base: string;
+  alerts: Alerts;
 }
+/** A patient's safety alerts, loaded once for the whole record; null when the consent does not cover them. */
+export function useAlerts(consent: DoctorConsent | undefined) {
+  const { api } = useSession();
+  const covered = consent?.status === "active" && allows(consent, "safety");
+  return useLoad(() => (covered ? api.request<SafetyAlert[]>("GET", `/patients/${consent.patient_id}/safety-alerts`) : Promise.resolve(null)), [consent?.id, covered]);
+}
+type Alerts = ReturnType<typeof useAlerts>;
+const SEVERITY: SafetyAlert["severity"][] = ["contraindicated", "major", "moderate", "minor"];
+/** The alerts nobody has answered yet, the most severe first. */
+const openOf = (alerts: Alerts) => (alerts.data ?? []).filter((a) => a.status === "open")
+  .sort((a, b) => SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity));
+const isSevere = (a: SafetyAlert) => a.severity === "contraindicated" || a.severity === "major";
 const allows = (c: DoctorConsent, category: "timeline" | "documents" | "safety") => c.allowed_categories.includes(category);
 
-/** The persistent patient context bar: who, what the consent covers, and the exact time left. Content goes away at expiry. */
-function ContextBar({ consent, left }: { consent: DoctorConsent; left: number }) {
+/** The persistent patient context bar: who, what the consent covers, the exact time left, and the alerts still open, on every part
+ * of the record. Alerts that could not be loaded are said: it never looks like a clean record. Content goes away at expiry. */
+function ContextBar({ consent, left, base, alerts }: { consent: DoctorConsent; left: number; base: string; alerts: Alerts }) {
   const { t, lang } = useI18n();
+  const open = openOf(alerts);
   return (
     <div className={`context-bar${left ? "" : " expired"}`} role="region" aria-label={t("ws.record")}>
-      <span><UserRound size={18} aria-hidden="true" /> {t("bar.patient")} <strong className="mono" lang="en">{consent.health_id}</strong></span>
+      <h1><span className="sr-only">{t("bar.patient")} </span><span lang="en">{consent.health_id}</span></h1>
       <span><ShieldCheck size={18} aria-hidden="true" /> {t("bar.allowed", { what: consent.allowed_categories.map((c) => t(`cat.${c}` as Key)).join(", ") })}</span>
       <span aria-live="off"><Clock size={18} aria-hidden="true" /> {left ? t("bar.expires", { time: clock(left, lang) })
         : t(consent.status === "revoked" ? "bar.revoked" : "bar.expired")}</span>
+      {left > 0 && (alerts.error || open.length > 0) && (
+        <Link to={`${base}/alerts`} className={`pill ${!alerts.error && open.some(isSevere) ? "pill-red" : "pill-amber"}`}>
+          <TriangleAlert size={20} aria-hidden="true" />{alerts.error ? t("bar.alertsFailed") : t("bar.alerts", { n: formatNumber(open.length, lang) })}</Link>
+      )}
     </div>
   );
 }
@@ -38,6 +59,7 @@ export function Workspace() {
   const { open, restoring } = useOpenPatients();
   const consent = open.find((c) => c.patient_id === pid);
   const left = useConsentLeft(consent);
+  const alerts = useAlerts(consent);
   if (!consent) return restoring ? <Loading /> : <><h1>{t("ws.record")}</h1><p className="notice">{t("ws.unknown")}</p></>;
   const base = `/doctor/patients/${pid}`;
   const tabs: Array<[string, Key, boolean]> = [
@@ -48,14 +70,13 @@ export function Workspace() {
   ];
   return (
     <>
-      <ContextBar consent={consent} left={left} />
-      <h1>{t("ws.record")}</h1>
+      <ContextBar consent={consent} left={left} base={base} alerts={alerts} />
       {left ? (
         <>
           <nav aria-label={t("ws.sections")} className="tabs-nav">
             {tabs.filter(([, , ok]) => ok).map(([to, label]) => <NavLink key={to} to={to} end>{t(label)}</NavLink>)}
           </nav>
-          <Outlet context={{ consent, base } satisfies Ctx} />
+          <Outlet context={{ consent, base, alerts } satisfies Ctx} />
         </>
       ) : <p className="notice">{t("bar.expired")}</p>}
     </>
@@ -80,48 +101,123 @@ function Cite({ ids, base }: { ids: string[]; base: string }) {
   ))}</>;
 }
 
+/** One line of the summary: the sentence as the server wrote it, who checked it, and its source events. */
+function Line({ line, base, mark }: { line: Cited; base: string; mark: ReactNode }) {
+  return (
+    <li><span className="line"><StayLabel line={line} /><bdi>{line.text}</bdi></span>{mark}
+      <span className="cites"><Cite ids={line.citations} base={base} /></span></li>
+  );
+}
+
+/** The most severe alert that still waits for the doctor, above everything else; the others are on their own tab. */
+function TopAlert({ alerts, base }: { alerts: Alerts; base: string }) {
+  const { t, lang } = useI18n();
+  const open = openOf(alerts);
+  if (alerts.error) return <p className="error-note">{t("bar.alertsFailed")} <button type="button" className="btn-link" onClick={alerts.reload}>{t("common.retry")}</button></p>;
+  if (!open.length || !isSevere(open[0])) return null;
+  return (
+    <section className="top-alert" aria-labelledby="top-alert">
+      <TriangleAlert size={34} aria-hidden="true" />
+      <h2 id="top-alert">{t("bar.alerts", { n: formatNumber(open.length, lang) })}</h2>
+      <div>
+        <SeverityChip severity={open[0].severity} />
+        <Reviewed text={open[0].explanation} />
+        <p>{t("al.evidence")}: <Cite ids={open[0].evidence_event_ids} base={base} /></p>
+      </div>
+      <Link className="btn btn-danger" to={`${base}/alerts`}>{t("al.see")}</Link>
+    </section>
+  );
+}
+
+const FLOW: Partial<Record<SummaryData["sections"][number]["id"], LucideIcon>> = { medications_recorded: Pill, labs: FlaskConical, visits: Stethoscope };
+/** The latest dates of the summary on a river lying down: one landing per date and kind, linked to its event. Only what the summary
+ * already holds: no other read of the record. */
+function Flow({ summary, base }: { summary: SummaryData; base: string }) {
+  const { t, lang } = useI18n();
+  const stops = new Map<string, { day: string; icon: LucideIcon; line: Cited; more: number }>();
+  for (const { id, sentences } of summary.sections) {
+    const icon = FLOW[id];
+    for (const line of icon ? sentences : []) {
+      const day = line.facts.find((f) => /^\d{4}(-\d\d){0,2}$/.test(f.value))?.value;
+      const same = day && stops.get(day + id);
+      if (same) same.more += 1;
+      else if (day) stops.set(day + id, { day, icon: icon!, line, more: 0 });
+    }
+  }
+  const latest = [...stops.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(-6);
+  if (latest.length < 2) return null;
+  const when = (day: string) => formatEventDate({ date: day + "-01-01".slice(day.length - 4), date_precision: day.length === 4 ? "year" : day.length === 7 ? "month" : "day" }, lang);
+  return (
+    <section className="flow" aria-labelledby="flow">
+      <h2 id="flow">{t("sum.flow")}</h2>
+      <div className="flow-scroll" tabIndex={0} role="group" aria-labelledby="flow">
+        <FlowWater />
+        <ol>
+          {latest.map(({ day, icon: Icon, line, more }) => (
+            <li key={line.citations[0]} className={markOf(line)}>
+              <Link to={`${base}/timeline#event-${line.citations[0]}`}><i><Icon size={20} aria-hidden="true" /></i>
+                <b>{when(day)}</b><span><bdi>{line.facts[0].value}</bdi>{more > 0 && ` +${formatNumber(more, lang)}`}</span></Link>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+const ASIDE = ["visits", "follow_ups", "diagnoses"];
 /** M5: structured sections, each sentence with clickable citations to its events; the template mode is said plainly; home vitals
  * sit in their own "reported by patient, not verified" section and never mix with verified facts. */
 export function SummaryPage() {
   const { t, lang } = useI18n();
   const { api } = useSession();
-  const { consent, base } = useCtx();
+  const { consent, base, alerts } = useCtx();
   const summary = useLoad(() => api.request<SummaryData>("GET", `/patients/${consent.patient_id}/summary`), [consent.patient_id]);
   if (summary.loading) return <Loading />;
   if (!summary.data) return <ErrorNote error={summary.error} />;
   const s = summary.data;
+  const part = (section: SummaryData["sections"][number]) => (
+    <Section key={section.id} id={`sum-${section.id}`} title={t(`sum.s.${section.id}` as Key)} className={section.id === "allergies" ? "sand-band" : undefined}>
+      {section.note === "not_recorded" ? <p className="muted">{t("sum.notRecorded")}</p>
+        : section.sentences.length === 0 ? <p className="muted">{t("sum.none")}</p> : (
+        // values as written keep their own digits (owner decision 2026-11-17)
+        <ul className="cited">{section.sentences.map((x, i) => <Line key={i} line={x} base={base} mark={<ProvenanceBadge value={markOf(x)} />} />)}</ul>
+      )}
+      {section.truncated > 0 && <p className="muted">{t("sum.truncated", { n: formatNumber(section.truncated, lang) })}</p>}
+    </Section>
+  );
+  const main = s.sections.filter((x) => !ASIDE.includes(x.id)).sort((a, b) => Number(b.id === "allergies") - Number(a.id === "allergies"));
   return (
     <>
-      <p className={`mode-badge ${s.mode}`}>{t(s.mode === "template" ? "sum.template" : "sum.llm")} · {t("sum.generated", { date: formatDate(s.generated_at, lang) })}</p>
-      {s.fallback_reason && <p className="notice">{t("sum.fallback")}</p>}
-      <p className="muted">{t("sum.asWritten")}</p>
-      {s.patient_note && (
-        <section className="card reported-section" aria-labelledby="sum-note">
-          <h2 id="sum-note"><UserRound size={20} aria-hidden="true" />{t("sum.note")}</h2>
-          <p className="muted">{t("sum.noteWhat", { date: formatDate(s.patient_note.written_at!, lang) })}</p>
-          <p className="pre-line"><bdi>{s.patient_note.text}</bdi></p>
-        </section>
-      )}
       <div className="summary-grid">
-        {s.sections.map((section) => (
-          <Section key={section.id} id={`sum-${section.id}`} title={t(`sum.s.${section.id}` as Key)}>
-            {section.note === "not_recorded" ? <p className="muted">{t("sum.notRecorded")}</p>
-              : section.sentences.length === 0 ? <p className="muted">{t("sum.none")}</p> : (
-              // values as written keep their own digits (owner decision 2026-11-17)
-              <ul className="cited">{section.sentences.map((x, i) => <li key={i}><StayLabel line={x} /><bdi>{x.text}</bdi> <Cite ids={x.citations} base={base} /> <ProvenanceBadge value={markOf(x)} /></li>)}</ul>
-            )}
-            {section.truncated > 0 && <p className="muted">{t("sum.truncated", { n: formatNumber(section.truncated, lang) })}</p>}
-          </Section>
-        ))}
-      </div>
-      <section className="card reported-section" aria-labelledby="sum-reported">
-        <h2 id="sum-reported"><UserRound size={20} aria-hidden="true" />{t("sum.reported")}</h2>
-        <p className="muted">{t("sum.reportedNote")}</p>
-        {s.patient_reported.length === 0 ? <p className="muted">{t("sum.none")}</p> : (
-          <ul className="cited">{s.patient_reported.map((x, i) => <li key={i}><bdi>{x.text}</bdi> <Cite ids={x.citations} base={base} />
-            {x.source === "chw_measured" && <> <ProvenanceBadge value="patient_reported" chw /></>}</li>)}</ul>
+        {s.patient_note && (
+          <section className="card reported-section sum-note" aria-labelledby="sum-note">
+            <h2 id="sum-note"><UserRound size={20} aria-hidden="true" /> {t("sum.note")}</h2>
+            <p>{t("sum.noteWhat", { date: formatDate(s.patient_note.written_at!, lang) })}</p>
+            <p className="pre-line"><bdi>{s.patient_note.text}</bdi></p>
+          </section>
         )}
-      </section>
+        <div className="sum-main">
+          <TopAlert alerts={alerts} base={base} />
+          {s.fallback_reason && <p className="notice">{t("sum.fallback")}</p>}
+          {main.map(part)}
+          <p className={`mode-badge muted section ${s.mode}`}>{t(s.mode === "template" ? "sum.template" : "sum.llm")} · {t("sum.generated", { date: formatDate(s.generated_at, lang) })}</p>
+          <p className="muted">{t("sum.asWritten")}</p>
+        </div>
+        <aside>
+          <section className="card reported-section" aria-labelledby="sum-reported">
+            <h2 id="sum-reported"><UserRound size={20} aria-hidden="true" /> {t("sum.reported")}</h2>
+            <p>{t("sum.reportedNote")}</p>
+            {s.patient_reported.length === 0 ? <p>{t("sum.none")}</p> : (
+              <ul className="cited">{s.patient_reported.map((x, i) => <Line key={i} line={x} base={base}
+                mark={x.source === "chw_measured" && <ProvenanceBadge value="patient_reported" chw />} />)}</ul>
+            )}
+          </section>
+          {ASIDE.flatMap((id) => s.sections.filter((x) => x.id === id)).map(part)}
+          <p className="muted section">{t("al.notDiagnosis")}</p>
+        </aside>
+      </div>
+      <Flow summary={s} base={base} />
     </>
   );
 }
@@ -187,10 +283,9 @@ export function SeverityChip({ severity }: { severity: SafetyAlert["severity"] }
 
 /** M6: alerts raised when a prescription was verified. Only the treating doctor, under an active consent with the safety category,
  * acknowledges or overrides; an override needs a reason, here and on the server. */
-export function AlertsList({ patientId, base, canOpenDocs }: { patientId: string; base: string; canOpenDocs: boolean }) {
+export function AlertsList({ base, canOpenDocs, alerts }: { base: string; canOpenDocs: boolean; alerts: Alerts }) {
   const { t, lang } = useI18n();
   const { api } = useSession();
-  const alerts = useLoad(() => api.request<SafetyAlert[]>("GET", `/patients/${patientId}/safety-alerts`), [patientId]);
   const [overriding, setOverriding] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
@@ -300,10 +395,10 @@ export function ChecksList({ patientId }: { patientId: string }) {
 }
 
 export function AlertsPage() {
-  const { consent, base } = useCtx();
+  const { consent, base, alerts } = useCtx();
   return (
     <>
-      <AlertsList patientId={consent.patient_id} base={base} canOpenDocs={allows(consent, "documents")} />
+      <AlertsList base={base} canOpenDocs={allows(consent, "documents")} alerts={alerts} />
       <ChecksList patientId={consent.patient_id} />
     </>
   );

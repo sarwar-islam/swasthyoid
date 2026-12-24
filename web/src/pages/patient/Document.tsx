@@ -230,7 +230,7 @@ export function DocumentPage({ toTimeline = "/patient/timeline" }: { toTimeline?
       {d.status === "needs_review" && extraction.data && !extraction.data.reading && extraction.data.cloud_ai && (
         // why there is no AI reading (R10): the patient is told what to do, not left with empty boxes
         <p className="notice" role="note">{!extraction.data.cloud_ai.opted_in
-          ? <>{t("reading.off")} {toTimeline && <Link to="/patient/consent">{t("reading.offLink")}</Link>}</>
+          ? <>{t("reading.off")} {toTimeline && <Link to="/patient/consent?tab=past">{t("reading.offLink")}</Link>}</>
           : t(extraction.data.cloud_ai.available ? "reading.failed" : "reading.unavailable")}</p>
       )}
       {d.status === "needs_review" && extraction.data?.cloud_ai?.can_reread && (
