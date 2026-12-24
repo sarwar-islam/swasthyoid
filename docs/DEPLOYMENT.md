@@ -27,6 +27,11 @@ Start the API first. The worker refuses to start (exit 1) if the tables or colum
 | `EXTRACTION_KEY` | both | **Fernet key for extracted text (D2).** The API refuses to start and the worker exits 2 without it |
 | `EXTRACTION_POLL_SECONDS` | worker, loop mode | positive number of seconds; no default; not needed for `--once` |
 | `OCR_ADAPTER`, `OCR_ADAPTERS_APPROVED` | worker | adapter reference and the approved-artifact list |
+| `OCR_ADAPTER_PRESCRIPTION` | worker, optional | a second adapter that reads prescriptions only (DECISIONS Q5b); when it is unavailable `OCR_ADAPTER` reads them |
+| `ORUS_PYTHON`, `ORUS_MODEL_DIR` | worker | needed by the Orus-OCR adapter (`docs/OCR_ORUS.md`); non-commercial use only |
+| `GEMINI_API_KEY`, `CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | both, optional | the outside AI services for patients who opted in (Q5, Q5b): secrets of the host, never in Git. Any one is enough; without any, no page leaves the server |
+| `CLOUD_AI_ORDER` | both, optional | the order they are asked in, for example `groq,gemini`; one left out is off. Default: gemini, cloudflare, groq, openrouter |
+| `GEMINI_MODEL`, `CLOUDFLARE_MODEL`, `GROQ_MODEL`, `OPENROUTER_MODEL` | both, optional | another model of that service |
 | `DRUG_CATALOG_PATH`, `DRUG_CATALOG_SOURCE`, `DRUG_CATALOG_VERSION` | worker, optional | drug-name candidates (Phase 7B). Unset: off. Set: `DRUG_CATALOG_PATH` is an absolute `medicine.csv`, `DRUG_CATALOG_SOURCE` (the owner's statement of source and terms) is **required**, and a bad value makes the worker **exit 2**. Do not enable until the data's licence is settled (FRD Q1) |
 | `APP_ENV`, `SWASTHYOID_TEST_MODE_CONFIRM` | both | test mode needs **both**; never set in production |
 

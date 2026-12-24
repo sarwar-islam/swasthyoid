@@ -19,7 +19,7 @@ The owner decided R1–R6 as proposed (section 3, DECISIONS Q5a). Step 0 (observ
 - The OCR adapter (PaddleOCR, English, printed) runs first. `_cloud_ai` then sends **only fields below the review
   threshold and empty lists** to the cloud AI, if the patient opted in (`patients.cloud_ai_opt_in`), after writing the
   `cloud_ai.send` audit entry.
-- Cloud AI providers (`capture/cloud_ai.py`): OpenRouter, then Groq, then Gemini, whichever key is set. All are asked to
+- Cloud AI providers (`capture/cloud_ai.py`; since 2026-12-24 as DECISIONS Q5b says): OpenRouter, then Groq, then Gemini, whichever key is set. All are asked to
   fill the fixed schema. An answer is checked like an OCR reading and never replaces an accepted value.
 - Since PR 32 each outcome logs one line: `cloud_ai: code=skipped|failed|answered ...` (ids and counts only).
 
