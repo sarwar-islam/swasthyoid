@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -13,7 +13,7 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 
 ## Groups
 
-[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (46) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (22) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (50) · [`logout`](#logout) (4) · [`hs`](#hs) (11) · [`err`](#err) (67) · [`home`](#home) (12) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (14) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (19) · [`f`](#f) (24) · [`tl`](#tl) (49) · [`prov`](#prov) (2) · [`consent`](#consent) (23) · [`cat`](#cat) (6) · [`cloud`](#cloud) (3) · [`history`](#history) (16) · [`me`](#me) (10) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (7) · [`firstAid`](#firstAid) (1) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (5) · [`ws`](#ws) (7) · [`sum`](#sum) (17) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (17) · [`cred`](#cred) (11) · [`bg`](#bg) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (15) · [`rule`](#rule) (40) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (23) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (12) · [`reading`](#reading) (80) · [`th`](#th) (13)
+[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (45) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (24) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (66) · [`logout`](#logout) (4) · [`hs`](#hs) (16) · [`err`](#err) (76) · [`home`](#home) (17) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (15) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (19) · [`f`](#f) (25) · [`tl`](#tl) (46) · [`prov`](#prov) (4) · [`consent`](#consent) (33) · [`cat`](#cat) (6) · [`cloud`](#cloud) (3) · [`history`](#history) (16) · [`me`](#me) (10) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (8) · [`firstAid`](#firstAid) (2) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (7) · [`ws`](#ws) (6) · [`sum`](#sum) (20) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (18) · [`cred`](#cred) (11) · [`bg`](#bg) (12) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (19) · [`rule`](#rule) (41) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (24) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (16) · [`th`](#th) (13) · [`vac`](#vac) (19) · [`vn`](#vn) (10) · [`account`](#account) (26) · [`idle`](#idle) (3) · [`tr`](#tr) (14) · [`rc`](#rc) (19) · [`reading`](#reading) (80) · [`notFound`](#notFound) (2) · [`crash`](#crash) (3) · [`problem`](#problem) (1) · [`pc`](#pc) (5) · [`med`](#med) (20) · [`cal`](#cal) (4)
 
 ## app
 
@@ -170,6 +170,8 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `more.profile.desc` | জরুরি অবস্থায় কী দেখা যাবে, তা বেছে নিন | Choose what an emergency doctor can see |  |
 | `more.care` | যাঁদের দেখাশোনা করি | People I care for |  |
 | `more.care.desc` | অনুমতি নিয়ে অন্য রোগীর নথি ও টাইমলাইন | Another patient's documents and timeline, with their permission |  |
+| `more.record` | আমার রেকর্ড | My record |  |
+| `more.me` | আমি ও আমার পরিবার | Me and my family |  |
 | `more.inbox.desc` | সম্মতির অনুরোধ, পরিচর্যাকারী ও নিরাপত্তা বিজ্ঞপ্তি | Consent requests, caregivers and security notices |  |
 
 ## sessions
@@ -433,6 +435,11 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `home.toConsent` | অপেক্ষায় থাকা অনুরোধ: {n} | Requests waiting: {n} |  |
 | `home.nothing` | এখন কিছু করার নেই। | Nothing to do right now. |  |
 | `home.capture` | নতুন নথি তুলুন | Capture a new document |  |
+| `home.captureHint` | ছবি তুলুন বা ফাইল দিন | Take a photo or choose a file |  |
+| `home.compare` | ছবির সাথে মিলিয়ে দেখুন | Compare it with the photo |  |
+| `home.recent` | সাম্প্রতিক রেকর্ড | Latest in your record |  |
+| `home.care` | প্রতিদিনের যত্ন | Everyday care |  |
+| `home.care.vitals` | প্রেশার ও সুগার | Pressure and sugar |  |
 | `home.inbox` | নতুন বিজ্ঞপ্তি: {n} | New notifications: {n} |  |
 
 ## doc
@@ -558,11 +565,9 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 |---|---|---|---|
 | `tl.title` | টাইমলাইন | Timeline |  |
 | `tl.heading` | চিকিৎসার ইতিহাস | Medical history |  |
-| `tl.intro` | আপনার চিকিৎসার প্রতিটি নথিভুক্ত ঘটনা এখানে দেখতে পারবেন | Every recorded event of your care, in one place |  |
 | `tl.today` | আজ | Today |  |
-| `tl.more` | আরও | More |  |
+| `tl.more` | বাছাই | Filter |  |
 | `tl.badgeWaiting` | যাচাই অপেক্ষমাণ | Waiting to be verified |  |
-| `tl.waiting` | অপেক্ষমাণ | Waiting |  |
 | `tl.newDoc` | নতুন {type} | New: {type} |  |
 | `tl.docReading` | আপনার জমা দেওয়া নথিটি পড়া হচ্ছে… | The document you sent is being read… |  |
 | `tl.docReview` | নথিটি পড়া হয়েছে। মিলিয়ে দেখে নিশ্চিত করুন। | The document has been read. Please check it and confirm. |  |
@@ -611,21 +616,33 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 |---|---|---|---|
 | `prov.patient_reported` | রোগীর নিজের দেওয়া · যাচাই হয়নি | Patient-reported · not verified |  |
 | `prov.chw_measured` | স্বাস্থ্যকর্মী মেপেছেন · যাচাই হয়নি | Measured by a health worker · not verified |  |
+| `prov.staff` | যাচাইকারী মিলিয়েছেন | Checked by a verifier |  |
+| `prov.patient` | রোগী নিজে মিলিয়েছেন | Checked by the patient |  |
 
 ## consent
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
-| `consent.title` | সম্মতি ও ইতিহাস | Consent and history |  |
+| `consent.title` | আপনার রেকর্ড কে দেখতে পারেন | Who can see your record |  |
+| `consent.parts` | এই পাতার অংশ | Parts of this page |  |
+| `consent.tab.now` | এখন | Now |  |
+| `consent.tab.requests` | অনুরোধ | Requests |  |
+| `consent.tab.past` | আগের ও সেটিং | Past and settings |  |
+| `consent.nobody` | এখন কাউকে অনুমতি দেওয়া নেই। | You have not given anyone permission right now. |  |
+| `consent.can` | আপনি এগুলোর অনুমতি দিয়েছেন: | You allowed: |  |
+| `consent.left` | সময় বাকি | Time left |  |
+| `consent.phoneTail` | ফোন …{tail} | Phone …{tail} |  |
 | `consent.doctors` | ডাক্তার যারা আপনার রেকর্ড দেখতে পারেন | Doctors who can see your record |  |
 | `consent.noDoctors` | এখন কোনো ডাক্তারের প্রবেশাধিকার নেই। | No doctor has access right now. |  |
 | `consent.expires` | শেষ হবে: {date} | Ends: {date} |  |
 | `consent.sees` | দেখতে পারেন: {what} | Can see: {what} |  |
 | `consent.revoke` | প্রবেশ বন্ধ করুন | Stop access |  |
+| `consent.revokeHint` | চাপলে আগে একবার জিজ্ঞেস করা হবে। | You will be asked once more first. |  |
 | `consent.revokeAsk` | {name}-এর প্রবেশ এখনই বন্ধ করবেন? পরের অনুরোধ থেকেই আটকে যাবে। | Stop {name}'s access now? Their next request is refused. |  |
 | `consent.revokeYes` | হ্যাঁ, বন্ধ করুন | Yes, stop it |  |
 | `consent.revoked` | প্রবেশ বন্ধ হয়েছে। | Access stopped. |  |
 | `consent.pending` | অপেক্ষায় থাকা অনুরোধ | Waiting requests |  |
+| `consent.noPending` | কোনো অনুরোধ অপেক্ষায় নেই। | No requests are waiting. |  |
 | `consent.pendingDoctor` | {name} আপনার রেকর্ড দেখতে চান। রাজি থাকলে SMS-এ পাওয়া কোডটি শুধু তাঁকেই বলুন। রাজি না থাকলে কোড বলবেন না। | {name} wants to see your record. If you agree, tell only them the code from the SMS. If you don't, don't share the code. |  |
 | `consent.pendingDoctorQr` | {name} QR দিয়ে আপনার রেকর্ড দেখতে চেয়েছেন। রাজি থাকলে ডাক্তার সামনে থাকা অবস্থায় তাঁর QR স্ক্যান করুন বা কোডটি ওপরে লিখে অনুমতি দিন। রাজি না থাকলে কিছু করবেন না। | {name} asked by QR to see your record. If you agree, scan their QR or type their code above while they're with you. If you don't, do nothing. |  |
 | `consent.caregivers` | পরিচর্যাকারী | Caregivers |  |
@@ -869,6 +886,8 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `bar.expired` | সম্মতির মেয়াদ শেষ। আবার সম্মতি চাইতে হবে। | The consent has ended. Request consent again. |  |
 | `bar.revoked` | রোগী এই অনুমতি বন্ধ করেছেন। | The patient ended this access. |  |
 | `bar.allowed` | অনুমতি: {what} | Allowed: {what} |  |
+| `bar.alerts` | দেখা বাকি সতর্কতা: {n} | Open alerts: {n} |  |
+| `bar.alertsFailed` | সতর্কতা আনা যায়নি | Alerts could not be loaded |  |
 
 ## ws
 
@@ -902,6 +921,7 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `sum.reported` | রোগীর নিজের দেওয়া, যাচাই হয়নি | Reported by patient, not verified |  |
 | `sum.reportedNote` | এগুলো রোগীর নিজের মাপা বা লেখা। যাচাই করা তথ্য হিসেবে ব্যবহার করবেন না। | The patient measured or wrote these. Don't treat them as verified data. |  |
 | `sum.cite` | উৎস ঘটনা {n} | Source event {n} |  |
+| `sum.flow` | সাম্প্রতিক তারিখ | Latest dates |  |
 | `sum.note` | রোগী যা বলতে চান | What the patient wants to say |  |
 | `sum.noteWhat` | রোগীর নিজের কথা, {date} তারিখে লেখা। যাচাই করা তথ্য নয়। | The patient's own words, written on {date}. Not verified. |  |
 
@@ -951,6 +971,7 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `al.sev.minor` | সামান্য | Minor |  |
 | `al.evidence` | যে ঘটনা থেকে | Triggering events |  |
 | `al.source` | মূল প্রেসক্রিপশন দেখুন | View the source prescription |  |
+| `al.see` | সতর্কতা দেখুন | See the alerts |  |
 | `al.ack` | স্বীকার করুন | Acknowledge |  |
 | `al.override` | কারণসহ উপেক্ষা করুন | Override with a reason |  |
 | `al.reason` | উপেক্ষার কারণ (বাধ্যতামূলক) | Reason for the override (required) |  |
@@ -1290,6 +1311,8 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `inbox.history` | প্রবেশের ইতিহাস দেখুন | See access history |  |
 | `inbox.readings` | আপনার রিডিং দেখুন | See your readings |  |
 | `inbox.phoneChanged` | আপনার অ্যাকাউন্টের মোবাইল নম্বর বদলানো হয়েছে। এখন থেকে নতুন নম্বর দিয়ে লগইন করতে হবে। আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে: এখনই বদলান। | Your account's mobile number was changed. Sign in with the new number from now on. If this wasn't you, someone knows your password: change it now. |  |
+| `inbox.passwordChanged` | আপনার পাসওয়ার্ড বদলানো হয়েছে, আর অন্য সব ডিভাইস থেকে লগআউট হয়েছে। আপনি না করে থাকলে এখনই “পাসওয়ার্ড ভুলে গেছেন?” দিয়ে নতুন পাসওয়ার্ড দিন। | Your password was changed and every other device was signed out. If this wasn't you, set a new one now with “Forgot your password?”. |  |
+| `inbox.emailChanged` | আপনার অ্যাকাউন্টের ইমেইল বদলানো হয়েছে। আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে: এখনই পাসওয়ার্ড বদলান। | Your account's email was changed. If this wasn't you, someone knows your password: change it now. |  |
 
 ## th
 
@@ -1309,43 +1332,46 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `th.reload` | আবার লোড করুন | Reload |  |
 | `th.noRules` | এখনো কোনো অনুমোদিত সীমার নিয়ম নেই। ক্লিনিক্যাল রিভিউয়ার নিয়ম অনুমোদন করলে এখানে ঘর দেখা যাবে। | No approved threshold rules yet. Fields appear here once the clinical reviewer approves a rule. |  |
 
-## `idle`
+## vac
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
-| `idle.title` | আপনি কি এখনো আছেন? | Are you still there? |  |
-| `idle.body` | কিছুক্ষণ ধরে এখানে কোনো কাজ হয়নি। আপনার তথ্যের নিরাপত্তায় এক মিনিটের মধ্যে লগআউট হয়ে যাবে। | Nothing has happened here for a while. To keep your information safe, you will be signed out within a minute. |  |
-| `idle.stay` | লগইন রাখুন | Stay signed in |  |
+| `vac.title` | টিকার রেকর্ড | Vaccination record |  |
+| `vac.desc` | কোন টিকা কবে নিয়েছেন, লিখে রাখুন | Keep a note of which vaccines you had and when |  |
+| `vac.intro` | আপনি যে টিকাগুলো নিয়েছেন সেগুলো টিকা কার্ড দেখে এখানে লিখুন। এগুলো আপনার নিজের দেওয়া তথ্য হিসেবে দেখাবে। পরের টিকা কবে নেবেন, তা এখানে বলা হয় না; স্বাস্থ্যকর্মী বা ডাক্তারকে জিজ্ঞেস করুন। | Write down the vaccines you had, from your vaccination card. They always show as reported by you. This page doesn't say when the next one is due; ask a health worker or doctor. |  |
+| `vac.add` | টিকা যোগ করুন | Add a vaccination |  |
+| `vac.correct` | টিকার তথ্য সংশোধন করুন | Correct a vaccination |  |
+| `vac.correcting` | আগের লেখাটি সংশোধন করছেন। আগেরটি ইতিহাসে থেকে যাবে। | You're correcting an earlier entry. The earlier one stays in the history. |  |
+| `vac.correctOne` | সংশোধন করুন: {name} | Correct: {name} |  |
+| `vac.name` | টিকার নাম | Vaccine name |  |
+| `vac.nameHint` | কার্ডে যেভাবে লেখা আছে | As written on the card |  |
+| `vac.nameMissing` | টিকার নাম লিখুন। | Write the vaccine's name. |  |
+| `vac.date` | কবে নিয়েছেন | When you had it |  |
+| `vac.dateHint` | দিন/মাস/বছর। দিন মনে না থাকলে শুধু মাস/বছর, বা শুধু বছর। | day/month/year. If you don't remember the day, only month/year, or only the year. |  |
+| `vac.dateBad` | সঠিক তারিখ লিখুন, যেমন ১৭/০৮/২০২১, ০৮/২০২১ বা ২০২১। আজকের পরের তারিখ হবে না। | Enter a valid date, such as 17/08/2021, 08/2021 or 2021. It can't be after today. |  |
+| `vac.dose` | কোন ডোজ (থাকলে) | Which dose (if known) |  |
+| `vac.doseHint` | যেমন প্রথম ডোজ বা বুস্টার | For example first dose or booster |  |
+| `vac.place` | কোথায় নিয়েছেন (থাকলে) | Where you had it (if known) |  |
+| `vac.saved` | টিকার তথ্য রাখা হয়েছে। | Vaccination saved. |  |
+| `vac.list` | আপনার লেখা টিকা | Vaccinations you wrote down |  |
+| `vac.none` | কোনো টিকা লেখা নেই। এর মানে টিকা নেওয়া হয়নি, তা নয়। | No vaccination is written down. That doesn't mean you had none. |  |
 
-## `prov`
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `prov.staff` | যাচাইকারী মিলিয়েছেন | Checked by a verifier |  |
-| `prov.patient` | রোগী নিজে মিলিয়েছেন | Checked by the patient |  |
-
-## `notFound`
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `notFound.title` | পাতাটি পাওয়া যায়নি | Page not found |  |
-| `notFound.body` | ঠিকানাটি ভুল হতে পারে, অথবা পাতাটি আর নেই। | The address may be wrong, or the page is no longer here. |  |
-
-## `crash`
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `crash.title` | পাতাটি খোলা গেল না | This page could not be opened |  |
-| `crash.body` | আমাদের দিকে একটি সমস্যা হয়েছে। পাতাটি আবার খুলে দেখুন। | Something went wrong on our side. Try opening the page again. |  |
-| `crash.reload` | পাতাটি আবার খুলুন | Reload the page |  |
-
-## `problem`
+## vn
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
-| `problem.home` | প্রথম পাতায় যান | Go to the first page |  |
+| `vn.title` | ডাক্তারকে যা বলব | What I want to tell the doctor |  |
+| `vn.desc` | সমস্যা আর প্রশ্ন আগে থেকে লিখে রাখুন | Write down your problems and questions beforehand |  |
+| `vn.intro` | ডাক্তারের সামনে অনেক কথা মনে থাকে না। এখানে লিখে রাখুন। যে ডাক্তারকে আপনি টাইমলাইন দেখার অনুমতি দেবেন, তিনি এই লেখা দেখবেন। | It's easy to forget things in front of a doctor. Write them here. A doctor you allow to see your timeline will see this text. |  |
+| `vn.label` | কী বলবেন বা জিজ্ঞেস করবেন | What to tell or ask |  |
+| `vn.hint` | যেমন কী কষ্ট হচ্ছে, কবে থেকে, কী জানতে চান। জরুরি হলে লিখে অপেক্ষা করবেন না, ৯৯৯-এ ফোন করুন। | For example what is troubling you, since when, and what you want to know. In an emergency don't write and wait: call 999. |  |
+| `vn.count` | {max} অক্ষরের মধ্যে {n}। | {n} of {max} characters. |  |
+| `vn.written` | শেষ লেখা: {date} | Last written: {date} |  |
+| `vn.saved` | লেখাটি রাখা হয়েছে। | Your text is saved. |  |
+| `vn.cleared` | লেখাটি মুছে ফেলা হয়েছে। | Your text was removed. |  |
+| `vn.edit` | লেখাটি বদলান | Change the text |  |
 
-## `account`
+## account
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
@@ -1369,15 +1395,65 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `account.confirm` | ইমেইল নিশ্চিত করুন | Confirm email |  |
 | `account.otherEmail` | অন্য ইমেইল দিন | Use a different email |  |
 | `account.emailDone` | ইমেইল বদলানো হয়েছে। আগের ঠিকানায় একটি জানানো ইমেইল যাবে। | Email changed. A notice goes to your old address. |  |
+| `account.phone` | মোবাইল নম্বর | Mobile number |  |
+| `account.phoneNow` | এখনকার নম্বরের শেষ চার অঙ্ক: {tail} | Last four digits of the current number: {tail} |  |
+| `account.newPhone` | নতুন মোবাইল নম্বর | New mobile number |  |
+| `account.phoneHint` | এরপর এই নম্বর দিয়ে লগইন করবেন। নম্বরে কোনো কোড যায় না, তাই আরেকবার মিলিয়ে দেখুন। | You will sign in with this number. No code is sent to it, so check it once more. |  |
+| `account.savePhone` | নতুন নম্বর রাখুন | Save new number |  |
+| `account.phoneDone` | মোবাইল নম্বর বদলানো হয়েছে। এখন থেকে নতুন নম্বর দিয়ে লগইন করুন। | Mobile number changed. Sign in with the new number from now on. |  |
 
-## `inbox`
+## idle
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
-| `inbox.passwordChanged` | আপনার পাসওয়ার্ড বদলানো হয়েছে, আর অন্য সব ডিভাইস থেকে লগআউট হয়েছে। আপনি না করে থাকলে এখনই “পাসওয়ার্ড ভুলে গেছেন?” দিয়ে নতুন পাসওয়ার্ড দিন। | Your password was changed and every other device was signed out. If this wasn't you, set a new one now with “Forgot your password?”. |  |
-| `inbox.emailChanged` | আপনার অ্যাকাউন্টের ইমেইল বদলানো হয়েছে। আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে: এখনই পাসওয়ার্ড বদলান। | Your account's email was changed. If this wasn't you, someone knows your password: change it now. |  |
+| `idle.title` | আপনি কি এখনো আছেন? | Are you still there? |  |
+| `idle.body` | কিছুক্ষণ ধরে এখানে কোনো কাজ হয়নি। আপনার তথ্যের নিরাপত্তায় এক মিনিটের মধ্যে লগআউট হয়ে যাবে। | Nothing has happened here for a while. To keep your information safe, you will be signed out within a minute. |  |
+| `idle.stay` | লগইন রাখুন | Stay signed in |  |
 
-## `reading`
+## tr
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `tr.title` | সময়ের সঙ্গে পরিবর্তন | Changes over time |  |
+| `tr.desc` | রক্তচাপ, শর্করা ও ল্যাবের ফলের গ্রাফ | Graphs of blood pressure, glucose and lab results |  |
+| `tr.intro` | রেকর্ডে যা লেখা আছে, গ্রাফে শুধু তা-ই। কোনো মান ভালো না খারাপ, তা এখানে বলা হয় না। | The graphs show only what is in the record. They don't say whether a value is good or bad. |  |
+| `tr.home` | বাসায় বা স্বাস্থ্যকর্মীর মাপা রিডিং | Readings taken at home or by a health worker |  |
+| `tr.labs` | নথি থেকে যাচাই করা ল্যাবের ফল | Lab results checked against documents |  |
+| `tr.none` | গ্রাফের জন্য একই ধরনের অন্তত দুটি মান লাগবে। | A graph needs at least two values of the same kind. |  |
+| `tr.latest` | সর্বশেষ | Latest |  |
+| `tr.noUnit` | একক লেখা নেই | no unit written |  |
+| `tr.chartLabel` | {name}: {n}টি মানের গ্রাফ। সব মান নিচের তালিকায় আছে। | {name}: graph of {n} values. Every value is in the table below. |  |
+| `tr.notNumbers` | {n}টি ফল সংখ্যায় লেখা নয়, তাই গ্রাফে নেই; তালিকায় আছে। | {n} results aren't written as numbers, so they are in the table but not the graph. |  |
+| `tr.table` | সব মান তালিকায় দেখুন | See every value in a table |  |
+| `tr.date` | তারিখ | Date |  |
+| `tr.value` | মান | Value |  |
+| `tr.source` | উৎস | Source |  |
+
+## rc
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `rc.title` | রেকর্ড যাচাই | Check my record |  |
+| `rc.desc` | একই নথি দুবার, বাদ পড়া একক বা অমিল খুঁজে দেখুন | Find repeated documents, missing units and differences |  |
+| `rc.intro` | রেকর্ডে কোথায় আবার চোখ বোলানো দরকার, তা এখানে দেখায়। এটি নিজে কিছু বদলায় না, রোগ বা চিকিৎসা নিয়েও কিছু বলে না। | This shows where your record needs another look. It changes nothing by itself and says nothing about illness or treatment. |  |
+| `rc.clean` | এই পরীক্ষাগুলোতে কিছু পাওয়া যায়নি। তবু গুরুত্বপূর্ণ তথ্য আসল নথির সঙ্গে মিলিয়ে নিন। | These checks found nothing. Still compare important information with the original document. |  |
+| `rc.found` | {n}টি জায়গা দেখে নেওয়া দরকার | {n} things to look at |  |
+| `rc.review` | নথি যাচাই বাকি | Documents waiting for your check |  |
+| `rc.review.what` | আপনি নিশ্চিত না করা পর্যন্ত এগুলোর তথ্য টাইমলাইনে যাবে না। | Their information won't reach the timeline until you confirm it. |  |
+| `rc.failed` | নথি পড়া যায়নি | Documents that couldn't be read |  |
+| `rc.failed.what` | খুলে তথ্য নিজে লিখুন, অথবা আবার পড়তে দিন। | Open them to type the information yourself or try reading again. |  |
+| `rc.sameFile` | একই ফাইল একাধিকবার | The same file more than once |  |
+| `rc.sameFile.what` | হুবহু একই ছবি বা ফাইল একাধিকবার দেওয়া হয়েছে। | Exactly the same picture or file was uploaded more than once. |  |
+| `rc.sameEntry` | একই তথ্য একাধিকবার | The same entry more than once |  |
+| `rc.sameEntry.what` | একই তারিখে হুবহু একই তথ্য আছে। একই নথি দুবার তোলা হয়ে থাকতে পারে। | The same date has exactly the same information. A document may have been added twice. |  |
+| `rc.differ` | একই দিনে একই পরীক্ষার আলাদা ফল | Different results for one test on the same day |  |
+| `rc.differ.what` | পরীক্ষাটি দুবার হয়ে থাকতে পারে, আবার লেখার ভুলও হতে পারে। আসল নথির সঙ্গে মিলিয়ে দেখুন। | The test may have been done twice, or one may be a mistake. Compare them with the original documents. |  |
+| `rc.noUnit` | ফলের একক লেখা নেই | Results with no unit |  |
+| `rc.noUnit.what` | একক ছাড়া সংখ্যার মানে বোঝা যায় না। আসল নথিতে আছে কি না দেখুন। | A number can't be understood without its unit. See if the original document has it. |  |
+| `rc.noDose` | ওষুধ খাওয়ার নিয়ম লেখা নেই | Medicines with no instructions |  |
+| `rc.noDose.what` | আসল নথিতে নিয়ম আছে কি না দেখুন। না থাকলে ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন। | See if the original document has them. If not, ask your doctor or pharmacist. |  |
+
+## reading
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
@@ -1462,7 +1538,28 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `reading.manyDates` | {n}টি তারিখ পাওয়া গেছে। নথিটি যেদিন লেখা হয়েছে শুধু সেই তারিখটি রাখুন, বাকিগুলো মুছুন। একটি তারিখ না থাকা পর্যন্ত নিশ্চিত করা যাবে না। | {n} dates were found. Keep only the date the document was written and delete the others. You can confirm once one date is left. |  |
 | `reading.noDate` | নথির তারিখ পাওয়া যায়নি। "তারিখ" ধরনের নতুন তথ্য যোগ করে তারিখটি দিন/মাস/বছর আকারে লিখুন। | No document date was found. Add an item of the kind "Date" and write it as day/month/year. |  |
 
-## `pc`
+## notFound
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `notFound.title` | পাতাটি পাওয়া যায়নি | Page not found |  |
+| `notFound.body` | ঠিকানাটি ভুল হতে পারে, অথবা পাতাটি আর নেই। | The address may be wrong, or the page is no longer here. |  |
+
+## crash
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `crash.title` | পাতাটি খোলা গেল না | This page could not be opened |  |
+| `crash.body` | আমাদের দিকে একটি সমস্যা হয়েছে। পাতাটি আবার খুলে দেখুন। | Something went wrong on our side. Try opening the page again. |  |
+| `crash.reload` | পাতাটি আবার খুলুন | Reload the page |  |
+
+## problem
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `problem.home` | প্রথম পাতায় যান | Go to the first page |  |
+
+## pc
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
@@ -1472,7 +1569,7 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `pc.clinic.title` | কমিউনিটি ক্লিনিকে | At a community clinic |  |
 | `pc.clinic` | স্বাস্থ্যকর্মী আপনার Health ID নেবেন, আর আপনার ফোনে আসা কোডটি আপনি তাঁকে বলবেন। তখন অল্প সময়ের জন্য তিনি আপনার রক্তচাপ বা শর্করা লিখতে, আপনার সাথে লক্ষণ যাচাই করতে আর কাগজ তুলে দিতে পারবেন। আপনার আগের রেকর্ড তিনি দেখতে পারবেন না, আর প্রতিটি কাজ আপনার access history-তে থাকবে। | The health worker takes your Health ID, and you tell them the code sent to your phone. For a short time they can then record your blood pressure or glucose, check your symptoms with you and upload your papers. They cannot see your earlier records, and every step shows in your access history. |  |
 
-## `med`
+## med
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
@@ -1497,50 +1594,7 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `med.source` | ওষুধের তালিকা: ঔষধ প্রশাসন অধিদপ্তর (DGDA), DGHS-এর সার্ভার থেকে। বর্ণনা: MedlinePlus, National Library of Medicine। | Medicine list: Directorate General of Drug Administration (DGDA), from the DGHS server. Descriptions: MedlinePlus, National Library of Medicine. |  |
 | `med.what` | এই ওষুধটি কী? | What is this medicine? |  |
 
-## `tr`
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `tr.title` | সময়ের সঙ্গে পরিবর্তন | Changes over time |  |
-| `tr.desc` | রক্তচাপ, শর্করা ও ল্যাবের ফলের গ্রাফ | Graphs of blood pressure, glucose and lab results |  |
-| `tr.intro` | রেকর্ডে যা লেখা আছে, গ্রাফে শুধু তা-ই। কোনো মান ভালো না খারাপ, তা এখানে বলা হয় না। | The graphs show only what is in the record. They don't say whether a value is good or bad. |  |
-| `tr.home` | বাসায় বা স্বাস্থ্যকর্মীর মাপা রিডিং | Readings taken at home or by a health worker |  |
-| `tr.labs` | নথি থেকে যাচাই করা ল্যাবের ফল | Lab results checked against documents |  |
-| `tr.none` | গ্রাফের জন্য একই ধরনের অন্তত দুটি মান লাগবে। | A graph needs at least two values of the same kind. |  |
-| `tr.latest` | সর্বশেষ | Latest |  |
-| `tr.noUnit` | একক লেখা নেই | no unit written |  |
-| `tr.chartLabel` | {name}: {n}টি মানের গ্রাফ। সব মান নিচের তালিকায় আছে। | {name}: graph of {n} values. Every value is in the table below. |  |
-| `tr.notNumbers` | {n}টি ফল সংখ্যায় লেখা নয়, তাই গ্রাফে নেই; তালিকায় আছে। | {n} results aren't written as numbers, so they are in the table but not the graph. |  |
-| `tr.table` | সব মান তালিকায় দেখুন | See every value in a table |  |
-| `tr.date` | তারিখ | Date |  |
-| `tr.value` | মান | Value |  |
-| `tr.source` | উৎস | Source |  |
-
-## `rc`
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `rc.title` | রেকর্ড যাচাই | Check my record |  |
-| `rc.desc` | একই নথি দুবার, বাদ পড়া একক বা অমিল খুঁজে দেখুন | Find repeated documents, missing units and differences |  |
-| `rc.intro` | রেকর্ডে কোথায় আবার চোখ বোলানো দরকার, তা এখানে দেখায়। এটি নিজে কিছু বদলায় না, রোগ বা চিকিৎসা নিয়েও কিছু বলে না। | This shows where your record needs another look. It changes nothing by itself and says nothing about illness or treatment. |  |
-| `rc.clean` | এই পরীক্ষাগুলোতে কিছু পাওয়া যায়নি। তবু গুরুত্বপূর্ণ তথ্য আসল নথির সঙ্গে মিলিয়ে নিন। | These checks found nothing. Still compare important information with the original document. |  |
-| `rc.found` | {n}টি জায়গা দেখে নেওয়া দরকার | {n} things to look at |  |
-| `rc.review` | নথি যাচাই বাকি | Documents waiting for your check |  |
-| `rc.review.what` | আপনি নিশ্চিত না করা পর্যন্ত এগুলোর তথ্য টাইমলাইনে যাবে না। | Their information won't reach the timeline until you confirm it. |  |
-| `rc.failed` | নথি পড়া যায়নি | Documents that couldn't be read |  |
-| `rc.failed.what` | খুলে তথ্য নিজে লিখুন, অথবা আবার পড়তে দিন। | Open them to type the information yourself or try reading again. |  |
-| `rc.sameFile` | একই ফাইল একাধিকবার | The same file more than once |  |
-| `rc.sameFile.what` | হুবহু একই ছবি বা ফাইল একাধিকবার দেওয়া হয়েছে। | Exactly the same picture or file was uploaded more than once. |  |
-| `rc.sameEntry` | একই তথ্য একাধিকবার | The same entry more than once |  |
-| `rc.sameEntry.what` | একই তারিখে হুবহু একই তথ্য আছে। একই নথি দুবার তোলা হয়ে থাকতে পারে। | The same date has exactly the same information. A document may have been added twice. |  |
-| `rc.differ` | একই দিনে একই পরীক্ষার আলাদা ফল | Different results for one test on the same day |  |
-| `rc.differ.what` | পরীক্ষাটি দুবার হয়ে থাকতে পারে, আবার লেখার ভুলও হতে পারে। আসল নথির সঙ্গে মিলিয়ে দেখুন। | The test may have been done twice, or one may be a mistake. Compare them with the original documents. |  |
-| `rc.noUnit` | ফলের একক লেখা নেই | Results with no unit |  |
-| `rc.noUnit.what` | একক ছাড়া সংখ্যার মানে বোঝা যায় না। আসল নথিতে আছে কি না দেখুন। | A number can't be understood without its unit. See if the original document has it. |  |
-| `rc.noDose` | ওষুধ খাওয়ার নিয়ম লেখা নেই | Medicines with no instructions |  |
-| `rc.noDose.what` | আসল নথিতে নিয়ম আছে কি না দেখুন। না থাকলে ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন। | See if the original document has them. If not, ask your doctor or pharmacist. |  |
-
-## `cal`
+## cal
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
@@ -1548,53 +1602,3 @@ Generated from `web/src/i18n/strings.ts` (1133 strings). Do not edit the strings
 | `cal.addDate` | {date} তারিখের ফলো-আপ ফোনের ক্যালেন্ডারে যোগ করুন | Add to my phone's calendar: follow-up on {date} |  |
 | `cal.hint` | ফাইলটি খুললে ক্যালেন্ডারে যোগ হবে। কখন মনে করাবে, তা ক্যালেন্ডারে দেখে নিন। এতে শুধু তারিখ থাকে, রোগ বা ওষুধের কথা থাকে না। | Open the file to add it, then check in your calendar when it will alert you. It holds only the date, nothing about illness or medicines. |  |
 | `cal.event` | ফলো-আপের দিন (SwasthyoID) | Follow-up day (SwasthyoID) |  |
-
-## vac
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `vac.title` | টিকার রেকর্ড | Vaccination record |  |
-| `vac.desc` | কোন টিকা কবে নিয়েছেন, লিখে রাখুন | Keep a note of which vaccines you had and when |  |
-| `vac.intro` | আপনি যে টিকাগুলো নিয়েছেন সেগুলো টিকা কার্ড দেখে এখানে লিখুন। এগুলো আপনার নিজের দেওয়া তথ্য হিসেবে দেখাবে। পরের টিকা কবে নেবেন, তা এখানে বলা হয় না; স্বাস্থ্যকর্মী বা ডাক্তারকে জিজ্ঞেস করুন। | Write down the vaccines you had, from your vaccination card. They always show as reported by you. This page doesn't say when the next one is due; ask a health worker or doctor. |  |
-| `vac.add` | টিকা যোগ করুন | Add a vaccination |  |
-| `vac.correct` | টিকার তথ্য সংশোধন করুন | Correct a vaccination |  |
-| `vac.correcting` | আগের লেখাটি সংশোধন করছেন। আগেরটি ইতিহাসে থেকে যাবে। | You're correcting an earlier entry. The earlier one stays in the history. |  |
-| `vac.correctOne` | সংশোধন করুন: {name} | Correct: {name} |  |
-| `vac.name` | টিকার নাম | Vaccine name |  |
-| `vac.nameHint` | কার্ডে যেভাবে লেখা আছে | As written on the card |  |
-| `vac.nameMissing` | টিকার নাম লিখুন। | Write the vaccine's name. |  |
-| `vac.date` | কবে নিয়েছেন | When you had it |  |
-| `vac.dateHint` | দিন/মাস/বছর। দিন মনে না থাকলে শুধু মাস/বছর, বা শুধু বছর। | day/month/year. If you don't remember the day, only month/year, or only the year. |  |
-| `vac.dateBad` | সঠিক তারিখ লিখুন, যেমন ১৭/০৮/২০২১, ০৮/২০২১ বা ২০২১। আজকের পরের তারিখ হবে না। | Enter a valid date, such as 17/08/2021, 08/2021 or 2021. It can't be after today. |  |
-| `vac.dose` | কোন ডোজ (থাকলে) | Which dose (if known) |  |
-| `vac.doseHint` | যেমন প্রথম ডোজ বা বুস্টার | For example first dose or booster |  |
-| `vac.place` | কোথায় নিয়েছেন (থাকলে) | Where you had it (if known) |  |
-| `vac.saved` | টিকার তথ্য রাখা হয়েছে। | Vaccination saved. |  |
-| `vac.list` | আপনার লেখা টিকা | Vaccinations you wrote down |  |
-| `vac.none` | কোনো টিকা লেখা নেই। এর মানে টিকা নেওয়া হয়নি, তা নয়। | No vaccination is written down. That doesn't mean you had none. |  |
-
-## vn
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `vn.title` | ডাক্তারকে যা বলব | What I want to tell the doctor |  |
-| `vn.desc` | সমস্যা আর প্রশ্ন আগে থেকে লিখে রাখুন | Write down your problems and questions beforehand |  |
-| `vn.intro` | ডাক্তারের সামনে অনেক কথা মনে থাকে না। এখানে লিখে রাখুন। যে ডাক্তারকে আপনি টাইমলাইন দেখার অনুমতি দেবেন, তিনি এই লেখা দেখবেন। | It's easy to forget things in front of a doctor. Write them here. A doctor you allow to see your timeline will see this text. |  |
-| `vn.label` | কী বলবেন বা জিজ্ঞেস করবেন | What to tell or ask |  |
-| `vn.hint` | যেমন কী কষ্ট হচ্ছে, কবে থেকে, কী জানতে চান। জরুরি হলে লিখে অপেক্ষা করবেন না, ৯৯৯-এ ফোন করুন। | For example what is troubling you, since when, and what you want to know. In an emergency don't write and wait: call 999. |  |
-| `vn.count` | {max} অক্ষরের মধ্যে {n}। | {n} of {max} characters. |  |
-| `vn.written` | শেষ লেখা: {date} | Last written: {date} |  |
-| `vn.saved` | লেখাটি রাখা হয়েছে। | Your text is saved. |  |
-| `vn.cleared` | লেখাটি মুছে ফেলা হয়েছে। | Your text was removed. |  |
-| `vn.edit` | লেখাটি বদলান | Change the text |  |
-
-## account
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `account.phone` | মোবাইল নম্বর | Mobile number |  |
-| `account.phoneNow` | এখনকার নম্বরের শেষ চার অঙ্ক: {tail} | Last four digits of the current number: {tail} |  |
-| `account.newPhone` | নতুন মোবাইল নম্বর | New mobile number |  |
-| `account.phoneHint` | এরপর এই নম্বর দিয়ে লগইন করবেন। নম্বরে কোনো কোড যায় না, তাই আরেকবার মিলিয়ে দেখুন। | You will sign in with this number. No code is sent to it, so check it once more. |  |
-| `account.savePhone` | নতুন নম্বর রাখুন | Save new number |  |
-| `account.phoneDone` | মোবাইল নম্বর বদলানো হয়েছে। এখন থেকে নতুন নম্বর দিয়ে লগইন করুন। | Mobile number changed. Sign in with the new number from now on. |  |
