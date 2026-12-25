@@ -270,3 +270,9 @@ try again was a new upload. Now the page shows "Read again with AI" under that n
 (`cloud_ai.can_reread`; rules in DECISIONS Q5a). Each try runs the OCR again and uses one of the document's 5 lifetime
 executions, so there are at most 4 after the first. What was typed in the form but not saved is lost; the page says so.
 Nothing retries by itself: a provider that is down for hours would only use up the budget.
+
+### 7.9 One text instead of the cards (owner, 2026-12-25)
+
+DECISIONS Q5c replaces the cards of 7 and the form with one editable text. The ticks of 7.7 moved to the last step before the
+history: each medicine, and each of its lines with a number, is matched on its own. "Read again with AI" (7.8) became
+"Reprocess" and no longer needs the opt-in.
