@@ -177,7 +177,7 @@ describe("what could not be read for certain", () => {
     const text = await box();
     expect(places()).toHaveLength(3);
     expect(cards()).toHaveLength(2);
-    expect(cards()[0].textContent).toMatch(/^Cap\. SYNTH-DRUG 20How often: ১\+০\+১How long:/);
+    expect(cards()[0].textContent).toMatch(/^Cap\. SYNTH-DRUG 20Correct itHow often: ১\+০\+১Correct itHow long:/);
     expect(cards()[1].textContent).toMatch(/^Tab\. SYNTH-TWO/);
     expect(within(places()[0]).getAllByRole("button").slice(0, 2).map((b) => [b.textContent, b.className])).toEqual([["৭ দিন", ""], ["১ দিন", ""]]);
     fireEvent.click(within(places()[0]).getByRole("button", { name: "৭ দিন" }));
@@ -225,6 +225,29 @@ describe("what could not be read for certain", () => {
     fireEvent.click(within(part).getByRole("button", { name: "Take into the text: satacias ast", hidden: true }));
     expect(text.value).toMatch(/\n\nAdditional Notes\nsatacias ast$/);
     expect(screen.queryByText(/^Could not be read/)).toBeNull();
+  });
+
+  it("lets the patient correct any line on the spot; the mark goes, the label stays, and nothing else changes", async () => {
+    open({ text: { ...TEXT, en: `${EN}\n- Special instruction: 107 x [Unclear]` } });
+    const text = await box();
+    const fix = (name: RegExp, words: string) => {
+      press(name);
+      fireEvent.change(screen.getByRole("textbox", { name: /^(What the paper says|How often|How long)$/ }), { target: { value: words } });
+      press("This is right");
+    };
+    press(/^Correct it: Tab\. SYNTH-TWO/);
+    expect((screen.getByRole("textbox", { name: "What the paper says" }) as HTMLInputElement).value).toBe("Tab. SYNTH-TWO");
+    expect(await axeViolations(document.body)).toEqual([]);
+    press("No, go back");
+    expect(text.value).toContain("2. Tab. SYNTH-TWO [Unclear]"); // opening it settles nothing
+    fix(/^Correct it: Tab\. SYNTH-TWO/, "Tab. SYNTH-TOO 5 mg");
+    expect(text.value).toContain("2. Tab. SYNTH-TOO 5 mg\n- Dose: [Differs");
+    fix(/^Correct it: How long/, "7 days"); // two readings differed: neither is filled in for the patient
+    expect(text.value).toContain("- How long: 7 days\n");
+    fix(/^Correct it: How often: ০/, "1+1+1"); // a line that was read as certain, but wrong
+    expect(text.value).toContain("- How often: 1+1+1");
+    fix(/^Correct it: 107 x/, "1+0+1 7 days"); // sorted by the server, so without the "special instruction" label
+    expect(text.value).toMatch(/\n- 1\+0\+1 7 days$/);
   });
 
   it("removing a medicine removes its dose lines too, so they never stand under another one", async () => {

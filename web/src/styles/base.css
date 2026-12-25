@@ -697,6 +697,11 @@ textarea.paper-text { width: 100%; min-height: 22rem; field-sizing: content; }
 .unsettled .card p { margin: 0; overflow-wrap: anywhere; }
 .near { flex-basis: 100%; display: grid; gap: var(--space-2); }
 .near button { justify-content: flex-start; text-align: start; height: auto; padding: var(--space-2) var(--space-3); overflow-wrap: anywhere; }
+.fix { flex-basis: 100%; }
+.fix input { width: 100%; }
+.settled { align-items: center; justify-content: space-between; margin-block: var(--space-2); }
+.settled > p { flex: 1 1 12rem; }
+.fix .row { justify-content: flex-start; }
 .unread summary { cursor: pointer; min-height: var(--target); display: list-item; align-content: center; }
 .choose p { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 .history .row { align-items: center; }
