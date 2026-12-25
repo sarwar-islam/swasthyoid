@@ -17,11 +17,11 @@ const CLOSED = ["expired", "revoked", "declined"];
 const PARTS: Array<[RegExp, Key]> = [[/summary/, "history.part.summary"], [/timeline/, "history.part.timeline"],
   [/search/, "history.part.search"], [/safety/, "history.part.safety"], [/vital-thresholds/, "history.part.thresholds"],
   [/document/, "history.part.documents"]];
-const partOf = (action: string): Key | null => PARTS.find(([re]) => re.test(action))?.[1] ?? null;
+export const partOf = (action: string): Key | null => PARTS.find(([re]) => re.test(action))?.[1] ?? null;
 
 /** What an entry did. Every audit entry that succeeded has result "allow", also a request and an ended access, and neither of those
  * let anyone see the record. */
-const outcomeOf = (h: AccessEntry): "allow" | "deny" | "asked" | "ended" | "sent" =>
+export const outcomeOf = (h: AccessEntry): "allow" | "deny" | "asked" | "ended" | "sent" =>
   h.result !== "allow" ? "deny"
     : /^(consent\.create|caregiver\.request)$/.test(h.action) ? "asked"
     : /^consent\.(end|expire|revoke|suspend)$/.test(h.action) ? "ended"

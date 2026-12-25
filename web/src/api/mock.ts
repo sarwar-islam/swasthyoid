@@ -380,6 +380,8 @@ const notEvaluated = (reason: string): VitalEvaluation => ({ level: "not_evaluat
 const VITAL_VOCAB: Record<VitalType, { units: VitalUnit[]; contexts: VitalContext[]; components: string[] }> = {
   bp: { units: ["mmHg"], contexts: ["home", "resting"], components: ["systolic", "diastolic"] },
   glucose: { units: ["mmol/L", "mg/dL"], contexts: ["fasting", "post_meal", "random"], components: [] },
+  pulse: { units: ["bpm"], contexts: ["home", "resting"], components: [] },
+  weight: { units: ["kg"], contexts: ["home"], components: [] },
 };
 const positive = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
 /** null when the definition fits; "unit" or "shape" otherwise. */
@@ -1452,7 +1454,7 @@ export function mockTransport(): Transport {
       // P6, as the server (safety/definitions.py parse_vital): the strict vital shapes; the vocabulary is the existing one
       if (b.rule_type === "vital_threshold" || b.rule_type === "vital_plausibility") {
         const bad = vitalShapeError(b.rule_type, def as Record<string, unknown>);
-        if (bad === "unit") return error(422, "invalid_vital_threshold", "A vital rule needs vital_type bp or glucose and a matching unit.");
+        if (bad === "unit") return error(422, "invalid_vital_threshold", "A vital rule needs vital_type bp, glucose, pulse or weight and a matching unit.");
         if (bad) return error(422, "invalid_rule_definition", "This rule type needs its schema-1 definition.");
       }
       if (!engineShapeOk(b.rule_type!, b.severity, def as Record<string, unknown>)) {

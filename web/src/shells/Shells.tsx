@@ -126,7 +126,7 @@ export function SkipLink() {
 // the patient's pages for the command menu: the bottom bar, then the More pages (all the patient's own)
 const PATIENT_COMMANDS: Command[] = [
   ...PATIENT_NAV.map(({ to, label }) => ({ to, label })),
-  { to: "/patient/summary", label: "hs.title" }, { to: "/patient/records", label: "records.title" },
+  { to: "/patient/ask", label: "ask.title" }, { to: "/patient/summary", label: "hs.title" }, { to: "/patient/records", label: "records.title" },
   { to: "/patient/profile", label: "me.title" }, { to: "/patient/account", label: "account.title" }, { to: "/patient/inbox", label: "nav.inbox" },
   { to: "/patient/vitals", label: "more.vitals" }, { to: "/patient/trends", label: "tr.title" }, { to: "/patient/check", label: "rc.title" }, { to: "/patient/vaccinations", label: "vac.title" }, { to: "/patient/visit-note", label: "vn.title" }, { to: "/patient/medicines", label: "med.title" }, { to: "/patient/reminders", label: "more.reminders" },
   { to: "/patient/caregiving", label: "more.care" }, { to: "/patient/help", label: "more.help" },

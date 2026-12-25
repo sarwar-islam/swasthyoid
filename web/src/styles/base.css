@@ -428,11 +428,12 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-2) 0 0
 .add-paper > span { flex: 1; }
 .add-paper strong { display: block; font: 700 1.375rem/1.35 var(--font-heading); }
 .add-paper > svg:last-child { color: var(--muted); }
-.trio { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); max-width: 30rem; }
+.trio { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4) var(--space-2); }
 .trio a { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; text-decoration: none; font-weight: 600; font-size: .95em; line-height: 1.45; }
-.trio i { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50% 44% 52% 46%; background: var(--sand); color: var(--accent); }
+.trio i { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50% 44% 52% 46%; background: var(--sand); color: var(--accent); }
 .two-col { display: grid; gap: 0 var(--space-7); }
 .two-col > * { min-width: 0; }
+@media (min-width: 700px) { .trio { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (min-width: 900px) {
   .two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scene { margin-left: 0; margin-right: 0; padding: var(--space-3) var(--space-5) 0; border-radius: 28px; overflow: clip; }
@@ -778,3 +779,29 @@ textarea.paper-text { width: 100%; min-height: 22rem; field-sizing: content; }
   .hs-row .badge { margin-left: var(--space-3); }
   h2 { break-after: avoid; }
 }
+
+/* the patient's home: compact cards */
+ul.metrics, .stack-list, .plain { list-style: none; margin: 0; padding: 0; }
+ul.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--space-3); }
+:is(ul.metrics, .stack-list, .plain, .section > .rows) + p { margin: var(--space-3) 0 0; }
+.metric { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.metric h3, .metric p, .stack-list h3, .stack-list > li > p { margin: 0; }
+.metric h3 { display: flex; align-items: center; gap: var(--space-2); font-size: 1rem; }
+.metric h3 svg { flex: none; color: var(--accent); }
+.metric-now strong { font-size: 1.625rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.metric > a { display: inline-flex; align-items: center; min-height: var(--target); margin-top: auto; }
+.spark { width: 100%; height: 28px; }
+.spark polyline { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.stack-list { display: grid; gap: var(--space-3); }
+.stack-list > li { display: grid; gap: var(--space-2); justify-items: start; min-width: 0; }
+.stack-list > li > .row, .stack-list > li > .viewer { width: 100%; }
+.papers { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); align-items: start; }
+.papers .viewer-toggle { display: none; } /* the card's own button opens and closes it */
+.plain > li { padding: var(--space-2) 0; border-bottom: var(--hairline) solid var(--line); overflow-wrap: anywhere; }
+.empty { display: flex; gap: var(--space-4); padding: var(--space-4); border: var(--hairline) dashed var(--line); border-radius: var(--radius-lg); }
+.empty p { margin: 0 0 var(--space-3); }
+.empty p:last-child { margin: 0; }
+#emergency-info ~ .card dl.facts { margin: var(--space-3) 0; }
+dl.facts > div { display: contents; }
+.section > p + h3 { margin-top: var(--space-5); }
+#ask-found ~ .notice { margin-top: var(--space-3); }

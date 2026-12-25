@@ -53,8 +53,11 @@ def parse(rule_type, severity, definition):
 
 
 # The web app's existing vocabulary (owner decision V2): units and measurement contexts per vital, the parts of a BP reading.
+# Pulse and weight (owner, 2026-12-25) have no approved rule: such a reading is kept and stays "not evaluated".
 VITALS = {"bp": {"units": ("mmHg",), "contexts": ("home", "resting"), "components": ("systolic", "diastolic")},
-          "glucose": {"units": ("mmol/L", "mg/dL"), "contexts": ("fasting", "post_meal", "random"), "components": ()}}
+          "glucose": {"units": ("mmol/L", "mg/dL"), "contexts": ("fasting", "post_meal", "random"), "components": ()},
+          "pulse": {"units": ("bpm",), "contexts": ("home", "resting"), "components": ()},
+          "weight": {"units": ("kg",), "contexts": ("home",), "components": ()}}
 VITAL_RULE_TYPES = ("vital_threshold", "vital_plausibility")
 _VITAL_KEYS = {"vital_threshold": ("contexts", "comparison", "level"), "vital_plausibility": ("at_least", "at_most")}
 

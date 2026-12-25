@@ -261,8 +261,8 @@ export interface ChangePhoneBody { current_password: string; new_phone: string }
 // ---- M13 home vitals (FRD section 7: POST /vitals, GET /vitals, POST /vitals/{id}/correct; BUILT in P6). The app makes the
 // reading id: a retry with the same id and data returns the saved result, other data with that id is 409 reading_id_conflict.
 
-export type VitalType = "bp" | "glucose";
-export type VitalUnit = "mmHg" | "mmol/L" | "mg/dL";
+export type VitalType = "bp" | "glucose" | "pulse" | "weight";
+export type VitalUnit = "mmHg" | "mmol/L" | "mg/dL" | "bpm" | "kg";
 export type VitalContext = "home" | "resting" | "fasting" | "post_meal" | "random";
 
 export interface VitalEntry {

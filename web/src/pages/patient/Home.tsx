@@ -1,20 +1,24 @@
-import { AlarmClock, ArrowRight, Bell, ChevronRight, ClipboardCheck, Clock, HeartPulse, MessageCircleQuestionMark, ShieldQuestion, Stethoscope, type LucideIcon } from "lucide-react";
+import { AlarmClock, ArrowRight, Bell, ChevronRight, ClipboardCheck, Clock, FileSearch, History, HeartPulse, MessageCircleQuestionMark, ShieldQuestion, Stethoscope, UserRoundCheck, type LucideIcon } from "lucide-react";
 import { Link } from "react-router";
 import type { Consent, DocumentView, Me, PatientNotification, TimelineEvent } from "../../api/types";
-import { TimeLeft } from "../../components/clock";
 import { PaperThumb, PhonePaper, Scene } from "../../components/River";
 import { byChw, CopyButton, ErrorNote, Loading, markOf, ProvenanceBadge, RowLink, Section } from "../../components/ui";
 import { formatDate, formatEventDate, formatNumber, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
+import { Empty, EmergencyInfo, HealthOverview, MedicinesToday, Privacy, RecentPapers, UpcomingVisits } from "./HomeSections";
 import { byDate, currentOf, LOOK, titleOf } from "./Timeline";
 
 const CARE: Array<{ to: string; label: Key; icon: LucideIcon }> = [
   { to: "/patient/vitals", label: "home.care.vitals", icon: HeartPulse },
   { to: "/patient/reminders", label: "more.reminders", icon: AlarmClock },
   { to: "/patient/help", label: "more.help", icon: MessageCircleQuestionMark },
+  { to: "/patient/ask", label: "ask.title", icon: FileSearch },
+  { to: "/patient/consent", label: "home.quick.share", icon: UserRoundCheck },
+  { to: "/patient/care", label: "pc.title", icon: Stethoscope },
 ];
 
+/** The patient's home, most needed first: who I am, what to do, the numbers, today, the papers, the story, emergencies, who can look. */
 export function Home() {
   const { t, lang } = useI18n();
   const { api, claims } = useSession();
@@ -27,9 +31,7 @@ export function Home() {
   const toVerify = docs.data?.filter((d) => d.status === "needs_review") ?? [];
   const waiting = consents.data?.filter((c) => c.status === "pending").length ?? 0;
   const unread = notes.data?.filter((n) => !n.read_at).length ?? 0;
-  // everyone who can see the record now, once each: a doctor who asked twice has two consents
-  const viewers = [...new Map((consents.data ?? []).filter((c) => c.status === "active").map((c) => [c.grantee_id, c])).values()];
-  const recent = currentOf(events.data ?? []).sort((a, b) => byDate(b, a)).slice(0, 2);
+  const recent = currentOf(events.data ?? []).sort((a, b) => byDate(b, a)).slice(0, 4);
   const paper = toVerify[0]; // the paper that waits longest for the patient's eyes comes first
 
   return (
@@ -70,51 +72,44 @@ export function Home() {
           <ChevronRight size={22} aria-hidden="true" /></Link>
       </div>
 
-      <div className="two-col">
-        <div>
-          <Section id="todo" title={t("home.todo")}>
-            <ErrorNote error={docs.error ?? consents.error ?? notes.error} />
-            <ul className="rows">
-              {unread > 0 && <li><RowLink to="/patient/inbox" icon={Bell} title={t("home.inbox", { n: formatNumber(unread, lang) })} /></li>}
-              {toVerify.length > 0 && <li><RowLink to="/patient/capture" icon={ClipboardCheck} title={t("home.toVerify", { n: formatNumber(toVerify.length, lang) })} /></li>}
-              {waiting > 0 && <li><RowLink to="/patient/consent?tab=requests" icon={ShieldQuestion} title={t("home.toConsent", { n: formatNumber(waiting, lang) })} /></li>}
-            </ul>
-            {!docs.loading && !consents.loading && !notes.loading && !docs.error && !consents.error && !notes.error
-              && toVerify.length === 0 && waiting === 0 && unread === 0 && <p className="muted">{t("home.nothing")}</p>}
-          </Section>
-          <Section id="who" title={t("consent.title")}>
-            {consents.data && viewers.length === 0 && <p className="muted">{t("consent.nobody")}</p>}
-            <ul className="rows">
-              {viewers.map((c) => (
-                <li key={c.grantee_id}><RowLink to="/patient/consent" icon={Stethoscope} title={c.grantee_name ?? t("history.someone")}>
-                  {c.expires_at && <span className="muted"><TimeLeft until={c.expires_at} /></span>}</RowLink></li>
-              ))}
-            </ul>
-          </Section>
-        </div>
-        <div>
-          <Section id="recent" title={t("home.recent")}>
-            <ErrorNote error={events.error} onRetry={events.reload} />
-            {events.loading && <Loading />}
-            {events.data && recent.length === 0 && <p className="muted">{t("tl.empty")}</p>}
-            <ul className="rows">
-              {recent.map((e) => (
-                <li key={e.event_id}>
-                  <RowLink to={`/patient/timeline#event-${e.event_id}`} icon={LOOK[e.event_type]} title={<bdi>{titleOf(e) ?? t(`tl.${e.event_type}` as Key)}</bdi>}>
-                    <span className="muted">{formatEventDate(e, lang)}</span><br /><ProvenanceBadge value={markOf(e)} chw={byChw(e)} />
-                  </RowLink>
-                </li>
-              ))}
-            </ul>
-          </Section>
-          <Section id="care" title={t("home.care")}>
-            <ul className="trio">
-              {CARE.map(({ to, label, icon: Icon }) => <li key={to}><Link to={to}><i><Icon size={32} aria-hidden="true" /></i>{t(label)}</Link></li>)}
-            </ul>
-            <ul className="rows"><li><RowLink to="/patient/care" icon={Stethoscope} title={t("pc.title")} /></li></ul>
-          </Section>
-        </div>
-      </div>
+      <Section id="care" title={t("home.care")}>
+        <ul className="trio">
+          {CARE.map(({ to, label, icon: Icon }) => <li key={to}><Link to={to}><i><Icon size={28} aria-hidden="true" /></i>{t(label)}</Link></li>)}
+        </ul>
+      </Section>
+
+      <Section id="todo" title={t("home.todo")}>
+        <ErrorNote error={docs.error ?? consents.error ?? notes.error} />
+        <ul className="rows">
+          {unread > 0 && <li><RowLink to="/patient/inbox" icon={Bell} title={t("home.inbox", { n: formatNumber(unread, lang) })} /></li>}
+          {toVerify.length > 0 && <li><RowLink to="/patient/capture" icon={ClipboardCheck} title={t("home.toVerify", { n: formatNumber(toVerify.length, lang) })} /></li>}
+          {waiting > 0 && <li><RowLink to="/patient/consent?tab=requests" icon={ShieldQuestion} title={t("home.toConsent", { n: formatNumber(waiting, lang) })} /></li>}
+        </ul>
+        {!docs.loading && !consents.loading && !notes.loading && !docs.error && !consents.error && !notes.error
+          && toVerify.length === 0 && waiting === 0 && unread === 0 && <p className="muted">{t("home.nothing")}</p>}
+      </Section>
+
+      <HealthOverview events={events} />
+      <div className="two-col"><UpcomingVisits events={events} /><MedicinesToday /></div>
+      <RecentPapers docs={docs} />
+
+      <Section id="recent" title={t("home.recent")}>
+        <ErrorNote error={events.error} onRetry={events.reload} />
+        {events.loading && <Loading />}
+        {events.data && recent.length === 0 && <Empty icon={History} to="/patient/capture" action="nav.capture">{t("tl.empty")}</Empty>}
+        <ul className="rows">
+          {recent.map((e) => (
+            <li key={e.event_id}>
+              <RowLink to={`/patient/timeline#event-${e.event_id}`} icon={LOOK[e.event_type]} title={<bdi>{titleOf(e) ?? t(`tl.${e.event_type}` as Key)}</bdi>}>
+                <span className="muted">{t(`tl.${e.event_type}` as Key)} · {formatEventDate(e, lang)}</span><br /><ProvenanceBadge value={markOf(e)} chw={byChw(e)} />
+              </RowLink>
+            </li>
+          ))}
+        </ul>
+        {recent.length > 0 && <p><Link to="/patient/timeline">{t("home.timeline.all")}</Link></p>}
+      </Section>
+
+      <div className="two-col"><EmergencyInfo events={events} /><Privacy consents={consents} /></div>
     </>
   );
 }

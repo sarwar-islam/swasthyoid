@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, BriefcaseMedical, ChartLine, ClipboardCheck, ClipboardList, FileText, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, MessageSquareText, Pill, Siren, Stethoscope, Syringe, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, BriefcaseMedical, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, MessageSquareText, Pill, Siren, Stethoscope, Syringe, UserRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { LanguageToggle, ThemeSelect, useNarrow } from "../../components/Controls";
 import { Sessions } from "../../components/Sessions";
@@ -24,6 +24,7 @@ const GROUPS: Array<{ id: string; title: Key; tiles: Tile[] }> = [
     { to: "/patient/emergency-profile", title: "more.profile", desc: "more.profile.desc", icon: IdCard, flag: "emergencyAccess" },
   ] },
   { id: "record", title: "more.record", tiles: [
+    { to: "/patient/ask", title: "ask.title", desc: "ask.desc", icon: FileSearch },
     { to: "/patient/records", title: "records.title", desc: "records.desc", icon: FileText },
     { to: "/patient/summary", title: "hs.title", desc: "hs.desc", icon: ClipboardList },
     { to: "/patient/trends", title: "tr.title", desc: "tr.desc", icon: ChartLine },

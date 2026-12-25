@@ -1,14 +1,16 @@
 import { AlertOctagon, PenLine } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
 import type { VitalContext, VitalEntry, VitalReading, VitalSaved, VitalType, VitalUnit } from "../../api/types";
 import { ErrorNote, Loading, ProvenanceBadge, Reviewed, Section } from "../../components/ui";
 import { formatDate, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import { useLoad, useSession } from "../../session";
 
-const CONTEXTS: Record<VitalType, VitalContext[]> = { bp: ["home", "resting"], glucose: ["fasting", "post_meal", "random"] };
-const UNITS: Record<VitalType, VitalUnit[]> = { bp: ["mmHg"], glucose: ["mmol/L", "mg/dL"] };
+const CONTEXTS: Record<VitalType, VitalContext[]> = { bp: ["home", "resting"], glucose: ["fasting", "post_meal", "random"],
+  pulse: ["resting", "home"], weight: ["home"] };
+const UNITS: Record<VitalType, VitalUnit[]> = { bp: ["mmHg"], glucose: ["mmol/L", "mg/dL"], pulse: ["bpm"], weight: ["kg"] };
+const TYPES = Object.keys(CONTEXTS) as VitalType[];
 const INTEGER = /^\d{1,3}$/;
 const DECIMAL = /^\d{1,4}(\.\d{1,2})?$/;
 
@@ -45,18 +47,19 @@ function Result({ saved, assisted }: { saved: VitalSaved; assisted: boolean }) {
   );
 }
 
-/** M13 home vitals: manual BP and glucose, saved as patient_reported; plausibility confirmation; corrections keep the original.
+/** M13 home vitals: manual BP, glucose, pulse and weight, saved as patient_reported; plausibility confirmation; corrections keep the original.
  * `patientId`: a verifier records what they measured for the present patient (primary care): no list, no corrections. */
 export function Vitals({ patientId }: { patientId?: string } = {}) {
   const { t, lang } = useI18n();
   const { api } = useSession();
   const readings = useLoad(() => patientId ? Promise.resolve([] as VitalReading[]) : api.request<VitalReading[]>("GET", "/vitals"), [patientId]);
-  const [type, setType] = useState<VitalType>("bp");
+  const [query] = useSearchParams();
+  const [type, setType] = useState<VitalType>(() => TYPES.find((x) => x === query.get("type")) ?? "bp"); // the home page links to one kind
   const [sys, setSys] = useState("");
   const [dia, setDia] = useState("");
   const [value, setValue] = useState("");
-  const [unit, setUnit] = useState<VitalUnit>("mmHg");
-  const [context, setContext] = useState<VitalContext>("home");
+  const [unit, setUnit] = useState<VitalUnit>(UNITS[type][0]);
+  const [context, setContext] = useState<VitalContext>(CONTEXTS[type][0]);
   const [when, setWhen] = useState(localNow);
   const [reason, setReason] = useState("");
   const [reasonMissing, setReasonMissing] = useState(false);
@@ -142,9 +145,9 @@ export function Vitals({ patientId }: { patientId?: string } = {}) {
         )}
         <fieldset className="segmented">
           <legend>{t("vitals.type")}</legend>
-          {(["bp", "glucose"] as const).map((v) => (
+          {TYPES.map((v) => (
             <label key={v}><input type="radio" name="vital-type" value={v} checked={type === v} disabled={!!correcting}
-                                  onChange={() => choose(v)} />{t(v === "bp" ? "vitals.bp" : "vitals.glucose")}</label>
+                                  onChange={() => choose(v)} />{t(`vitals.${v}`)}</label>
           ))}
         </fieldset>
         {type === "bp" ? (
@@ -203,7 +206,7 @@ export function Vitals({ patientId }: { patientId?: string } = {}) {
           {all.filter((r) => !replaced.has(r.id)).sort((a, b) => b.measured_at.localeCompare(a.measured_at)).map((r) => (
             <li key={r.id} className="card event patient_reported">
               <div className="row">
-                <strong>{t(r.vital_type === "bp" ? "vitals.bp" : "vitals.glucose")} · {formatDate(r.measured_at, lang)}</strong>
+                <strong>{t(`vitals.${r.vital_type}`)} · {formatDate(r.measured_at, lang)}</strong>
                 <ProvenanceBadge value="patient_reported" chw={r.source === "chw_measured"} />
               </div>
               <p>{show(r)}</p>
