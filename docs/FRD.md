@@ -650,10 +650,11 @@ stateDiagram-v2
 
 **Done when:** no break-glass access without a reason, every session notifies the patient, nothing beyond the card ever returns, all sessions reach review.
 
-### M13 — Home Vitals (patient-reported BP and glucose)
+### M13 — Home Vitals (patient-reported BP, glucose, heart rate and weight)
 MVP is **manual entry only**, no wearables.
 
-- Entry captures value, unit (standardized dropdown), date and time, measurement context (glucose: fasting, post-meal, random; BP: home, resting), and source.
+- Entry captures value, unit (standardized dropdown), date and time, measurement context (glucose: fasting, post-meal, random; BP and heart rate: home, resting; weight: home), and source.
+- Heart rate (bpm) and weight (kg) were added on 2026-12-25 for the patient's home page. No threshold or plausibility rule exists for them (REVIEWER-PENDING): a reading is saved as "not evaluated".
 - Validation: unit, data type, plausibility. Suspicious values need confirmation.
 - Creates a `vital_reading` event with `verification_status = patient_reported`. It can never be shown as device-verified.
 - Rules: threshold rules live in the M6 registry. The default rules are drafted and approved by a clinical reviewer. A per-patient override can be set only by the treating doctor under active consent. Patients and verifiers cannot change thresholds. Every change is versioned and audited.

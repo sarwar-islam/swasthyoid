@@ -3506,3 +3506,22 @@ and `/auth/otp/verify`. This replaces "Staff keep signing in with a phone code" 
 - **Known gaps:** a staff member's number is no longer proved by a code. The admin who approves must know the person: for a doctor the
   BMDC certificate, for a verifier only what the admin knows. The admin knows a password they set until it is changed; nothing forces that.
 - **Order:** the server and the web must be updated together: each calls or offers routes the other's older version does not have.
+
+## The patient's home page shows more (2026-12-25)
+
+Owner request: a fuller home page in the same river look, with nothing made up. Every part is built from what the API already returns.
+
+- **Order:** welcome and Health ID, quick actions, to do, readings, doctor visits and medicines, documents, timeline, emergency
+  information, who can see the record. An empty part says why it is empty and what to do.
+- **Readings:** the newest blood pressure, heart rate, glucose and weight, with the one before it measured the same way. Heart rate and
+  weight are new (M13). Nothing says whether a value is good: no approved limit exists.
+- **Doctor visits** are the follow-up dates on checked prescriptions, and the page says they are not bookings. Booking stays out of scope
+  (FRD v4). A specialty and an hour are not recorded, so they are not shown.
+- **Medicines** are those with a reminder switched on, in the prescription's words. A time that passed with no entry is called "nothing
+  noted", never "missed".
+- **Document photos** load only when opened: each look decrypts the photo and is audited.
+- **"Ask your record"** (`/patient/ask`) finds the patient's own entries by plain word matching in the browser and shows them as written
+  with their source. It uses no language model, explains nothing and sends the question nowhere. A generative assistant needs an owner
+  decision first (which provider, consent, cost), and must keep to R4 and R5.
+- **Emergency information** shows allergies only while M10 is switched off; with its flag on, also the card and what it shows.
+- **Theme:** the dark theme is unchanged and still a choice; light stays the default.
