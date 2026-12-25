@@ -184,7 +184,7 @@ a.card, .card > a.row { text-decoration: none; }
 .field label, .field .label { font-weight: 700; }
 .field .check { font-weight: 400; }
 .field .hint { color: var(--muted); font-size: 0.9em; }
-input[type="text"], input[type="search"], input[type="tel"], input[type="password"], input[type="email"], input[type="date"], input[type="datetime-local"], input[type="number"], input:not([type]), select, textarea {
+input[type="text"], input[type="search"], input[type="tel"], input[type="password"], input[type="email"], input[type="date"], input[type="datetime-local"], input[type="time"], input[type="number"], input:not([type]), select, textarea {
   font: inherit; color: var(--ink); background: var(--surface); border: var(--hairline) solid var(--muted);
   border-radius: var(--radius); min-height: 48px; padding: var(--space-2) var(--space-3); width: 100%;
 }

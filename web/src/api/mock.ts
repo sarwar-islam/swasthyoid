@@ -225,7 +225,7 @@ function createState() {
   const vitals: VitalReading[] = [v1, reading("v-2", "e-bp-2", "bp", "130/85", "mmHg", "home", 119, v1, "SYNTH typed the wrong number"),
     reading("v-3", "e-v-3", "glucose", "6.1", "mmol/L", "fasting", 30)];
   const reminders: Reminder[] = [
-    { id: "r-proposed", kind: "medicine", status: "proposed", as_written: "SYNTH-DRUG-003 · 1+0+1 (as written)", times: ["08:00", "20:00"],
+    { id: "r-proposed", kind: "medicine", status: "proposed", as_written: "SYNTH-DRUG-003 · 1+0+1 (as written)", times: [],
       source_event_id: "e-med", log: [] },
     { id: "r-active", kind: "medicine", status: "active", as_written: "SYNTH-DRUG-001 · 0+0+1 (as written)", times: ["21:00"],
       source_event_id: "e-med", log: [{ action: "taken", at: iso(-20) }] },
@@ -1411,7 +1411,13 @@ export function mockTransport(): Transport {
       if (!authed(r)) return unauthenticated;
       const rem = s.reminders.find((x) => x.id === p.id);
       if (!rem) return error(404, "not_found", "No reminder with this id.");
-      const next = (r.body as { status?: string }).status;
+      const { status: next, times } = r.body as { status?: string; times?: string[] };
+      if (times) {
+        if (rem.status !== "active" || rem.kind !== "medicine") return error(409, "not_allowed_state", "The reminder is not in a state that allows this.");
+        if (times.length > 6 || !times.every((x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x))) return error(422, "invalid_times", "Send up to 6 times as HH:MM.");
+        rem.times = [...new Set(times)].sort();
+        return ok(rem);
+      }
       const allowed: Record<string, string[]> = { proposed: ["active", "ended"], active: ["paused", "ended"], paused: ["active", "ended"], ended: [] };
       if (!next || !allowed[rem.status].includes(next)) return error(409, "not_allowed_state", "The reminder is not in a state that allows this.");
       rem.status = next as Reminder["status"];

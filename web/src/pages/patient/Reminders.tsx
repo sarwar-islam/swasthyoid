@@ -1,14 +1,48 @@
-import { Check, Clock, Pause, Play, SkipForward, X } from "lucide-react";
-import { useState } from "react";
+import { CalendarPlus, Check, Clock, Pause, Play, SkipForward, X } from "lucide-react";
+import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import type { Reminder, ReminderLogAction, ReminderStatus } from "../../api/types";
-import { AddToCalendar } from "../../components/AddToCalendar";
+import { AddToCalendar, dailyFile } from "../../components/AddToCalendar";
 import { ConfirmDialog, ErrorNote, Loading, Section } from "../../components/ui";
 import { formatDate, localDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
+import { saveFile } from "../../save";
 import { useLoad, useSession } from "../../session";
 
 const LOG: Array<[ReminderLogAction, typeof Check]> = [["taken", Check], ["skipped", SkipForward], ["snoozed", Clock]];
+
+/** The clock times the patient picks for one medicine: never filled in or suggested from the written frequency. */
+function Times({ r, onSave }: { r: Reminder; onSave: (times: string[]) => void }) {
+  const { t, lang } = useI18n();
+  const [time, setTime] = useState("");
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    if (time) onSave([...r.times, time]);
+    setTime("");
+  };
+  return (
+    <div className="stack">
+      {r.times.length > 0 && <ul className="list">{r.times.map((x) => (
+        <li key={x} className="row"><strong>{localDigits(x, lang)}</strong>
+          <button type="button" aria-label={t("rem.removeTime", { time: localDigits(x, lang) })} onClick={() => onSave(r.times.filter((y) => y !== x))}>
+            <X size={18} aria-hidden="true" /></button></li>))}</ul>}
+      {r.times.length < 6 && (
+        <form onSubmit={add}>
+          <label htmlFor={`time-${r.id}`}>{t("rem.pickTime")}</label>
+          <div className="actions">
+            <input id={`time-${r.id}`} type="time" required value={time} onChange={(e) => setTime(e.target.value)} />
+            <button type="submit"><Clock size={18} aria-hidden="true" />{t("rem.addTime")}</button>
+          </div>
+        </form>
+      )}
+      {r.times.length > 0 && <>
+        <button type="button" onClick={() => saveFile("reminder.ics", "text/calendar", dailyFile(r.id, r.times, t("rem.event")))}>
+          <CalendarPlus size={18} aria-hidden="true" />{t("cal.add")}</button>
+        <p className="muted">{t("rem.calHint")}</p>
+      </>}
+    </div>
+  );
+}
 
 /** M8: reminders proposed from verified events never run until the patient switches them on; they repeat what was written and
  * never suggest a dose. The patient pauses, resumes or stops them, and logs taken, skipped or snoozed. */
@@ -36,7 +70,8 @@ export function Reminders() {
     <li key={r.id} className="card">
       <p><strong>{t(`rem.kind.${r.kind}` as Key)}</strong> · {dateOf(r) ? formatDate(dateOf(r)!, lang) : r.as_written}</p>
       {dateOf(r) && <AddToCalendar date={dateOf(r)!} />}
-      {r.times.length > 0 && <p className="muted">{t("rem.times", { times: localDigits(r.times.join(", "), lang) })}</p>}
+      {r.kind === "medicine" && r.status === "active" && <Times r={r} onSave={(times) => call("PATCH", `/reminders/${r.id}`, { times })} />}
+      {r.status !== "active" && r.times.length > 0 && <p className="muted">{t("rem.times", { times: localDigits(r.times.join(", "), lang) })}</p>}
       {r.log[0] && <p className="muted">{t("rem.last", { action: t(`rem.${r.log[0].action}` as Key), when: formatDate(r.log[0].at, lang) })}</p>}
       <Link to="/patient/timeline">{t("rem.source")}</Link>
       <div className="actions">

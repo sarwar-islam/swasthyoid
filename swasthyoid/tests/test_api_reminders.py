@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from swasthyoid.reminders import service
 from swasthyoid.tests.test_api_m1 import DOCTOR, V1, login
 from swasthyoid.tests.test_api_triage import PATIENT_PHONE, PROFILE, api  # noqa: F401
 from swasthyoid.tests.test_reminders import _ev
@@ -63,3 +64,21 @@ def test_only_the_patient_reaches_their_reminders(api, me):  # noqa: F811
     for headers, status in ((doctor, 403), (stranger, 404)):
         assert api.http.patch(f"{V1}/reminders/{rid}", headers=headers, json={"status": "active"}).status_code == status
         assert api.http.post(f"{V1}/reminders/{rid}/log", headers=headers, json={"action": "taken", "at": AT}).status_code == status
+
+
+def test_the_patients_own_times_reach_the_inbox(api, me):  # noqa: F811
+    rid = api.http.get(f"{V1}/reminders", headers=me.headers).json()[0]["id"]
+    url = f"{V1}/reminders/{rid}"
+    assert api.http.patch(url, headers=me.headers, json={"times": ["08:00"]}).status_code == 409  # not switched on
+    api.http.patch(url, headers=me.headers, json={"status": "active"})
+    for bad in (None, "08:00", ["8:00"], ["24:00"], ["08:00\n"], [800], [f"0{h}:00" for h in range(7)]):
+        r = api.http.patch(url, headers=me.headers, json={"times": bad})
+        assert (r.status_code, r.json()["code"]) == (422, "invalid_times")
+    assert api.http.patch(url, headers=me.headers, json={"times": ["20:00", "08:00"]}).json()["times"] == ["08:00", "20:00"]
+
+    api.conn.execute("UPDATE reminders SET next_fire_at = next_fire_at - interval '1 day'")
+    assert service.fire_due(api.conn) == 1
+    [n] = [x for x in api.http.get(f"{V1}/notifications", headers=me.headers).json() if x["kind"] == "reminder"]
+    assert n["time"] in ("08:00", "20:00")
+    api.conn.execute("UPDATE notifications SET created_at = created_at - interval '2 days' WHERE template_id = 'REMINDER_PLACEHOLDER'")
+    assert "reminder" not in {x["kind"] for x in api.http.get(f"{V1}/notifications", headers=me.headers).json()}

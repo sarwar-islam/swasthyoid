@@ -3471,3 +3471,17 @@ Where things moved:
 Checked on this machine with the synthetic mock, not on the live site: every page of the patient, doctor, health worker, reviewer and
 admin at 320, 375, 768 and 1280 px, in Bangla and English, light and dark (not every combination), and the pages behind the M10 flag.
 No sideways scroll; the lowest text contrast found is 5.5:1.
+
+## Reminders at the patient's own times (2026-12-25)
+
+The owner asked for the half-built parts to be finished. Reminders are the one that needs no clinical text or paid service.
+
+- **The patient picks the clock times** (up to 6, Bangladesh time) of a medicine that is switched on: `PATCH /reminders/{id}` with
+  `times`. Nothing is filled in or suggested from "1+0+1"; what a written frequency means stays REVIEWER-PENDING.
+- **At that time** the delivery worker writes one inbox notice per patient and time (`reminders/service.py` `fire_due`). It holds the
+  time, never the medicine. A reminder notice leaves the inbox after a day, so it cannot push security notices out of the list.
+- **With the app closed** the phone does the reminding: the times can be saved as a daily calendar file, also without the medicine's name.
+  Stopping a reminder in the app does not remove it from the calendar; the page says so.
+- **Not built:** SMS and push (S2), an end for a written duration, advised-test nudges.
+- **Left as they were, because the text or approval is not ours to write:** real safety rules, triage questions, first-aid cards (clinical
+  reviewer) and emergency access (clinical reviewer and lawyer, FRD M10).

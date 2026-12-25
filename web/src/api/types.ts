@@ -340,7 +340,7 @@ export interface Reminder {
   kind: "medicine" | "follow_up" | "test";
   status: ReminderStatus;
   as_written: string; // repeats the verified prescription; never a suggested dose
-  times: string[]; // "08:00", from the written frequency
+  times: string[]; // "08:00" in Bangladesh, picked by the patient; PATCH { times } while it is active
   source_event_id: string; // a document_verified event
   log: Array<{ action: ReminderLogAction; at: string }>;
 }
@@ -682,6 +682,7 @@ export interface QrConsentRequest {
 export type NotificationKind = "consent_request" | "consent_granted" | "caregiver_request" | "caregiver_granted" | "emergency_access"
   | "new_device" // a sign-in from a device new to the account
   | "password_changed" | "email_changed" | "phone_changed" // from the account page; security notices
+  | "reminder" // M8: a clock time the patient picked has come
   | "vital_critical" | "vital_flagged"; // M13 (P6): a home reading an approved threshold rule fired on
 export interface PatientNotification {
   id: string;
@@ -693,6 +694,7 @@ export interface PatientNotification {
   facility: string | null; // emergency_access only; never the reason or the card's values
   reading_id?: string | null; // vital notices only
   device?: string | null; // new_device only: a family such as "Chrome · Android", null when not recognised
+  time?: string | null; // reminder only: "08:00"
   message?: ReviewedText | null; // vital notices only: the approved text of the rule version that fired
 }
 
