@@ -63,6 +63,14 @@ LABELS = {
         "allergy_text": ("allergy", "allergies"),
     },
 }
+# field -> the reading category it is SHOWN under (reading_text.py). Display only: what may become an event is the explicit
+# list of verification/review.py, which has no diagnosis.
+CATEGORY = {
+    "prescription_date": "date", "report_date": "date", "discharge_date": "date", "admission_date": "admission",
+    "facility_name": "facility", "lab_name": "facility", "printed_patient_name": "patient", "prescriber_name": "doctor",
+    "prescriber_registration": "doctor", "diagnosis_text": "diagnosis", "allergy_text": "allergy", "advice_text": "advice",
+    "follow_up_date": "follow_up",
+}
 _MEDICATION_PARTS = ("strength", "form", "dose_instruction", "duration")
 GROUPS = {
     "prescription": {"medications": ("rx", "medication", "medications", "medicine", "medicines"),

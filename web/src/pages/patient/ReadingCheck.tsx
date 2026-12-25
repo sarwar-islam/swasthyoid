@@ -1,169 +1,26 @@
-import { AlertTriangle, ChevronLeft, ChevronRight, EyeOff, HelpCircle, MinusCircle, Pencil, Plus, RotateCw, Search, Trash2,
-  Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Circle, Eraser, FileCheck2, Loader, RefreshCw, RotateCw, Undo2,
+  ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { Client } from "../../api/client";
-import type { AttributeStatus, DocumentView, ExtractionResponse, Reading, ReadingAttribute, ReadingItem, ReadingStatus } from "../../api/types";
-import { ConfirmDialog, ErrorNote } from "../../components/ui";
-import { formatNumber, useI18n } from "../../i18n/i18n";
+import { ApiError, type Client } from "../../api/client";
+import type { DocStatus, DocType, DocumentView, ExtractionResponse, Reading, ReadingItem, ReviewResponse } from "../../api/types";
+import { ConfirmDialog, CopyButton, ErrorNote, Loading } from "../../components/ui";
+import { formatDate, formatNumber, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useSession } from "../../session";
-import { PageImage } from "./Document";
 
-/** Known categories in page order; anything else the AI found is kept and shown under "other" (capture/reading_categories). */
-const CATEGORIES = ["date", "doctor", "facility", "patient", "symptom", "diagnosis", "medication", "investigation", "advice",
-  "follow_up", "allergy", "other"] as const;
-const MEDICATION_ATTRIBUTES = ["dose", "quantity", "frequency", "duration", "route", "timing", "food_instruction", "special_instruction"];
-const ITEM_STATUSES: ReadingStatus[] = ["present", "illegible", "ambiguous", "conflicting"];
-const ATTRIBUTE_STATUSES: AttributeStatus[] = ["present", "not_mentioned", "illegible", "ambiguous", "conflicting", "not_applicable"];
-const UNCLEAR: AttributeStatus[] = ["illegible", "ambiguous", "conflicting"];
-const NOT_WRITTEN: ReadingAttribute = { original_text: null, normalized: null, status: "not_mentioned" };
-const group = (category: string) => ((CATEGORIES as readonly string[]).includes(category) ? category : "other");
-const attributesOf = (item: ReadingItem) => (item.category === "medication"
-  ? [...MEDICATION_ATTRIBUTES, ...Object.keys(item.attributes).filter((a) => !MEDICATION_ATTRIBUTES.includes(a))]
-  : Object.keys(item.attributes));
-const unclear = (item: ReadingItem) => UNCLEAR.includes(item.status) || Object.values(item.attributes).some((a) => UNCLEAR.includes(a.status));
-
-/** ticks: the number attributes the patient matched with the paper; a medicine is checked only when all of them are. */
-type Row = ReadingItem & { checked: boolean; ticks: string[] };
-const NUMBER_ATTRIBUTES = ["dose", "quantity", "frequency", "duration"];
-/** A medicine's attributes written with a digit (any script). A misread digit looks right, so each is matched on its own. */
-const numbersOf = (item: ReadingItem) => (item.category === "medication"
-  ? NUMBER_ATTRIBUTES.filter((a) => /\p{Nd}/u.test(item.attributes[a]?.original_text ?? "")) : []);
-const unmatched = (row: Row) => numbersOf(row).filter((a) => !row.ticks.includes(a));
-/** How many places of an item two readers read differently and the patient has not settled yet. */
-const conflicts = (item: ReadingItem) => [item, ...Object.values(item.attributes)].filter((v) => v.second !== undefined).length;
-/** The row after an edit: a number that changed must be matched again, and an unmatched number unchecks the medicine. */
-function settle(next: Row, before: Row): Row {
-  const row = { ...next, ticks: next.ticks.filter((a) => next.attributes[a]?.original_text === before.attributes[a]?.original_text) };
-  return { ...row, checked: row.checked && unmatched(row).length === 0 && conflicts(row) === 0 };
-}
-type Filter = "all" | "medication" | "review";
 type Focus = { id: string; page: number; box: number[] | null; name: string };
 
-const ICONS: Partial<Record<AttributeStatus, typeof MinusCircle>> = {
-  not_mentioned: MinusCircle, not_applicable: MinusCircle, illegible: EyeOff, ambiguous: HelpCircle, conflicting: AlertTriangle };
-
-/** A status in words and an icon, never colour alone; "not mentioned" is muted and never reads as "no" (rule 3). */
-function StatusBadge({ status }: { status: AttributeStatus }) {
-  const { t } = useI18n();
-  const Icon = ICONS[status];
-  if (!Icon) return null; // present: nothing to flag
-  return <span className={`badge st-${UNCLEAR.includes(status) ? "unclear" : "muted"}`}><Icon size={14} aria-hidden="true" />{t(`reading.st.${status}` as Key)}</span>;
-}
-
-/** Rule 1: an item ticked by the patient is "checked by you", never "approved". */
-function ItemBadge({ row }: { row: Row }) {
-  const { t } = useI18n();
-  const kind = row.checked ? "checked" : unclear(row) ? "unclear" : "review";
-  return <span className={`badge item-${kind}`}>{t(`reading.b.${kind}` as Key)}</span>;
-}
-
-/** Two readers read a place differently: both texts, side by side and equal, and the patient says which one is on the paper. */
-function Choose({ of, ours, second, onPick }: { of: string; ours: string | null; second: string | null; onPick: (text: string | null) => void }) {
-  const { t } = useI18n();
-  return (
-    <div className="choose" role="group" aria-label={t("reading.two.of", { name: of })}>
-      <p className="hint">{t("reading.two.ask")}</p>
-      {[ours, second].map((text, i) => <button key={i} type="button" onClick={() => onPick(text)}>{text ?? t("reading.two.nothing")}</button>)}
-    </div>
-  );
-}
-
-/** The written words of one item, attribute by attribute: a compact card body, not a form. With onTicks, each number of a
- * medicine has its own "same on the paper" tick; with onPick, a place two readers read differently is settled here. */
-function ItemFacts({ item, ticks = [], onTicks, onPick }: { item: ReadingItem; ticks?: string[]; onTicks?: (ticks: string[]) => void;
-  onPick?: (next: ReadingItem, attribute?: string) => void }) {
-  const { t } = useI18n();
-  const attributes = attributesOf(item);
-  const numbers = onTicks ? numbersOf(item) : [];
-  return (
-    <>
-      <p className="item-text"><span className="muted">{t("reading.text")}: </span>{item.original_text || "—"} <StatusBadge status={item.status} /></p>
-      {onPick && item.second === null && (
-        <div className="choose">
-          <p className="hint">{t("reading.two.one")}</p>
-          <button type="button" onClick={() => onPick({ ...item, status: "present", second: undefined })}>{t("reading.two.there")}</button>
-        </div>
-      )}
-      {onPick && item.second && (
-        <Choose of={t("reading.label")} ours={item.label || item.original_text} second={item.second} onPick={(name) => onPick({ ...item, label: name,
-          original_text: item.label ? item.original_text.replace(item.label, name!) : name!, normalized: null, status: "present", second: undefined })} />
-      )}
-      {attributes.length > 0 && (
-        <dl className="item-attrs">
-          {attributes.map((a) => {
-            const v = item.attributes[a] ?? NOT_WRITTEN;
-            return (
-              <div key={a}>
-                <dt>{t(`reading.attr.${a}` as Key)}</dt>
-                <dd>
-                  {v.original_text && <span className={numbers.includes(a) ? "item-number" : undefined}>{v.original_text} </span>}<StatusBadge status={v.status} />
-                  {onPick && v.second !== undefined && (
-                    <Choose of={t(`reading.attr.${a}` as Key)} ours={v.original_text} second={v.second} onPick={(text) => onPick({ ...item,
-                      attributes: { ...item.attributes, [a]: text ? { original_text: text, normalized: null, status: "present" } : NOT_WRITTEN } }, a)} />
-                  )}
-                  {onTicks && numbers.includes(a) && v.second === undefined && (
-                    <label className="check">
-                      <input type="checkbox" checked={ticks.includes(a)}
-                             aria-label={`${t("reading.numberSame")}: ${t(`reading.attr.${a}` as Key)} ${v.original_text}`}
-                             onChange={(e) => onTicks(e.target.checked ? [...ticks, a] : ticks.filter((x) => x !== a))} />
-                      {t("reading.numberSame")}
-                    </label>
-                  )}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      )}
-    </>
-  );
-}
-
-function AttributeInput({ id, name, value, onChange }: { id: string; name: string; value: ReadingAttribute; onChange: (a: ReadingAttribute) => void }) {
-  const { t } = useI18n();
-  return (
-    <div className="field">
-      <label htmlFor={id}>{t(`reading.attr.${name}` as Key)}</label>
-      {/* typing text makes it written; clearing it makes it "not mentioned" (never a guessed value) */}
-      <input id={id} value={value.original_text ?? ""} onChange={(e) => onChange({ original_text: e.target.value || null, normalized: null,
-        status: e.target.value ? (value.second !== undefined || value.status === "not_mentioned" || value.status === "not_applicable" ? "present" : value.status) : "not_mentioned" })} />
-      <select aria-label={t("reading.statusOf", { name: t(`reading.attr.${name}` as Key) })} value={value.status}
-              onChange={(e) => onChange({ ...value, status: e.target.value as AttributeStatus, second: undefined })}>
-        {ATTRIBUTE_STATUSES.map((s) => <option key={s} value={s}>{t(`reading.st.${s}` as Key)}</option>)}
-      </select>
-    </div>
-  );
-}
-
-function ItemEditor({ row, onChange }: { row: Row; onChange: (r: Row) => void }) {
-  const { t } = useI18n();
-  const id = `item-${row.id}`;
-  return (
-    <div className="item-editor">
-      <div className="field">
-        <label htmlFor={`${id}-label`}>{t("reading.label")}</label>
-        <input id={`${id}-label`} value={row.label ?? ""} onChange={(e) => onChange({ ...row, label: e.target.value || null,
-          ...(row.second !== undefined ? { status: "present" as const, second: undefined } : {}) })} />
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-text`}>{t("reading.text")}</label>
-        <textarea id={`${id}-text`} rows={2} value={row.original_text} aria-describedby={row.category === "date" ? `${id}-note` : undefined}
-                  onChange={(e) => onChange({ ...row, original_text: e.target.value, normalized: null })} />
-        {row.category === "date" && <span id={`${id}-note`} className="hint">{t("reading.dateNote")}</span>}
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-status`}>{t("reading.status")}</label>
-        <select id={`${id}-status`} value={row.status} onChange={(e) => onChange({ ...row, status: e.target.value as ReadingStatus })}>
-          {ITEM_STATUSES.map((s) => <option key={s} value={s}>{t(`reading.st.${s}` as Key)}</option>)}
-        </select>
-      </div>
-      {attributesOf(row).map((a) => (
-        <AttributeInput key={a} id={`${id}-${a}`} name={a} value={row.attributes[a] ?? NOT_WRITTEN}
-                        onChange={(v) => onChange({ ...row, attributes: { ...row.attributes, [a]: v } })} />
-      ))}
-    </div>
-  );
+function PageImage({ api, id, n }: { api: Client; id: string; n: number }) {
+  const { t, lang } = useI18n();
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let url: string | null = null;
+    api.request<Blob>("GET", `/documents/${id}/images/${n}`, { binary: true }).then((blob) => {
+      if (typeof URL.createObjectURL === "function") setSrc((url = URL.createObjectURL(blob)));
+    }, () => setSrc(null));
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [api, id, n]);
+  return src ? <img loading="lazy" decoding="async" src={src} alt={t("verify.imageAlt", { n: formatNumber(n, lang) })} /> : <Loading />;
 }
 
 /** The original, untouched: one page at a time, zoom, rotate, and the selected item's page (or box, when the AI gave one)
@@ -263,199 +120,281 @@ function ReadLines({ lines, model }: { lines: NonNullable<Reading["lines"]>; mod
   );
 }
 
-/** M3 for a dynamic AI reading (DECISIONS Q5a, docs/PRESCRIPTION_READING_PLAN.md 7): the original on one side; the AI's
- * summary (a review aid, never a record) and compact cards of only the items the AI found on the other. The patient edits,
- * deletes or adds items, ticks each as checked against the photo, and confirms; nothing reaches the record before, and the
- * check is the patient's, not a doctor's approval. */
-export function ReadingCheck({ doc, data, onDone }: { doc: DocumentView; data: ExtractionResponse; onDone: () => void }) {
+/** Where the reading is, from the document's real status: "done" is said only when text was really read. */
+export function ReadingSteps({ status, empty }: { status: DocStatus; empty: boolean }) {
+  const { t } = useI18n();
+  const failed = status === "extraction_failed" || (status === "needs_review" && empty);
+  const at = failed || status === "needs_review" ? 3 : status === "extracting" ? 2 : 1; // the page opens once the upload is done
+  return (
+    <ol className="read-steps" aria-label={t("reading.steps")}>
+      {(["uploading", "processing", "extracting", failed ? "failed" : "completed"] as const).map((step, n) => {
+        const state = step === "failed" ? "failed" : n < at || (step === "completed" && n === at) ? "done" : n === at ? "now" : "next";
+        const Icon = { failed: AlertTriangle, done: CheckCircle2, now: Loader, next: Circle }[state];
+        return <li key={step} className={state} aria-current={n === at ? "step" : undefined}><Icon size={18} aria-hidden="true" />{t(`reading.step.${step}`)}
+          {state !== "failed" && <span className="sr-only"> {t(`reading.step.${state}`)}</span>}</li>;
+      })}
+    </ol>
+  );
+}
+
+// the two marks of capture/reading_text.py, in either language
+const UNCLEAR = /\s*\[(?:অস্পষ্ট|Unclear)\]/i;
+const DIFFERS = /\[(?:মেলেনি|Differs): ([^|\]]*) \| ([^\]]*)\]/i;
+const NOTHING = /^(?:কিছু লেখা নেই|nothing written)$/;
+const NUMBER = /^\s*[0-9০-৯]{1,2}[.)।]\s+/;
+const marked = (line: string) => UNCLEAR.test(line) || DIFFERS.test(line);
+/** The medicine (or other entry) a "- dose" line stands under. */
+const above = (lines: string[], n: number) => {
+  let at = n;
+  while (at > 0 && lines[at].startsWith("- ")) at -= 1;
+  return lines[at].replace(UNCLEAR, "").replace(NUMBER, "").trim();
+};
+/** The lines without line n; a first line takes its own "- ..." lines along, so they never end up under another medicine. */
+const without = (lines: string[], n: number) => {
+  let end = n + 1;
+  if (!lines[n].startsWith("- ")) while (end < lines.length && lines[end].startsWith("- ")) end += 1;
+  return [...lines.slice(0, n), ...lines.slice(end)];
+};
+
+/** The places nobody could read for sure, one by one: the patient says what the paper says, and the text above follows. */
+function Unsettled({ text, only, onText, onShow }: { text: string; only: string[]; onText: (text: string) => void; onShow: (words: string) => (() => void) | null }) {
+  const { t, lang } = useI18n();
+  const lines = text.split("\n");
+  const all = lines.map((line, n) => ({ line, n })).filter(({ line }) => marked(line) || only.includes(line));
+  const refused = all.filter(({ line }) => only.includes(line)); // what the server asked for comes first, alone
+  const rows = refused.length ? refused : all;
+  if (!rows.length) return null;
+  const put = (n: number, line: string) => onText(lines.map((x, i) => (i === n ? line : x)).join("\n"));
+  return (
+    <details open className="unsettled">
+      <summary>{t(refused.length ? "reading.leftSave" : "reading.left", { n: formatNumber(rows.length, lang) })}</summary>
+      <p className="hint">{t("reading.leftHint")}</p>
+      <ul>
+        {rows.map(({ line, n }) => {
+          const two = DIFFERS.exec(line);
+          const sub = line.startsWith("- ");
+          const shown = line.replace(UNCLEAR, "").replace(sub ? "- " : NUMBER, "").trim();
+          const show = onShow(sub ? above(lines, n) : shown);
+          return (
+            <li key={n} className="choose">
+              <p>{sub && <strong>{above(lines, n)}<br /></strong>}{two ? shown.replace(DIFFERS, "").trim() : shown || "?"}</p>
+              {two ? [two[1], two[2]].map((side, i) => (
+                <button key={i} type="button" onClick={() => (NOTHING.test(side) ? onText(without(lines, n).join("\n")) : put(n, line.replace(DIFFERS, () => side)))}>{side}</button>
+              )) : marked(line) && !/[:：]$/.test(shown) && shown && (
+                <button type="button" aria-label={`${t("reading.sure")}: ${shown}`} onClick={() => put(n, line.replace(UNCLEAR, ""))}>{t("reading.sure")}</button>
+              )}
+              <button type="button" aria-label={`${t("reading.removeLine")}: ${shown}`} onClick={() => onText(without(lines, n).join("\n"))}>{t("reading.removeLine")}</button>
+              {show && <button type="button" className="btn-link" aria-label={`${t("reading.show")}: ${shown}`} onClick={show}>{t("reading.show")}</button>}
+              {!marked(line) && <p className="hint">{t("reading.noOwner")}</p>}
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
+const DATE_FIELD: Partial<Record<DocType, string>> = { prescription: "prescription_date", lab_report: "report_date", discharge_summary: "discharge_date" };
+type Row = { id: string; name: string; label: string; more: string[]; tick: boolean };
+
+/** What confirming would write, as the server understood the text (its `fields`), one line per event. */
+function historyRows(fields: ReviewResponse["fields"], t: (key: Key) => string, date: (iso: string) => string): Row[] {
+  const rows: Row[] = [];
+  for (const [name, value] of Object.entries(fields)) {
+    if (Array.isArray(value)) {
+      value.forEach((row, i) => {
+        const [first, ...rest] = Object.values(row).filter((x): x is string => !!x);
+        if (first) rows.push({ id: `${name}-${i}`, name: first, label: t(name === "tests" ? "f.test_name" : "reading.medicine"), more: rest, tick: true });
+      });
+    } else if (value) {
+      const isDate = name.endsWith("_date");
+      rows.push({ id: name, name: isDate ? date(value) : value, label: t(`f.${name}` as Key), more: [], tick: isDate || name === "allergy_text" });
+    }
+  }
+  return rows;
+}
+
+/** What the patient matches with the paper on its own: the row, and each further line of it with a number in it. One tick per
+ * medicine let misread doses pass (docs/PRESCRIPTION_READING_PLAN.md 7.7). */
+const ticksOf = (r: Row) => (r.tick ? [r.id, ...r.more.flatMap((x, i) => (/[0-9০-৯]/.test(x) ? [`${r.id}-${i}`] : []))] : []);
+
+/** The last step before the record: exactly what will be written, read-only; it can be saved once every part is matched. */
+function History({ doc, check, busy, onBack, onSave, onShow }: { doc: DocumentView; check: ReviewResponse; busy: boolean; onBack: () => void;
+  onSave: () => void; onShow: (words: string) => (() => void) | null }) {
+  const { t, lang } = useI18n();
+  const [ticks, setTicks] = useState<string[]>([]);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true });
+    title.current?.scrollIntoView?.(); // its scroll margin keeps it below a phone's fixed photo
+  }, []);
+  const rows = historyRows(check.fields, t, (iso) => formatDate(iso, lang));
+  const left = rows.flatMap(ticksOf).filter((id) => !ticks.includes(id)).length;
+  const tick = (id: string, words: string) => (
+    <label className="check"><input type="checkbox" checked={ticks.includes(id)} aria-label={`${t("reading.matched")}: ${words}`}
+      onChange={(e) => setTicks(e.target.checked ? [...ticks, id] : ticks.filter((x) => x !== id))} />{t("reading.matched")}</label>
+  );
+  const medicines = check.fields.medications;
+  return (
+    <section aria-labelledby="history-title" className="history">
+      <h3 id="history-title" tabIndex={-1} ref={title}>{t("reading.history")}</h3>
+      <p className="muted">{t(rows.length ? "reading.historyHint" : "reading.historyNone")}</p>
+      {Array.isArray(medicines) && medicines.length === 0 && <p className="notice" role="note">{t("reading.noMedicine")}</p>}
+      <ul className="list">
+        {rows.map((r) => {
+          const show = onShow(r.name);
+          return (
+            <li key={r.id} className="card">
+              <span className="muted">{r.label}</span>
+              <p className="item-number">{r.name}</p>
+              <div className="row">
+                {r.tick && tick(r.id, r.name)}
+                {show && <button type="button" className="btn-link" aria-label={`${t("reading.show")}: ${r.name}`} onClick={show}>{t("reading.show")}</button>}
+              </div>
+              {r.more.map((x, i) => (
+                <div key={i} className="row"><span className="item-number">{x}</span>{ticksOf(r).includes(`${r.id}-${i}`) && tick(`${r.id}-${i}`, `${r.name}, ${x}`)}</div>
+              ))}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="hint">{t("reading.notApproval")}</p>
+      <div className="action-bar">
+        {left > 0 && <span className="hint left" role="status">{t("reading.ticksLeft", { n: formatNumber(left, lang) })}</span>}
+        <button type="button" disabled={busy} onClick={onBack}><Undo2 size={18} aria-hidden="true" />{t("reading.back")}</button>
+        <button type="button" className="btn-primary" disabled={busy || left > 0} onClick={onSave}>
+          <FileCheck2 size={18} aria-hidden="true" />{t(doc.doc_type === "other" ? "reading.keepOther" : "reading.keep")}</button>
+      </div>
+    </section>
+  );
+}
+
+/** M3 as one text (DECISIONS Q5c): everything that was read, already filled in, in one box the patient corrects like a letter.
+ * Its short summary is a second view and never replaces it. Nothing is saved until the patient asks, sees exactly what goes
+ * into the history and has matched it with the paper; the server refuses an unsure medicine, dose, date or allergy. */
+export function ReadingCheck({ doc, data, onFocus, onReread, onDone }: { doc: DocumentView; data: ExtractionResponse; onFocus: (f: Focus) => void;
+  onReread: () => void; onDone: () => void }) {
   const { t, lang } = useI18n();
   const { api } = useSession();
-  const reading = data.reading!;
-  const ai = new Map(reading.reading.items.map((i) => [i.id, i]));
-  const [rows, setRows] = useState<Row[]>(() => (data.reading_review?.items ?? reading.reading.items)
-    .map((i) => ({ ...i, checked: !!data.reading_review, ticks: data.reading_review ? numbersOf(i) : [] })));
-  const [past, setPast] = useState<Row[][]>([]);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [focus, setFocus] = useState<Focus | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
-  const [kind, setKind] = useState<string>("medication");
+  const read = data.text?.[lang] ?? "";
+  const [from, setFrom] = useState(read);
+  const [text, setText] = useState(read);
+  const [view, setView] = useState<"full" | "short">("full");
+  const [refused, setRefused] = useState<string[]>([]);
+  const [dates, setDates] = useState<number | null>(null); // how many dates the last try had, when it had no usable one
+  const [check, setCheck] = useState<ReviewResponse | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const left = rows.filter((r) => !r.checked).length;
-  const summary = reading.reading.summary && (lang === "bn" ? reading.reading.summary.bn || reading.reading.summary.en
-    : reading.reading.summary.en || reading.reading.summary.bn);
-  const first = (cat: string) => rows.find((r) => r.category === cat)?.original_text;
-  // the document's date: exactly one date item, never one picked by the code (docs/PRESCRIPTION_READING_PLAN.md 7.4)
-  const dates = rows.filter((r) => r.category === "date").length;
-  const dateProblem = doc.doc_type !== "other" && dates !== 1 ? (dates > 1 ? "many" : "none") : null;
-  const header = [dates === 1 ? first("date") : null, first("doctor"), first("facility")].filter(Boolean);
+  const [asking, setAsking] = useState<"reject" | "reread" | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  if (read !== from) { // the other language: an untouched text changes with it, an edited one is the patient's own
+    if (text === from) setText(read);
+    setFrom(read);
+  }
+  const reading = data.reading?.reading;
+  const summary = data.summary && (data.summary[lang] || data.summary.bn || data.summary.en);
+  const items: ReadingItem[] = reading?.items ?? [];
 
-  const commit = (next: Row[]) => { setPast((p) => [...p, rows]); setRows(next); }; // one undoable step
-  const undo = () => { setRows(past[past.length - 1]); setPast(past.slice(0, -1)); setEditing(null); };
+  /** Shows the page (and the place, when the reader gave one) of the longest item whose words are in these words. */
+  const show = (words: string) => {
+    const has = (i: ReadingItem) => Math.max(...[i.label, i.original_text].map((s) => (s && words.includes(s) ? s.length : 0)));
+    const item = items.filter(has).sort((a, b) => has(b) - has(a))[0];
+    return item ? () => onFocus({ id: item.id, page: item.source.page, box: item.source.box, name: words }) : null;
+  };
+  const change = (next: string) => { setText(next); setDates(null); setError(null); };
 
   async function act(action: () => Promise<unknown>) {
     setBusy(true);
     setError(null);
     try {
       await action();
-      onDone();
     } catch (e) {
+      if (e instanceof ApiError && e.code === "unclear_left") setRefused((e.details as { lines: string[] }).lines);
       setError(e);
     } finally {
       setBusy(false);
     }
   }
-  const items = () => rows.map(({ checked, ticks, ...item }) => item); // eslint-disable-line @typescript-eslint/no-unused-vars
-  const confirm = () => act(async () => {
-    await api.request("PUT", `/documents/${doc.id}/review`, { body: { reading: { items: items() } } });
-    await api.request("POST", `/documents/${doc.id}/confirm`);
+  const save = () => act(async () => {
+    setRefused([]);
+    const saved = await api.request<ReviewResponse>("PUT", `/documents/${doc.id}/review`, { body: { text } });
+    const field = DATE_FIELD[doc.doc_type];
+    if (field && !saved.fields[field]) setDates(saved.reading?.items.filter((i) => i.category === "date").length ?? 0);
+    else setCheck(saved);
   });
-  const add = () => {
-    const id = `new-${rows.length + past.length + 1}`;
-    commit([...rows, { id, category: kind, label: null, original_text: "", normalized: null, status: "present",
-      source: { page: 1, box: null }, attributes: {}, checked: false, ticks: [] }]);
-    setEditing(id);
+  const confirm = () => act(async () => { await api.request("POST", `/documents/${doc.id}/confirm`); onDone(); });
+  const addDate = () => {
+    const line = `${t("reading.cat.date")}: `;
+    change(`${line}\n\n${text}`);
+    requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(line.length, line.length); });
   };
-  const q = query.trim().toLocaleLowerCase();
-  const shown = (r: Row) => (filter === "all" || (filter === "medication" ? r.category === "medication" : !r.checked || unclear(r)))
-    && (!q || [r.label, r.original_text, ...Object.values(r.attributes).map((a) => a.original_text)].some((s) => s?.toLocaleLowerCase().includes(q)));
-  const visible = rows.map((r, i) => [r, i] as const).filter(([r]) => shown(r));
 
+  if (check) return <><ErrorNote error={error} /><History doc={doc} check={check} busy={busy} onBack={() => { setCheck(null); setError(null); }} onSave={confirm} onShow={show} /></>;
   return (
-    <div className="verify">
-      <Viewer api={api} doc={doc} focus={focus} />
-      <section aria-labelledby="check-title">
-        <h2 id="check-title">{t("reading.title")}</h2>
-        {header.length > 0 && <p className="reading-header">{header.join(" · ")} <span className="muted">({t("reading.header")})</span></p>}
-        <p className="muted">{t("reading.intro")}</p>
-        {(reading.reading.lines || reading.reading.second) && <ReadBy provider={reading.provider} second={reading.reading.second} />}
-        {summary && (
-          <div className="card summary-card" role="note" aria-labelledby="summary-title">
-            <h3 id="summary-title">{t("reading.summary")}</h3>
-            <p>{summary}</p>
-            <p className="muted">{t("reading.summaryMeta", { v: formatNumber(reading.version, lang) })}</p>
-          </div>
-        )}
-        {reading.reading.lines && <ReadLines lines={reading.reading.lines} model={reading.model} />}
-        {rows.length === 0 && <p className="notice" role="note">{t("reading.empty")}</p>}
-        {dateProblem && <p className="error-note" role="note" id="date-problem">
-          {dateProblem === "many" ? t("reading.manyDates", { n: formatNumber(dates, lang) }) : t("reading.noDate")}</p>}
-        {rows.length > 0 && (
-          <div className="reading-tools">
-            <div role="group" aria-label={t("reading.f.label")} className="filter">
-              {(["all", "medication", "review"] as const).map((f) => (
-                <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>{t(`reading.f.${f}` as Key)}</button>
-              ))}
-            </div>
-            <div className="search">
-              <Search size={16} aria-hidden="true" />
-              <input type="search" aria-label={t("reading.search")} value={query} placeholder={t("reading.search")} onChange={(e) => setQuery(e.target.value)} />
-            </div>
-          </div>
-        )}
-        <form onSubmit={(e) => { e.preventDefault(); confirm(); }} noValidate>
-          {rows.length > 0 && visible.length === 0 && <p className="muted">{t("reading.noMatch")}</p>}
-          {CATEGORIES.map((cat) => {
-            const here = visible.filter(([r]) => group(r.category) === cat);
-            return here.length > 0 && (
-              <section key={cat} aria-labelledby={`cat-${cat}`} className="item-group">
-                <h3 id={`cat-${cat}`}><span className={`tag tag-${cat}`}>{t(`reading.cat.${cat}` as Key)}</span></h3>
-                {here.map(([r, i]) => {
-                  const before = ai.get(r.id);
-                  const name = r.label || t(`reading.cat.${group(r.category)}` as Key);
-                  const replace = (next: Row) => rows.map((x, j) => (j === i ? settle(next, r) : x));
-                  const missing = unmatched(r).length, open = conflicts(r);
-                  const pick = (item: ReadingItem, a?: string) => { // choosing a number against the paper also matches it
-                    const next = settle({ ...item, checked: r.checked, ticks: r.ticks }, r);
-                    commit(rows.map((x, j) => (j === i ? { ...next, ticks: a ? [...new Set([...next.ticks, a])] : next.ticks } : x)));
-                  };
-                  const show = () => setFocus({ id: r.id, page: r.source.page, box: r.source.box, name });
-                  return (
-                    // tap-to-verify: a click anywhere on the card shows its page; the "see page" button is the keyboard way
-                    <article key={r.id} className={`card item-card${focus?.id === r.id ? " selected" : ""}`} aria-labelledby={`h-${r.id}`} onClick={show}>
-                      <div className="row">
-                        <h4 id={`h-${r.id}`}>{name}</h4>
-                        <ItemBadge row={r} />
-                      </div>
-                      {editing === r.id
-                        ? <ItemEditor row={r} onChange={(next) => setRows(replace(next))} />
-                        : <ItemFacts item={r} ticks={r.ticks} onTicks={(ticks) => commit(replace({ ...r, ticks }))} onPick={pick} />}
-                      {!before ? <p className="hint">{t("reading.aiAdded")}</p>
-                        : before.original_text !== r.original_text && <p className="hint">{t("reading.aiRead", { text: before.original_text })}</p>}
-                      <div className="actions">
-                        <button type="button" onClick={show}>{t("reading.page", { n: formatNumber(r.source.page, lang) })}</button>
-                        <button type="button" aria-expanded={editing === r.id} onClick={() => {
-                          if (editing !== r.id) setPast((p) => [...p, rows]); // the whole edit is one undo step
-                          setEditing(editing === r.id ? null : r.id);
-                        }}><Pencil size={16} aria-hidden="true" />{t(editing === r.id ? "reading.done" : "reading.edit")}</button>
-                        <button type="button" onClick={() => commit(rows.filter((_, j) => j !== i))}>
-                          <Trash2 size={16} aria-hidden="true" />{t("reading.remove")}
-                        </button>
-                      </div>
-                      {(open > 0 || missing > 0) && <p className="hint" id={`left-${r.id}`}>
-                        {open > 0 ? t("reading.two.left", { n: formatNumber(open, lang) }) : t("reading.numbersLeft", { n: formatNumber(missing, lang) })}</p>}
-                      <label className="check">
-                        <input type="checkbox" checked={r.checked} disabled={open > 0 || missing > 0} aria-describedby={open > 0 || missing > 0 ? `left-${r.id}` : undefined}
-                               onChange={(e) => commit(replace({ ...r, checked: e.target.checked }))} />
-                        {t("reading.checked")}
-                      </label>
-                    </article>
-                  );
-                })}
-              </section>
-            );
-          })}
-          <ErrorNote error={error} />
-          <div className="row add-row">
-            <label htmlFor="add-kind">{t("reading.addKind")}</label>
-            <select id="add-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-              {CATEGORIES.map((c) => <option key={c} value={c}>{t(`reading.cat.${c}` as Key)}</option>)}
-            </select>
-          </div>
-          <p className="hint">{t("reading.notApproval")}</p>
-          {/* one compact sticky row: add, undo, what is left, confirm (icon-only add and undo on small screens) */}
-          <div className="action-bar">
-            {left > 0 && <span className="hint left" role="status">{t("reading.left", { n: formatNumber(left, lang) })}</span>}
-            <button type="button" onClick={add} aria-label={t("reading.add")}><Plus size={18} aria-hidden="true" /><span className="wide-only">{t("reading.add")}</span></button>
-            <button type="button" disabled={past.length === 0} onClick={undo} aria-label={t("reading.undo")}><Undo2 size={18} aria-hidden="true" /><span className="wide-only">{t("reading.undo")}</span></button>
-            <button type="submit" className="btn-primary" disabled={busy || left > 0 || !!dateProblem}
-                    aria-describedby={dateProblem ? "date-problem" : undefined}>{t("verify.confirm")}</button>
+    <>
+      {data.extraction?.printed_name_check === "not_the_same" && <p className="error-note" role="note">{t("verify.nameMismatch")}</p>}
+      {reading && (reading.lines || reading.second) && <ReadBy provider={data.reading!.provider} second={reading.second} />}
+      {summary && (
+        <div className="tabs" role="group" aria-label={t("reading.views")}>
+          {(["full", "short"] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{t(`reading.view.${v}`)}</button>)}
+        </div>
+      )}
+      {view === "short" && summary ? (
+        <div className="card" role="note" aria-labelledby="summary-title">
+          <h3 id="summary-title">{t("reading.summary")}</h3>
+          <p className="paper-text">{summary}</p>
+          <p className="muted">{t("reading.summaryMeta")}</p>
+        </div>
+      ) : (
+        <>
+          <div className="field">
+            <label htmlFor="paper-text">{t("reading.text")}</label>
+            <span id="paper-text-hint" className="hint">{t(read ? "reading.textHint" : "reading.typeHint")}</span>
+            <textarea id="paper-text" ref={box} className="paper-text" rows={14} value={text} spellCheck={false} aria-describedby="paper-text-hint"
+                      onChange={(e) => change(e.target.value)} />
           </div>
           <div className="actions">
-            <button type="button" disabled={busy} onClick={() => setAsking(true)}>{t("verify.reject")}</button>
+            <CopyButton value={text} label="reading.copy" />
+            <button type="button" disabled={busy || !data.cloud_ai?.can_reread} onClick={() => setAsking("reread")}><RefreshCw size={18} aria-hidden="true" />{t("reading.again")}</button>
+            {text !== read && read
+              ? <button type="button" onClick={() => { change(read); setRefused([]); }}><Undo2 size={18} aria-hidden="true" />{t("reading.restore")}</button>
+              : <button type="button" disabled={!text} onClick={() => { change(""); setRefused([]); }}><Eraser size={18} aria-hidden="true" />{t("reading.clear")}</button>}
           </div>
-        </form>
-        <ConfirmDialog open={asking} title={t("verify.rejectAsk")} confirmLabel={t("verify.rejectYes")}
-                       onConfirm={() => { setAsking(false); act(() => api.request("POST", `/documents/${doc.id}/reject`)); }}
-                       onCancel={() => setAsking(false)} />
-      </section>
-    </div>
+          {dates !== null && (
+            <div className="error-note" role="alert"><AlertTriangle size={18} aria-hidden="true" />
+              <span>{dates > 1 ? t("reading.manyDates", { n: formatNumber(dates, lang) }) : t(dates ? "err.invalid_date" : "reading.noDate")}</span>
+              {dates === 0 && <button type="button" onClick={addDate}>{t("reading.addDate")}</button>}
+            </div>
+          )}
+          <Unsettled text={text} only={refused} onText={change} onShow={show} />
+        </>
+      )}
+      <ErrorNote error={error} />
+      <div className="action-bar">
+        <button type="button" className="btn-primary" disabled={busy || !text.trim()} onClick={save}><FileCheck2 size={18} aria-hidden="true" />{t("reading.save")}</button>
+      </div>
+      {reading?.lines && <ReadLines lines={reading.lines} model={data.reading!.model} />}
+      <div className="actions"><button type="button" disabled={busy} onClick={() => setAsking("reject")}>{t("verify.reject")}</button></div>
+      <ConfirmDialog open={asking !== null} danger={asking === "reject"} title={t(asking === "reread" ? "reading.againAsk" : "verify.rejectAsk")}
+                     confirmLabel={t(asking === "reread" ? "reading.againYes" : "verify.rejectYes")} onCancel={() => setAsking(null)}
+                     onConfirm={() => {
+                       setAsking(null);
+                       if (asking === "reread") onReread();
+                       else act(async () => { await api.request("POST", `/documents/${doc.id}/reject`); onDone(); });
+                     }} />
+    </>
   );
 }
 
-/** The verified state: what the patient checked, read-only, with rule 1 said in words. */
-export function VerifiedReading({ items }: { items: ReadingItem[] }) {
+/** The verified state: the text the patient checked, read-only, with rule 1 said in words. */
+export function CheckedText({ text }: { text: string }) {
   const { t } = useI18n();
   return (
     <section aria-labelledby="checked-title">
       <h2 id="checked-title">{t("reading.verifiedTitle")}</h2>
       <p className="muted">{t("reading.verifiedNote")}</p>
-      {CATEGORIES.map((cat) => {
-        const here = items.filter((i) => group(i.category) === cat);
-        return here.length > 0 && (
-          <section key={cat} aria-labelledby={`vcat-${cat}`} className="item-group">
-            <h3 id={`vcat-${cat}`}><span className={`tag tag-${cat}`}>{t(`reading.cat.${cat}` as Key)}</span></h3>
-            {here.map((i) => (
-              <article key={i.id} className="card item-card" aria-labelledby={`v-${i.id}`}>
-                <h4 id={`v-${i.id}`}>{i.label || t(`reading.cat.${cat}` as Key)}</h4>
-                <ItemFacts item={i} />
-              </article>
-            ))}
-          </section>
-        );
-      })}
+      <div className="card paper-text">{text}</div>
+      <div className="actions"><CopyButton value={text} label="reading.copy" /></div>
     </section>
   );
 }

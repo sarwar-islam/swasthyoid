@@ -173,6 +173,11 @@ export interface ExtractionResponse {
   /** Why there may be no reading (R10): the patient's opt-in, whether a provider is configured, and whether
    * /retry-extraction would read this document in review with the AI again. */
   cloud_ai?: { opted_in: boolean; available: boolean; can_reread?: boolean };
+  /** What was read (or, once saved, checked), as one text with headings; an unsure place carries [অস্পষ্ট] / [Unclear]. Null
+   * before anything was read; empty when nothing could be. DECISIONS Q5c, capture/reading_text.py. */
+  text?: null | { bn: string; en: string };
+  /** The same in short: only the written words. Sent to the patient alone (R4). */
+  summary?: null | { bn: string | null; en: string | null };
   /** An already verified document with exactly the same photos: confirming this one is refused (422 duplicate_document). */
   duplicate_of?: string | null;
 }
@@ -209,8 +214,14 @@ export interface Reading {
 /** PUT /documents/{id}/review then POST /documents/{id}/confirm or /reject. BUILT (B4a): confirm needs a saved check and the
  * document's date (422 review_required, date_required); a field that does not parse is 422 invalid_date or invalid_field. */
 export interface ReviewBody {
-  fields?: Record<string, string | null | Array<Record<string, string | null>>>;
-  /** Instead of fields: the patient's checked reading items; the server maps them to the fields (verification/reading_map). */
+  /** The page's text as the patient left it. 422 unclear_left (`details.lines`) while something for the record is unsure. */
+  text: string;
+}
+/** The saved check: `fields` is what confirm would write into the history, `reading` the text as items. */
+export interface ReviewResponse {
+  document_id: string;
+  status: DocStatus;
+  fields: Record<string, string | null | Array<Record<string, string | null>>>;
   reading?: { items: ReadingItem[] };
 }
 

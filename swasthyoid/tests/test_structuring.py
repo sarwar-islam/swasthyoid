@@ -117,9 +117,24 @@ def test_a_number_that_fits_no_box_is_shown_and_marked():
     assert left["original_text"] == "১০-১; দিনেওবার" and left["status"] == "ambiguous"
 
 
-def test_a_page_with_nothing_of_a_prescription_gives_no_reading():
-    assert structuring.structure(page(), SIZE) is None
-    assert structuring.structure(page(line("zz", 10, 10, 0.4), line("q", 50, 90, 0.5)), SIZE) is None
+def test_an_empty_page_gives_no_reading_and_lines_that_fit_nowhere_are_kept_and_marked():
+    """Seen live 2026-12-24: both readers had read the page, no line fitted a rule, and the patient got an empty form."""
+    assert structuring.structure(page(), SIZE) is None and structuring.structure(page(line("--", 10, 10)), SIZE) is None
+    got = read(page(line("zz", 10, 10, 0.4), line("Synthetic words", 50, 90)))
+    assert [(i["category"], i["original_text"], i["status"]) for i in got["items"]] == [
+        ("other", "zz", "ambiguous"), ("other", "Synthetic words", "present")]
+    assert not structuring.recognised(got["items"]) and structuring.recognised(read(TWO_COLUMNS)["items"])
+
+
+def test_a_schedule_says_that_a_line_is_a_medicine_without_rx_or_tab():
+    got = read(page(line("Synthol 500 mg 1+0+1 7 days", 20, 20), line("Madeup 20", 20, 70), line("0+0+1 5 days", 20, 120), line("Third 5 mg 1+1+1", 20, 170)))
+    first, second, third = of(got, "medication")
+    assert first["label"] == "Synthol 500 mg" and written(first) == {"frequency": "1+0+1", "duration": "7 days"}
+    assert (third["label"], first["status"], third["status"]) == ("Third 5 mg", "present", "present")
+    assert second["label"] == "Madeup 20" and written(second) == {"frequency": "0+0+1", "duration": "5 days"}
+    alone = read(page(line("Madeup 20", 20, 70), line("0+0+1 5 days", 20, 120)))
+    assert [(i["label"], i["status"]) for i in alone["items"]] == [("Madeup 20", "ambiguous")]  # the line above was taken as the name
+    assert of(read(page(line("0+0+1 5 days", 20, 120))), "medication") == []  # no name anywhere: none is made up
 
 
 def test_a_tilted_or_sideways_photo_reads_the_same_and_boxes_stay_on_the_photo():
@@ -137,6 +152,11 @@ def test_the_summary_says_which_words_are_unsure():
     got = read(page(line("Rx", 20, 20), line("Tab. Synthol 500 mg", 20, 70), line("১.০.০ ১৪ দিন", 20, 120)))
     assert "Tab. Synthol 500 mg (১.০.০ [অস্পষ্ট], ১৪ দিন)" in got["summary"]["bn"]
     assert "(১.০.০ [unclear], ১৪ দিন)" in got["summary"]["en"]
+
+
+def test_the_summary_keeps_when_and_how_a_medicine_is_taken():
+    got = read(page(line("Rx", 20, 20), line("Tab. Synthol 10 mg", 20, 70), line("0+0+1 - 10 days (at bedtime)", 20, 120)))
+    assert "at bedtime" in got["summary"]["en"]
 
 
 def test_the_summary_only_restates_the_items_in_both_languages():

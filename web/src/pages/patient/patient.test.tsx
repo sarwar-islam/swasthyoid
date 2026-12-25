@@ -149,67 +149,46 @@ describe("M2 capture", () => {
 });
 
 describe("M3 verification", () => {
-  it("a field the cloud AI read says so, to be checked against the paper", async () => {
-    const inner = mockTransport();
-    const transport: Transport = async (r) => {
-      const res = await inner(r);
-      if (r.method !== "GET" || r.path !== "/documents/d-review/extraction") return res;
-      const body = res.body as { extraction: { fields: Record<string, unknown> } };
-      const fields = { ...body.extraction.fields,
-        prescriber_name: { value: "Dr. SYNTH AI", raw: "Dr. SYNTH AI", confidence: 0.95, source: "cloud_ai", manual_entry: false } };
-      return { ...res, body: { ...body, extraction: { ...body.extraction, fields } } };
-    };
-    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport });
-    const input = await screen.findByDisplayValue("Dr. SYNTH AI");
-    expect(document.getElementById(input.getAttribute("aria-describedby")!)!.textContent).toMatch("Read by AI");
+  it("the paper's text comes filled in, with what is unsure said in words, never colour alone", async () => {
+    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true });
+    const text = (await screen.findByLabelText("Information read from the paper")) as HTMLTextAreaElement;
+    expect(text.value).toMatch(/Dr\. Synthetic Prescriber[^]*1\. SYNTH-DRUG-001 500 mg[^]*rest and fluids \[Unclear\]/);
+    expect(screen.getByText("Unclear places: 1")).toBeTruthy();
+    expect(screen.getAllByRole("textbox")).toHaveLength(1); // no form around it
   });
 
-  // a transport where the OCR ran but read nothing (handwriting, for example): every field and row comes back empty
-  const nothingRead = (engine: string): Transport => {
-    const inner = mockTransport();
-    return async (r) => {
-      const res = await inner(r);
-      if (r.method !== "GET" || r.path !== "/documents/d-review/extraction") return res;
-      const body = res.body as { extraction: { fields: Record<string, unknown> } };
-      const fields = Object.fromEntries(Object.entries(body.extraction.fields).map(([k, v]) => [k, Array.isArray(v) ? []
-        : { value: null, raw: null, confidence: 0, source: null, manual_entry: false }]));
-      return { ...res, body: { ...body, extraction: { ...body.extraction, engine, fields } } };
-    };
-  };
-
-  it.each([["en", "Nothing could be read from this photo."], ["bn", "এই ছবি থেকে কোনো লেখা পড়া যায়নি।"]] as const)(
-    "when the OCR read nothing, the page says so and asks the patient to type it in (%s)", async (lang, text) => {
+  it.each([["en", "Nothing could be read from the photo."], ["bn", "ছবি থেকে কোনো লেখা পড়া যায়নি।"]] as const)(
+    "when the OCR read nothing, the page says so (%s); not when the patient chose to type it themselves", async (lang, words) => {
+      const nothingRead = (engine: string): Transport => {
+        const inner = mockTransport();
+        return async (r) => {
+          const res = await inner(r);
+          if (r.method !== "GET" || r.path !== "/documents/d-review/extraction") return res;
+          const body = res.body as { extraction: object };
+          return { ...res, body: { ...body, text: { bn: "", en: "" }, summary: null, extraction: { ...body.extraction, engine } } };
+        };
+      };
       renderApp("/patient/documents/d-review", { lang, signedIn: true, transport: nothingRead("paddleocr") });
-      expect((await screen.findByText(new RegExp(text))).getAttribute("role")).toBe("note");
+      expect((await screen.findByText(new RegExp(words))).getAttribute("role")).toBe("alert");
+      cleanup();
+      renderApp("/patient/documents/d-review", { lang, signedIn: true, transport: nothingRead("manual") });
+      await screen.findByRole("textbox");
+      expect(screen.queryByText(new RegExp(words))).toBeNull();
+      expect(screen.queryByRole("list", { name: /Processing status|পড়ার অবস্থা/ })).toBeNull(); // nothing was read: no steps
     });
 
-  it("no such message when the patient chose to type it in themselves", async () => {
-    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport: nothingRead("manual") });
-    await screen.findByLabelText("Doctor's name");
-    expect(screen.queryByText(/Nothing could be read from this photo/)).toBeNull();
-  });
-
-  it("highlights low-confidence and unread fields with words, never colour alone, and pre-fills the raw reading", async () => {
-    renderApp("/patient/documents/d-review", { lang: "en", signedIn: true });
-    const doctor = (await screen.findByLabelText("Doctor's name")) as HTMLInputElement;
-    expect(doctor.value).toBe("Dr. Synthetic Prescriber"); // raw reading, below 0.85, to be checked
-    expect(doctor.closest(".field")!.className).toContain("low");
-    expect(screen.getByText("Low confidence (0.71) · compare with the photo")).toBeTruthy();
-    expect(screen.getByText("Couldn't be read properly · type it in")).toBeTruthy(); // follow_up_date: invalid_date
-    expect((screen.getByLabelText("Prescription date") as HTMLInputElement).value).toBe("12/11/2026"); // shown day first
-    expect(screen.getByLabelText("Prescription date").closest(".field")!.className).not.toContain("low");
-    expect(screen.getAllByRole("group", { name: /Medicine \d/ })).toHaveLength(2);
-  });
-
-  it("confirm sends the reviewed fields, then the document is verified and its events reach the timeline", async () => {
+  it("save sends the edited text, then the document is verified and its events reach the timeline", async () => {
     const { seen, transport } = spy();
     renderApp("/patient/documents/d-review", { lang: "en", signedIn: true, transport });
-    type(await screen.findByLabelText("Doctor's name") && "Doctor's name", "Dr. Checked Synthetic");
-    click("All correct, confirm");
+    const text = (await screen.findByLabelText("Information read from the paper")) as HTMLTextAreaElement;
+    const edited = text.value.replace("Dr. Synthetic Prescriber", "Dr. Checked Synthetic");
+    fireEvent.change(text, { target: { value: edited } });
+    click("Save to patient history");
+    (await screen.findAllByRole("checkbox")).forEach((b) => fireEvent.click(b));
+    expect(seen.some((r) => r.path.endsWith("/confirm"))).toBe(false); // nothing is written before the last button
+    click("They match, save");
     expect(await screen.findByText(/Confirmed. The details are now on your timeline./)).toBeTruthy();
-    const review = seen.find((r) => r.method === "PUT")!.body as { fields: Record<string, unknown> };
-    expect(review.fields.prescriber_name).toBe("Dr. Checked Synthetic");
-    expect(review.fields.diagnosis_text).toBeNull(); // empty boxes are sent as null, never as ""
+    expect(seen.find((r) => r.method === "PUT")!.body).toEqual({ text: edited });
     expect(seen.map((r) => `${r.method} ${r.path}`)).toContain("POST /documents/d-review/confirm");
     fireEvent.click(screen.getByRole("link", { name: "View timeline" }));
     expect(await screen.findByText("Dr. Checked Synthetic")).toBeTruthy();
@@ -230,12 +209,12 @@ describe("M3 verification", () => {
     renderApp("/patient/documents/d-failed", { lang: "en", signedIn: true });
     expect(await screen.findByRole("button", { name: "Try reading again" })).toBeTruthy();
     click("Enter it yourself");
-    expect(await screen.findByText("Check against the photo")).toBeTruthy();
+    expect(((await screen.findByLabelText("Information read from the paper")) as HTMLTextAreaElement).value).toBe("");
   });
 
   it("never shows a safety alert to the patient", async () => {
     renderApp("/patient/documents/d-review", { lang: "en", signedIn: true });
-    await screen.findByText("Check against the photo");
+    await screen.findByLabelText("Information read from the paper");
     expect(document.body.textContent).not.toMatch(/interaction|safety alert|conflict|override/i);
   });
 });

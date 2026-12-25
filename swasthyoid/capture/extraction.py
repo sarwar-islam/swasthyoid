@@ -312,8 +312,8 @@ def _code_of(e):
 
 
 def _own_read(doc, got, pages, identity):
-    """The reading made on this server from the OCR's lines; None when no part of a prescription was recognised, or when
-    putting the lines into items failed (the fixed fields and manual entry then apply)."""
+    """The reading made on this server from the OCR's lines; None when nothing was read, or when putting the lines into
+    items failed (the fixed fields and manual entry then apply)."""
     try:
         sizes = [imaging.shown_size(page) for page in pages]
         raw = structuring.structure(got, sizes)
@@ -353,6 +353,11 @@ def _count_calls(conn, calls):
     calls.clear()
 
 
+def _organised(read):
+    """Whether a reading has any known part of the paper, and not only its lines."""
+    return structuring.recognised(read["checked"]["items"])
+
+
 def _cloud_read(conn, doc, pages, reader, own=None, transcribe=False):
     """The cloud reading for a patient who opted in (DECISIONS Q5a R3), checked by reading.validate, returned for storing with
     the extraction. The `cloud_ai.send` audit entry comes first. Logs ids, counts and codes only.
@@ -382,7 +387,7 @@ def _cloud_read(conn, doc, pages, reader, own=None, transcribe=False):
              "yes" if checked["summary"] else "no")
     cloud = {"checked": checked, "provider": name, "model": model,
              "prompt": reading.TRANSCRIBE_VERSION if transcribe else reading.PROMPT_VERSION}
-    if own is None:
+    if own is None or not _organised(own):  # nothing to compare it with
         return cloud
     first, second = (cloud, own) if _unsure(own) else (own, cloud)
     marked = crosscheck.compare(first["checked"], second["checked"])
@@ -390,6 +395,19 @@ def _cloud_read(conn, doc, pages, reader, own=None, transcribe=False):
     log.info("reading: code=compared document=%s first=%s differences=%d", doc["id"], first["provider"], marked)
     return {"checked": first["checked"], "provider": f"{first['provider']}+{second['provider']}",
             "model": f"{first['model']}; {second['model']}", "prompt": f"{first['prompt']}; {second['prompt']}"}
+
+
+def _cloud_organise(conn, doc, pages, reader, copied):
+    """The copied text fits none of our layout rules: the AI that read it is asked what each part is (DECISIONS Q5c). Its
+    items are checked like any AI reading, and a word that is not in the copied text is marked for the patient. The copied
+    lines stay the reading when this fails."""
+    got = _cloud_read(conn, doc, pages, reader)
+    if got is None or not _organised(got):
+        return copied
+    lines = copied["checked"]["lines"]
+    marked = crosscheck.flag_unsupported(got["checked"]["items"], lines)
+    log.info("reading: code=organised document=%s items=%d marked=%d", doc["id"], len(got["checked"]["items"]), marked)
+    return {**got, "checked": {**got["checked"], "lines": lines}}
 
 
 def _match_medications(fields, catalog):
@@ -797,6 +815,10 @@ def _attempt(conn, job, engine, ai, o, config=None):
             if not _renew(conn, job, o["lease"]):  # the providers' time limits together fit in one lease
                 raise LeaseLost()
             read = _cloud_read(conn, job, pages, o["reader"], read, transcribe=whole)
+            if whole and read is not None and read["provider"] != ON_SERVER and not _organised(read):
+                if not _renew(conn, job, o["lease"]):  # a second round of requests needs a lease of its own
+                    raise LeaseLost()
+                read = _cloud_organise(conn, job, pages, o["reader"], read)
         if o["reader"] is None:
             _cloud_ai(conn, job, pages, spec, fields, ai, o["threshold"], o["ai_threshold"])
         if o["catalog"] is not None and "medications" in spec:
@@ -924,25 +946,17 @@ def start_manual_entry(conn, document_id, *, actor, context=None, threshold=CONF
         return version
 
 
-def _unread_by_ai(conn, document_id):
-    """In review, opted in, no cloud reading, and nothing checked yet that a new reading could replace."""
-    return conn.execute(
-        "SELECT 1 FROM documents d JOIN patients p ON p.id = d.patient_id WHERE d.id = %s AND d.status = 'needs_review' "
-        "AND p.cloud_ai_opt_in "
-        "AND NOT EXISTS (SELECT 1 FROM document_readings r WHERE r.document_id = d.id AND r.provider <> %s) "
-        "AND NOT EXISTS (SELECT 1 FROM document_reviews r WHERE r.document_id = d.id)", [document_id, ON_SERVER]).fetchone() is not None
+def can_reread(conn, document_id):
+    """Whether retry_extraction would accept this document in review: the patient may have the paper read again."""
+    row = conn.execute("SELECT status, extraction_lifetime_attempts FROM documents WHERE id = %s", [document_id]).fetchone()
+    return row is not None and row[0] == "needs_review" and row[1] < MAX_LIFETIME_ATTEMPTS
 
 
-def can_reread(conn, document_id, *, ai_available):
-    """Whether retry_extraction would accept this document in review for another AI reading."""
-    return ai_available and _unread_by_ai(conn, document_id) and attempts_used(conn, document_id) < MAX_LIFETIME_ATTEMPTS
-
-
-def retry_extraction(conn, document_id, *, actor, context=None, ai_available=False):
-    """The patient asks for another try of a failed extraction: extraction_failed -> extracting, a new run of
-    automatic attempts. Also needs_review -> extracting when the AI reading of an opted-in patient's document is
-    missing (see _unread_by_ai) and the caller says a provider is configured (ai_available); the worker checks the
-    opt-in again and audits the send. A request is NOT an attempt: only an OCR execution that actually starts is counted, in
+def retry_extraction(conn, document_id, *, actor, context=None):
+    """The patient asks for another try: extraction_failed -> extracting, a new run of automatic attempts, or
+    needs_review -> extracting to have the paper read again (DECISIONS Q5c). Nothing saved is lost, and a check saved
+    before the new reading can no longer be confirmed (reading_text.last_check). The worker checks the cloud opt-in again
+    and audits the send. A request is NOT an attempt: only an OCR execution that actually starts is counted, in
     documents.extraction_lifetime_attempts, which this never resets. Conflict(not_allowed_state) from any other
     state; Conflict(retry_limit_reached) when the lifetime budget (MAX_LIFETIME_ATTEMPTS executions) is used up;
     Conflict(not_retryable) when the failure was permanent (PERMANENT_CODES: a retry would fail the same way).
@@ -954,7 +968,7 @@ def retry_extraction(conn, document_id, *, actor, context=None, ai_available=Fal
         if row is None:
             raise LookupError("document not found")
         patient_id, status, executions, error = row
-        reread = ai_available and _unread_by_ai(conn, document_id)
+        reread = status == "needs_review"
         if status != "extraction_failed" and not reread:
             raise Conflict("not_allowed_state")
         if executions >= MAX_LIFETIME_ATTEMPTS:
@@ -966,7 +980,7 @@ def retry_extraction(conn, document_id, *, actor, context=None, ai_available=Fal
         requeue(conn, document_id)
         audit.append(conn, action="document.retry", result="allow", patient_id=patient_id, resource_type="document",
                      resource_id=document_id, reason=f"retry {used + 1}; {executions} of {MAX_LIFETIME_ATTEMPTS} attempts used"
-                     + ("; AI reading" if reread else ""), **_actor_fields(actor, context))
+                     + ("; read again" if reread else ""), **_actor_fields(actor, context))
         return used + 1
 
 

@@ -83,7 +83,7 @@ def test_when_every_provider_fails_the_own_reading_stays_says_so_and_can_be_aske
         opt_in(orus, conn)
         got = run(orus, conn, doc_id, reader=cloud(error=ProviderError("status_429")))
         assert conn.execute("SELECT outcome FROM cloud_ai_calls").fetchall() == [("status_429",)]
-        assert extraction.can_reread(conn, doc_id, ai_available=True) is True
+        assert extraction.can_reread(conn, doc_id) is True
     assert got["provider"] == "on_server" and len(medicines(got)) == 2
     assert got["reading"]["second"] == {"state": "failed", "reason": "ProviderError:status_429"}
 
@@ -95,6 +95,38 @@ def test_a_page_our_reader_cannot_read_is_read_by_the_cloud_alone(orus, monkeypa
         opt_in(orus, conn)
         got = run(orus, conn, doc_id, reader=cloud({"pages": [{"page": 1, "lines": LINES}]}))
     assert got["provider"] == "fake" and set(medicines(got)) == {"Tab. Synthol 50 mg", "Cap. Madeup 20 mg"}
+
+
+def test_words_that_fit_no_rule_are_sorted_by_the_ai_that_read_them_and_its_own_additions_are_marked(orus, monkeypatch):
+    """DECISIONS Q5c: seen live 2026-12-24, where such a page ended as an empty form."""
+    monkeypatch.setenv("FAKE_PADDLEOCR_MODE", "empty")
+    doc_id, prompts = upload(orus, orus.headers), []
+    copied = {"pages": [{"page": 1, "lines": ["Synthol 500", "sokale rate 5 din"]}]}
+    item = {"category": "medication", "label": "Synthol 500", "original_text": "Synthol 500", "status": "present", "source": {"page": 1},
+            "attributes": {"frequency": {"original_text": "sokale rate", "status": "present"}, "duration": {"original_text": "7 din", "status": "present"}}}
+    answers = {reading.TRANSCRIBE: copied, reading.PROMPT: {"items": [item], "summary": None}}
+    sorter = {"calls": [], "read": lambda pages, prompt, check: (prompts.append(prompt), (check(answers[prompt]), "fake-1", "fake"))[1]}
+    with orus.connect() as conn:
+        opt_in(orus, conn)
+        got = run(orus, conn, doc_id, reader=sorter)
+        assert conn.execute("SELECT count(*) FROM audit_logs WHERE action = 'cloud_ai.send'").fetchone()[0] == 2  # every send
+    assert prompts == [reading.TRANSCRIBE, reading.PROMPT]
+    med = medicines(got)["Synthol 500"]
+    assert med["attributes"]["frequency"]["status"] == "present" and med["attributes"]["duration"]["status"] == "ambiguous"  # 7 was not copied
+    assert [line["text"] for line in got["reading"]["lines"]] == ["Synthol 500", "sokale rate 5 din"]
+    text = orus.http.get(f"{V1}/documents/{doc_id}/extraction", headers=orus.headers).json()["text"]["en"]
+    assert "1. Synthol 500\n- How often: sokale rate\n- How long: 7 din [Unclear]" in text
+
+
+def test_what_was_copied_is_still_shown_when_the_sorting_fails(orus, monkeypatch):
+    monkeypatch.setenv("FAKE_PADDLEOCR_MODE", "empty")
+    doc_id = upload(orus, orus.headers)
+    answers = {reading.TRANSCRIBE: {"pages": [{"page": 1, "lines": ["Synthol 500", "sokale rate 5 din"]}]}, reading.PROMPT: "no json"}
+    with orus.connect() as conn:
+        opt_in(orus, conn)
+        run(orus, conn, doc_id, reader={"calls": [], "read": lambda pages, prompt, check: (check(answers[prompt]), "fake-1", "fake")})
+    text = orus.http.get(f"{V1}/documents/{doc_id}/extraction", headers=orus.headers).json()["text"]["en"]
+    assert text == "Additional Notes\nSynthol 500\nsokale rate 5 din"
 
 
 def test_with_no_reading_at_all_the_patient_types_it(orus, monkeypatch):

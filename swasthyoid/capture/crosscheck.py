@@ -22,6 +22,18 @@ def _key(text):
     return tuple(str(int(t)) if t.isdigit() else t.strip() for t in re.findall(r"\d+|(?<=\d)\s*/\s*(?=\d)|[^\W\d_\u0980-\u09ff]+|[\u0980-\u09ff]+", text))
 
 
+def flag_unsupported(items, lines):
+    """Marks each part of an AI's own list of items that holds a word or a number which is not in the text copied from the same
+    photo: one of the two is wrong, and only the paper says which (DECISIONS Q5c). Returns how many it marked."""
+    copied, marked = {part for line in lines for part in _key(line["text"])}, 0
+    for item in items:
+        for value in (item, *item["attributes"].values()):
+            if value["status"] == "present" and set(_key(value["original_text"])) - copied:
+                value["status"] = "ambiguous"
+                marked += 1
+    return marked
+
+
 def _name(item):
     return item["label"] or item["original_text"]
 

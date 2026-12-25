@@ -26,7 +26,7 @@ describe("document page waits for the reader", () => {
       expect(await screen.findByText(waiting)).toBeTruthy();
       expect(await axeViolations(container)).toEqual([]);
       read = true;
-      await screen.findByRole("button", { name: lang === "en" ? /confirm/i : /নিশ্চিত/ }, { timeout: 6000 });
+      await screen.findByRole("button", { name: lang === "en" ? "Save to patient history" : "ইতিহাসে রাখুন" }, { timeout: 6000 });
       expect(screen.queryByText(waiting)).toBeNull();
     }, 15_000);
   }

@@ -272,7 +272,7 @@ describe("M5 summary, timeline and search, filtered by consent", () => {
     fireEvent.click(within(screen.getByRole("navigation", { name: "Record sections" })).getByRole("link", { name: "Timeline" }));
     fireEvent.click((await screen.findAllByRole("link", { name: "View prescription" }))[0]);
     expect(await screen.findByText(/Document photos \(view only\)/)).toBeTruthy();
-    expect(screen.queryByText("Check against the photo")).toBeNull(); // never the unverified extraction
+    expect(screen.queryByText("What the paper says")).toBeNull(); // never the unverified extraction
   });
 
   it("search returns events inside the consent, linked to the timeline", async () => {

@@ -200,14 +200,12 @@ def test_retry_requeues_a_failed_document_from_the_first_attempt_and_audits_it(c
         assert conn.execute("SELECT count(*) FROM events").fetchone()[0] == 0
 
 
-@pytest.mark.parametrize("state", ["uploaded", "extracting", "needs_review"])
-def test_retry_is_refused_unless_the_extraction_failed(c, state):
+@pytest.mark.parametrize("state", ["uploaded", "extracting"])  # from needs_review it reads again: see below
+def test_retry_is_refused_while_the_document_waits_or_is_read(c, state):
     doc_id = upload(c, c.headers)
     with c.connect() as conn:
         if state == "extracting":
             extraction.claim(conn, doc_id)
-        elif state == "needs_review":
-            extraction.run_due(conn, ocr)
         before = snapshot(conn, doc_id)
     r = post(c, doc_id, RETRY)
     assert (r.status_code, r.json()["code"]) == (409, "not_allowed_state")
@@ -317,32 +315,50 @@ def test_a_failed_ai_reading_can_be_asked_for_again_and_every_send_is_audited(c,
     assert view(c, doc_id)["cloud_ai"]["can_reread"] is False  # already waiting
     assert post(c, doc_id, RETRY).json()["code"] == "not_allowed_state"
     with c.connect() as conn:
-        assert audit(conn, doc_id) == [("document.retry", "allow", "patient", "retry 1; 1 of 5 attempts used; AI reading")]
+        assert audit(conn, doc_id) == [("document.retry", "allow", "patient", "retry 1; 1 of 5 attempts used; read again")]
         assert extraction.run_due(conn, ocr, reader=ai_reader()) == 1
         assert job(conn, doc_id)[0] == "needs_review" and sends(conn) == 2 and lifetime(conn, doc_id) == 2
         assert conn.execute("SELECT count(*) FROM events").fetchone()[0] == 0  # nothing verified
     got = view(c, doc_id)
-    assert got["reading"]["reading"]["items"][0]["original_text"] == "Dr. SYNTH" and got["cloud_ai"]["can_reread"] is False
-    assert post(c, doc_id, RETRY).json()["code"] == "not_allowed_state"  # there is a reading now
+    assert got["reading"]["reading"]["items"][0]["original_text"] == "Dr. SYNTH" and got["cloud_ai"]["can_reread"] is True
 
 
-@pytest.mark.parametrize("why", ["opted_out", "no_provider", "checked_by_the_patient", "verified", "rejected"])
-def test_another_ai_reading_is_refused_when_it_may_not_or_need_not_run(c, monkeypatch, why):
+def test_reading_again_without_consent_or_provider_never_sends_the_photo(c, monkeypatch):
+    """The patient may have any paper in review read again (DECISIONS Q5c); the opt-in is checked at the send, not here."""
     doc_id = unread(c, monkeypatch)
-    if why == "opted_out":
-        assert c.http.put(f"{V1}/me/cloud-ai", headers=c.headers, json={"opt_in": False}).status_code == 200
-    elif why == "no_provider":
-        monkeypatch.delenv("OPENROUTER_API_KEY")
-    elif why == "checked_by_the_patient":  # a new reading must not replace what the patient already saved
-        fields = {"prescriber_name": "Dr. SYNTH"}
-        assert c.http.put(f"{V1}/documents/{doc_id}/review", headers=c.headers, json={"fields": fields}).status_code == 200
-    else:
-        with c.connect() as conn:
-            documents.set_status(conn, doc_id, why)
+    assert c.http.put(f"{V1}/me/cloud-ai", headers=c.headers, json={"opt_in": False}).status_code == 200
+    assert view(c, doc_id)["cloud_ai"] == {"opted_in": False, "available": True, "can_reread": True}
+    assert post(c, doc_id, RETRY).status_code == 200
     with c.connect() as conn:
+        sent = sends(conn)
+        assert extraction.run_due(conn, ocr, reader=ai_reader()) == 1
+        assert sends(conn) == sent and job(conn, doc_id)[0] == "needs_review"
+
+
+def test_a_check_saved_before_a_new_reading_can_not_be_confirmed(c, monkeypatch):
+    doc_id = unread(c, monkeypatch)
+    fields = {"prescription_date": "2026-11-12", "prescriber_name": "Dr. SYNTH-OLD"}
+    assert c.http.put(f"{V1}/documents/{doc_id}/review", headers=c.headers, json={"fields": fields}).status_code == 200
+    assert "Dr. SYNTH-OLD" in view(c, doc_id)["text"]["en"]
+    assert post(c, doc_id, RETRY).status_code == 200
+    with c.connect() as conn:
+        assert extraction.run_due(conn, ocr, reader=ai_reader()) == 1
+        assert conn.execute("SELECT count(*) FROM document_reviews").fetchone()[0] == 1  # kept, append-only
+    got = view(c, doc_id)
+    assert got["reading_review"] is None and "Dr. SYNTH-OLD" not in got["text"]["en"] and "Dr. SYNTH" in got["text"]["en"]
+    r = c.http.post(f"{V1}/documents/{doc_id}/confirm", headers=c.headers)
+    assert (r.status_code, r.json()["code"]) == (422, "review_required")
+    with c.connect() as conn:
+        assert conn.execute("SELECT count(*) FROM events").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("why", ["verified", "rejected"])
+def test_a_closed_document_is_never_read_again(c, monkeypatch, why):
+    doc_id = unread(c, monkeypatch)
+    with c.connect() as conn:
+        documents.set_status(conn, doc_id, why)
         before = snapshot(conn, doc_id)
-    if why not in ("verified", "rejected"):
-        assert view(c, doc_id)["cloud_ai"]["can_reread"] is False
+    assert view(c, doc_id)["cloud_ai"]["can_reread"] is False
     r = post(c, doc_id, RETRY)
     assert (r.status_code, r.json()["code"]) == (409, "not_allowed_state")
     with c.connect() as conn:

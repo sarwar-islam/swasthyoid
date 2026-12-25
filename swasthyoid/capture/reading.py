@@ -228,10 +228,12 @@ def store(conn, document_id, checked, *, provider, model, prompt_version):
 
 
 def latest(conn, document_id):
-    """The newest reading of a document with its provenance, opened; None when it has none."""
+    """The newest reading of a document with its provenance, opened; None when it has none, or when the paper was read again
+    since and that gave none: an old reading is never shown as the new one."""
     row = conn.cursor(row_factory=dict_row).execute(
-        "SELECT version, provider, model, prompt_version, validator_version, reading, created_at FROM document_readings "
-        "WHERE document_id = %s ORDER BY version DESC LIMIT 1", [document_id]).fetchone()
+        "SELECT version, provider, model, prompt_version, validator_version, reading, created_at FROM document_readings r "
+        "WHERE document_id = %s AND NOT EXISTS (SELECT 1 FROM extractions e WHERE e.document_id = r.document_id "
+        "AND e.created_at > r.created_at) ORDER BY version DESC LIMIT 1", [document_id]).fetchone()
     if row is None:
         return None
     return {**row, "reading": extraction_crypto.open_fields(row["reading"])}

@@ -165,7 +165,7 @@ def test_pipeline_and_endpoint_on_the_real_schema(prod):
     url = f"{V1}/documents/{doc_id}/extraction"
     assert prod.http.get(url, headers=headers).json() == {
         "document_id": doc_id, "status": "uploaded", "threshold": 0.85, "extraction": None, "reading": None,
-        "reading_review": None, "cloud_ai": {"opted_in": False, "available": False, "can_reread": False},
+        "reading_review": None, "text": None, "summary": None, "cloud_ai": {"opted_in": False, "available": False, "can_reread": False},
         "duplicate_of": None}
 
     with prod.connect() as conn:

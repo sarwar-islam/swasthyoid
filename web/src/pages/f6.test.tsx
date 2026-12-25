@@ -219,18 +219,19 @@ describe("F6 screens", () => {
     }
   });
 
-  it("patient: confirming without the document's date says so in both languages (B4a contract)", async () => {
-    for (const [lang, text] of [["en", "Enter the document's date. It can't be confirmed without one."],
-                                ["bn", "নথির তারিখ লিখুন। তারিখ ছাড়া নিশ্চিত করা যাবে না।"]] as const) {
+  it("patient: saving without the document's date says so in both languages and saves nothing (B4a contract)", async () => {
+    for (const [lang, text] of [["en", "The paper can't go into the history without its date."],
+                                ["bn", "তারিখ ছাড়া ইতিহাসে রাখা যায় না।"]] as const) {
       const { container } = renderApp("/patient/documents/d-review", { lang, signedIn: true });
-      const date = await waitFor(() => {
-        const el = container.querySelector<HTMLInputElement>("#f-prescription_date");
+      const paper = await waitFor(() => {
+        const el = container.querySelector<HTMLTextAreaElement>("#paper-text");
         expect(el).not.toBeNull();
         return el!;
       });
-      fireEvent.change(date, { target: { value: "" } });
-      fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "All correct, confirm" : "সব ঠিক আছে, নিশ্চিত করুন" }));
+      fireEvent.change(paper, { target: { value: paper.value.replace(/^(?:Date|তারিখ): .*$/m, "") } });
+      fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Save to patient history" : "ইতিহাসে রাখুন" }));
       expect((await screen.findByRole("alert")).textContent).toContain(text);
+      expect(screen.queryByRole("checkbox")).toBeNull(); // no way on to the history
       expect(await axeViolations(container)).toEqual([]);
       cleanup();
     }
