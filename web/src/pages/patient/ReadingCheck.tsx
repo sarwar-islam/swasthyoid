@@ -1,6 +1,6 @@
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Circle, Eraser, FileCheck2, Loader, RefreshCw, RotateCw, Search, Undo2,
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Circle, Eraser, FileCheck2, Loader, Pencil, RefreshCw, RotateCw, Search, Undo2,
   ZoomIn, ZoomOut } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, type Client } from "../../api/client";
 import type { DocStatus, DocType, DocumentView, ExtractionResponse, Reading, ReadingItem, ReviewResponse, SimilarMedicine } from "../../api/types";
 import { ConfirmDialog, CopyButton, ErrorNote, Loading } from "../../components/ui";
@@ -142,6 +142,7 @@ const UNCLEAR = /\s*\[(?:অস্পষ্ট|Unclear)\]/i;
 const DIFFERS = /\[(?:মেলেনি|Differs): ([^|\]]*) \| ([^\]]*)\]/i;
 const NOTHING = /^(?:কিছু লেখা নেই|nothing written)$/;
 const NUMBER = /^\s*[0-9০-৯]{1,2}[.)।]\s+/;
+const SORTED = /^(?:বিশেষ নির্দেশ|Special instruction)[:：]/i;
 const marked = (line: string) => UNCLEAR.test(line) || DIFFERS.test(line);
 /** The medicine (or other entry) a "- dose" line stands under. */
 const above = (lines: string[], n: number) => {
@@ -200,6 +201,39 @@ function NearNames({ shown, onPick }: { shown: string; onPick: (name: string) =>
   );
 }
 
+/** The line in three parts: its number or dash, its label ("How long: "), and the words themselves without a mark. Our own label
+ * for what fitted nowhere is dropped: a corrected "1+0+1 7 days" is then sorted by the server into how often and how long. */
+const parts = (line: string): [string, string, string] => {
+  const start = /^- /.exec(line)?.[0] ?? NUMBER.exec(line)?.[0] ?? "";
+  const words = line.slice(start.length).replace(UNCLEAR, "").replace(DIFFERS, "").trim();
+  const label = NUMBER.test(line) ? "" : /^[^:：]{1,40}[:：]\s*/.exec(words)?.[0] ?? "";
+  return [start, SORTED.test(label) ? "" : label, words.slice(label.length)];
+};
+
+/** "Correct it": the words of one line in a box of their own. What the patient types is what the paper says, so the mark goes. */
+function Fix({ line, medicine, onSave }: { line: string; medicine: boolean; onSave: (line: string) => void }) {
+  const { t } = useI18n();
+  const [start, label, words] = parts(line);
+  const [typed, setTyped] = useState<string | null>(null);
+  const id = useId();
+  const name = `${t("reading.fix")}: ${label}${words}`;
+  if (typed === null) return <button type="button" aria-label={name} onClick={() => setTyped(words)}><Pencil size={18} aria-hidden="true" />{t("reading.fix")}</button>;
+  const done = () => { if (typed.trim()) { onSave(`${start}${label && `${label.trim()} `}${typed.trim()}`); setTyped(null); } };
+  const rule = medicine && start === "- " && !label;
+  return (
+    <div className="fix field">
+      <label htmlFor={id}>{label.replace(/[:：]\s*$/, "") || t("reading.fixLabel")}</label>
+      <input id={id} value={typed} autoFocus maxLength={500} autoComplete="off" aria-describedby={rule ? `${id}-hint` : undefined}
+             onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); done(); } }} />
+      {rule && <p id={`${id}-hint`} className="hint">{t("reading.fixHint")}</p>}
+      <div className="row">
+        <button type="button" className="btn-primary" disabled={!typed.trim()} onClick={done}>{t("reading.fixDone")}</button>
+        <button type="button" onClick={() => setTyped(null)}>{t("common.cancel")}</button>
+      </div>
+    </div>
+  );
+}
+
 type Edit = { lines: string[]; only: string[]; onText: (text: string) => void; onShow: (words: string) => (() => void) | null };
 
 /** One line nobody could read for sure: the patient says what the paper says, and the text above follows. */
@@ -218,9 +252,10 @@ function Place({ n, lines, only, onText, onShow, medicine = false }: Edit & { n:
       )) : marked(line) && !/[:：]$/.test(shown) && shown && (
         <button type="button" aria-label={`${t("reading.sure")}: ${shown}`} onClick={() => put(line.replace(UNCLEAR, ""))}>{t("reading.sure")}</button>
       )}
-      {medicine && !two && marked(line) && /[a-z]{4}/i.test(shown) && (
+      {medicine && NUMBER.test(line) && !two && marked(line) && /[a-z]{4}/i.test(shown) && (
         <NearNames key={shown} shown={shown} onPick={(name) => put(`${NUMBER.exec(line)?.[0] ?? ""}${renamed(shown, name)}`)} />
       )}
+      <Fix line={line} medicine={medicine} onSave={put} />
       <button type="button" aria-label={`${t("reading.removeLine")}: ${shown}`} onClick={() => onText(without(lines, n).join("\n"))}>{t("reading.removeLine")}</button>
       {show && <button type="button" className="btn-link" aria-label={`${t("reading.show")}: ${shown}`} onClick={show}>{t("reading.show")}</button>}
       {!marked(line) && only.includes(line) && <p className="hint">{t("reading.noOwner")}</p>}
@@ -241,6 +276,12 @@ function Checks({ text, ...rest }: Omit<Edit, "lines"> & { text: string }) {
     while (end < lines.length && lines[end].startsWith("- ")) end += 1;
     return [{ head, subs: Array.from({ length: end - head - 1 }, (_, i) => head + 1 + i) }];
   });
+  const settled = (n: number, className?: string) => (
+    <div key={`${n} ${lines[n]}`} className="row settled">
+      <p className={className}>{lines[n].replace(NUMBER, "").replace(/^- /, "")}</p>
+      <Fix line={lines[n]} medicine onSave={(next) => rest.onText(lines.map((x, i) => (i === n ? next : x)).join("\n"))} />
+    </div>
+  );
   const onCard = new Set(cards.flatMap((c) => [c.head, ...c.subs]));
   const others = lines.map((_, n) => n).filter((n) => !onCard.has(n) && open(n));
   const left = lines.filter((_, n) => open(n)).length;
@@ -253,11 +294,11 @@ function Checks({ text, ...rest }: Omit<Edit, "lines"> & { text: string }) {
       <ul className="list">
         {cards.map(({ head, subs }, i) => (
           <li key={i} className="card">
-            {open(head) ? <Place {...edit} n={head} medicine /> : <p className="item-number">{lines[head].replace(NUMBER, "")}</p>}
-            {subs.map((n) => (open(n) ? <Place key={n} {...edit} n={n} /> : <p key={n}>{lines[n].slice(2)}</p>))}
+            {open(head) ? <Place key={`${head} ${lines[head]}`} {...edit} n={head} medicine /> : settled(head, "item-number")}
+            {subs.map((n) => (open(n) ? <Place key={`${n} ${lines[n]}`} {...edit} n={n} medicine /> : settled(n)))}
           </li>
         ))}
-        {others.map((n) => <li key={`o${n}`}><Place {...edit} n={n} /></li>)}
+        {others.map((n) => <li key={`${n} ${lines[n]}`}><Place {...edit} n={n} /></li>)}
       </ul>
     </section>
   );
