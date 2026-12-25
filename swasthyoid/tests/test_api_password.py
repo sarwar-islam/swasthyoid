@@ -1,10 +1,12 @@
-"""Patient passwords over HTTP (identity/passwords.py): sign-up and sign-in with no code, reset by email. Synthetic only."""
+"""Passwords over HTTP (identity/passwords.py): sign-up and sign-in with no code, reset by email or by an admin. Synthetic only."""
 import pytest
 
 from swasthyoid.api import deps
 from swasthyoid.api.main import app
-from swasthyoid.identity import passwords
-from swasthyoid.tests.test_api_m1 import PATIENT, PROFILE, V1, api, audit_reasons, login  # noqa: F401
+from swasthyoid.identity import accounts, passwords
+from swasthyoid.tests.test_api_m1 import (  # noqa: F401
+    ADMIN, DOCTOR, PATIENT, PROFILE, V1, api, audit_reasons, people,
+)
 
 GOOD, OTHER, EMAIL = "synthetic pass 1", "another synthetic 2", "synthetic.patient@example.test"
 
@@ -56,13 +58,10 @@ def test_the_web_gets_the_refresh_token_only_as_a_cookie(api):  # noqa: F811
     assert set(r.json()) == {"access_token"} and "HttpOnly" in r.headers["set-cookie"]
 
 
-def test_a_number_is_taken_once_and_its_code_sign_in_ends(api):  # noqa: F811
+def test_a_number_is_taken_once(api):  # noqa: F811
     assert sign_up(api).status_code == 201
     r = sign_up(api, device="someone-else")
     assert (r.status_code, r.json()["code"]) == (409, "phone_registered")
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": PATIENT, "device_id": "x"}).status_code == 204
-    r = api.http.post(f"{V1}/auth/otp/verify", json={"phone": PATIENT, "code": api.codes[PATIENT], "device_id": "x"})
-    assert (r.status_code, r.json()["code"]) == (403, "password_required")
     assert sign_up(api, phone="+8801700000002", email=None).status_code == 201  # the email is optional
     assert sign_up(api, phone="+8801700000003", email="not an email").status_code == 422
 
@@ -160,3 +159,73 @@ def test_the_email_carries_the_code_and_a_failure_is_logged_without_it(monkeypat
     monkeypatch.setattr(notification.urllib.request, "urlopen", refuse)
     notification.send_email(EMAIL, "reset", "654321")
     assert "reset email not sent: 401" in caplog.text and "654321" not in caplog.text and EMAIL not in caplog.text
+
+
+# ---- staff: the same rule (owner decision 2026-12-25)
+
+def staff(api, way, password=GOOD, phone=DOCTOR, device="dev-1", **extra):  # noqa: F811
+    return api.http.post(f"{V1}/auth/password/{way}", json={"phone": phone, "password": password, "device_id": device,
+                                                             "account": "staff", **extra})
+
+
+def test_a_doctor_signs_up_and_in_with_a_password_and_waits_for_approval(api):  # noqa: F811
+    r = staff(api, "register", staff={"role": "doctor", "name": "Synthetic Doctor"})
+    assert r.status_code == 201
+    me = api.http.get(f"{V1}/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()
+    assert (me["role"], me["status"]) == ("doctor", "pending")
+    again = staff(api, "register", OTHER, staff={"role": "verifier", "name": "Someone Else"})
+    assert (again.status_code, again.json()["code"]) == (409, "phone_registered")
+    assert staff(api, "register", "12345678", "+8801900000066", staff={"role": "doctor", "name": "X"}).json()["code"] == "weak_password"
+    assert staff(api, "login").status_code == 200 and staff(api, "login", OTHER).status_code == 401
+    assert api.codes == {}
+
+
+def test_the_patient_and_the_staff_account_of_one_number_are_apart(api):  # noqa: F811
+    sign_up(api, phone=DOCTOR)
+    assert staff(api, "register", OTHER, staff={"role": "doctor", "name": "Synthetic Doctor"}).status_code == 201
+    assert staff(api, "login").status_code == sign_in(api, OTHER, phone=DOCTOR)[0] == 401  # not each other's password
+    for n in range(passwords.MAX_FAILURES):
+        sign_in(api, "wrong one", device="stranger", phone=DOCTOR)
+    assert sign_in(api, GOOD, device="stranger", phone=DOCTOR)[0] == 429
+    assert staff(api, "login", OTHER, device="stranger").status_code == 200  # nor each other's pause
+
+
+def test_an_account_without_a_password_lets_nobody_in(api):  # noqa: F811
+    accounts.seed_admin(api.conn, phone=ADMIN, name="Synthetic Admin")
+    assert staff(api, "login", "", ADMIN).status_code == staff(api, "login", GOOD, ADMIN).status_code == 401
+    assert staff(api, "register", GOOD, ADMIN, staff={"role": "doctor", "name": "Sneaky"}).status_code == 409
+
+
+def test_staff_change_their_own_password(api, people):  # noqa: F811
+    def change(current, new):
+        r = api.http.post(f"{V1}/me/password", headers=people.doctor, json={"current_password": current, "new_password": new})
+        return r.status_code, r.json().get("code")
+
+    assert change("not the password", OTHER) == (403, "invalid_password")
+    assert change(GOOD, DOCTOR) == (422, "weak_password")
+    assert change(GOOD, OTHER) == (200, None)  # still pending: allowed, it is their own account
+    assert staff(api, "login").status_code == 401 and staff(api, "login", OTHER).status_code == 200
+    assert api.conn.execute("SELECT actor_role FROM audit_logs WHERE action = 'auth.password_set'").fetchall() == [("doctor",)]
+
+
+def test_an_admin_replaces_a_forgotten_staff_password(api, people):  # noqa: F811
+    ids = dict(api.conn.execute("SELECT role, id FROM users").fetchall())
+
+    def replace(who, password=OTHER, headers=people.admin):
+        r = api.http.post(f"{V1}/admin/users/{who}/password", headers=headers, json={"password": password})
+        return r.status_code, r.content and r.json()["code"] or None
+
+    for _ in range(passwords.MAX_FAILURES):
+        staff(api, "login", "wrong one", device="new-desk")
+    assert replace(ids["doctor"], "short") == (422, "weak_password")
+    assert replace(ids["doctor"], headers=people.doctor) == (403, "role_not_allowed")
+    assert api.http.get(f"{V1}/me", headers=people.doctor).status_code == 200  # nothing changed yet
+    assert replace(ids["doctor"]) == (204, None)
+    assert api.http.get(f"{V1}/me", headers=people.doctor).status_code == 401  # signed out everywhere
+    assert staff(api, "login").status_code == 401
+    assert staff(api, "login", OTHER, device="new-desk").status_code == 200  # and the pause is over
+    patient_id = api.conn.execute("SELECT id FROM patients").fetchone()[0]
+    assert replace(ids["admin"]) == replace(patient_id) == (404, "not_found")  # never an admin's, never a patient's
+    row = api.conn.execute("SELECT actor_id, actor_role, resource_id::text FROM audit_logs WHERE action = 'auth.password_set'").fetchall()
+    assert row == [(ids["admin"], "admin", str(ids["doctor"]))]
+    assert OTHER not in str(api.conn.execute("SELECT * FROM audit_logs").fetchall())

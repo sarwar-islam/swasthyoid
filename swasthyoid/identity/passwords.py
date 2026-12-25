@@ -1,8 +1,9 @@
-"""Patient passwords (owner decision 2026-12-15). Staff keep signing in with a one-time code only.
+"""Passwords, the one way to sign in for every account (patients: owner decision 2026-12-15; staff: 2026-12-25).
 
-A patient signs up with a password and signs in with their number and that password, on any device; no code. A forgotten
-password is replaced with a code sent to the email the patient gave at sign-up (api/m1.py). Only a salted scrypt hash is
-stored.
+Everyone signs in with their number and password, on any device; no code. A forgotten patient password is replaced with a
+code sent to the email given at sign-up (api/m1.py); a forgotten staff password is replaced by an admin (accounts.py). Only a
+salted scrypt hash is stored. One number may hold a patient and a staff account: each has its own password and its own count
+of wrong ones.
 
 Wrong passwords are counted per number for 15 minutes, apart for devices that signed in to the account before, so a stranger
 who keeps guessing locks only the strangers out, not the owner on their own phone. Numbers without an account are counted the
@@ -34,6 +35,9 @@ def acceptable(password, phone):
             and p.removeprefix("+").removeprefix("88") != pii.normalize_phone(phone)[3:])
 
 
+_TABLES = {"patient": "patients", "staff": "users"}  # the kind of account: the table that holds it
+
+
 def _digest(password, salt):
     return hashlib.scrypt(unicodedata.normalize("NFKC", password).encode("utf-8", "surrogatepass"),
                           salt=bytes.fromhex(salt), **_SCRYPT).hex()
@@ -49,39 +53,45 @@ def _matches(password, stored):
     return hmac.compare_digest(_digest(password, salt), digest)
 
 
-def set_password(conn, patient_id, password, **context):
-    """Call only after a code sent to the patient's email was verified, or the current password was checked. Every session
-    on every device ends."""
+def set_password(conn, who, password, *, role="patient", admin_id=None, **context):
+    """Call only after a code sent to the patient's email was verified, the current password was checked, or for an admin who
+    gives a staff member a new one (admin_id). Every session on every device ends."""
+    account = "patient" if role == "patient" else "staff"
+    by = {"actor_id": admin_id, "actor_role": "admin", "resource_type": "user", "resource_id": who} if admin_id else \
+        {"actor_id": who, "actor_role": role}
     with conn.transaction():
-        row = conn.execute("UPDATE patients SET password_hash = %s, updated_at = clock_timestamp() WHERE id = %s "
-                           "RETURNING phone_hash", [hashed(password), patient_id]).fetchone()
-        conn.execute("DELETE FROM password_failures WHERE phone_hash = %s", [row[0]])
-        sessions.revoke_all(conn, patient_id)
-        audit.append(conn, action="auth.password_set", result="allow", actor_id=patient_id, actor_role="patient", **context)
+        row = conn.execute(f"UPDATE {_TABLES[account]} SET password_hash = %s, updated_at = clock_timestamp() WHERE id = %s "
+                           "RETURNING phone_hash", [hashed(password), who]).fetchone()
+        conn.execute("DELETE FROM password_failures WHERE phone_hash = %s AND account = %s", [row[0], account])
+        sessions.revoke_all(conn, who)
+        audit.append(conn, action="auth.password_set", result="allow", **by, **context)
 
 
-def check(conn, phone, password, *, device_id, **context):
-    """(patient id, None) for the right password, otherwise (None, "invalid_password" or "too_many_passwords").
+def check(conn, phone, password, *, device_id, account="patient", **context):
+    """(account id, None) for the right password, otherwise (None, "invalid_password" or "too_many_passwords").
     Raises ValueError for a number that is not a Bangladesh mobile number."""
     h = pii.phone_hash(phone)
+    role = "'patient'" if account == "patient" else "role"
     with conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 1))", [h])  # tries sent at once are counted too
-        patient_id, stored, known = conn.execute(
-            "SELECT id, password_hash, EXISTS (SELECT 1 FROM refresh_tokens t WHERE t.subject_id = p.id AND t.device_id = %s) "
-            "FROM patients p WHERE phone_hash = %s", [device_id, h]).fetchone() or (None, None, False)
+        who, stored, role, known = conn.execute(
+            f"SELECT id, password_hash, {role}, EXISTS (SELECT 1 FROM refresh_tokens t WHERE t.subject_id = p.id "
+            f"AND t.device_id = %s) FROM {_TABLES[account]} p WHERE phone_hash = %s", [device_id, h]).fetchone() or \
+            (None, None, None, False)
         conn.execute("DELETE FROM password_failures WHERE phone_hash = %s AND at <= clock_timestamp() - %s", [h, PAUSE])
-        failures = conn.execute("SELECT count(*) FROM password_failures WHERE phone_hash = %s AND known_device = %s",
-                                [h, known]).fetchone()[0]
+        mine = [h, account, known]
+        failures = conn.execute("SELECT count(*) FROM password_failures WHERE phone_hash = %s AND account = %s "
+                                "AND known_device = %s", mine).fetchone()[0]
         right = _matches(password, stored or _UNUSED) and stored is not None
         if failures >= MAX_FAILURES:
             reason = "too_many_passwords"
         elif right:
             reason = None
-            conn.execute("DELETE FROM password_failures WHERE phone_hash = %s AND known_device = %s", [h, known])
+            conn.execute("DELETE FROM password_failures WHERE phone_hash = %s AND account = %s AND known_device = %s", mine)
         else:
             reason = "invalid_password"
-            conn.execute("INSERT INTO password_failures (phone_hash, known_device) VALUES (%s, %s)", [h, known])
+            conn.execute("INSERT INTO password_failures (phone_hash, account, known_device) VALUES (%s, %s, %s)", mine)
         if reason:
-            audit.append(conn, action="auth.password_failed", result="deny", reason=reason, actor_id=patient_id,
-                         actor_role="patient" if patient_id else None, device_id=device_id, **context)
-    return (None, reason) if reason else (patient_id, None)
+            audit.append(conn, action="auth.password_failed", result="deny", reason=reason, actor_id=who, actor_role=role,
+                         device_id=device_id, **context)
+    return (None, reason) if reason else (who, None)

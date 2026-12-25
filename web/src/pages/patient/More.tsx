@@ -54,7 +54,7 @@ export function TileList({ tiles }: { tiles: Tile[] }) {
  * and sign-out, which the top bar has on wide screens. */
 export function More() {
   const { t } = useI18n();
-  const { api, signOutEverywhere } = useSession();
+  const { api } = useSession();
   const narrow = useNarrow();
   const [exported, setExported] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -80,8 +80,6 @@ export function More() {
         <button type="button" onClick={download}>{t("more.export")}</button>
         {exported && <p className="ok-note" role="status">{t("more.export.done")}</p>}
         <ErrorNote error={error} />
-        <p className="muted section">{t("more.signOutAll.desc")}</p>
-        <button type="button" onClick={signOutEverywhere}>{t("more.signOutAll")}</button>
       </section>
       <Sessions />
     </>

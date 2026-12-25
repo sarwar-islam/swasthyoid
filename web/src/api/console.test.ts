@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_TOKEN, CAREGIVER_TOKEN, DOCTOR_TOKEN, PATIENT_TOKEN, PENDING_DOCTOR_TOKEN, REVIEWER_TOKEN, VERIFIER_TOKEN } from "../test-utils";
 import { ApiError, createClient, type Transport } from "./client";
-import { MOCK_CODE, MOCK_DOCTOR_ID, MOCK_HEALTH_ID, MOCK_PATIENT_ID, MOCK_PENDING_VERIFIER_ID, MOCK_PENDING_VERIFIER_PHONE, MOCK_SUBMITTED_DOCTOR_ID,
+import { MOCK_CODE, MOCK_PASSWORD, MOCK_DOCTOR_ID, MOCK_HEALTH_ID, MOCK_PATIENT_ID, MOCK_PENDING_VERIFIER_ID, MOCK_PENDING_VERIFIER_PHONE, MOCK_SUBMITTED_DOCTOR_ID,
   MOCK_VERIFIER_ID, mockTransport } from "./mock";
 import type { AssistSession, AuditPage, CatalogImport, CredentialReview, DoctorConsent, EmergencyReview, Rule, StaffAccount, StaffMe, TokenPair,
   WorkerMetrics } from "./types";
@@ -263,8 +263,8 @@ describe("admin: credentials, catalog, audit, metrics", () => {
 });
 
 describe("admin: staff provisioning (GAP routes; console roles never self-register)", () => {
-  const signIn = (phone: string, staff?: object) => createClient(transport).request<TokenPair>("POST", "/auth/otp/verify",
-    { body: { phone, code: MOCK_CODE, device_id: "t", account: "staff", ...(staff ? { staff } : {}) } });
+  const signIn = (phone: string, staff?: object) => createClient(transport).request<TokenPair>("POST", staff ? "/auth/password/register" : "/auth/password/login",
+    { body: { phone, password: MOCK_PASSWORD, device_id: "t", account: "staff", ...(staff ? { staff } : {}) } });
   const openSession = async (token: string) => {
     const s = await as(token).request<AssistSession>("POST", "/verifier/sessions", { body: { health_id: MOCK_HEALTH_ID } });
     return as(token).request<AssistSession>("POST", `/verifier/sessions/${s.id}/confirm`, { body: { code: MOCK_CODE } });
@@ -285,18 +285,18 @@ describe("admin: staff provisioning (GAP routes; console roles never self-regist
   });
 
   it("creates verifier and reviewer accounts that can sign in at once, and refuses anything else", async () => {
-    const reviewer2 = await admin().request<StaffAccount>("POST", "/admin/staff", { body: { role: "clinical_reviewer", name: "Synthetic Reviewer 2", phone: "+8801900000011" } });
+    const reviewer2 = await admin().request<StaffAccount>("POST", "/admin/staff", { body: { role: "clinical_reviewer", name: "Synthetic Reviewer 2", phone: "+8801900000011", password: MOCK_PASSWORD } });
     expect(reviewer2).toMatchObject({ role: "clinical_reviewer", status: "verified", phone_tail: "0011" });
     const token = (await signIn("+8801900000011")).access_token;
     expect((await as(token).request<Rule[]>("GET", "/rules")).length).toBeGreaterThan(0);
     for (const [body, code] of [[{ role: "admin", name: "x", phone: "+8801900000012" }, "invalid_role"], [{ role: "doctor", name: "x", phone: "+8801900000012" }, "invalid_role"],
-      [{ role: "verifier", name: " ", phone: "+8801900000012" }, "invalid_name"], [{ role: "verifier", name: "x", phone: "phone" }, "invalid_phone"],
+      [{ role: "verifier", name: " ", phone: "+8801900000012" }, "invalid_name"], [{ role: "verifier", name: "x", phone: "+8801900000012", password: "short" }, "weak_password"], [{ role: "verifier", name: "x", phone: "phone" }, "invalid_phone"],
       // like the server: Bangladesh mobile numbers only
       [{ role: "verifier", name: "x", phone: "+441234567890" }, "invalid_phone"], [{ role: "verifier", name: "x", phone: "+8801200000012" }, "invalid_phone"]] as const) {
       expect(await failure(admin().request("POST", "/admin/staff", { body }))).toEqual([422, code]);
     }
-    expect(await failure(admin().request("POST", "/admin/staff", { body: { role: "verifier", name: "x", phone: "+8801900000011" } }))).toEqual([409, "phone_exists"]);
-    expect(await failure(admin().request("POST", "/admin/staff", { body: { role: "verifier", name: "x", phone: "01900-000011" } }))).toEqual([409, "phone_exists"]); // same number
+    expect(await failure(admin().request("POST", "/admin/staff", { body: { role: "verifier", name: "x", phone: "+8801900000011", password: MOCK_PASSWORD } }))).toEqual([409, "phone_exists"]);
+    expect(await failure(admin().request("POST", "/admin/staff", { body: { role: "verifier", name: "x", phone: "01900-000011", password: MOCK_PASSWORD } }))).toEqual([409, "phone_exists"]); // same number
     for (const t of [REVIEWER_TOKEN, VERIFIER_TOKEN, DOCTOR_TOKEN, PATIENT_TOKEN]) {
       expect(await failure(as(t).request("POST", "/admin/staff", { body: { role: "verifier", name: "x", phone: "+8801900000013" } }))).toEqual([403, "role_not_allowed"]);
       expect(await failure(as(t).request("GET", "/admin/staff"))).toEqual([403, "role_not_allowed"]);

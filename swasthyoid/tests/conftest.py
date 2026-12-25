@@ -11,6 +11,10 @@ os.environ.setdefault("EXTRACTION_KEY", Fernet.generate_key().decode())
 os.environ.setdefault("HMAC_KEY", uuid.uuid4().hex * 2)
 os.environ.setdefault("JWT_SECRET", uuid.uuid4().hex * 2)
 
+from swasthyoid.identity import passwords  # noqa: E402
+
+passwords._SCRYPT.update(n=2, p=1)  # the real cost is slow on purpose; hundreds of tests sign several people in
+
 
 def require_database():
     if "DATABASE_URL" not in os.environ:

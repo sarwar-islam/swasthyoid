@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS password_failures (
     known_device boolean NOT NULL,
     at           timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+-- 'patient' or 'staff': one number may hold both, each with its own password
+ALTER TABLE password_failures ADD COLUMN IF NOT EXISTS account text NOT NULL DEFAULT 'patient';
 CREATE INDEX IF NOT EXISTS password_failures_phone ON password_failures (phone_hash, known_device);
 
 CREATE TABLE IF NOT EXISTS users (
@@ -40,7 +42,7 @@ CREATE TABLE IF NOT EXISTS users (
     status            text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'verified', 'suspended')),
     clinic_id         uuid,                     -- clinics table arrives with the module that needs it
     emergency_enabled boolean NOT NULL DEFAULT false,
-    -- DECISION-PENDING: the ERD gives users no phone, but every role logs in by phone OTP (FRD 7).
+    -- DECISION-PENDING: the ERD gives users no phone, but every role logs in with its number.
     phone_hash        text NOT NULL UNIQUE,
     phone_enc         text NOT NULL,
     created_at        timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -72,21 +74,21 @@ ALTER TABLE credentials DROP CONSTRAINT IF EXISTS credentials_status_check;
 ALTER TABLE credentials ADD CONSTRAINT credentials_status_check CHECK (status IN ('pending', 'verified', 'suspended', 'rejected'));
 -- The admin's reason for the last status change of a staff account (suspension). Never written to the audit log.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS status_reason text;
+-- As patients.password_hash (owner decision 2026-12-25). NULL: cannot sign in until an admin sets one.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text;
 
 -- One-time codes. Only a keyed hash of the code is stored.
 CREATE TABLE IF NOT EXISTS otp_codes (
     id         uuid PRIMARY KEY,
     phone_hash text NOT NULL,
-    kind       text NOT NULL,                   -- 'login', 'consent', 'caregiver', 'reset' or 'email'
-    ref        text NOT NULL DEFAULT '',        -- what the code confirms: a consent id, a device id
+    kind       text NOT NULL,                   -- 'consent', 'assist', 'caregiver', 'reset' or 'email'
+    ref        text NOT NULL DEFAULT '',        -- what the code confirms, e.g. a consent id
     code_hash  text NOT NULL,
     expires_at timestamptz NOT NULL,
     attempts   int NOT NULL DEFAULT 0,
     used_at    timestamptz,
     created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
--- Login codes only: a keyed hash of the network that asked, to limit one network (identity/otp.py); ref is the device id
-ALTER TABLE otp_codes ADD COLUMN IF NOT EXISTS network_hash text;
 CREATE INDEX IF NOT EXISTS otp_codes_phone ON otp_codes (phone_hash, created_at);
 
 -- Refresh tokens, bound to a device. Only a keyed hash of the token is stored.

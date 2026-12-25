@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, createClient, type ApiRequest, type Transport } from "./client";
-import { MOCK_CODE, MOCK_PASSWORD, mockTransport } from "./mock";
+import { MOCK_PASSWORD, mockTransport } from "./mock";
 import type { TokenPair } from "./types";
 
 const failed = (p: Promise<unknown>) => p.then(() => { throw new Error("expected a failure"); }, (e: ApiError) => e);
@@ -51,7 +51,7 @@ describe("client", () => {
 
   it("calls a bare 502, 503 or 504 (a proxy in front of a stopped API) network_unavailable; a coded 503 keeps its code", async () => {
     for (const status of [502, 503, 504]) {
-      const failure = await failed(createClient(recording(status, null).transport).request("POST", "/auth/otp/request"));
+      const failure = await failed(createClient(recording(status, null).transport).request("POST", "/auth/password/login"));
       expect([failure.status, failure.code]).toEqual([status, "network_unavailable"]);
     }
     const coded = await failed(createClient(recording(503, { code: "not_configured", message: "x" }).transport).request("GET", "/x"));
@@ -63,12 +63,11 @@ describe("mock transport", () => {
   const client = createClient(mockTransport());
 
   it("answers the built sign-in routes with the backend's shapes", async () => {
-    await expect(client.request("POST", "/auth/otp/request", { body: { phone: "+8801900000002" } })).resolves.toBeNull();
-    const tokens = await client.request<TokenPair>("POST", "/auth/otp/verify",
-      { body: { phone: "+8801900000002", code: MOCK_CODE, device_id: "web", account: "staff" } });
+    const tokens = await client.request<TokenPair>("POST", "/auth/password/login",
+      { body: { phone: "+8801900000002", password: MOCK_PASSWORD, device_id: "web", account: "staff" } });
     expect(Object.keys(tokens)).toEqual(["access_token"]); // W2: the web client's refresh token is an HttpOnly cookie
-    const wrong = await failed(client.request("POST", "/auth/otp/verify", { body: { code: "000000" } }));
-    expect([wrong.status, wrong.code]).toEqual([401, "invalid_code"]);
+    const wrong = await failed(client.request("POST", "/auth/password/login", { body: { phone: "+8801900000002", password: "x", account: "staff" } }));
+    expect([wrong.status, wrong.code]).toEqual([401, "invalid_password"]);
     const patient = await client.request<TokenPair>("POST", "/auth/password/login",
       { body: { phone: "+8801700000001", password: MOCK_PASSWORD, device_id: "web" } });
     expect(Object.keys(patient)).toEqual(["access_token"]);

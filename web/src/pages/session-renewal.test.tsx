@@ -174,7 +174,7 @@ describe("W2 idle timeout on screen", () => {
     vi.useRealTimers();
     expect(await axeViolations(document.body)).toEqual([]);
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Sign out" }));
-    await screen.findByRole("button", { name: /Send code/ });
+    await screen.findByRole("button", { name: "Sign in" });
     expect(seen.some((r) => r.path === "/auth/logout")).toBe(true);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });

@@ -1,16 +1,17 @@
 import { MonitorSmartphone } from "lucide-react";
 import { useState } from "react";
 import { formatDateTime, useI18n } from "../i18n/i18n";
+import { PasswordForm } from "../pages/patient/Account";
 import { useLoad, useSession } from "../session";
 import { ConfirmDialog, ErrorNote, Loading } from "./ui";
 
 type ActiveSession = { id: string; device: string | null; started_at: string; last_seen_at: string; current: boolean };
 
-/** UX-3c: where this account is signed in. The device is a family label only (the server never sends the user-agent);
+/** UX-3c: where this account is signed in, and signing out everywhere at once; the same for every role. The device is a family label only (the server never sends the user-agent);
  * this device is ended with Sign out, any other one here after a confirmation. */
 export function Sessions() {
   const { t, lang } = useI18n();
-  const { api } = useSession();
+  const { api, signOutEverywhere } = useSession();
   const list = useLoad(() => api.request<{ items: ActiveSession[] }>("GET", "/auth/sessions"), []);
   const [ask, setAsk] = useState<ActiveSession | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -50,6 +51,8 @@ export function Sessions() {
       )}
       {done && <p className="ok-note" role="status">{t("sessions.ended")}</p>}
       <ErrorNote error={error} />
+      <p className="muted section">{t("more.signOutAll.desc")}</p>
+      <button type="button" onClick={signOutEverywhere}>{t("more.signOutAll")}</button>
       <ConfirmDialog open={ask !== null} title={t("sessions.confirm")} confirmLabel={t("sessions.end")}
                      onCancel={() => setAsk(null)} onConfirm={() => ask && revoke(ask)}>
         <p>{ask?.device ?? t("sessions.unknown")}</p>
@@ -58,8 +61,8 @@ export function Sessions() {
   );
 }
 
-/** UX-3c: a staff member's account page (each staff portal): their sessions. */
+/** UX-3c: a staff member's account page (each staff portal): their password and their sessions. */
 export function StaffAccount() {
   const { t } = useI18n();
-  return (<><h1>{t("nav.account")}</h1><Sessions /></>);
+  return (<><h1>{t("nav.account")}</h1><PasswordForm phone="" /><Sessions /></>);
 }

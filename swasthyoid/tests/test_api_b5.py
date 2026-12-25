@@ -9,7 +9,7 @@ import pytest
 
 from swasthyoid.core import audit
 from swasthyoid.tests.test_api_b2 import cast  # noqa: F401
-from swasthyoid.tests.test_api_m1 import V1, api, login, people  # noqa: F401
+from swasthyoid.tests.test_api_m1 import PASSWORD, V1, api, login, people  # noqa: F401
 
 REVIEWER2 = "+8801900000015"
 # P3 (D5): the strict schema-1 shape; the names are made up
@@ -20,7 +20,7 @@ DDI = {"rule_type": "ddi", "severity": "major", "definition": {"schema": 1, "ing
 @pytest.fixture
 def b5(api, cast):  # noqa: F811
     r = api.http.post(f"{V1}/admin/staff", headers=cast.admin,
-                      json={"role": "clinical_reviewer", "name": "Synthetic Reviewer 2", "phone": REVIEWER2})
+                      json={"role": "clinical_reviewer", "name": "Synthetic Reviewer 2", "phone": REVIEWER2, "password": PASSWORD})
     assert r.status_code == 201, r.text
     cast.reviewer2 = login(api, REVIEWER2, account="staff")
     return cast

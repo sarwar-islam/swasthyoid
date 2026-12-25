@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiRequest, Transport } from "../api/client";
-import { MOCK_CODE, MOCK_HEALTH_ID, MOCK_OTHERS, MOCK_VERIFIER_PHONE, mockTransport } from "../api/mock";
+import { MOCK_CODE, MOCK_HEALTH_ID, MOCK_PASSWORD, MOCK_OTHERS, MOCK_VERIFIER_PHONE, mockTransport } from "../api/mock";
 import { axeViolations, renderApp, VERIFIER_TOKEN } from "../test-utils";
 
 // F4 screens: the verifier/CHW app and caregiver mode, in Bangla and English, on the in-memory mock (no network). jsdom has no
@@ -38,11 +38,10 @@ describe("verifier/CHW app", () => {
     const { seen, transport } = spy();
     renderApp("/verifier/login", { lang: "en", transport });
     type("Mobile number", MOCK_VERIFIER_PHONE);
-    click("Send code");
-    type(await screen.findByLabelText("One-time code") && "One-time code", MOCK_CODE);
+    type("Password", MOCK_PASSWORD);
     click("Sign in");
     expect(await screen.findByRole("heading", { name: "Start with the patient present" })).toBeTruthy();
-    expect((seen.find((r) => r.path === "/auth/otp/verify")!.body as { account: string }).account).toBe("staff");
+    expect((seen.find((r) => r.path === "/auth/password/login")!.body as { account: string }).account).toBe("staff");
     expect(screen.queryByRole("checkbox")).toBeNull(); // no tick-box stands in for the patient's code
     expect(screen.queryByLabelText("Page photos (one to ten, JPEG or PNG)")).toBeNull();
 
@@ -58,7 +57,7 @@ describe("verifier/CHW app", () => {
     expect(screen.getByLabelText(/Page photos/)).toBeTruthy();
     // no request ever carried the code back, and no screen shows the code outside the mock-mode notice
     const confirm = seen.find((r) => r.path.endsWith("/confirm"))!;
-    expect(seen.filter((r) => JSON.stringify(r.body ?? "").includes(MOCK_CODE)).map((r) => r.path)).toEqual(["/auth/otp/verify", confirm.path]);
+    expect(seen.filter((r) => JSON.stringify(r.body ?? "").includes(MOCK_CODE)).map((r) => r.path)).toEqual([confirm.path]);
   });
 
   it("the queue holds only unverified documents; the check has no way to the timeline", async () => {

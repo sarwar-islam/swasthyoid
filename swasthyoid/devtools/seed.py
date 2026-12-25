@@ -13,8 +13,7 @@ review, and the first prescription's page sent a second time (for "Check my reco
 for the doctor. Dates count back from today, so the record always
 looks recent and the follow-up is still to come. Every value is made up. No clinical rule is seeded (FRD Q7). For the safety
 alert of FRD 1.4 there is one made-up rule about two made-up ingredients (synthetic_catalog.csv), written by one synthetic
-reviewer and approved by the other, and a second prescription that sets it off. One-time codes are captured in memory here and
-never printed or stored.
+reviewer and approved by the other, and a second prescription that sets it off.
 """
 import os
 import secrets
@@ -26,9 +25,8 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from swasthyoid import db
-from swasthyoid.api import deps
 from swasthyoid.api.main import app
-from swasthyoid.identity import accounts
+from swasthyoid.identity import accounts, passwords
 from swasthyoid.vitals.readings import BD
 
 V1 = "/api/v1"
@@ -92,94 +90,86 @@ def run(out=print):
         if conn.execute("SELECT (SELECT count(*) FROM users) + (SELECT count(*) FROM patients)").fetchone()[0]:
             out("seed: the database already has accounts; nothing changed")
             return None
-        accounts.seed_admin(conn, phone=PHONES.admin, name="SYNTH Admin")
+        password = secrets.token_urlsafe(9)  # every account signs in with a password; a new one per seed, shown below
+        accounts.seed_admin(conn, phone=PHONES.admin, name="SYNTH Admin", password_hash=passwords.hashed(password))
 
-    codes = {}
-    app.dependency_overrides[deps.get_code_sender] = lambda: (lambda phone, code, context=None: codes.__setitem__(phone, code))
-    try:
-        http = TestClient(app)
+    http = TestClient(app)
 
-        def call(method, path, headers=None, ok=(200, 201, 202, 204), **kw):
-            r = http.request(method, V1 + path, headers=headers, **kw)
-            if r.status_code not in ok:
-                raise RuntimeError(f"seed: {method} {path} answered {r.status_code}")
-            return r.json() if r.content else None
+    def call(method, path, headers=None, ok=(200, 201, 202, 204), **kw):
+        r = http.request(method, V1 + path, headers=headers, **kw)
+        if r.status_code not in ok:
+            raise RuntimeError(f"seed: {method} {path} answered {r.status_code}")
+        return r.json() if r.content else None
 
-        def login(phone, **extra):
-            call("POST", "/auth/otp/request", json={"phone": phone, "device_id": "seed"})
-            tokens = call("POST", "/auth/otp/verify", json={"phone": phone, "code": codes.pop(phone), "device_id": "seed",
-                                                            **extra})
-            return {"Authorization": f"Bearer {tokens['access_token']}"}
+    def enter(way, phone, account="staff", **extra):
+        tokens = call("POST", f"/auth/password/{way}", json={"phone": phone, "password": password, "device_id": "seed",
+                                                             "account": account, **extra})
+        return {"Authorization": f"Bearer {tokens['access_token']}"}
 
-        admin = login(PHONES.admin, account="staff")
-        for phone, role, name in ((PHONES.reviewer, "clinical_reviewer", "SYNTH Reviewer One"),
-                                  (PHONES.reviewer2, "clinical_reviewer", "SYNTH Reviewer Two"),
-                                  (PHONES.verifier, "verifier", "SYNTH Health Worker")):
-            call("POST", "/admin/staff", admin, json={"role": role, "name": name, "phone": phone})
-        rule = call("POST", "/rules", login(PHONES.reviewer, account="staff"), json=DEMO_RULE)
-        call("POST", f"/rules/{rule['id']}/approve", login(PHONES.reviewer2, account="staff"))
-        doctor = login(PHONES.doctor, account="staff", staff={"role": "doctor", "name": "Dr. SYNTH Doctor"})
-        credential = call("POST", "/credentials", doctor, json={"type": "BMDC", "number": "SYNTH-BMDC-0105"})
-        call("POST", f"/credentials/{credential['id']}/document", doctor,
-             files={"file": ("credential.jpg", _page(
-                 "SYNTHETIC CERTIFICATE (DEMO)", "Name: Dr. SYNTH Doctor", "BMDC: SYNTH-BMDC-0105", "Not a real registration"), "image/jpeg")})  # approval needs it (audit H-03)
-        call("POST", f"/credentials/{credential['id']}/approve", admin)
-        password = secrets.token_urlsafe(9)  # patients sign in with a password (2026-12-15); a new one per seed, shown below
+    admin = enter("login", PHONES.admin)
+    for phone, role, name in ((PHONES.reviewer, "clinical_reviewer", "SYNTH Reviewer One"),
+                              (PHONES.reviewer2, "clinical_reviewer", "SYNTH Reviewer Two"),
+                              (PHONES.verifier, "verifier", "SYNTH Health Worker")):
+        call("POST", "/admin/staff", admin, json={"role": role, "name": name, "phone": phone, "password": password})
+    rule = call("POST", "/rules", enter("login", PHONES.reviewer), json=DEMO_RULE)
+    call("POST", f"/rules/{rule['id']}/approve", enter("login", PHONES.reviewer2))
+    doctor = enter("register", PHONES.doctor, staff={"role": "doctor", "name": "Dr. SYNTH Doctor"})
+    credential = call("POST", "/credentials", doctor, json={"type": "BMDC", "number": "SYNTH-BMDC-0105"})
+    call("POST", f"/credentials/{credential['id']}/document", doctor,
+         files={"file": ("credential.jpg", _page(
+             "SYNTHETIC CERTIFICATE (DEMO)", "Name: Dr. SYNTH Doctor", "BMDC: SYNTH-BMDC-0105", "Not a real registration"), "image/jpeg")})  # approval needs it (audit H-03)
+    call("POST", f"/credentials/{credential['id']}/approve", admin)
 
-        def sign_up(phone, **profile):
-            tokens = call("POST", "/auth/password/register", json={"phone": phone, "password": password, "device_id": "seed",
-                                                                   "profile": profile})
-            return {"Authorization": f"Bearer {tokens['access_token']}"}
+    def sign_up(phone, **profile):
+        return enter("register", phone, "patient", profile=profile)
 
-        patient = sign_up(PHONES.patient, name="SYNTH Patient One", dob="1958-03-14", sex="F")
-        sign_up(PHONES.caregiver, name="SYNTH Caregiver", dob="1985-07-01", sex="M")
+    patient = sign_up(PHONES.patient, name="SYNTH Patient One", dob="1958-03-14", sex="F")
+    sign_up(PHONES.caregiver, name="SYNTH Caregiver", dob="1985-07-01", sex="M")
 
-        now = datetime.now(BD)
+    now = datetime.now(BD)
 
-        def day(ago):
-            return (now.date() - timedelta(days=ago)).isoformat()
+    def day(ago):
+        return (now.date() - timedelta(days=ago)).isoformat()
 
-        def document(doc_type, page, fields=None):
-            doc = call("POST", "/documents", patient, data={"doc_type": doc_type},
-                       files=[("images", ("page.jpg", page, "image/jpeg"))])
-            call("POST", f"/documents/{doc['id']}/manual-entry", patient)
-            if fields is not None:
-                call("PUT", f"/documents/{doc['id']}/review", patient, json={"fields": fields})
-                call("POST", f"/documents/{doc['id']}/confirm", patient)
-            return doc["id"]
+    def document(doc_type, page, fields=None):
+        doc = call("POST", "/documents", patient, data={"doc_type": doc_type},
+                   files=[("images", ("page.jpg", page, "image/jpeg"))])
+        call("POST", f"/documents/{doc['id']}/manual-entry", patient)
+        if fields is not None:
+            call("PUT", f"/documents/{doc['id']}/review", patient, json={"fields": fields})
+            call("POST", f"/documents/{doc['id']}/confirm", patient)
+        return doc["id"]
 
-        def prescription(rx, *foot):
-            return _page("SYNTHETIC PRESCRIPTION (DEMO)", f"{rx['prescriber_name']}, {rx['facility_name']}", f"Date: {rx['prescription_date']}",
-                         *(f"{m['name_as_written']}   {m['dose_instruction']}" for m in rx["medications"]), *foot)
+    def prescription(rx, *foot):
+        return _page("SYNTHETIC PRESCRIPTION (DEMO)", f"{rx['prescriber_name']}, {rx['facility_name']}", f"Date: {rx['prescription_date']}",
+                     *(f"{m['name_as_written']}   {m['dose_instruction']}" for m in rx["medications"]), *foot)
 
-        rx = {**RX, "prescription_date": day(RX_DAYS_AGO), "follow_up_date": day(-FOLLOW_UP_IN_DAYS)}
-        rx2 = {**RX2, "prescription_date": day(RX2_DAYS_AGO)}
-        rx_page = prescription(rx, f"Allergy: {rx['allergy_text']}", rx["advice_text"], f"Follow-up: {rx['follow_up_date']}")
-        confirmed = [document("prescription", rx_page, rx), document("prescription", prescription(rx2), rx2)]
-        for ago, tests in LABS:
-            page = _page("SYNTHETIC LAB REPORT (DEMO)", "SYNTH Laboratory", f"Date: {day(ago)}",
-                         *(" ".join(filter(None, (t["test_name"], t["result"], t.get("unit")))) for t in tests))
-            confirmed.append(document("lab_report", page, {"report_date": day(ago), "lab_name": "SYNTH Laboratory", "tests": tests}))
-        document("prescription", rx_page)  # the same page again: "Check my record" shows it, and confirming it is refused
-        waiting = document("prescription", prescription({**RX3, "prescription_date": day(3)}))  # left in review for the patient or a verifier
-        for vital_type, unit, context, readings in (("bp", "mmHg", "home", BP), ("glucose", "mmol/L", "fasting", GLUCOSE)):
-            for ago, value in readings:
-                at = datetime.combine(now.date() - timedelta(days=ago), time(8), BD)
-                call("POST", "/vitals", patient, json={"id": str(uuid.uuid4()), "vital_type": vital_type, "value": value,
-                                                       "unit": unit, "context": context, "measured_at": at.isoformat()})
-        call("POST", "/vaccinations", patient, json={"name_as_written": "SYNTH-VACCINE-01", "dose_label": "SYNTH dose 1",
-                                                     "facility_name": "SYNTH Clinic", "date": day(400), "date_precision": "month"})
-        call("PUT", "/me/visit-note", patient, json={"text": NOTE})
-        me = call("GET", "/me", patient)
-    finally:
-        app.dependency_overrides.pop(deps.get_code_sender, None)
+    rx = {**RX, "prescription_date": day(RX_DAYS_AGO), "follow_up_date": day(-FOLLOW_UP_IN_DAYS)}
+    rx2 = {**RX2, "prescription_date": day(RX2_DAYS_AGO)}
+    rx_page = prescription(rx, f"Allergy: {rx['allergy_text']}", rx["advice_text"], f"Follow-up: {rx['follow_up_date']}")
+    confirmed = [document("prescription", rx_page, rx), document("prescription", prescription(rx2), rx2)]
+    for ago, tests in LABS:
+        page = _page("SYNTHETIC LAB REPORT (DEMO)", "SYNTH Laboratory", f"Date: {day(ago)}",
+                     *(" ".join(filter(None, (t["test_name"], t["result"], t.get("unit")))) for t in tests))
+        confirmed.append(document("lab_report", page, {"report_date": day(ago), "lab_name": "SYNTH Laboratory", "tests": tests}))
+    document("prescription", rx_page)  # the same page again: "Check my record" shows it, and confirming it is refused
+    waiting = document("prescription", prescription({**RX3, "prescription_date": day(3)}))  # left in review for the patient or a verifier
+    for vital_type, unit, context, readings in (("bp", "mmHg", "home", BP), ("glucose", "mmol/L", "fasting", GLUCOSE)):
+        for ago, value in readings:
+            at = datetime.combine(now.date() - timedelta(days=ago), time(8), BD)
+            call("POST", "/vitals", patient, json={"id": str(uuid.uuid4()), "vital_type": vital_type, "value": value,
+                                                   "unit": unit, "context": context, "measured_at": at.isoformat()})
+    call("POST", "/vaccinations", patient, json={"name_as_written": "SYNTH-VACCINE-01", "dose_label": "SYNTH dose 1",
+                                                 "facility_name": "SYNTH Clinic", "date": day(400), "date_precision": "month"})
+    call("PUT", "/me/visit-note", patient, json={"text": NOTE})
+    me = call("GET", "/me", patient)
 
-    summary = {"health_id": me["health_id"], "phones": vars(PHONES), "patient_password": password, "confirmed_documents": confirmed,
+    summary = {"health_id": me["health_id"], "phones": vars(PHONES), "password": password, "confirmed_documents": confirmed,
                "document_in_review": waiting}
-    out("seed: synthetic accounts created (staff sign in with a code, which appears in the API log with DEV_LOG_CODES=1; patients with the password below)")
+    out("seed: synthetic accounts created, all with the password below")
     for role, phone in vars(PHONES).items():
         out(f"  {role:10} {phone}")
-    out(f"  patient and caregiver password {password} (synthetic accounts only; staff sign in with a code)")
+    out(f"  password   {password} (synthetic accounts only)")
     out(f"  patient Health ID {me['health_id']}; {len(confirmed)} documents confirmed, 2 waiting in review, "
         f"{len(BP) + len(GLUCOSE)} home readings; one made-up safety rule, no clinical rule")
     return summary

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApiRequest, Transport } from "../api/client";
-import { MOCK_CODE, MOCK_PASSWORD, MOCK_PHONE, MOCK_VERIFIER_PHONE, mockTransport } from "../api/mock";
+import { MOCK_ADMIN_PHONE, MOCK_CODE, MOCK_DOCTOR_PHONE, MOCK_PASSWORD, MOCK_PHONE, MOCK_REVIEWER_PHONE, MOCK_VERIFIER_PHONE, mockTransport } from "../api/mock";
 import { axeViolations, DOCTOR_TOKEN, PATIENT_TOKEN, renderApp } from "../test-utils";
 
 afterEach(() => {
@@ -56,9 +56,8 @@ describe("sign up", () => {
     type("Email (optional)", "synthetic@example.test");
     click("Create account");
     expect(await screen.findByText("Your Health ID")).toBeTruthy();
-    expect(sent("/auth/otp/request")).toHaveLength(0);
     expect(sent("/auth/password/register").map((r) => r.body)).toEqual([{ phone: "+8801799999999", password: "a synthetic one",
-      device_id: expect.any(String), profile: { name: "Synthetic Person", dob: "1990-01-01", sex: "M", language: "en", email: "synthetic@example.test" } }]);
+      device_id: expect.any(String), account: "patient", profile: { name: "Synthetic Person", dob: "1990-01-01", sex: "M", language: "en", email: "synthetic@example.test" } }]);
   });
 
   it("a number that has an account already is told so, under the number", async () => {
@@ -75,7 +74,7 @@ describe("sign up", () => {
   });
 
   // audit M-05: typed day first in every browser, never the browser's own date order
-  it.each(["01/01/2999", "31/12/1899", "31/02/1990", "1990-01-01", "13/13/1990"])("a date of birth of %s is stopped before a code is sent", async (dob) => {
+  it.each(["01/01/2999", "31/12/1899", "31/02/1990", "1990-01-01", "13/13/1990"])("a date of birth of %s is stopped before anything is sent", async (dob) => {
     const { sent, transport } = server();
     renderApp("/patient/register", { lang: "en", transport });
     type("Full name", "Synthetic Person");
@@ -89,15 +88,19 @@ describe("sign up", () => {
     expect(sent("/auth/password/register")).toHaveLength(0);
   });
 
-  it("a doctor applies with a name and a number; the console has no sign-up", async () => {
+  it("a doctor applies with a name, a number and a password, no code; the console has no sign-up", async () => {
     const { sent, transport } = server();
     renderApp("/doctor/register", { lang: "en", transport });
     type("Full name", "Dr. New Synthetic");
     type("Mobile number", "+8801900000099");
-    click("Send code");
-    await enterCode("Create account");
+    type("Password", "12345678");
+    click("Create account");
+    expect((await screen.findByRole("alert")).textContent).toMatch("too short or too easy");
+    type("Password", "a synthetic one");
+    click("Create account");
     expect(await screen.findByText(/Submit your BMDC registration number/)).toBeTruthy();
-    expect((sent("/auth/otp/verify")[0].body as { staff: object }).staff).toEqual({ role: "doctor", name: "Dr. New Synthetic" });
+    expect(sent("/auth/password/register").map((r) => r.body)).toEqual([{ phone: "+8801900000099", password: "a synthetic one",
+      device_id: expect.any(String), account: "staff", staff: { role: "doctor", name: "Dr. New Synthetic" } }]);
     cleanup();
     renderApp("/console/login", { lang: "en" });
     expect(screen.queryByText("New here?")).toBeNull();
@@ -108,8 +111,8 @@ describe("who is signed in already", () => {
   it("a verifier who signs in on the doctor page is told so, and can go to their own page", async () => {
     const { container } = renderApp("/doctor/login", { lang: "en" });
     type("Mobile number", MOCK_VERIFIER_PHONE);
-    click("Send code");
-    await enterCode("Sign in");
+    type("Password", MOCK_PASSWORD);
+    click("Sign in");
     expect(await screen.findByText("You are signed in as “Verifier”. This page is for “Doctor” accounts.")).toBeTruthy();
     const go = screen.getByRole("button", { name: "Go to my pages" }); // the form is gone: focus moves here, with the message
     expect(document.activeElement).toBe(go);
@@ -170,7 +173,6 @@ describe("a patient's password", () => {
     expect(await axeViolations(container)).toEqual([]);
     fill(MOCK_PASSWORD);
     expect(await screen.findByText("Your Health ID")).toBeTruthy();
-    expect(sent("/auth/otp/request")).toHaveLength(0);
     expect(sent("/auth/password/login").at(-1)!.body).toMatchObject({ phone: MOCK_PHONE, password: MOCK_PASSWORD });
   });
 
@@ -196,6 +198,25 @@ describe("a patient's password", () => {
     expect(sent("/auth/password/forgot")).toHaveLength(1);
     expect(sent("/auth/password/reset")[0].body).toMatchObject({ phone: MOCK_PHONE, code: MOCK_CODE, new_password: "another synthetic" });
     expect(JSON.stringify({ ...localStorage })).not.toMatch("another synthetic");
+  });
+});
+
+describe("every staff member signs in the same way", () => {
+  it.each([["/doctor/login", MOCK_DOCTOR_PHONE], ["/verifier/login", MOCK_VERIFIER_PHONE], ["/console/login", MOCK_REVIEWER_PHONE],
+    ["/console/login", MOCK_ADMIN_PHONE]])("%s %s: the number and the password, no code", async (path, phone) => {
+    const { seen, sent, transport } = server();
+    renderApp(path, { lang: "en", transport });
+    expect(screen.getByText(/Ask an admin\. They set a new password/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send code" })).toBeNull();
+    type("Mobile number", phone);
+    type("Password", "not the password");
+    click("Sign in");
+    expect((await screen.findByRole("alert")).textContent).toMatch("The number or the password isn't right.");
+    type("Password", MOCK_PASSWORD);
+    click("Sign in");
+    expect(await screen.findByRole("button", { name: "Sign out" })).toBeTruthy();
+    expect(sent("/auth/password/login").at(-1)!.body).toMatchObject({ phone, password: MOCK_PASSWORD, account: "staff" });
+    expect(seen.some((r) => r.path.startsWith("/auth/otp"))).toBe(false);
   });
 });
 
@@ -229,13 +250,12 @@ describe("errors say what happened", () => {
 
 describe("the page around the form", () => {
   for (const lang of ["bn", "en"] as const) {
-    it(`has a way home, steps, help, the other portals and its own tab title (${lang})`, async () => {
-      for (const path of ["/patient/login", "/patient/register", "/doctor/register", "/verifier/register"]) {
+    it(`has a way home, help, the other portals and its own tab title (${lang})`, async () => {
+      for (const path of ["/patient/login", "/patient/register", "/doctor/login", "/doctor/register", "/verifier/register"]) {
         const { container } = renderApp(path, { lang });
         expect(screen.getByRole("link", { name: /SwasthyoID/ }).getAttribute("href")).toBe("/");
-        const staff = !path.startsWith("/patient"); // a patient's forms are one step each, with no code
-        expect(container.querySelectorAll(".auth-steps [aria-current=step]")).toHaveLength(staff ? 1 : 0);
-        expect(screen.queryAllByText(lang === "en" ? "Not getting the code?" : "কোড পাচ্ছেন না?")).toHaveLength(staff ? 1 : 0);
+        expect(container.querySelector(".auth-steps")).toBeNull(); // one step each, with no code
+        expect(screen.queryAllByText(lang === "en" ? "Forgot your password?" : "পাসওয়ার্ড ভুলে গেছেন?")).toHaveLength(path.endsWith("/login") ? 1 : 0);
         expect(screen.getByRole("navigation").querySelectorAll("a")).toHaveLength(3);
         expect(document.title).toBe(`${screen.getByRole("heading", { level: 1 }).textContent} · ${
           { patient: lang === "en" ? "Patient" : "রোগী", doctor: lang === "en" ? "Doctor" : "ডাক্তার",

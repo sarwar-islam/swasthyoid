@@ -50,10 +50,9 @@ def test_the_prototype_scenario(dev_db, monkeypatch):  # noqa: F811
         return {"Authorization": f"Bearer {tokens['access_token']}"}
 
     patient = bearer(call("POST", "/auth/password/login", json={"phone": seed.PHONES.patient, "device_id": "t",
-                                                                "password": summary["patient_password"]}))
-    call("POST", "/auth/otp/request", status=204, json={"phone": seed.PHONES.doctor, "device_id": "t"})
-    doctor = bearer(call("POST", "/auth/otp/verify", json={"phone": seed.PHONES.doctor, "code": codes[seed.PHONES.doctor],
-                                                           "device_id": "t", "account": "staff"}))
+                                                                "password": summary["password"]}))
+    doctor = bearer(call("POST", "/auth/password/login", json={"phone": seed.PHONES.doctor, "password": summary["password"],
+                                                               "device_id": "t", "account": "staff"}))
     pid = call("GET", "/me", patient)["id"]
 
     run_safety_worker()  # as on the Space, where it runs all the time: the seed's own prescriptions are checked first

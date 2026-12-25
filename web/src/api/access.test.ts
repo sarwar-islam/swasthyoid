@@ -113,8 +113,8 @@ describe("verifier: the patient's code read out, then a short session", () => {
   });
 
   it("only a verified verifier may start, and no other role may", async () => {
-    const tokens = await createClient(transport).request<{ access_token: string }>("POST", "/auth/otp/verify",
-      { body: { phone: "+8801900000077", code: MOCK_CODE, device_id: "t", account: "staff", staff: { role: "verifier", name: "New CHW" } } });
+    const tokens = await createClient(transport).request<{ access_token: string }>("POST", "/auth/password/register",
+      { body: { phone: "+8801900000077", password: "a synthetic one", device_id: "t", account: "staff", staff: { role: "verifier", name: "New CHW" } } });
     expect(await failure(as(tokens.access_token).request("POST", "/verifier/sessions", { body: { health_id: MOCK_HEALTH_ID } })))
       .toEqual([403, "user_not_verified"]);
     for (const token of [PATIENT_TOKEN, DOCTOR_TOKEN, CAREGIVER_TOKEN]) {

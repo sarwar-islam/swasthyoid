@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MOCK_DOCTOR_PHONE, MOCK_PHONE, mockTransport } from "../api/mock";
+import { MOCK_PHONE, mockTransport } from "../api/mock";
 import { axeViolations, renderApp } from "../test-utils";
 
 afterEach(() => {
@@ -161,17 +161,20 @@ describe("UX-1 timeline", () => {
   });
 });
 
-describe("UX-1 sign-in code screen", () => {
+describe("UX-1 the code screen of a patient's password reset", () => {
+  const askCode = async (lang: "bn" | "en") => {
+    fireEvent.change(await screen.findByLabelText(lang === "en" ? "Mobile number" : "মোবাইল নম্বর"), { target: { value: MOCK_PHONE } });
+    fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Forgot your password?" : "পাসওয়ার্ড ভুলে গেছেন?" }));
+    fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Send code" : "কোড পাঠান" }));
+  };
   for (const [lang, sent, resend, wait, resent] of [
-    ["bn", "কোড পাঠানো হয়েছে এই নম্বরে:", "আবার কোড পাঠান", "১:০০ পরে আবার কোড পাঠান", "নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না।"],
-    ["en", "Code sent to:", "Send the code again", "Send the code again in 1:00", "A new code was sent. The earlier code no longer works."]] as const) {
-    it(`shows the masked number, the time left, and resends (${lang})`, async () => {
-      const { container } = renderApp("/doctor/login", { lang });
-      fireEvent.change(await screen.findByLabelText(lang === "en" ? "Mobile number" : "মোবাইল নম্বর"), { target: { value: MOCK_DOCTOR_PHONE } });
-      fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Send code" : "কোড পাঠান" }));
+    ["bn", /এই নম্বরের অ্যাকাউন্টে ইমেইল থাকলে সেখানে কোড পাঠানো হয়েছে/, "আবার কোড পাঠান", "১:০০ পরে আবার কোড পাঠান", "নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না।"],
+    ["en", /a code was sent there/, "Send the code again", "Send the code again in 1:00", "A new code was sent. The earlier code no longer works."]] as const) {
+    it(`shows the time left, never the number,, and resends (${lang})`, async () => {
+      const { container } = renderApp("/patient/login", { lang });
+      await askCode(lang);
       expect(await screen.findByText(sent)).toBeTruthy();
-      expect(screen.getByText(`•••••••••${MOCK_DOCTOR_PHONE.slice(-4)}`)).toBeTruthy();
-      expect(screen.getByText(sent).parentElement!.textContent).not.toContain(MOCK_DOCTOR_PHONE.slice(-8));
+      expect(container.querySelector("form")!.textContent).not.toContain(MOCK_PHONE.slice(-8));
       expect(screen.getByText(lang === "en" ? /The code works for 5:00 more/ : /কোডের মেয়াদ আছে আর ৫:০০/)).toBeTruthy();
       expect(await axeViolations(container)).toEqual([]);
       // audit M-06: no resend for a minute, so taps do not use up the 5 codes the server allows in 15 minutes
@@ -183,16 +186,16 @@ describe("UX-1 sign-in code screen", () => {
     });
   }
 
-  it("after five minutes the code is expired and sign-in waits for a new one", async () => {
-    renderApp("/doctor/login", { lang: "en" });
-    fireEvent.change(await screen.findByLabelText("Mobile number"), { target: { value: MOCK_DOCTOR_PHONE } });
-    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
-    await screen.findByText("Code sent to:");
+  it("after five minutes the code is expired and the reset waits for a new one", async () => {
+    renderApp("/patient/login", { lang: "en" });
+    await askCode("en");
+    await screen.findByLabelText("One-time code");
     const later = Date.now() + 5 * 60_000 + 1000;
     vi.spyOn(Date, "now").mockReturnValue(later);
     expect(await screen.findByText("The code has expired. Send a new one.", {}, { timeout: 3000 })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("One-time code"), { target: { value: "123456" } });
-    expect((screen.getByRole("button", { name: "Sign in" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "another synthetic" } });
+    expect((screen.getByRole("button", { name: "Save password and sign in" }) as HTMLButtonElement).disabled).toBe(true);
     vi.restoreAllMocks();
   });
 });

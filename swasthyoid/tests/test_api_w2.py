@@ -2,17 +2,14 @@
 import pytest
 
 from swasthyoid.tests.test_api_m1 import (  # noqa: F401  (fixtures)
-    ADMIN, PATIENT, PROFILE, V1, api, approve, audit_reasons, login, people,
+    ADMIN, PASSWORD, PATIENT, PROFILE, V1, api, approve, audit_reasons, enter, login, people,
 )
 from swasthyoid.tests.test_api_b2 import cast  # noqa: F401  (fixture)
-from swasthyoid import pii
-from swasthyoid.identity import accounts
+from swasthyoid.identity import accounts, passwords
 
 
 def device(api, phone, device_id):
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone, "device_id": device_id}).status_code == 204
-    r = api.http.post(f"{V1}/auth/otp/verify",
-                      json={"phone": phone, "code": api.codes[pii.normalize_phone(phone)], "device_id": device_id})
+    r = enter(api.http, "login", phone, device_id)
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -53,7 +50,7 @@ def test_logout_all_ends_every_device(api):
 def test_logout_needs_a_live_session_and_touches_no_one_else(api):
     assert api.http.post(f"{V1}/auth/logout").status_code == 401
     patient = login(api, PATIENT, profile=PROFILE)
-    accounts.seed_admin(api.conn, phone=ADMIN, name="Synthetic Admin")
+    accounts.seed_admin(api.conn, phone=ADMIN, name="Synthetic Admin", password_hash=passwords.hashed(PASSWORD))
     admin = login(api, ADMIN, account="staff")  # same device id "dev-1", another account
     assert api.http.post(f"{V1}/auth/logout", headers=patient).status_code == 204
     assert api.http.post(f"{V1}/auth/logout", headers=patient).status_code == 401
@@ -74,9 +71,7 @@ WEB = {"X-SwasthyoID-CSRF": "1"}
 
 
 def web_login(api, phone, device_id, **extra):
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone, "device_id": device_id}).status_code == 204
-    return api.http.post(f"{V1}/auth/otp/verify", headers=WEB, json={
-        "phone": phone, "code": api.codes[pii.normalize_phone(phone)], "device_id": device_id, **extra})
+    return enter(api.http, "login", phone, device_id, WEB, **extra)
 
 
 def set_cookie(response, account="patient"):
@@ -130,7 +125,7 @@ def test_logout_clears_the_cookie_and_its_token_is_dead(api):
 
 
 def test_a_patient_and_a_staff_tab_keep_separate_cookies(api):
-    accounts.seed_admin(api.conn, phone=ADMIN, name="Synthetic Admin")
+    accounts.seed_admin(api.conn, phone=ADMIN, name="Synthetic Admin", password_hash=passwords.hashed(PASSWORD))
     login(api, PATIENT, profile=PROFILE)
     patient, admin = web_login(api, PATIENT, "browser"), web_login(api, ADMIN, "browser", account="staff")
     assert set_cookie(patient, "patient") and set_cookie(admin, "staff") and not set_cookie(admin, "patient")
@@ -158,10 +153,8 @@ def test_a_patient_session_ends_after_30_idle_minutes(api):
 
 
 def test_staff_sessions_end_after_15_idle_minutes_and_refresh_is_no_activity(api):
-    accounts.seed_admin(api.conn, phone=ADMIN, name="Synthetic Admin")
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": ADMIN, "device_id": "desk"}).status_code == 204
-    tokens = api.http.post(f"{V1}/auth/otp/verify", json={"phone": ADMIN, "account": "staff", "device_id": "desk",
-                                                          "code": api.codes[pii.normalize_phone(ADMIN)]}).json()
+    accounts.seed_admin(api.conn, phone=ADMIN, name="Synthetic Admin", password_hash=passwords.hashed(PASSWORD))
+    tokens = enter(api.http, "login", ADMIN, "desk", account="staff").json()
     idle_for(api, 14)
     tokens = api.http.post(f"{V1}/auth/refresh", json={"refresh_token": tokens["refresh_token"], "device_id": "desk"}).json()
     assert api.conn.execute("SELECT last_seen_at < clock_timestamp() - interval '13 minutes' FROM refresh_tokens "
@@ -288,9 +281,7 @@ CHROME_ANDROID = "Mozilla/5.0 (Linux; Android 14; SYNTH) AppleWebKit/537.36 (KHT
 
 
 def ua_device(api, phone, device_id, ua):
-    assert api.http.post(f"{V1}/auth/otp/request", json={"phone": phone, "device_id": device_id}).status_code == 204
-    r = api.http.post(f"{V1}/auth/otp/verify", headers={"User-Agent": ua},
-                      json={"phone": phone, "code": api.codes[pii.normalize_phone(phone)], "device_id": device_id})
+    r = enter(api.http, "login", phone, device_id, {"User-Agent": ua})
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -340,7 +331,7 @@ def test_revoke_another_session_ends_it_idempotently_and_audits(api):
 
 def test_another_accounts_session_is_not_found(api):
     patient = login(api, PATIENT, profile=PROFILE)
-    accounts.seed_admin(api.conn, phone=ADMIN, name="Synthetic Admin")
+    accounts.seed_admin(api.conn, phone=ADMIN, name="Synthetic Admin", password_hash=passwords.hashed(PASSWORD))
     admin = login(api, ADMIN, account="staff")
     theirs = api.http.get(f"{V1}/auth/sessions", headers=admin).json()["items"][0]["id"]
     r = api.http.post(f"{V1}/auth/sessions/{theirs}/revoke", headers=patient)

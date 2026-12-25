@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from swasthyoid import pii
 from swasthyoid.api import entries, timeline
@@ -47,9 +47,11 @@ def _consent_hours():
 
 # ---- login
 
+EVERYONE = ("patient", "doctor", "verifier", "clinical_reviewer", "admin")
+
 class PhoneBody(BaseModel):
     phone: str
-    device_id: str = Field(min_length=1, max_length=200)  # the code works only with this device_id
+    device_id: str = Field(min_length=1, max_length=200)
 
 
 PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -80,20 +82,12 @@ class StaffProfile(BaseModel):
     name: PersonName
 
 
-class VerifyBody(BaseModel):
-    phone: str
-    code: str
-    device_id: str = Field(min_length=1)
-    # DECISION-PENDING: one phone may hold a patient and a staff account; the client says which.
-    account: Literal["patient", "staff"] = "patient"
-    profile: PatientProfile | None = None   # needed the first time a patient logs in
-    staff: StaffProfile | None = None       # needed the first time a staff member logs in
-
-
 class PasswordBody(BaseModel):
     phone: str
     password: str = Field(max_length=200)
     device_id: str = Field(min_length=1, max_length=200)
+    # DECISION-PENDING: one phone may hold a patient and a staff account; the client says which.
+    account: Literal["patient", "staff"] = "patient"
 
 
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
@@ -124,7 +118,14 @@ class EmailCodeBody(BaseModel):
 
 
 class SignUpBody(PasswordBody):
-    profile: SignUpProfile
+    profile: SignUpProfile | None = None    # a patient
+    staff: StaffProfile | None = None       # a doctor or a verifier
+
+    @model_validator(mode="after")
+    def _who(self):
+        if (self.profile if self.account == "patient" else self.staff) is None:
+            raise ValueError("send the profile of this kind of account")
+        return self
 
 
 class ResetBody(BaseModel):
@@ -173,52 +174,8 @@ def _clear(response, account):
     response.delete_cookie(_cookie(account), path=COOKIE_PATH, secure=True, httponly=True, samesite="strict")
 
 
-@router.post("/auth/otp/request", status_code=204)
-def otp_request(body: PhoneBody, request: Request, conn=Depends(get_conn), send=Depends(get_code_sender)):
-    try:
-        otp.request_login_code(conn, body.phone, send, device_id=body.device_id, address=client_info(request)["ip"])
-    except ValueError:
-        raise ApiError(422, "invalid_phone", "Enter a Bangladesh mobile number.")
-    except otp.TooManyRequests:
-        raise ApiError(429, "too_many_requests", "Too many codes requested. Try again later.")
-    return Response(status_code=204)
-
-
-@router.post("/auth/otp/verify")
-def otp_verify(body: VerifyBody, request: Request, response: Response, conn=Depends(get_conn)):
-    failed = otp.check_code(conn, body.phone, body.code, ref=body.device_id)
-    if failed == "too_many_attempts":
-        raise ApiError(429, "too_many_attempts", "Too many wrong codes. Request a new code.")
-    if failed:
-        raise ApiError(401, "invalid_code", "The code is wrong or has expired.")
-    h = pii.phone_hash(body.phone)
-    needs_profile = ApiError(409, "registration_required", "Request a new code and send your profile with it.")
-    if body.account == "patient":
-        row = conn.execute("SELECT id FROM patients WHERE phone_hash = %s", [h]).fetchone()
-        if row is None:
-            if body.profile is None:
-                raise needs_profile
-            row = (accounts.register_patient(conn, phone=body.phone, **body.profile.model_dump())["id"],)
-        who, role = row[0], "patient"
-        if conn.execute("SELECT password_hash IS NOT NULL FROM patients WHERE id = %s", [who]).fetchone()[0]:
-            raise ApiError(403, "password_required", "This account signs in with its password.")  # one way in, not two
-    else:
-        row = conn.execute("SELECT id, role, status FROM users WHERE phone_hash = %s", [h]).fetchone()
-        if row is None:
-            if body.staff is None:
-                raise needs_profile
-            new = accounts.register_user(conn, phone=body.phone, **body.staff.model_dump())
-            row = (new["id"], new["role"], new["status"])
-        who, role, status = row
-        if status == "suspended":
-            audit.append(conn, action="auth.login", result="deny", reason="user_suspended", actor_id=who,
-                         actor_role=role, device_id=body.device_id, **client_info(request))
-            raise ApiError(403, "user_suspended", "This account is suspended.")
-    tokens = sessions.issue_tokens(conn, subject_id=who, role=role, device_id=body.device_id, **client_info(request))
-    return _hand_over(request, response, tokens, body.account)
-
-
-# ---- patient passwords (owner decision 2026-12-15): no code to sign up or sign in; a forgotten one is reset by email
+# ---- passwords, the same for every account (owner decisions 2026-12-15 and 2026-12-25): no code to sign up or sign in. A
+# patient's forgotten one is reset by email, a staff member's by an admin (api/admin.py)
 
 def _strong_enough(password, phone):
     try:
@@ -229,35 +186,45 @@ def _strong_enough(password, phone):
         raise ApiError(422, "weak_password", "Choose a password of 8 characters or more that is not easy to guess.")
 
 
-def _signed_in(conn, request, response, who, device_id):
-    tokens = sessions.issue_tokens(conn, subject_id=who, role="patient", device_id=device_id, **client_info(request))
-    return _hand_over(request, response, tokens, "patient")
+def _signed_in(conn, request, response, who, device_id, role="patient"):
+    tokens = sessions.issue_tokens(conn, subject_id=who, role=role, device_id=device_id, **client_info(request))
+    return _hand_over(request, response, tokens, _account(role))
 
 
 @router.post("/auth/password/register", status_code=201)
 def password_register(body: SignUpBody, request: Request, response: Response, conn=Depends(get_conn)):
-    """A new patient: profile, number and password. The number is not checked (there is no SMS); 409 if it has an account."""
+    """A new patient, doctor or verifier: profile, number and password. The number is not checked (there is no SMS); 409 if it
+    has an account of this kind. A doctor or verifier can do nothing until an admin approves them."""
     _strong_enough(body.password, body.phone)
+    create, profile = ((accounts.register_patient, body.profile) if body.account == "patient"
+                       else (accounts.register_user, body.staff))
     try:
-        row = accounts.register_patient(conn, phone=body.phone, password_hash=passwords.hashed(body.password),
-                                        **body.profile.model_dump())
+        row = create(conn, phone=body.phone, password_hash=passwords.hashed(body.password), **profile.model_dump())
     except psycopg.errors.UniqueViolation:
         raise ApiError(409, "phone_registered", "This number already has an account. Sign in, or reset the password.")
-    return _signed_in(conn, request, response, row["id"], body.device_id)
+    return _signed_in(conn, request, response, row["id"], body.device_id, row.get("role", "patient"))
 
 
 @router.post("/auth/password/login")
 def password_login(body: PasswordBody, request: Request, response: Response, conn=Depends(get_conn)):
-    """A patient's number and password, on any device. A number without an account is answered as a wrong password."""
+    """A number and its password, on any device. A number without an account is answered as a wrong password."""
     try:
-        who, failed = passwords.check(conn, body.phone, body.password, device_id=body.device_id, **client_info(request))
+        who, failed = passwords.check(conn, body.phone, body.password, device_id=body.device_id, account=body.account,
+                                      **client_info(request))
     except ValueError:
         raise ApiError(422, "invalid_phone", "Enter a Bangladesh mobile number.")
     if failed == "too_many_passwords":
-        raise ApiError(429, failed, "Too many wrong passwords. Try again in 15 minutes, or reset the password.")
+        raise ApiError(429, failed, "Too many wrong passwords. Try again in 15 minutes.")
     if failed:
         raise ApiError(401, failed, "The number or the password is wrong.")
-    return _signed_in(conn, request, response, who, body.device_id)
+    role = "patient"
+    if body.account == "staff":
+        role, status = conn.execute("SELECT role, status FROM users WHERE id = %s", [who]).fetchone()
+        if status == "suspended":  # said only to someone who knows the password
+            audit.append(conn, action="auth.login", result="deny", reason="user_suspended", actor_id=who,
+                         actor_role=role, device_id=body.device_id, **client_info(request))
+            raise ApiError(403, "user_suspended", "This account is suspended.")
+    return _signed_in(conn, request, response, who, body.device_id, role)
 
 
 @router.post("/auth/password/forgot", status_code=204)
@@ -295,13 +262,14 @@ def password_reset(body: ResetBody, request: Request, response: Response, conn=D
 
 
 def _recheck(conn, request, a, password):
-    """The signed-in patient's phone, once their current password is right: the account page asks for it again, so an
+    """The signed-in person's phone, once their current password is right: the account page asks for it again, so an
     unattended screen cannot change the password or the email. Wrong tries count as at sign-in (this device's own count)."""
-    phone_enc, stored = conn.execute("SELECT phone_enc, password_hash FROM patients WHERE id = %s", [a.id]).fetchone()
+    phone_enc, stored = conn.execute(
+        f"SELECT phone_enc, password_hash FROM {'patients' if a.role == 'patient' else 'users'} WHERE id = %s", [a.id]).fetchone()
     if stored is None:
         raise ApiError(409, "password_not_set", "This account has no password yet. Use “Forgot your password?”.")
     phone = pii.decrypt(phone_enc)
-    _, failed = passwords.check(conn, phone, password, device_id=a.device_id, **client_info(request))
+    _, failed = passwords.check(conn, phone, password, device_id=a.device_id, account=_account(a.role), **client_info(request))
     if failed == "too_many_passwords":
         raise ApiError(429, "too_many_passwords", "Too many wrong passwords. Try again in 15 minutes.")
     if failed:
@@ -321,17 +289,19 @@ def _email_of(conn, patient_id):
 
 @router.post("/me/password")
 def change_password(body: ChangePasswordBody, request: Request, response: Response, background: BackgroundTasks,
-                    conn=Depends(get_conn), a: Actor = Depends(require("patient")), send=Depends(get_email_sender)):
-    """A new password, with the current one. Every session ends, this device's too, and it is signed in again; the patient
-    is told in the inbox and, when the account has an email, by email."""
+                    conn=Depends(get_conn), a: Actor = Depends(require(*EVERYONE, verified=False)),
+                    send=Depends(get_email_sender)):
+    """A new password, with the current one. Every session ends, this device's too, and it is signed in again. A patient
+    is told in the inbox and, when the account has an email, by email (staff have neither)."""
     phone = _recheck(conn, request, a, body.current_password)
     _strong_enough(body.new_password, phone)
-    passwords.set_password(conn, a.id, body.new_password, device_id=a.device_id, **client_info(request))
-    notification.enqueue(conn, recipient_id=a.id, template_id="PASSWORD_CHANGED_PLACEHOLDER", payload={})
-    email = _email_of(conn, a.id)
-    if email and send:
-        background.add_task(send, email, "password_changed")
-    return _signed_in(conn, request, response, a.id, a.device_id)
+    passwords.set_password(conn, a.id, body.new_password, role=a.role, device_id=a.device_id, **client_info(request))
+    if a.role == "patient":
+        notification.enqueue(conn, recipient_id=a.id, template_id="PASSWORD_CHANGED_PLACEHOLDER", payload={})
+        email = _email_of(conn, a.id)
+        if email and send:
+            background.add_task(send, email, "password_changed")
+    return _signed_in(conn, request, response, a.id, a.device_id, a.role)
 
 
 @router.post("/me/phone")
@@ -757,7 +727,7 @@ def list_consents(conn=Depends(get_conn), a: Actor = Depends(require("patient"))
 
 @router.get("/me")
 def me(conn=Depends(get_conn),
-       a: Actor = Depends(require("patient", "doctor", "verifier", "clinical_reviewer", "admin", verified=False))):
+       a: Actor = Depends(require(*EVERYONE, verified=False))):
     if a.role == "patient":
         p = conn.cursor(row_factory=dict_row).execute(
             "SELECT id, health_id, name_enc, phone_enc, dob, sex, language, cloud_ai_opt_in, created_at, email_enc, "

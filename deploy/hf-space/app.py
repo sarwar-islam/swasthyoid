@@ -9,7 +9,7 @@
 4. The FastAPI app on port 7860, with a small Gradio status page at /ui. The web app (Vercel) proxies /api here.
 
 The OCR weights are downloaded on first start and pinned by their SHA-256 manifest in an approved list built from exactly
-those files; Orus-OCR's must also match the hashes recorded in devtools/orus_prepare.py. Sign-in codes go to the Space log (no SMS gateway until S2). Without
+those files; Orus-OCR's must also match the hashes recorded in devtools/orus_prepare.py. The seed's password and the codes a patient reads out go to the Space log (no SMS gateway until S2). Without
 DATABASE_URL every restart starts from an empty database with fresh throwaway keys.
 
 Local smoke run: set DATABASE_URL (an empty database), SPACE_DATA (a writable folder), PADDLEOCR_PYTHON and ORUS_PYTHON
@@ -181,7 +181,7 @@ def main():
     DATA.mkdir(parents=True, exist_ok=True)
     keys()
     postgres()
-    # the API process: development mode writes sign-in codes to this log (demo only; no SMS gateway)
+    # the API process: development mode writes one-time codes to this log (demo only; no SMS gateway)
     os.environ.update(APP_ENV="development", DEV_LOG_CODES="1")
     os.environ.setdefault("RATE_LIMIT_PER_MINUTE", "300")
     if not os.environ.get("PROXY_SECRET"):
@@ -206,7 +206,7 @@ def main():
     start_workers()
     with gr.Blocks(title="SwasthyoID demo API") as ui:
         gr.Markdown("## SwasthyoID demo API\nSynthetic data only, not for real patients. The web app calls `/api/v1`; "
-                    "health: `/health`. Sign-in codes are in this Space's logs.")
+                    "health: `/health`. The synthetic accounts' password is in this Space's logs.")
     ui.launch(server_name="0.0.0.0", server_port=7860, prevent_thread_lock=True, ssr_mode=False)  # SSR would route every path to Gradio
     server = getattr(ui, "app", None) or ui.server_app
     for path in ("/api/{rest:path}", "/health"):

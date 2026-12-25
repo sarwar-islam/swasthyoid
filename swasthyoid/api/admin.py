@@ -17,7 +17,7 @@ from swasthyoid import pii
 from swasthyoid.api.deps import Actor, ApiError, client_info, get_conn, idempotent, require
 from swasthyoid.capture import drugcatalog, storage
 from swasthyoid.core import audit
-from swasthyoid.identity import accounts
+from swasthyoid.identity import accounts, passwords
 
 router = APIRouter()
 admin = require("admin")
@@ -91,6 +91,14 @@ def list_staff(status: Literal["pending", "verified", "suspended"] | None = None
     return [_staff_view(r) for r in accounts.list_staff(conn, status)]
 
 
+WEAK = "Choose a password of 8 characters or more that is not easy to guess."
+
+
+def _new_password(body):
+    password = body.get("password")
+    return password if isinstance(password, str) and len(password) <= 200 else ""  # "" is refused as too easy
+
+
 @router.post("/admin/staff", status_code=201)
 async def create_staff(request: Request, conn=Depends(get_conn), a: Actor = Depends(admin)):
     body = await _json(request) or {}
@@ -104,13 +112,32 @@ async def create_staff(request: Request, conn=Depends(get_conn), a: Actor = Depe
     except ValueError:
         raise ApiError(422, "invalid_phone", "Enter a Bangladesh mobile number.")
 
+    password = _new_password(body)
+    if not passwords.acceptable(password, phone):
+        raise ApiError(422, "weak_password", WEAK)
+
     def work():
         try:
-            return _staff_view(accounts.create_staff(conn, admin_id=a.id, role=role, name=name, phone=phone))
+            return _staff_view(accounts.create_staff(conn, admin_id=a.id, role=role, name=name, phone=phone,
+                                                     password_hash=passwords.hashed(password)))
         except psycopg.errors.UniqueViolation:
             raise ApiError(409, "phone_exists", "This phone number already has a staff account.")
 
     return await run_in_threadpool(idempotent, conn, request, a, f"staff:{role}:{name}:{pii.phone_hash(phone)}", work)
+
+
+@router.post("/admin/users/{user_id}/password", status_code=204)
+async def reset_password(user_id: UUID, request: Request, conn=Depends(get_conn), a: Actor = Depends(admin)):
+    """A new password for a staff member who forgot theirs (any role but admin). Every session of theirs ends."""
+    password = _new_password(await _json(request) or {})
+    try:
+        await run_in_threadpool(accounts.reset_staff_password, conn, user_id, password, admin_id=a.id,
+                                device_id=a.device_id, **client_info(request))
+    except LookupError:
+        raise ApiError(404, "not_found", "No staff member with this id.")
+    except ValueError:
+        raise ApiError(422, "weak_password", WEAK)
+    return Response(status_code=204)
 
 
 @router.post("/admin/staff/{user_id}/approve")

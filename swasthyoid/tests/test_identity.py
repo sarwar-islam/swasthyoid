@@ -95,7 +95,7 @@ def test_staff_start_pending_and_only_doctors_and_verifiers_self_register(conn):
 
 def test_the_database_refuses_the_removed_pharmacist_role(conn):
     with pytest.raises(psycopg.Error):
-        accounts._insert_user(conn, "+8801900000020", "pharmacist", "Synthetic Staff", "pending")
+        accounts._insert_user(conn, "+8801900000020", "pharmacist", "Synthetic Staff", "pending", None)
 
 
 def test_credential_approval(conn, staff):
@@ -177,51 +177,51 @@ def sent():
 
 def test_code_works_once(conn, sent):
     box, send = sent
-    otp.request_code(conn, "01700000001", send)
+    otp.request_code(conn, "01700000001", send, "consent")
     phone, code = box[0]
     assert phone == PHONE and len(code) == 6 and code.isdigit()
     assert code not in " ".join(map(str, conn.execute("SELECT * FROM otp_codes").fetchone()))  # hash only
 
-    assert otp.verify_code(conn, PHONE, code) is True
-    assert otp.verify_code(conn, PHONE, code) is False
+    assert otp.verify_code(conn, PHONE, code, "consent") is True
+    assert otp.verify_code(conn, PHONE, code, "consent") is False
     assert audit_rows(conn) == [("auth.otp_failed", "deny", "no_valid_code")]
 
 
 def test_wrong_codes_lock_the_code(conn, sent):
     box, send = sent
-    otp.request_code(conn, PHONE, send)
+    otp.request_code(conn, PHONE, send, "consent")
     code = box[0][1]
     wrong = "000000" if code != "000000" else "111111"
     for _ in range(otp.MAX_ATTEMPTS):
-        assert otp.verify_code(conn, PHONE, wrong) is False
-    assert otp.verify_code(conn, PHONE, code) is False  # even the right code is dead now
+        assert otp.verify_code(conn, PHONE, wrong, "consent") is False
+    assert otp.verify_code(conn, PHONE, code, "consent") is False  # even the right code is dead now
     reasons = [r[2] for r in audit_rows(conn)]
     assert reasons == ["wrong_code"] * otp.MAX_ATTEMPTS + ["too_many_attempts"]
 
 
 def test_code_expires_is_per_phone_and_a_new_request_replaces_the_old(conn, sent):
     box, send = sent
-    otp.request_code(conn, PHONE, send)
-    assert otp.verify_code(conn, "+8801700000002", box[0][1]) is False  # another phone
-    assert otp.verify_code(conn, "garbage", box[0][1]) is False
-    otp.request_code(conn, PHONE, send)
-    assert otp.verify_code(conn, PHONE, box[0][1]) is (box[0][1] == box[1][1])  # old code replaced
+    otp.request_code(conn, PHONE, send, "consent")
+    assert otp.verify_code(conn, "+8801700000002", box[0][1], "consent") is False  # another phone
+    assert otp.verify_code(conn, "garbage", box[0][1], "consent") is False
+    otp.request_code(conn, PHONE, send, "consent")
+    assert otp.verify_code(conn, PHONE, box[0][1], "consent") is (box[0][1] == box[1][1])  # old code replaced
 
-    otp.request_code(conn, PHONE, send)
+    otp.request_code(conn, PHONE, send, "consent")
     conn.execute("UPDATE otp_codes SET expires_at = clock_timestamp() - interval '1 second'")
-    assert otp.verify_code(conn, PHONE, box[2][1]) is False
+    assert otp.verify_code(conn, PHONE, box[2][1], "consent") is False
 
 
 def test_request_rate_limit(conn, sent):
     box, send = sent
     for _ in range(otp.MAX_REQUESTS):
-        otp.request_code(conn, PHONE, send)
+        otp.request_code(conn, PHONE, send, "consent")
     with pytest.raises(otp.TooManyRequests):
-        otp.request_code(conn, PHONE, send)
+        otp.request_code(conn, PHONE, send, "consent")
     assert len(box) == otp.MAX_REQUESTS
-    otp.request_code(conn, "+8801700000002", send)  # other phones are unaffected
+    otp.request_code(conn, "+8801700000002", send, "consent")  # other phones are unaffected
     with pytest.raises(ValueError):
-        otp.request_code(conn, "not a phone", send)
+        otp.request_code(conn, "not a phone", send, "consent")
 
 
 # ---- sessions
