@@ -47,7 +47,8 @@ def to_fields(doc_type, items):
     out = {
         DATE_FIELD.get(doc_type, ""): _date(by["date"][0]) if len(by.get("date", [])) == 1 else None,
         "prescriber_name": next((text(i) for i in doctors if i not in registration), None),
-        "prescriber_registration": next((text(i) for i in registration), None),
+        "prescriber_registration": next((text(i) for i in registration), None) or next(
+            (r for i in doctors if (r := _written(i, "registration"))), None),
         "admission_date": _date(by["admission"][0]) if len(by.get("admission", [])) == 1 else None,
         "facility_name": next((text(i) for i in by.get("facility", [])), None),
         "lab_name": next((text(i) for i in by.get("facility", [])), None),

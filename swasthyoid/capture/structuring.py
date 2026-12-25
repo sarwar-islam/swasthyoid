@@ -16,7 +16,9 @@ import re
 import statistics
 import unicodedata
 
-VERSION = "structuring/1"
+from swasthyoid.capture import letterhead
+
+VERSION = "structuring/2"
 MODEL = "layout-rules"
 UNSURE = 0.8  # Orus's own advice: check a line below this confidence (its README); not a clinical threshold
 
@@ -36,6 +38,9 @@ _END = r"(?=[\s.:,;)\d০-৯-]|$)"
 _FORM = _re(r"^(?:tab(?:let)?s?|cap(?:sule)?s?|sy[pr]|syrup|susp(?:ension)?|inj(?:ection)?|inh(?:aler)?|drops?|cream|"
             r"oint(?:ment)?|gel|lotion|supp?(?:ository)?|neb(?:uli[sz]er)?|spray|sachet|ট্যাবলেট|ট্যাব|ক্যাপসুল|ক্যাপ|সিরাপ|"
             rf"সাসপেনশন|ইনজেকশন|ইঞ্জেকশন|ইনহেলার|ড্রপ|ক্রিম|মলম|জেল|স্প্রে){_END}")
+# "Tab." or "Cap." with a letter lost or misread, before a name: the medicine is kept apart, and marked, as this is a guess
+_NEAR_FORM = re.compile(r"^\W?(?:[Tti1I]?[ao][bh]s?|[Tt][aeo][bhd]s?|[CcEeG][aoe]p|[Cc]a[pbg])\s*[.,:;]\s*(?=[A-Z][a-z]{2})")
+_LONE_FORM = re.compile(r"^\W?(?:[SCTGE]|[LlF]ab|[SL]ap)\s*[.,:;]\s*(?=[A-Z][a-z]{2})")  # only below Rx: "S. Creatinine" is a test
 _RX = _re(r"^(?:rx|r/x|℞|r)\s*[.:;,]?$")
 
 # section -> the headings that open it. A heading stands alone on its line or is followed by a separator.
@@ -52,7 +57,7 @@ _HEADINGS = {
 _HEADING = {section: _re(rf"^({words})\s*(?:[.]?\s*[:：ঃ;]\s*|[.]\s*$|[-–—]\s+|$)(.*)$") for section, words in _HEADINGS.items()}
 _BARE_ADVICE = _re(r"^(উপদেশ|পরামর্শ)[\s,.]+(\S.*)$")  # the OCR can lose the colon or read it as a comma
 _LABELS = {  # `label: value` pairs, several on one line
-    "patient": r"patient(?:'s)? name|name|age|sex|gender|রোগীর নাম|নাম|বয়স|লিঙ্গ",
+    "patient": r"patient(?:'s)? name|name|ame|age|sex|gender|রোগীর নাম|নাম|বয়স|লিঙ্গ",
     "date": r"date|তারিখ",
     "other": r"id no\.?|1d no\.?|id|visit no\.?|reg(?:istration)? no\.?|serial(?: no\.?)?|mobile|phone|address|wt|weight|ht|height|bm[il]|bp|"
              r"pulse|temp|spo2|rr|heart|lung|lungs|others|anaemia|anemia|jaundice|oedema|edema|ঠিকানা|মোবাইল|ওজন",
@@ -74,7 +79,8 @@ _TWO_SCRIPTS = _re(r"(?=.*[0-9])(?=.*[০-৯])")
 _SCHEDULE = _re(rf"{N}\s*\+\s*{N}\s*\+\s*{N}")
 _DATE = _re(rf"(?<!{D}){D}{{1,4}}\s?[/.-]\s?(?:{D}{{1,2}}|[a-z]{{3,9}})\s?[/.-]\s?{D}{{2,4}}(?!{D})")
 _DOCTOR = _re(r"^(?:dr|prof|professor|assoc(?:iate)?\.? prof|asst\.? prof|ডা|ডাঃ|ডাক্তার|অধ্যাপক|ড)\s*[.:ঃ]?\s+\S|^(?:dr|ডা)[.ঃ]\S")
-_FACILITY = _re(r"hospital|clinic|medical college|diagnostic|health complex|হাসপাতাল|ক্লিনিক|মেডিকেল কলেজ|মেডিক্যাল কলেজ|ডায়াগনস্টিক|স্বাস্থ্য কমপ্লেক্স")
+_FACILITY = letterhead.FACILITY
+_DELTA = _re(r"^[Δ∆]\s*[.:]?\s*(\S.*)$")  # the sign for a diagnosis
 _ALLERGY = _re(r"allerg|এলার্জি|অ্যালার্জি")
 _FOLLOW = _re(rf"{D}\s*(?:দিন|সপ্তাহ|মাস)\s*পর(?:ে)?\s*(?:আবার|পুনরায়|দেখা|আস|সাক্ষা)|পরবর্তী সাক্ষা[তৎ]|"
               rf"(?:come back|review|visit|see (?:me|again)|follow[ -]?up)\b.*{D}\s*(?:days?|weeks?|months?)")
@@ -95,7 +101,7 @@ _ATTRIBUTES = (
         rf"(?:every\s*)?{D}+\s*(?:hourly|hrly)|every\s*{D}+\s*(?:hours?|hrs?)|(?:once|twice|thrice)(?:\s*(?:a day|daily|weekly))?|"
         r"\b(?:od|bd|bid|tds|tid|qid|qds|hs|sos|prn|stat)\b|as needed|when needed|if needed|প্রয়োজনে|প্রয়োজনমতো|প্রয়োজন মতো|প্রয়োজন হলে")),
     ("duration", _re(
-        rf"{D}+(?:\s*[-–]\s*{D}+)?\s*(?:দিন(?!ে)|সপ্তাহ(?!ে)|মাস(?!ে)|বছর|days?|weeks?|wks?|months?|years?)(?!\s*(?:পর|later))|"
+        rf"(?<!{D}){D}{{1,3}}(?:\s*[-–]\s*{D}{{1,3}})?\s*(?:দিন(?!ে)|সপ্তাহ(?!ে)|মাস(?!ে)|বছর|days?|weeks?|wks?|months?|years?)(?!\s*(?:পর|later))|"
         r"চলবে(?!ন)|\bcontinued?\b")),
     ("dose", _re(rf"(?:{D}{{1,2}}\.{D}{{1,2}}|{N})(?:\s?[-–]\s?{N})?\s*(?:চা\s?চামচ|চামচ|ট্যাবলেট|ক্যাপসুল|টি|টা|ফোঁটা|পাফ|মিলি|tsp|tbsp|(?:tea|table)?spoons?|tablets?|tabs?\b|"
                  r"capsules?|caps?\b|drops?|puffs?|ml|units?)(?:\s*করে)?")),
@@ -170,6 +176,8 @@ def _heading(text):
     for section, pattern in _HEADING.items():
         if hit := pattern.match(text):
             return section, hit[1], hit[2].strip()
+    if hit := _DELTA.match(text):
+        return "diagnosis", "Δ", hit[1]
     hit = _BARE_ADVICE.match(text)
     return ("advice", hit[1], hit[2]) if hit else None
 
@@ -179,7 +187,8 @@ def _columns(lines):
     column (Rx). Yields (part, line); one column when nothing says otherwise."""
     page_width = max((line["x1"] for line in lines), default=0) - min((line["x0"] for line in lines), default=0)
     left_edge = min((line["x0"] for line in lines), default=0)
-    starts = [line for line in lines if _RX.match(line["text"])] or [line for line in lines if _FORM.match(_bare(line["text"]))]
+    starts = [line for line in lines if _RX.match(line["text"])] or \
+        [line for line in lines if _FORM.match(_bare(line["text"])) or _NEAR_FORM.match(_bare(line["text"]))]
     headed = [line for line in lines if _heading(line["text"])] + starts
     if not headed:
         return [("body", _merge(row)) for row in _rows(lines)]
@@ -215,9 +224,16 @@ def _split_name(text):
     return text[:cut].rstrip(_EDGE.replace(")", "").replace(".", "")), text[cut:]
 
 
+def _form(text, section=None):
+    """How a medicine line starts: True for a form word, "near" for one with a letter lost, None for neither."""
+    if _FORM.match(text):
+        return True
+    return "near" if _NEAR_FORM.match(text) or (section == "medication" and _LONE_FORM.match(text)) else None
+
+
 class _Reader:
     def __init__(self):
-        self.items, self.section, self.heading, self.medicine, self.header = [], None, None, None, []
+        self.items, self.section, self.heading, self.medicine = [], None, None, None
 
     def add(self, category, text, line, label=None):
         text = text.strip(" ,;")
@@ -251,7 +267,8 @@ class _Reader:
 
     def in_medicines(self, line):
         text, bare = line["text"], _bare(line["text"])
-        starts = _FORM.match(bare)
+        starts = _form(bare, "medication")
+        near = starts == "near"
         if not starts:
             left = _take(bare)[1]
             named = re.search(r"[^\W\d_]{3}", left) and not _GENERIC.match(bare) and not _NOT_A_NAME.match(bare)
@@ -260,6 +277,8 @@ class _Reader:
             starts = named and (bare != text or (done and re.match(r"[A-Z]", bare)))
         if starts:
             self.start_medicine(line, bare)
+            if near and self.medicine is not None:
+                self.medicine["guessed"] = True
         elif self.medicine is None:
             self.add("other", text, line, self.heading)
         elif _GENERIC.match(bare):
@@ -281,7 +300,7 @@ class _Reader:
             elif date := _DATE.search(text):
                 self.add("date", date[0], line)
             else:
-                self.header.append(line)  # degrees, chamber hours: one item, one check
+                self.add("other", text, line)
             return
         if found := _heading(_bare(text)):
             self.section, self.heading, text = found
@@ -291,13 +310,18 @@ class _Reader:
             line = {**line, "text": text}
         if _ALLERGY.search(text):
             self.add("allergy", text, line)
+        elif letterhead.TEMPLATE.search(text):  # "১৫ দিন/সপ্তাহ/মাস পর": which of the units is meant is not for the code to say
+            item = self.add("follow_up" if re.search(rf"{D}\s*(?:দিন|সপ্তাহ|মাস|days?|weeks?|months?)\s*/", text) else "other", text, line)
+            if item:
+                item["guessed"] = item["category"] == "follow_up"
         elif _FOLLOW.search(text) or (self.section == "follow_up" and not _DOCTOR.search(text)):
             self.add("follow_up", _bare(text), line, self.heading if self.section == "follow_up" else None)
-        elif self.section == "medication" or (self.section != "history" and (_FORM.match(_bare(text)) or _SCHEDULE.search(text))):
+        elif self.section == "medication" or (self.section != "history" and (
+                _FORM.match(_bare(text)) or _SCHEDULE.search(text) or (self.section is None and _form(_bare(text))))):
             if self.section != "medication":
                 before = self.items[-1] if self.section is None and self.items else None
                 self.section, self.heading, self.medicine = "medication", None, None
-                if not _FORM.match(_bare(text)):  # a schedule: its medicine is named before it, or on the line above
+                if not _form(_bare(text)):  # a schedule: its medicine is named before it, or on the line above
                     name, rest = _split_name(_bare(text))
                     if re.search(r"[^\W\d_]{3}", name):
                         self.start_medicine(line, _bare(text))
@@ -407,31 +431,86 @@ def transcript(got, sizes):
             for _, line in lines_of(got, sizes)]
 
 
+def _parts(lines):
+    """[(part, line)] with the printed parts told apart: "head" (above the patient's line), "foot", and what is in between."""
+    def printed(line):
+        return letterhead.is_name(line["text"]) or letterhead.kind(line["text"])
+
+    def patient(line):
+        return any(re.fullmatch(_nfc(_LABELS["patient"]), hit[1], re.IGNORECASE) for hit in _PAIR.finditer(line["text"]))
+    lines = [list(pair) for pair in lines]
+    tops = [n for n, (part, line) in enumerate(lines) if part == "header" and line["page"] == 1]
+    if not tops:  # no heading on the page: the printed lines it opens with
+        tops = list(range(next((n for n, (_, line) in enumerate(lines) if not printed(line)), len(lines))))
+    strip = next((i for i, n in enumerate(tops) if patient(lines[n][1])), len(tops))
+    for n in tops[:strip]:
+        lines[n][0] = "head"
+    last = max((i for i, n in enumerate(tops) if i < strip and printed(lines[n][1]) or _PAIR.search(lines[n][1]["text"])
+                or _DATE.search(lines[n][1]["text"])), default=-1)
+    for n in tops[last + 1:]:  # written between the patient's line and the first medicine: not print
+        lines[n][0] = "body"
+    body = [n for n, (part, line) in enumerate(lines) if part == "body" and line["page"] == lines[-1][1]["page"]]
+    written = [i for i, n in enumerate(body) if (text := _bare(lines[n][1]["text"])) and (
+        _form(text, "medication") or _SCHEDULE.search(text) or _RX.match(text) or _heading(text))]
+    after = body[written[-1] + 1 if written else 0:]
+    foot = next((i for i, n in enumerate(after) if letterhead.is_foot(lines[n][1]["text"])
+                 and not (_FOLLOW.search(lines[n][1]["text"]) and re.search(D, lines[n][1]["text"]))), len(after))
+    for n in after[foot:]:
+        lines[n][0] = "foot"
+    return lines
+
+
+def _printed(category, text, line, details=None, doubt=False):
+    """A finished item from the printed part; its details carry only the reader's own doubt."""
+    return {"category": category, "label": None if text else category, "original_text": text, "normalized": None,
+            "source": {"page": line["page"], "box": line["box"]}, "status": _status(text, [line], doubt) if text else "illegible",
+            "attributes": {name: {"original_text": "; ".join(dict.fromkeys(t for t, _ in found)), "normalized": None,
+                                  "status": _status("", [used for _, used in found])} for name, found in (details or {}).items()}}
+
+
+def _unread(item):
+    """Whether a loose line is only bits of letters: shown apart for the patient, not in the middle of the text."""
+    return item["category"] == "other" and item["label"] is None and (
+        item["status"] != "present" or sum(c.isalnum() for c in item["original_text"]) < 4)
+
+
 def structure(got, sizes):
     """The raw reading of one prescription from its OCR result, or None when nothing was read (the patient then types it).
     A page on which no part of a prescription was recognised is still given, line by line, as "other": what was read is
     never thrown away. sizes: (width, height) of each page image the OCR saw."""
-    lines = lines_of(got, sizes)
+    lines = _parts(lines_of(got, sizes))
     if not lines:
         return None
-    reader = _Reader()
+    doctors, places, rest = letterhead.gather([line for part, line in lines if part == "head"], [line for part, line in lines if part == "foot"])
+    loose, reader = {id(line) for line in rest}, _Reader()
     for part, line in lines:
-        reader.read(part, line)
-    if reader.header:
-        found = reader.add("other", "; ".join(line["text"] for line in reader.header), reader.header[0], None)
-        if found:
-            found["lines"] = reader.header
+        if part == "foot" and id(line) in loose:
+            reader.section, reader.medicine = None, None  # the medicines ended above it
+            if any(letterhead.alike(line["text"], d["line"]["text"]) for d in doctors if d["line"]):
+                continue  # the same doctor again, as a signature
+            reader.read("body", line)
+        elif part != "foot" and (part != "head" or id(line) in loose):
+            reader.read("header" if part == "head" else part, line)
     if not any(i["category"] == "date" for i in reader.items):  # no labelled date: the only date on the page, if there is one
         dated = [(line, m) for _, line in lines for m in _DATE.finditer(line["text"])]
         if len(dated) == 1:
             reader.add("date", dated[0][1][0], dated[0][0])
     items, seen = [], set()
+    for d in doctors:
+        first = d["line"] or next(line for found in d["details"].values() for _, line in found)
+        name = re.sub(r"^(ডাঃ|ডা|Dr)\s*[,;]", r"\1.", d["line"]["text"]) if d["line"] else ""
+        items.append(_printed("doctor", name, first, d["details"], d["guessed"]))
+        seen.add(("doctor", name.casefold()))
+    items += [_printed("facility", text, line) for text, line in places]
     for item in reader.items:
         key = (item["category"], item["original_text"].casefold())
         if item["category"] in ("doctor", "facility") and key in seen:
             continue  # the same name again as a signature
         seen.add(key)
         items.append(_finish(item))
+    if recognised(items):
+        for item in filter(_unread, items):
+            item["category"] = "unread"
     return {"summary": summary(items), "items": items} if items else None
 
 
@@ -445,4 +524,4 @@ def typed(lines):
 
 def recognised(items):
     """Whether any part of a prescription was found, or only lines."""
-    return any(i["category"] != "other" for i in items)
+    return any(i["category"] not in ("other", "unread") for i in items)

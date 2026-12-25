@@ -10,6 +10,7 @@ exactly one RxNorm ingredient AND MedlinePlus has a page with that very name for
 MedlinePlus for a salt such as "Metformin Hydrochloride" answers with other medicines first.) No dose, price or interaction
 is given, and nothing here feeds the timeline, reminders or safety checks.
 """
+import difflib
 import html
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -24,6 +25,10 @@ MEDLINEPLUS = "https://connect.medlineplus.gov/service"
 RXCUI = "2.16.840.1.113883.6.88"
 TIMEOUT = 20.0  # seconds a request; the web waits 30 for the whole answer
 MAX_ITEMS = 30
+# PROPOSED, REVIEWER-PENDING: how alike a registered name must be to be offered for a misread one, and how many are offered.
+# Neither says that a name is right: Renom is nearer to Renorma (a hormone) than to Renova (paracetamol).
+ALIKE, MAX_SIMILAR = 0.7, 6
+FORM_OF = {"ab": "tablet", "tab": "tablet", "tabs": "tablet", "cap": "capsule", "caps": "capsule", "syp": "syrup", "syr": "syrup", "inj": "injection", "susp": "suspension"}
 MAX_INGREDIENTS = 8  # multivitamins list more; the first ones are looked up
 NOT_FOR_PATIENTS = {"raw materials", "pellets", "bolus"}  # factory material, and the registry's animal-only form
 # how a prescription starts a line ("Tab. ..."): never part of a name to look for
@@ -96,6 +101,50 @@ def _search(query, day):
 def search(query):
     """Registered products whose brand or ingredient matches, closest first. Never one chosen answer: the patient picks."""
     return _search(" ".join(query.split()).casefold(), date.today())
+
+
+@lru_cache(maxsize=256)
+def _similar(written, day):
+    said = _words(written)
+    names = [w for w in said if re.fullmatch(r"[a-z]{4,}", w) and w not in FORM_WORDS]
+    if not names:
+        return []
+    name = names[0]
+    extra = [w for w in said if re.fullmatch(r"[a-z]{2,3}", w) and w not in FORM_WORDS and w not in FORM_OF]  # XR, SR, DS
+    form = next((FORM_OF.get(w, w) for w in said if w in FORM_WORDS or w in FORM_OF), None)
+    strength = next(("".join(m.split()) for m in re.findall(r"\d+(?:\.\d+)?\s*(?:mg|mcg|gm|g|ml)\b", written)), None)
+    with ThreadPoolExecutor(4) as pool:  # a misread letter can be anywhere: the start, the middle and the end are each looked for
+        pages = pool.map(lambda p: _get(REGISTRY, verbose="true", q=p[0], limit=p[1]),
+                         ((name, 100), (name[:3] + "*", 1000), (f"*{name[1:5]}*", 300), ("*" + name[-4:], 300)))
+        items = [i for i in map(_item, (c for page in pages for c in page)) if i]
+    found = {}
+    for item in items:
+        # "Ceroclav 500": the number is a strength, and a strength is never taken from here
+        brand = re.sub(r"[\s-]*\d.*$", "", item["name"]).strip()
+        if not brand:
+            continue
+        alike = difflib.SequenceMatcher(None, name, _words(brand)[0]).ratio() if _words(brand) else 0
+        if alike < ALIKE:
+            continue
+        one = found.setdefault((brand.casefold(), tuple(i.casefold() for i in item["ingredients"])),
+                               {"name": brand, "ingredients": item["ingredients"], "forms": [], "strengths": [], "alike": alike})
+        for field, value in (("forms", item["form"]), ("strengths", item["strength"])):
+            if value and value not in one[field]:
+                one[field].append(value)
+    for one in found.values():
+        words = _words(" ".join([one["name"], *one["forms"]]))
+        one["extra"] = sum(w in words for w in extra)
+        one["form_fits"] = any(form in _words(f) for f in one["forms"]) if form else None
+        one["strength_fits"] = any(strength == "".join(s.casefold().split()) for s in one["strengths"]) if strength else None
+    ordered = sorted(found.values(), key=lambda o: (-o["extra"], o["form_fits"] is False, o["strength_fits"] is False, -o["alike"], o["name"]))
+    return [{k: v for k, v in o.items() if k not in ("alike", "extra")} for o in ordered[:MAX_SIMILAR]]
+
+
+def similar(written):
+    """Registered names that look like a medicine name as it was read, for the patient to compare with the paper. Never one
+    answer, and never a correction. form_fits, strength_fits: whether what the paper says of it is registered under that
+    name; None when the paper says nothing. No strength or dose is suggested."""
+    return _similar(" ".join(written.split()).casefold(), date.today())
 
 
 def _ending(form):

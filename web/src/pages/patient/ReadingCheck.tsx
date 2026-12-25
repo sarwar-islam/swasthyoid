@@ -1,8 +1,8 @@
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Circle, Eraser, FileCheck2, Loader, RefreshCw, RotateCw, Undo2,
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Circle, Eraser, FileCheck2, Loader, RefreshCw, RotateCw, Search, Undo2,
   ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, type Client } from "../../api/client";
-import type { DocStatus, DocType, DocumentView, ExtractionResponse, Reading, ReadingItem, ReviewResponse } from "../../api/types";
+import type { DocStatus, DocType, DocumentView, ExtractionResponse, Reading, ReadingItem, ReviewResponse, SimilarMedicine } from "../../api/types";
 import { ConfirmDialog, CopyButton, ErrorNote, Loading } from "../../components/ui";
 import { formatDate, formatNumber, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
@@ -156,39 +156,135 @@ const without = (lines: string[], n: number) => {
   return [...lines.slice(0, n), ...lines.slice(end)];
 };
 
-/** The places nobody could read for sure, one by one: the patient says what the paper says, and the text above follows. */
-function Unsettled({ text, only, onText, onShow }: { text: string; only: string[]; onText: (text: string) => void; onShow: (words: string) => (() => void) | null }) {
+/** The misread name with a registered one in its place. Form and strength stay as the paper has them; a form that was misread is left out. */
+const renamed = (shown: string, name: string) => {
+  const form = /^(?:tab|cap|syp|syr|inj|susp)[a-z]*\.?\s+/i.exec(shown)?.[0] ?? "";
+  const strength = /\s([0-9০-৯].*)$/.exec(shown)?.[1];
+  return `${form}${name}${strength ? ` ${strength}` : ""}`;
+};
+
+/** "Is it one of these?" for a name nobody could read for sure: registered names that look like it, each with what is in it. The
+ * patient compares them with the paper; none is marked as the likely one. Asked for by a tap, as the name goes to the registry. */
+function NearNames({ shown, onPick }: { shown: string; onPick: (name: string) => void }) {
+  const { t } = useI18n();
+  const { api } = useSession();
+  const [state, setState] = useState<"closed" | "loading" | "none" | SimilarMedicine[]>("closed");
+  const [error, setError] = useState<unknown>(null);
+  async function ask() {
+    setState("loading");
+    setError(null);
+    try {
+      const { items } = await api.request<{ items: SimilarMedicine[] }>("POST", "/medicines/similar", { body: { query: shown.slice(0, 100) } });
+      setState(items.length ? items : "none");
+    } catch (e) {
+      setError(e);
+      setState("closed");
+    }
+  }
+  if (state === "loading") return <Loading lines={2} />;
+  if (state === "none") return <p className="hint" role="status">{t("reading.near.none")}</p>;
+  if (state === "closed") return <><button type="button" aria-label={`${t("reading.near.ask")}: ${shown}`} onClick={ask}><Search size={18} aria-hidden="true" />{t("reading.near.ask")}</button><ErrorNote error={error} /></>;
+  return (
+    <div className="near" role="group" aria-label={t("reading.near.title")}>
+      <p><strong>{t("reading.near.title")}</strong></p>
+      <p className="hint">{t("reading.near.hint")}</p>
+      {state.map((m) => (
+        <button key={`${m.name} ${m.ingredients.join()}`} type="button" onClick={() => onPick(m.name)}>
+          <span><strong><bdi>{m.name}</bdi></strong><br /><bdi>{m.ingredients.join(" + ")}</bdi>
+            <span className="muted"><br /><bdi>{[m.forms.slice(0, 3).join(", "), m.strengths.slice(0, 4).join(", ")].filter(Boolean).join(" · ")}</bdi></span>
+            {(m.form_fits === false || m.strength_fits === false) && <><br />{t(m.form_fits === false ? "reading.near.form" : "reading.near.strength")}</>}</span>
+        </button>
+      ))}
+      <button type="button" onClick={() => setState("none")}>{t("reading.near.no")}</button>
+    </div>
+  );
+}
+
+type Edit = { lines: string[]; only: string[]; onText: (text: string) => void; onShow: (words: string) => (() => void) | null };
+
+/** One line nobody could read for sure: the patient says what the paper says, and the text above follows. */
+function Place({ n, lines, only, onText, onShow, medicine = false }: Edit & { n: number; medicine?: boolean }) {
+  const { t } = useI18n();
+  const line = lines[n];
+  const two = DIFFERS.exec(line);
+  const shown = line.replace(UNCLEAR, "").replace(line.startsWith("- ") ? "- " : NUMBER, "").trim();
+  const put = (next: string) => onText(lines.map((x, i) => (i === n ? next : x)).join("\n"));
+  const show = onShow(line.startsWith("- ") ? above(lines, n) : shown);
+  return (
+    <div className="choose">
+      <p>{two ? shown.replace(DIFFERS, "").trim() : shown || "?"}</p>
+      {two ? [two[1], two[2]].map((side, i) => (
+        <button key={i} type="button" onClick={() => (NOTHING.test(side) ? onText(without(lines, n).join("\n")) : put(line.replace(DIFFERS, () => side)))}>{side}</button>
+      )) : marked(line) && !/[:：]$/.test(shown) && shown && (
+        <button type="button" aria-label={`${t("reading.sure")}: ${shown}`} onClick={() => put(line.replace(UNCLEAR, ""))}>{t("reading.sure")}</button>
+      )}
+      {medicine && !two && marked(line) && /[a-z]{4}/i.test(shown) && (
+        <NearNames key={shown} shown={shown} onPick={(name) => put(`${NUMBER.exec(line)?.[0] ?? ""}${renamed(shown, name)}`)} />
+      )}
+      <button type="button" aria-label={`${t("reading.removeLine")}: ${shown}`} onClick={() => onText(without(lines, n).join("\n"))}>{t("reading.removeLine")}</button>
+      {show && <button type="button" className="btn-link" aria-label={`${t("reading.show")}: ${shown}`} onClick={show}>{t("reading.show")}</button>}
+      {!marked(line) && only.includes(line) && <p className="hint">{t("reading.noOwner")}</p>}
+    </div>
+  );
+}
+
+/** Every medicine of the text on a card of its own, with its own unclear lines on it; then the other unclear places. */
+function Checks({ text, ...rest }: Omit<Edit, "lines"> & { text: string }) {
   const { t, lang } = useI18n();
   const lines = text.split("\n");
-  const all = lines.map((line, n) => ({ line, n })).filter(({ line }) => marked(line) || only.includes(line));
-  const refused = all.filter(({ line }) => only.includes(line)); // what the server asked for comes first, alone
-  const rows = refused.length ? refused : all;
-  if (!rows.length) return null;
-  const put = (n: number, line: string) => onText(lines.map((x, i) => (i === n ? line : x)).join("\n"));
+  const edit = { ...rest, lines };
+  const refused = lines.filter((line) => rest.only.includes(line)).length; // what the server asked for comes first, alone
+  const open = (n: number) => (refused ? rest.only.includes(lines[n]) : marked(lines[n]));
+  const cards = lines.flatMap((line, head) => {
+    if (!NUMBER.test(line)) return [];
+    let end = head + 1;
+    while (end < lines.length && lines[end].startsWith("- ")) end += 1;
+    return [{ head, subs: Array.from({ length: end - head - 1 }, (_, i) => head + 1 + i) }];
+  });
+  const onCard = new Set(cards.flatMap((c) => [c.head, ...c.subs]));
+  const others = lines.map((_, n) => n).filter((n) => !onCard.has(n) && open(n));
+  const left = lines.filter((_, n) => open(n)).length;
+  if (!cards.length && !others.length) return null;
   return (
-    <details open className="unsettled">
-      <summary>{t(refused.length ? "reading.leftSave" : "reading.left", { n: formatNumber(rows.length, lang) })}</summary>
-      <p className="hint">{t("reading.leftHint")}</p>
+    <section className="unsettled" aria-labelledby="checks-title">
+      <h3 id="checks-title">{t(cards.length ? "reading.medicines" : "reading.unclear", { n: formatNumber(cards.length, lang) })}</h3>
+      {left > 0 && <p className="left">{t(refused ? "reading.leftSave" : "reading.left", { n: formatNumber(left, lang) })}</p>}
+      {left > 0 && <p className="hint">{t("reading.leftHint")}</p>}
+      <ul className="list">
+        {cards.map(({ head, subs }, i) => (
+          <li key={i} className="card">
+            {open(head) ? <Place {...edit} n={head} medicine /> : <p className="item-number">{lines[head].replace(NUMBER, "")}</p>}
+            {subs.map((n) => (open(n) ? <Place key={n} {...edit} n={n} /> : <p key={n}>{lines[n].slice(2)}</p>))}
+          </li>
+        ))}
+        {others.map((n) => <li key={`o${n}`}><Place {...edit} n={n} /></li>)}
+      </ul>
+    </section>
+  );
+}
+
+/** Bits of letters nobody could read, in one place and closed: no question about each. What matters can be taken into the text. */
+function Unread({ items, text, onText, onFocus }: { items: ReadingItem[]; text: string; onText: (text: string) => void; onFocus: (f: Focus) => void }) {
+  const { t, lang } = useI18n();
+  const left = items.filter((i) => i.category === "unread" && !text.split("\n").includes(i.original_text));
+  if (!left.length) return null;
+  const add = (words: string) => {
+    const under = /^(?:অন্যান্য তথ্য|Additional Notes)$/m.test(text) ? "" : `\n${t("reading.notes")}\n`;
+    onText(`${text.trimEnd()}\n${under}${words}`);
+  };
+  return (
+    <details className="read-lines unread">
+      <summary>{t("reading.unread", { n: formatNumber(left.length, lang) })}</summary>
+      <p className="hint">{t("reading.unreadHint")}</p>
       <ul>
-        {rows.map(({ line, n }) => {
-          const two = DIFFERS.exec(line);
-          const sub = line.startsWith("- ");
-          const shown = line.replace(UNCLEAR, "").replace(sub ? "- " : NUMBER, "").trim();
-          const show = onShow(sub ? above(lines, n) : shown);
-          return (
-            <li key={n} className="choose">
-              <p>{sub && <strong>{above(lines, n)}<br /></strong>}{two ? shown.replace(DIFFERS, "").trim() : shown || "?"}</p>
-              {two ? [two[1], two[2]].map((side, i) => (
-                <button key={i} type="button" onClick={() => (NOTHING.test(side) ? onText(without(lines, n).join("\n")) : put(n, line.replace(DIFFERS, () => side)))}>{side}</button>
-              )) : marked(line) && !/[:：]$/.test(shown) && shown && (
-                <button type="button" aria-label={`${t("reading.sure")}: ${shown}`} onClick={() => put(n, line.replace(UNCLEAR, ""))}>{t("reading.sure")}</button>
-              )}
-              <button type="button" aria-label={`${t("reading.removeLine")}: ${shown}`} onClick={() => onText(without(lines, n).join("\n"))}>{t("reading.removeLine")}</button>
-              {show && <button type="button" className="btn-link" aria-label={`${t("reading.show")}: ${shown}`} onClick={show}>{t("reading.show")}</button>}
-              {!marked(line) && <p className="hint">{t("reading.noOwner")}</p>}
-            </li>
-          );
-        })}
+        {left.map((i) => (
+          <li key={i.id}><span>{i.original_text}</span>
+            <div className="row">
+              <button type="button" aria-label={`${t("reading.unreadAdd")}: ${i.original_text}`} onClick={() => add(i.original_text)}>{t("reading.unreadAdd")}</button>
+              <button type="button" className="btn-link" aria-label={`${t("reading.show")}: ${i.original_text}`}
+                      onClick={() => onFocus({ id: i.id, page: i.source.page, box: i.source.box, name: i.original_text })}>{t("reading.show")}</button>
+            </div></li>
+        ))}
       </ul>
     </details>
   );
@@ -366,7 +462,8 @@ export function ReadingCheck({ doc, data, onFocus, onReread, onDone }: { doc: Do
               {dates === 0 && <button type="button" onClick={addDate}>{t("reading.addDate")}</button>}
             </div>
           )}
-          <Unsettled text={text} only={refused} onText={change} onShow={show} />
+          <Checks text={text} only={refused} onText={change} onShow={show} />
+          <Unread items={items} text={text} onText={change} onFocus={onFocus} />
         </>
       )}
       <ErrorNote error={error} />

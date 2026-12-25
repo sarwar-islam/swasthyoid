@@ -691,9 +691,13 @@ kbd { font: inherit; font-size: 0.875rem; border: var(--hairline) solid var(--li
 @keyframes read-turn { to { transform: rotate(1turn); } }
 .paper-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 textarea.paper-text { width: 100%; min-height: 22rem; field-sizing: content; }
-.unsettled { margin-bottom: var(--space-4); }
-.unsettled summary { cursor: pointer; min-height: var(--target); display: list-item; align-content: center; font-weight: 700; color: var(--warn); }
+.unsettled { margin-block: var(--space-4); }
+.unsettled .left { font-weight: 700; color: var(--warn); margin: 0; }
 .unsettled ul { list-style: none; margin: 0; padding: 0; }
+.unsettled .card p { margin: 0; overflow-wrap: anywhere; }
+.near { flex-basis: 100%; display: grid; gap: var(--space-2); }
+.near button { justify-content: flex-start; text-align: start; height: auto; padding: var(--space-2) var(--space-3); overflow-wrap: anywhere; }
+.unread summary { cursor: pointer; min-height: var(--target); display: list-item; align-content: center; }
 .choose p { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 .history .row { align-items: center; }
 .item-number { font-size: 1.35em; font-weight: 600; margin: 0; }

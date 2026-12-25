@@ -47,6 +47,8 @@ _NAMES = {
     "quantity": ("মোট পরিমাণ (ডোজ নয়)", "Total quantity (not the dose)"), "frequency": ("দিনে কতবার", "How often"),
     "duration": ("কতদিন", "How long"), "route": ("কীভাবে নেবেন", "How to take it"), "timing": ("কখন", "When"),
     "food_instruction": ("খাবারের সাথে", "With food"), "special_instruction": ("বিশেষ নির্দেশ", "Special instruction"),
+    "qualification": ("যোগ্যতা", "Qualifications"), "designation": ("পদ ও বিভাগ", "Post and department"),
+    "registration": ("BMDC রেজি. নং", "BMDC Reg. No."), "chamber": ("চেম্বার", "Chamber"), "contact": ("যোগাযোগ", "Contact"),
     "result": ("ফলাফল", "Result"), "unit": ("একক", "Unit"), "reference_range": ("স্বাভাবিক সীমা", "Reference range"),
 }
 UNCLEAR = {"bn": "[অস্পষ্ট]", "en": "[Unclear]"}
@@ -108,9 +110,10 @@ def _head(item, lang):
 
 def _blocks(items, lang):
     """[(section, item, its lines)] in the order of the headings; a medicine's number is not in its lines."""
-    order, out = list(_KINDS), []
+    order, out = ["doctor", *_KINDS], []
+    where = _SECTION | ({"facility": "doctor"} if any(i["category"] == "doctor" for i in items) else {})
     for section in _HEADINGS:
-        here = [i for i in items if _SECTION.get(i["category"], "notes") == section]
+        here = [i for i in items if where.get(i["category"], "notes") == section and i["category"] != "unread"]  # unread: shown apart
         for item in sorted(here, key=lambda i: order.index(i["category"]) if i["category"] in order else len(order)):
             lines = [_head(item, lang)]
             for name, value in item["attributes"].items():
@@ -245,6 +248,8 @@ def _needed(doc_type):
 
 
 def _unsettled(item):
+    if item["category"] == "doctor":  # only the name goes into the record, not the degrees or the chamber
+        return item["status"] in UNSURE
     return item["status"] in UNSURE or any(a["status"] in UNSURE for name, a in item["attributes"].items() if name != "quantity")
 
 

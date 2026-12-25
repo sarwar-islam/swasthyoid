@@ -169,13 +169,16 @@ describe("one text instead of a form (DECISIONS Q5c)", () => {
 });
 
 describe("what could not be read for certain", () => {
-  const places = () => within(screen.getByText(/^Unclear places|before saving/).closest("details")!).getAllByRole("listitem");
+  const cards = () => within(screen.getByRole("region", { name: /^Medicines/ })).getAllByRole("listitem");
+  const places = () => [...document.querySelectorAll<HTMLElement>(".unsettled .choose")];
 
-  it("lists every marked place under its medicine; two readings are equal choices, and the text follows the choice", async () => {
+  it("gives every medicine a card of its own, with each marked place on it; two readings are equal choices, and the text follows the choice", async () => {
     open();
     const text = await box();
     expect(places()).toHaveLength(3);
-    expect(places()[0].textContent).toMatch(/^Cap\. SYNTH-DRUG 20How long:/);
+    expect(cards()).toHaveLength(2);
+    expect(cards()[0].textContent).toMatch(/^Cap\. SYNTH-DRUG 20How often: ১\+০\+১How long:/);
+    expect(cards()[1].textContent).toMatch(/^Tab\. SYNTH-TWO/);
     expect(within(places()[0]).getAllByRole("button").slice(0, 2).map((b) => [b.textContent, b.className])).toEqual([["৭ দিন", ""], ["১ দিন", ""]]);
     fireEvent.click(within(places()[0]).getByRole("button", { name: "৭ দিন" }));
     expect(text.value).toContain("- How long: ৭ দিন\n");
@@ -184,6 +187,44 @@ describe("what could not be read for certain", () => {
     fireEvent.click(within(places()[0]).getByRole("button", { name: "nothing written" })); // the line goes, nothing is made up
     expect(text.value).toMatch(/2\. Tab\. SYNTH-TWO\n- How often: ০\+০\+১$/);
     expect(screen.queryByText(/^Unclear places/)).toBeNull();
+    expect(places()).toHaveLength(0);
+    expect(cards()).toHaveLength(2); // still there to look over
+  });
+
+  it("asks which registered name it is, says what each one holds, and changes the text only when the patient picks", async () => {
+    const { seen } = open({ text: { ...TEXT, en: EN.replace("Tab. SYNTH-TWO [Unclear]", "Tab. SYNTH-TWO 500 mg [Unclear]") } });
+    const text = await box();
+    expect(seen.some((r) => r.path === "/medicines/similar")).toBe(false); // nothing is sent before the patient asks
+    press(/^See names like this: Tab\. SYNTH-TWO/);
+    const names = await screen.findByRole("group", { name: "Is the name on the paper one of these?" });
+    expect(seen.find((r) => r.path === "/medicines/similar")!.body).toEqual({ query: "Tab. SYNTH-TWO 500 mg" });
+    expect(names.textContent).toMatch(/can be different medicines.*ask your doctor or a pharmacy/);
+    const [first, second, none] = within(names).getAllByRole("button");
+    expect(first.textContent).toContain("Synthol");
+    expect(second.textContent).toMatch(/SYNTH-TOW.*Othersynth.*Not the form written on the paper/);
+    expect(text.value).toContain("2. Tab. SYNTH-TWO 500 mg [Unclear]"); // none is chosen by itself
+    expect(await axeViolations(document.body)).toEqual([]);
+    fireEvent.click(none);
+    expect(text.value).toContain("2. Tab. SYNTH-TWO 500 mg [Unclear]");
+    expect(screen.getByText(/^No match from the national list/)).toBeTruthy();
+    cleanup();
+    open({ text: { ...TEXT, en: EN.replace("Tab. SYNTH-TWO [Unclear]", "Tab. SYNTH-TWO 500 mg [Unclear]") } });
+    const again = await box();
+    press(/^See names like this/);
+    fireEvent.click(within(await screen.findByRole("group", { name: /one of these/ })).getAllByRole("button")[0]);
+    expect(again.value).toContain("2. Tab. SYNTH-TOO 500 mg\n"); // the paper's form and strength stay
+  });
+
+  it("keeps bits nobody could read closed and out of the text, until the patient takes one in", async () => {
+    const bit = { ...ITEMS[0], id: "i9", category: "unread", label: null, original_text: "satacias ast", normalized: null, status: "ambiguous" } as ReadingItem;
+    open({ reading: { items: [...ITEMS, bit] } });
+    const text = await box();
+    const part = screen.getByText("Could not be read: 1").closest("details")!;
+    expect(part.open).toBe(false);
+    expect(text.value).not.toContain("satacias");
+    fireEvent.click(within(part).getByRole("button", { name: "Take into the text: satacias ast", hidden: true }));
+    expect(text.value).toMatch(/\n\nAdditional Notes\nsatacias ast$/);
+    expect(screen.queryByText(/^Could not be read/)).toBeNull();
   });
 
   it("removing a medicine removes its dose lines too, so they never stand under another one", async () => {
@@ -201,6 +242,7 @@ describe("what could not be read for certain", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/still unclear/);
     expect(screen.getByText("Settle these before saving: 2")).toBeTruthy();
     expect(places()).toHaveLength(2);
+    expect(cards()[1].textContent).not.toMatch(/See names like this.*See names like this/);
     expect(within(places()[1]).getByText(/isn't clear which medicine this belongs to/)).toBeTruthy();
     expect(confirmed(seen)).toBe(false);
     expect(await axeViolations(document.body)).toEqual([]);

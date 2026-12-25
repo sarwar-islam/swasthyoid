@@ -276,3 +276,8 @@ Nothing retries by itself: a provider that is down for hours would only use up t
 DECISIONS Q5c replaces the cards of 7 and the form with one editable text. The ticks of 7.7 moved to the last step before the
 history: each medicine, and each of its lines with a number, is matched on its own. "Read again with AI" (7.8) became
 "Reprocess" and no longer needs the opt-in.
+
+### 7.10 Letterhead, medicine cards and near names (owner, 2026-12-25)
+
+DECISIONS Q5d. Sorting is `structuring/2` with `capture/letterhead.py`; the reading item category `unread` holds what nobody could
+read. The set in `tests/evaluation/rx_samples.py` has five made-up letterhead papers more (57 images).
