@@ -30,6 +30,34 @@ function ReasonForm({ id, label, submit, busy, onSubmit, onCancel }:
   );
 }
 
+/** A staff member who forgot their password asks an admin, who sets a new one here and tells it to them. */
+function NewPassword({ id, name }: { id: string; name: string }) {
+  const { t } = useI18n();
+  const { api } = useSession();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [done, setDone] = useState(false);
+  const act = useAction(() => { setOpen(false); setPassword(""); setDone(true); });
+  if (!open) return (<>
+    {done && <p className="ok-note" role="status">{t("staff.passwordSet", { name })}</p>}
+    <div className="actions"><button type="button" onClick={() => { setDone(false); setOpen(true); }}>{t("login.reset")}</button></div>
+  </>);
+  return (
+    <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); act.run(() => api.request("POST", `/admin/users/${id}/password`, { body: { password } })); }}>
+      <div className="field">
+        <label htmlFor={`pw-${id}`}>{t("login.newPassword")}</label>
+        <input id={`pw-${id}`} autoComplete="off" maxLength={128} value={password} aria-describedby={`pw-${id}-hint`} onChange={(e) => setPassword(e.target.value)} />
+        <span id={`pw-${id}-hint`} className="hint">{t("staff.passwordHint")}</span>
+      </div>
+      <ErrorNote error={act.error} />
+      <div className="actions">
+        <button type="submit" className="btn-primary" disabled={act.busy || !password}>{t("account.savePassword")}</button>
+        <button type="button" onClick={() => { setOpen(false); setPassword(""); }}>{t("req.cancel")}</button>
+      </div>
+    </form>
+  );
+}
+
 /** M1 credential approval: pending BMDC numbers to approve or reject (with a reason), verified doctors to suspend (with a reason;
  * every active consent of theirs is suspended at once, FRD section 2). The admin sees the registration number, never clinical content. */
 /** W2: the certificate photo a doctor uploaded, fetched only when the admin asks (each read is audited on the server). */
@@ -69,6 +97,7 @@ export function CredentialsPage() {
       <div className="row"><strong>{c.name}</strong><span className="mono" lang="en">{c.type} {c.number}</span></div>
       {c.status === "pending" && <CredentialPhoto credential={c} />}
       {actions}
+      <NewPassword id={c.user_id} name={c.name} />
     </li>
   );
   return (
@@ -125,6 +154,7 @@ export function StaffPage() {
   const [role, setRole] = useState<StaffCreateBody["role"]>("verifier");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
   const [approving, setApproving] = useState<StaffAccount | null>(null);
   const [suspending, setSuspending] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -139,12 +169,13 @@ export function StaffPage() {
   );
   const add = (e: FormEvent) => {
     e.preventDefault();
-    const body: StaffCreateBody = { role, name: name.trim(), phone: toAsciiDigits(phone.trim()) };
+    const body: StaffCreateBody = { role, name: name.trim(), phone: toAsciiDigits(phone.trim()), password };
     act.run(() => api.request("POST", "/admin/staff", { body })).then((ok) => {
       if (!ok) return;
       setDone(t("staff.added", { name: body.name }));
       setName("");
       setPhone("");
+      setPassword("");
     });
   };
   return (
@@ -161,6 +192,7 @@ export function StaffPage() {
             <li key={a.id} className="card stack">
               {line(a)}
               <div className="actions"><button type="button" className="btn-primary" disabled={act.busy} onClick={() => setApproving(a)}>{t("cr.approve")}</button></div>
+              <NewPassword id={a.id} name={a.name} />
             </li>
           ))}
         </ul>
@@ -183,7 +215,12 @@ export function StaffPage() {
             <input id="staff-phone" type="tel" inputMode="tel" autoComplete="off" value={phone} aria-describedby="staff-phone-hint" onChange={(e) => setPhone(e.target.value)} />
             <span id="staff-phone-hint" className="hint">{t("staff.phoneHint")}</span>
           </div>
-          <button type="submit" className="btn-primary" disabled={act.busy || !name.trim() || !phone.trim()}>{t("staff.add")}</button>
+          <div className="field">
+            <label htmlFor="staff-password">{t("login.password")}</label>
+            <input id="staff-password" autoComplete="off" maxLength={128} value={password} aria-describedby="staff-password-hint" onChange={(e) => setPassword(e.target.value)} />
+            <span id="staff-password-hint" className="hint">{t("staff.passwordHint")}</span>
+          </div>
+          <button type="submit" className="btn-primary" disabled={act.busy || !name.trim() || !phone.trim() || !password}>{t("staff.add")}</button>
         </form>
       </Section>
       <Section id="staff-active" title={t("staff.active")}>
@@ -199,6 +236,7 @@ export function StaffPage() {
               ) : (
                 <div className="actions"><button type="button" disabled={act.busy} onClick={() => setSuspending(a.id)}>{t("cr.suspend")}</button></div>
               )}
+              <NewPassword id={a.id} name={a.name} />
             </li>
           ))}
         </ul>

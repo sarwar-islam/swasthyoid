@@ -101,13 +101,13 @@ flowchart LR
 
 | Role | Can do | Cannot do |
 |---|---|---|
-| **Patient** (password; owner decision 2026-12-15, before: phone OTP) | Upload, verify own extractions, view own timeline and access history, grant/revoke consent, log vitals, reminders, triage, set emergency profile | See other patients, see raw M6 safety alerts (owner decision 2026-11-15) |
+| **Patient** (every role signs in with number and password: patients by owner decision 2026-12-15, all others 2026-12-25; before: phone OTP) | Upload, verify own extractions, view own timeline and access history, grant/revoke consent, log vitals, reminders, triage, set emergency profile | See other patients, see raw M6 safety alerts (owner decision 2026-11-15) |
 | **Doctor** (BMDC verified, admin approved) | Request consent, read summary/timeline under consent, acknowledge or override M6 safety alerts with a reason (the treating doctor, under active consent) | Read without consent, edit verified events |
 | **Emergency-enabled Doctor** | Break-glass access to the minimal emergency card | Full timeline, documents, search |
 | **Verifier** (staff/CHW) | Capture and verify for a present, consenting patient, after the patient reads out the code sent to their own phone (owner decision 2026-11-16) | Read timelines, grant consent for a patient |
 | **Clinical Reviewer** | Draft/approve rules, thresholds, red-flag lists, emergency messages, review break-glass sessions | Access patient data |
 | **Admin** | Users, credential approval, catalog import, audit export | Read clinical content |
-| **Caregiver** (own person account, phone OTP) | With a patient-approved `CAREGIVER` authorization, only the scopes granted: `upload_documents`, `view_documents`, `view_timeline`; request an authorization | Verify extractions, grant or revoke consent for the patient, read the patient's access history, approve their own request |
+| **Caregiver** (own person account) | With a patient-approved `CAREGIVER` authorization, only the scopes granted: `upload_documents`, `view_documents`, `view_timeline`; request an authorization | Verify extractions, grant or revoke consent for the patient, read the patient's access history, approve their own request |
 
 **Removed roles (v4):** Pharmacist (with M11) and Receiving Doctor (with M9).
 
@@ -388,8 +388,8 @@ Bangla by default, quiet hours in Asia/Dhaka (emergency-access alerts and critic
 Appointment-Bound Explicit Consent. Their numbers are not reused; doctor access is the `TIMELINE` consent the patient grants by OTP or QR (M1).
 
 ### M1 — Identity, Health ID and Consent Center
-- Patient registration by phone OTP, profile (name, date of birth, sex, language), Health ID issue.
-- Patient password (owner decision 2026-12-15, no SMS and no paid service): a patient signs up with the profile, the number and a password, and an optional email; signs in with the number and the password, with no OTP; a forgotten password is replaced with a code sent to that email. The number is not verified. Staff sign in by OTP only.
+- Patient registration with a profile (name, date of birth, sex, language), Health ID issue.
+- Patient password (owner decision 2026-12-15, no SMS and no paid service): a patient signs up with the profile, the number and a password, and an optional email; signs in with the number and the password, with no OTP; a forgotten password is replaced with a code sent to that email. The number is not verified. Owner decision 2026-12-25: every other role signs in the same way. Doctors and verifiers sign up with a password; an admin gives verifiers and reviewers their first one, and replaces a forgotten staff password. No OTP signs anyone in.
 - Doctor and verifier onboarding with credential verification (section 2).
 - Short-lived JWT access and refresh tokens, device binding.
 - **Consent Center:** one list of every consent (who, purpose, categories, expiry), one-tap revoke, access history from the audit log, separate cloud-AI opt-in toggle, emergency profile settings.
@@ -650,10 +650,11 @@ stateDiagram-v2
 
 **Done when:** no break-glass access without a reason, every session notifies the patient, nothing beyond the card ever returns, all sessions reach review.
 
-### M13 — Home Vitals (patient-reported BP and glucose)
+### M13 — Home Vitals (patient-reported BP, glucose, heart rate and weight)
 MVP is **manual entry only**, no wearables.
 
-- Entry captures value, unit (standardized dropdown), date and time, measurement context (glucose: fasting, post-meal, random; BP: home, resting), and source.
+- Entry captures value, unit (standardized dropdown), date and time, measurement context (glucose: fasting, post-meal, random; BP and heart rate: home, resting; weight: home), and source.
+- Heart rate (bpm) and weight (kg) were added on 2026-12-25 for the patient's home page. No threshold or plausibility rule exists for them (REVIEWER-PENDING): a reading is saved as "not evaluated".
 - Validation: unit, data type, plausibility. Suspicious values need confirmation.
 - Creates a `vital_reading` event with `verification_status = patient_reported`. It can never be shown as device-verified.
 - Rules: threshold rules live in the M6 registry. The default rules are drafted and approved by a clinical reviewer. A per-patient override can be set only by the treating doctor under active consent. Patients and verifiers cannot change thresholds. Every change is versioned and audited.
@@ -1061,12 +1062,13 @@ erDiagram
 
 ## 7. API summary (`/api/v1`)
 
-All endpoints need a bearer token except OTP request and verify and the patient's password sign-up, sign-in and reset. Errors use `{ "code": "consent_required", "message": "...", "details": {} }`. Every write accepts an `Idempotency-Key` header.
+All endpoints need a bearer token except password sign-up, sign-in and reset, and `/auth/refresh`. Errors use `{ "code": "consent_required", "message": "...", "details": {} }`. Every write accepts an `Idempotency-Key` header.
 
 | Module | Endpoints | Role |
 |---|---|---|
-| M1 | `POST /auth/otp/request`, `/auth/otp/verify`, `/auth/refresh` | Any |
-| M1 | `POST /auth/password/register`, `/auth/password/login`, `/auth/password/forgot`, `/auth/password/reset` (owner decision 2026-12-15); `POST /me/password`, `/me/email`, `/me/email/confirm` (the account page) | Patient |
+| M1 | `POST /auth/password/register`, `/auth/password/login`, `/auth/refresh`, `/me/password` (`account`: patient or staff; owner decisions 2026-12-15 and 2026-12-25) | Any |
+| M1 | `POST /admin/users/{id}/password` (a staff member's forgotten password) | Admin |
+| M1 | `POST /auth/password/forgot`, `/auth/password/reset` (owner decision 2026-12-15); `POST /me/email`, `/me/email/confirm` (the account page) | Patient |
 | M1 | `GET /me` (approved 2026-11-15 for the patient: own `id`, `health_id`, `name`, `language`, `cloud_ai_opt_in`; approved 2026-11-16 for staff: `id`, `role`, `name`, `status`, `emergency_enabled`, `credential`) | Patient; doctor, verifier, clinical reviewer, admin |
 | M1 | `POST /credentials`, `POST /credentials/{id}/approve` | Doctor; admin |
 | M1/C1 | `POST /consents/requests`, `POST /consents/requests/{id}/confirm` (both responses carry `patient_id` and the echoed `health_id`, approved 2026-11-16) | Doctor |

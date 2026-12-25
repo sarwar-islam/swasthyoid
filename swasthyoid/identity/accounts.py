@@ -1,7 +1,7 @@
 """Patients, staff users and their credentials (FRD M1, section 2).
 
-Callers must have verified the phone by one-time code before registering staff. A patient who signs up with a password
-(owner decision 2026-12-15) is not checked: whoever opens an account first holds the number.
+Nobody's phone is checked at sign-up (owner decisions 2026-12-15 and 2026-12-25): whoever opens an account first holds the
+number. A staff account can do nothing until an admin, who must know the person, approves it.
 Status of a staff user: pending -> verified -> suspended.
 """
 from uuid import uuid4
@@ -11,7 +11,7 @@ from psycopg.rows import dict_row
 
 from swasthyoid import pii
 from swasthyoid.core import audit, consent_authz
-from swasthyoid.identity import health_id, sessions
+from swasthyoid.identity import health_id, passwords, sessions
 
 
 def register_patient(conn, *, phone, name, dob, sex, language="bn", password_hash=None, email=None):
@@ -38,27 +38,28 @@ def update_patient_profile(conn, patient_id, *, name, dob, sex, language):
                  [pii.encrypt(name), dob, sex, language, patient_id])
 
 
-def _insert_user(conn, phone, role, name, status):
+def _insert_user(conn, phone, role, name, status, password_hash):
     phone = pii.normalize_phone(phone)
     return conn.cursor(row_factory=dict_row).execute(
-        "INSERT INTO users (id, role, name, status, phone_hash, phone_enc) VALUES (%s, %s, %s, %s, %s, %s) RETURNING *",
-        [uuid4(), role, name, status, pii.phone_hash(phone), pii.encrypt(phone)],
+        "INSERT INTO users (id, role, name, status, phone_hash, phone_enc, password_hash) VALUES (%s, %s, %s, %s, %s, %s, %s) "
+        "RETURNING *", [uuid4(), role, name, status, pii.phone_hash(phone), pii.encrypt(phone), password_hash],
     ).fetchone()
 
 
 SELF_REGISTER_ROLES = ("doctor", "verifier")  # console roles are created by an admin (owner decision 2026-11-16)
 
 
-def register_user(conn, *, phone, role, name):
-    """Create a staff user as `pending`. They can do nothing until an admin approves them."""
+def register_user(conn, *, phone, role, name, password_hash=None):
+    """Create a staff user as `pending`. They can do nothing until an admin approves them. Without a password (here and below)
+    nobody can sign in until an admin sets one."""
     if role not in SELF_REGISTER_ROLES:
         raise PermissionError(f"{role} accounts cannot self-register")
-    return _insert_user(conn, phone, role, name, "pending")
+    return _insert_user(conn, phone, role, name, "pending", password_hash)
 
 
-def seed_admin(conn, *, phone, name):
+def seed_admin(conn, *, phone, name, password_hash=None):
     """Create a verified admin. For deployment seeding only; never expose this over HTTP."""
-    return _insert_user(conn, phone, "admin", name, "verified")
+    return _insert_user(conn, phone, "admin", name, "verified", password_hash)
 
 
 def _require_admin(conn, admin_id):
@@ -76,16 +77,29 @@ def _log(conn, action, admin_id, user_id, reason=None):
 ADMIN_CREATED_ROLES = ("verifier", "clinical_reviewer")  # doctors register and are approved through their credential
 
 
-def create_staff(conn, *, admin_id, role, name, phone):
+def create_staff(conn, *, admin_id, role, name, phone, password_hash=None):
     """An admin creates a verifier or clinical reviewer account, already verified (owner decision 2026-11-16: console
     roles never self-register). Raises PermissionError for other roles, UniqueViolation if the phone has an account."""
     if role not in ADMIN_CREATED_ROLES:
         raise PermissionError(f"admins cannot create {role} accounts")
     with conn.transaction():
         _require_admin(conn, admin_id)
-        row = _insert_user(conn, phone, role, name, "verified")
+        row = _insert_user(conn, phone, role, name, "verified", password_hash)
         _log(conn, "staff.create", admin_id, row["id"])
         return row
+
+
+def reset_staff_password(conn, user_id, password, *, admin_id, **context):
+    """An admin gives a staff member who forgot theirs a new password; every session of theirs ends. Never another admin's.
+    Raises LookupError for an unknown user or an admin, ValueError for a password that is too easy."""
+    with conn.transaction():
+        _require_admin(conn, admin_id)
+        row = conn.execute("SELECT phone_enc, role FROM users WHERE id = %s AND role <> 'admin'", [user_id]).fetchone()
+        if row is None:
+            raise LookupError("no such staff member")
+        if not passwords.acceptable(password, pii.decrypt(row[0])):
+            raise ValueError("weak password")
+        passwords.set_password(conn, user_id, password, role=row[1], admin_id=admin_id, **context)
 
 
 def approve_staff(conn, user_id, *, admin_id):

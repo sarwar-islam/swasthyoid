@@ -4,7 +4,7 @@ export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export interface ApiRequest {
   method: Method;
-  path: string; // under /api/v1, e.g. "/auth/otp/request"
+  path: string; // under /api/v1, e.g. "/auth/refresh"
   headers: Record<string, string>;
   body?: unknown; // JSON-serialisable, or FormData for uploads
   binary?: boolean; // the caller wants the body as a Blob (images)

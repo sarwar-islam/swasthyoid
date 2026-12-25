@@ -6,7 +6,7 @@ import pytest
 
 from swasthyoid.identity import accounts
 from swasthyoid.tests.test_api_m1 import (  # noqa: F401
-    ADMIN, DOCTOR, PATIENT, PROFILE, V1, api, approve, login, people, request_consent,
+    ADMIN, DOCTOR, PASSWORD, PATIENT, PROFILE, V1, api, approve, login, people, request_consent,
 )
 
 VERIFIER, REVIEWER = "+8801900000011", "+8801900000012"
@@ -17,7 +17,8 @@ def cast(api, people):  # noqa: F811
     """The M1 cast with the doctor approved, plus an admin-created verifier and clinical reviewer, all logged in."""
     approve(api, people)
     for phone, role in ((VERIFIER, "verifier"), (REVIEWER, "clinical_reviewer")):
-        r = api.http.post(f"{V1}/admin/staff", headers=people.admin, json={"role": role, "name": f"Synthetic {role}", "phone": phone})
+        r = api.http.post(f"{V1}/admin/staff", headers=people.admin, json={"role": role, "name": f"Synthetic {role}", "phone": phone,
+                                                                               "password": PASSWORD})
         assert r.status_code == 201, r.text
     people.verifier = login(api, VERIFIER, account="staff")
     people.reviewer = login(api, REVIEWER, account="staff")
@@ -187,8 +188,10 @@ def test_staff_creation_listing_and_verifier_approval(api, cast):
                        ({"role": "admin", "name": "X", "phone": "+8801900000020"}, "invalid_role"),
                        ({"role": "verifier", "name": " ", "phone": "+8801900000020"}, "invalid_name"),
                        ({"role": "verifier", "name": "X", "phone": "12"}, "invalid_phone"),
+                       ({"role": "verifier", "name": "X", "phone": "+8801900000020", "password": "short"}, "weak_password"),
+                       ({"role": "verifier", "name": "X", "phone": "+8801900000020", "password": None}, "weak_password"),
                        ({"role": "verifier", "name": "X", "phone": VERIFIER}, "phone_exists")):
-        r = api.http.post(f"{V1}/admin/staff", headers=cast.admin, json=body)
+        r = api.http.post(f"{V1}/admin/staff", headers=cast.admin, json={"password": PASSWORD, **body})
         assert r.json()["code"] == code, body
     pending = login(api, "+8801900000021", account="staff", staff={"role": "verifier", "name": "Synthetic CHW"})
     assert api.http.get(f"{V1}/me", headers=pending).json()["status"] == "pending"
@@ -224,6 +227,7 @@ def test_suspension_covers_staff_but_never_an_admin(api, cast):
     ("POST", "/admin/staff", {"role": "verifier", "name": "X", "phone": "+8801900000023"}),
     ("POST", "/admin/staff/00000000-0000-4000-8000-000000000000/approve", None),
     ("POST", "/admin/users/00000000-0000-4000-8000-000000000000/suspend", {"reason": "x"}),
+    ("POST", "/admin/users/00000000-0000-4000-8000-000000000000/password", {"password": "synthetic pass 9"}),
 ])
 def test_every_admin_route_refuses_every_other_role(api, cast, method, path, json):
     denied_roles(api, cast, method, path, json)

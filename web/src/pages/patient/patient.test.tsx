@@ -428,7 +428,7 @@ describe("accessibility of every F1 page", () => {
     "%s has no axe violations once loaded", async (path) => {
       const { container } = renderApp(path, { signedIn: path !== "/patient/login" });
       await screen.findAllByRole("heading", { level: 1 });
-      await waitFor(() => expect(screen.queryByRole("status", { name: "" })?.textContent ?? "").not.toBe("লোড হচ্ছে…"));
+      await waitFor(() => expect(screen.queryAllByText("লোড হচ্ছে…")).toEqual([])); // every part of the page
       expect(await axeViolations(container)).toEqual([]);
     });
 });

@@ -18,25 +18,18 @@ export interface PatientProfile {
   language?: "bn" | "en";
 }
 
-/** POST /auth/otp/verify. BUILT. 409 `registration_required` when a new patient sends no profile (request a new code). */
-export interface OtpVerifyBody {
-  phone: string;
-  code: string;
-  device_id: string;
-  account?: "patient" | "staff";
-  profile?: PatientProfile;
-}
-
-/** Patient passwords (owner decision 2026-12-15). BUILT. POST /auth/password/login: 401 `invalid_password` (also when the number
+/** Passwords, for every account (owner decisions 2026-12-15 and 2026-12-25). BUILT. POST /auth/password/login: 401 `invalid_password` (also when the number
  * has no account), 429 `too_many_passwords`. POST /auth/password/register (201): 409 `phone_registered`, 422 `weak_password`. */
 export interface PasswordLoginBody {
   phone: string;
   password: string;
   device_id: string;
+  account?: "patient" | "staff"; // one number may hold both; absent: patient
 }
 
 export interface SignUpBody extends PasswordLoginBody {
-  profile: PatientProfile & { email?: string }; // the email only receives a code when the password is forgotten
+  staff?: { role: "doctor" | "verifier"; name: string }; // with account "staff"
+  profile?: PatientProfile & { email?: string }; // the email only receives a code when the password is forgotten
 }
 
 /** POST /auth/password/forgot (204 whether or not the account has an email; 503 `email_unavailable`), then
@@ -48,7 +41,7 @@ export interface ResetBody {
   device_id: string;
 }
 
-/** POST /auth/otp/verify, /auth/refresh. BUILT. The access token is a JWT with `sub` (the user id) and `role`. */
+/** POST /auth/password/login, /register and /reset, /me/password, /auth/refresh. BUILT. The access token is a JWT with `sub` (the user id) and `role`. */
 export interface TokenPair {
   access_token: string;
   refresh_token?: string; // the web gets it as an HttpOnly cookie instead (W2)
@@ -268,8 +261,8 @@ export interface ChangePhoneBody { current_password: string; new_phone: string }
 // ---- M13 home vitals (FRD section 7: POST /vitals, GET /vitals, POST /vitals/{id}/correct; BUILT in P6). The app makes the
 // reading id: a retry with the same id and data returns the saved result, other data with that id is 409 reading_id_conflict.
 
-export type VitalType = "bp" | "glucose";
-export type VitalUnit = "mmHg" | "mmol/L" | "mg/dL";
+export type VitalType = "bp" | "glucose" | "pulse" | "weight";
+export type VitalUnit = "mmHg" | "mmol/L" | "mg/dL" | "bpm" | "kg";
 export type VitalContext = "home" | "resting" | "fasting" | "post_meal" | "random";
 
 export interface VitalEntry {
@@ -361,15 +354,6 @@ export interface EmergencyProfile {
 }
 
 // ---- F3 doctor portal
-
-/** POST /auth/otp/verify for staff: `account: "staff"`, and on first login `staff: { role, name }`. BUILT. */
-export interface StaffVerifyBody {
-  phone: string;
-  code: string;
-  device_id: string;
-  account: "staff";
-  staff?: { role: "doctor" | "verifier" | "clinical_reviewer"; name: string };
-}
 
 export type StaffStatus = "pending" | "verified" | "suspended";
 
@@ -605,6 +589,7 @@ export interface StaffCreateBody {
   role: "verifier" | "clinical_reviewer";
   name: string;
   phone: string;
+  password: string; // their first one; 422 `weak_password`
 }
 
 /** POST /catalog/import (multipart: file, source). BUILT (B5; owner decision: validate and report only while FRD question 1,
@@ -745,7 +730,7 @@ export interface WorkerMetrics {
   };
 }
 
-// ---- the patient's account page (POST /me/password, /me/email, /me/email/confirm)
+// ---- the account page (POST /me/password, any role; for a patient also /me/email, /me/email/confirm)
 export interface ChangePasswordBody { current_password: string; new_password: string } // answer: a TokenPair, as at sign-in
 export interface ChangeEmailBody { current_password: string; new_email: string } // 204; a code goes to new_email
 export interface EmailCodeBody { code: string }

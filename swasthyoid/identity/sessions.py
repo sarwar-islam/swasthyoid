@@ -65,7 +65,7 @@ def _new_tokens(conn, subject_id, role, device_id, last_seen_at=None, session_id
 
 
 def issue_tokens(conn, *, subject_id, role, device_id, ip=None, user_agent=None):
-    """Log a subject in on a device. Call only after their one-time code was verified. A patient is told in their inbox when
+    """Log a subject in on a device. Call only after their password was checked. A patient is told in their inbox when
     the device is new to the account (not for the very first one; staff have no inbox)."""
     with conn.transaction():
         known = conn.execute("SELECT bool_or(device_id = %s) FROM refresh_tokens WHERE subject_id = %s",

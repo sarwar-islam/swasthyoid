@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, BriefcaseMedical, ChartLine, ClipboardCheck, ClipboardList, FileText, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, MessageSquareText, Pill, Siren, Stethoscope, Syringe, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, BriefcaseMedical, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, MessageSquareText, Pill, Siren, Stethoscope, Syringe, UserRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { LanguageToggle, ThemeSelect, useNarrow } from "../../components/Controls";
 import { Sessions } from "../../components/Sessions";
@@ -24,6 +24,7 @@ const GROUPS: Array<{ id: string; title: Key; tiles: Tile[] }> = [
     { to: "/patient/emergency-profile", title: "more.profile", desc: "more.profile.desc", icon: IdCard, flag: "emergencyAccess" },
   ] },
   { id: "record", title: "more.record", tiles: [
+    { to: "/patient/ask", title: "ask.title", desc: "ask.desc", icon: FileSearch },
     { to: "/patient/records", title: "records.title", desc: "records.desc", icon: FileText },
     { to: "/patient/summary", title: "hs.title", desc: "hs.desc", icon: ClipboardList },
     { to: "/patient/trends", title: "tr.title", desc: "tr.desc", icon: ChartLine },
@@ -54,7 +55,7 @@ export function TileList({ tiles }: { tiles: Tile[] }) {
  * and sign-out, which the top bar has on wide screens. */
 export function More() {
   const { t } = useI18n();
-  const { api, signOutEverywhere } = useSession();
+  const { api } = useSession();
   const narrow = useNarrow();
   const [exported, setExported] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -80,8 +81,6 @@ export function More() {
         <button type="button" onClick={download}>{t("more.export")}</button>
         {exported && <p className="ok-note" role="status">{t("more.export.done")}</p>}
         <ErrorNote error={error} />
-        <p className="muted section">{t("more.signOutAll.desc")}</p>
-        <button type="button" onClick={signOutEverywhere}>{t("more.signOutAll")}</button>
       </section>
       <Sessions />
     </>

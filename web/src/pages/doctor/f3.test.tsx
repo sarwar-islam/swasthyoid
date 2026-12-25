@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiRequest, Transport } from "../../api/client";
-import { MOCK_CODE, MOCK_DOCTOR_PHONE, MOCK_HEALTH_ID, MOCK_PATIENT_ID, mockTransport } from "../../api/mock";
+import { MOCK_CODE, MOCK_DOCTOR_PHONE, MOCK_HEALTH_ID, MOCK_PASSWORD, MOCK_PATIENT_ID, mockTransport } from "../../api/mock";
 import { axeViolations, DOCTOR_TOKEN, PENDING_DOCTOR_TOKEN, renderApp } from "../../test-utils";
 import { clock } from "./doctor";
 
@@ -47,11 +47,10 @@ describe("M1 doctor sign-in and BMDC status", () => {
     const { seen, transport } = spy();
     renderApp("/doctor/login", { lang: "en", transport });
     type("Mobile number", MOCK_DOCTOR_PHONE);
-    click("Send code");
-    type(await screen.findByLabelText("One-time code") && "One-time code", MOCK_CODE);
+    type("Password", MOCK_PASSWORD);
     click("Sign in");
     expect(await screen.findByText("Request patient consent")).toBeTruthy();
-    expect((seen.find((r) => r.path === "/auth/otp/verify")!.body as { account: string }).account).toBe("staff");
+    expect((seen.find((r) => r.path === "/auth/password/login")!.body as { account: string }).account).toBe("staff");
     await waitFor(() => expect(seen.some((r) => r.path === "/me")).toBe(true));
     expect(screen.queryByText(/registration is waiting|Submit your BMDC/)).toBeNull();
   });
@@ -59,18 +58,15 @@ describe("M1 doctor sign-in and BMDC status", () => {
   it("a new doctor registers with a name, sees why they can't request consent, and submits a BMDC number", async () => {
     const { seen, transport } = spy();
     renderApp("/doctor/login", { lang: "en", transport });
-    type("Mobile number", "+8801900000099");
-    click("Send code");
-    type(await screen.findByLabelText("One-time code") && "One-time code", MOCK_CODE);
-    click("Sign in");
+    fireEvent.click(screen.getByRole("link", { name: "Apply for doctor access" }));
     type(await screen.findByLabelText("Full name") && "Full name", "Dr. New Synthetic");
+    type("Mobile number", "+8801900000099");
+    type("Password", "a synthetic one");
     expect(screen.queryByLabelText("Date of birth")).toBeNull(); // staff give a name only
-    click("Send a new code with these details");
-    type(await screen.findByLabelText("One-time code") && "One-time code", MOCK_CODE);
     click("Create account");
     expect(await screen.findByText(/Submit your BMDC registration number/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Send consent request" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((seen.filter((r) => r.path === "/auth/otp/verify").at(-1)!.body as { staff: object }).staff).toEqual({ role: "doctor", name: "Dr. New Synthetic" });
+    expect((seen.filter((r) => r.path === "/auth/password/register").at(-1)!.body as { staff: object }).staff).toEqual({ role: "doctor", name: "Dr. New Synthetic" });
     fireEvent.click(screen.getByRole("link", { name: "View registration" }));
     type(await screen.findByLabelText("BMDC registration number") && "BMDC registration number", "SYNTH-BMDC-0099");
     click("Submit for verification");

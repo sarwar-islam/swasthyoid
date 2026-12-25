@@ -3485,3 +3485,43 @@ The owner asked for the half-built parts to be finished. Reminders are the one t
 - **Not built:** SMS and push (S2), an end for a written duration, advised-test nudges.
 - **Left as they were, because the text or approval is not ours to write:** real safety rules, triage questions, first-aid cards (clinical
   reviewer) and emergency access (clinical reviewer and lawyer, FRD M10).
+
+## Every account signs in the same way (2026-12-25)
+
+Owner decision: one rule for signing in and out, for every role. The phone code for staff is gone, and with it `POST /auth/otp/request`
+and `/auth/otp/verify`. This replaces "Staff keep signing in with a phone code" of 2026-12-15; the rest of that section holds for all.
+
+- **Sign-in:** number and password for patient, doctor, verifier, clinical reviewer and admin. The request says which kind of account
+  (`account`: `patient` or `staff`), because one number may hold both. Each has its own password and its own count of wrong ones.
+- **Sign-up:** a doctor or verifier signs up as a patient does, and can still do nothing until an admin approves them.
+- **First password of an admin-created account:** the admin types it in and tells it to the person.
+- **Forgotten:** a patient's by a code to their email, as before. Staff have no email here, so an admin sets a new one
+  (`POST /admin/users/{id}/password`): every session ends, and the audit log names the admin. Never another admin's.
+- **Change it:** the staff account page has the patient's form (`POST /me/password`).
+- **Signing out:** the same button and question everywhere, and "Sign out on all devices" is now on the staff account page too.
+- **An account without a password** (staff from before today, or an admin seeded without one) lets nobody in until one is set, and its
+  number cannot be registered again.
+- **Not changed:** the codes a patient reads out for a consent, an assisted session or a caregiver request (they prove consent, they
+  sign nobody in), and the idle limits: 30 minutes for patients, 15 for staff (W2).
+- **Known gaps:** a staff member's number is no longer proved by a code. The admin who approves must know the person: for a doctor the
+  BMDC certificate, for a verifier only what the admin knows. The admin knows a password they set until it is changed; nothing forces that.
+- **Order:** the server and the web must be updated together: each calls or offers routes the other's older version does not have.
+
+## The patient's home page shows more (2026-12-25)
+
+Owner request: a fuller home page in the same river look, with nothing made up. Every part is built from what the API already returns.
+
+- **Order:** welcome and Health ID, quick actions, to do, readings, doctor visits and medicines, documents, timeline, emergency
+  information, who can see the record. An empty part says why it is empty and what to do.
+- **Readings:** the newest blood pressure, heart rate, glucose and weight, with the one before it measured the same way. Heart rate and
+  weight are new (M13). Nothing says whether a value is good: no approved limit exists.
+- **Doctor visits** are the follow-up dates on checked prescriptions, and the page says they are not bookings. Booking stays out of scope
+  (FRD v4). A specialty and an hour are not recorded, so they are not shown.
+- **Medicines** are those with a reminder switched on, in the prescription's words. A time that passed with no entry is called "nothing
+  noted", never "missed".
+- **Document photos** load only when opened: each look decrypts the photo and is audited.
+- **"Ask your record"** (`/patient/ask`) finds the patient's own entries by plain word matching in the browser and shows them as written
+  with their source. It uses no language model, explains nothing and sends the question nowhere. A generative assistant needs an owner
+  decision first (which provider, consent, cost), and must keep to R4 and R5.
+- **Emergency information** shows allergies only while M10 is switched off; with its flag on, also the card and what it shows.
+- **Theme:** the dark theme is unchanged and still a choice; light stays the default.

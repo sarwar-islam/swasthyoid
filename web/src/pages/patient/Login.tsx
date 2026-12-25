@@ -18,12 +18,6 @@ type Step = "phone" | "code" | "profile" | "reset";
 const CODE_TTL_S = 5 * 60;
 const RESEND_AFTER_S = 60; // audit M-06: a UI pause only; the server's limit (5 codes in 15 minutes) is the real one
 
-/** "01700000101" -> "•••••••0101": enough to recognise the number on a shared screen. */
-export const maskPhone = (phone: string): string => {
-  const digits = toAsciiDigits(phone).replace(/\D/g, "");
-  return digits.length > 4 ? "•".repeat(digits.length - 4) + digits.slice(-4) : digits;
-};
-
 /** The same check as the server (identity/passwords.py acceptable), so the form says it at once; the server decides. */
 export const weakPassword = (password: string, phone: string): boolean => {
   const p = password.normalize("NFKC");
@@ -50,16 +44,14 @@ export function isoFromDayFirst(text: string): string | null {
 }
 export const dobMax = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
 
-/** M1 sign-in. Patients (owner decision 2026-12-15): sign up with their details and a password, sign in with the number and the
- * password, no code; a forgotten password is replaced with a code sent to the email given at sign-up. Staff sign in by phone
- * OTP (`account: "staff"`): the doctor portal, the verifier/CHW app and the reviewer/admin console. A new user's first verify answers 409 registration_required; the code is spent, so the profile is
- * collected and a NEW code is sent with it (the backend's contract). New doctors and verifiers give only a name: registration
- * starts unverified (a doctor then submits the BMDC credential; an admin approves). Console accounts are never self-registered.
- * `signup` (the /register pages) asks for the details and the number first, so one code is enough; a number that already has an
- * account is simply signed in. Whoever is signed in already is sent to their page, or told so when this is another portal or a
- * sign-up (one phone, several people). */
+/** M1 sign-in, the same for every account (owner decisions 2026-12-15 and 2026-12-25): sign up with your details, number and a
+ * password; sign in with the number and the password; no code. A patient's forgotten password is replaced with a code sent to
+ * the email given at sign-up, a staff member's by an admin. A new doctor or verifier gives only a name and starts unverified (a
+ * doctor then submits the BMDC credential; an admin approves). Console accounts are never self-registered. Whoever is signed in
+ * already is sent to their page, or told so when this is another portal or a sign-up (one phone, several people). */
 export function Login({ portal, signup = false }: { portal: Portal; signup?: boolean }) {
   const staff = portal !== "patient";
+  const account = staff ? "staff" : "patient";
   const { t, lang } = useI18n();
   const { api, deviceId, signIn, signOut, expired, claims, restore } = useSession();
   const navigate = useNavigate();
@@ -70,7 +62,6 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const [password, setPassword] = useState("");
   const [shown, setShown] = useState(false);
   const [email, setEmail] = useState("");
-  const [profile, setProfile] = useState<PatientProfile | null>(null);
   const [draft, setDraft] = useState<PatientProfile>({ name: "", dob: "", sex: "", language: lang });
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -83,10 +74,9 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [step]);
-  useEffect(() => restore(staff ? "staff" : "patient"), [restore, staff]); // signed in already: no need to ask again
-  const creating = signup || step === "profile" || profile !== null;
-  const resetting = !staff && (step === "reset" || step === "code"); // a patient gets a code only to reset the password
-  const title = t(creating ? `login.signup.${portal}` as Key : resetting ? "login.reset" : "login.title");
+  useEffect(() => restore(account), [restore, account]); // signed in already: no need to ask again
+  const resetting = step === "reset" || step === "code"; // a code only replaces a patient's forgotten password
+  const title = t(signup ? `login.signup.${portal}` as Key : resetting ? "login.reset" : "login.title");
   useEffect(() => {
     document.title = `${title} · ${t(`portal.${portal}`)} · SwasthyoID`;
     return () => { document.title = "SwasthyoID"; };
@@ -109,7 +99,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   }
 
   const sendCode = async () => {
-    await api.request("POST", staff ? "/auth/otp/request" : "/auth/password/forgot", { body: { phone: toAsciiDigits(phone.trim()), device_id: deviceId } });
+    await api.request("POST", "/auth/password/forgot", { body: { phone: toAsciiDigits(phone.trim()), device_id: deviceId } });
     setSentAt(Date.now());
     setNow(Date.now());
   };
@@ -131,12 +121,8 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
 
   const onPhone = (e: FormEvent) => {
     e.preventDefault();
-    run(async () => {
-      if (!staff) return enter(await api.request<TokenPair>("POST", "/auth/password/login", { body: {
-        phone: toAsciiDigits(phone.trim()), password, device_id: deviceId } }));
-      await sendCode();
-      setStep("code");
-    });
+    run(async () => enter(await api.request<TokenPair>("POST", "/auth/password/login", { body: {
+      phone: toAsciiDigits(phone.trim()), password, device_id: deviceId, account } })));
   };
 
   const onReset = (e: FormEvent) => {
@@ -150,29 +136,9 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const onCode = (e: FormEvent) => {
     e.preventDefault();
     run(async () => {
-      if (!staff) {
-        strongEnough();
-        return enter(await api.request<TokenPair>("POST", "/auth/password/reset", { body: {
-          phone: toAsciiDigits(phone.trim()), code: toAsciiDigits(code.trim()), new_password: password, device_id: deviceId } }));
-      }
-      try {
-        const tokens = await api.request<TokenPair>("POST", "/auth/otp/verify", { body: {
-          phone: toAsciiDigits(phone.trim()), code: toAsciiDigits(code.trim()), device_id: deviceId,
-          ...(staff ? { account: "staff", ...(profile ? { staff: { role: portal, name: profile.name } } : {}) }
-            : { account: "patient", ...(profile ? { profile } : {}) }) } });
-        enter(tokens);
-      } catch (e) {
-        if (e instanceof ApiError && e.code === "registration_required") {
-          setCode("");
-          if (portal === "console") { // reviewers and admins are created by an admin, never here
-            setStep("phone");
-            throw new ApiError(403, "console_no_signup", "");
-          }
-          setStep("profile");
-          return;
-        }
-        throw e;
-      }
+      strongEnough();
+      enter(await api.request<TokenPair>("POST", "/auth/password/reset", { body: {
+        phone: toAsciiDigits(phone.trim()), code: toAsciiDigits(code.trim()), new_password: password, device_id: deviceId } }));
     });
   };
 
@@ -181,20 +147,17 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     run(async () => {
       const dob = staff ? "" : isoFromDayFirst(draft.dob);
       if (!staff && (!dob || dob < DOB_MIN || dob > dobMax())) throw new ApiError(422, "invalid_dob", "");
-      if (!staff) {
-        if (email.trim() && !EMAIL.test(email.trim())) throw new ApiError(422, "invalid_email", "");
-        strongEnough();
-        return enter(await api.request<TokenPair>("POST", "/auth/password/register", { body: {
-          phone: toAsciiDigits(phone.trim()), password, device_id: deviceId,
-          profile: { ...draft, dob: dob!, name: draft.name.trim(), language: lang, ...(email.trim() ? { email: email.trim() } : {}) } } }));
-      }
-      setProfile({ ...draft, name: draft.name.trim(), language: lang });
-      await sendCode();
-      setStep("code");
+      if (email.trim() && !EMAIL.test(email.trim())) throw new ApiError(422, "invalid_email", "");
+      strongEnough();
+      const name = draft.name.trim();
+      enter(await api.request<TokenPair>("POST", "/auth/password/register", { body: {
+        phone: toAsciiDigits(phone.trim()), password, device_id: deviceId, account,
+        ...(staff ? { staff: { role: portal, name } }
+          : { profile: { ...draft, dob: dob!, name, language: lang, ...(email.trim() ? { email: email.trim() } : {}) } }) } }));
     });
   };
 
-  const here = claims && accountOf(claims.role) === (staff ? "staff" : "patient") ? portalOf(claims.role) : null;
+  const here = claims && accountOf(claims.role) === account ? portalOf(claims.role) : null;
   if (here === portal && (!signup || entered)) {
     const from = (location.state as { from?: unknown } | null)?.from;
     // back to the page asked for, only inside this portal
@@ -219,7 +182,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const phoneField = (
     <div className="field">
       <label htmlFor="phone">{t("login.phone")}</label>
-      <input id="phone" type="tel" inputMode="tel" autoComplete={staff ? "tel" : "username"} required value={phone} autoFocus={step === "reset"}
+      <input id="phone" type="tel" inputMode="tel" autoComplete="username" required value={phone} autoFocus={step === "reset"}
              aria-describedby={phoneError ? "phone-error phone-hint" : "phone-hint"}
              aria-invalid={errorCode === "invalid_phone"} onChange={(e) => setPhone(e.target.value)} />
       <span id="phone-hint" className="hint">{t("login.phoneHint")}</span>
@@ -227,12 +190,11 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
         {errorCode === "invalid_phone" && <p className="hint">{t("login.fixPhone")}</p>}</div>}
     </div>
   );
-  // a patient's sign-up and sign-in are one step each: no list
-  const steps: [Step, Key][] = !staff && !resetting ? [] : [creating ? ["profile", "login.step.details"] : [resetting ? "reset" : "phone",
-    "login.step.phone"], ["code", resetting ? "login.step.codeNew" : "login.step.code"]];
+  // sign-up and sign-in are one step each: no list
+  const steps: [Step, Key][] = resetting ? [["reset", "login.step.phone"], ["code", "login.step.codeNew"]] : [];
 
   return (
-    <div className="shell" data-portal={staff ? "staff" : "patient"}>
+    <div className="shell" data-portal={account}>
       <SkipLink />
       <header className="topbar">
         <Link to={claims ? homeOf(claims.role) : "/"} className="brand"><BoatMark />{t("app.name")} <small>{t(`portal.${portal}`)}</small></Link>
@@ -248,7 +210,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
             {/* the form is gone, so focus comes here and the message is read with it */}
             <button type="button" className="btn-primary" autoFocus aria-describedby="signed-in" onClick={() => navigate(`/${here}`)}>{t("login.goOwn")}</button>
             <button type="button" onClick={() => {
-              setStep(signup ? "profile" : "phone"); setPhone(""); setPassword(""); setCode(""); setProfile(null); setEntered(false); signOut();
+              setStep(signup ? "profile" : "phone"); setPhone(""); setPassword(""); setCode(""); setEntered(false); signOut();
             }}>{t("login.otherNumber")}</button>
           </div>
         </> : <>
@@ -257,16 +219,16 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
             <li key={key} aria-current={step === key ? "step" : undefined}><span aria-hidden="true">{localDigits(String(i + 1), lang)}</span>{t(label)}</li>))}
         </ol>}
         {expired && <p className="notice" role="status">{t("login.expired")}</p>}
-        {step !== "code" && <p>{t(creating ? `login.signupIntro.${portal}` as Key : resetting ? "login.resetIntro" : staff ? "login.intro" : "login.intro.patient")}</p>}
-        {apiMode === "mock" && <p className="notice">{t("common.mockMode", { code: localDigits(MOCK_CODE, lang) })}<br />
-          <span lang="en" className="mono">{{ patient: `${MOCK_PHONE} · ${MOCK_PASSWORD}`, doctor: MOCK_DOCTOR_PHONE, verifier: MOCK_VERIFIER_PHONE,
-            console: `${MOCK_REVIEWER_PHONE} (reviewer) · ${MOCK_ADMIN_PHONE} (admin)` }[portal]}</span></p>}
+        {step !== "code" && <p>{t(signup ? `login.signupIntro.${portal}` as Key : resetting ? "login.resetIntro" : "login.intro")}</p>}
+        {apiMode === "mock" && <p className="notice">{staff ? t("login.mock") : t("common.mockMode", { code: localDigits(MOCK_CODE, lang) })}<br />
+          <span lang="en" className="mono">{{ patient: MOCK_PHONE, doctor: MOCK_DOCTOR_PHONE, verifier: MOCK_VERIFIER_PHONE,
+            console: `${MOCK_REVIEWER_PHONE} (reviewer) · ${MOCK_ADMIN_PHONE} (admin)` }[portal]} · {MOCK_PASSWORD}</span></p>}
 
         {step === "phone" && (
           <form onSubmit={onPhone} noValidate>
             {phoneField}
-            {!staff && passwordField(false)}
-            <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy || !phone.trim() || (!staff && !password)}>{t(staff ? "login.send" : "login.verify")}</button>
+            {passwordField(false)}
+            <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy || !phone.trim() || !password}>{t("login.verify")}</button>
             {!staff && <p className="auth-switch"><button type="button" className="btn-link" disabled={busy}
               onClick={() => { setPassword(""); setError(null); setStep("reset"); }}>{t("login.forgot")}</button></p>}
           </form>
@@ -284,39 +246,37 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
 
         {step === "code" && (
           <form onSubmit={onCode} noValidate>
-            {staff ? <p>{t("login.sentTo")} <bdi className="mono" lang="en">{maskPhone(phone)}</bdi></p> : <p>{t("login.whyCode")}</p>}
+            <p>{t("login.whyCode")}</p>
             {resent && <p className="notice" role="status">{t("login.resent")}</p>}
             {left > 0
               ? <p className="muted" aria-live="off">{t("login.expiresIn", { time: clock })}</p>
               : <p className="notice" role="status">{t("login.codeExpired")}</p>}
             <div className="field">
               <label htmlFor="code">{t("login.code")}</label>
-              {/* paste allowed and autofill from SMS (WCAG 3.3.8, accessible authentication) */}
+              {/* paste allowed (WCAG 3.3.8, accessible authentication) */}
               <input id="code" inputMode="numeric" autoComplete="one-time-code" required value={code} autoFocus
                      aria-describedby={error ? "code-error code-hint" : "code-hint"} aria-invalid={errorCode === "invalid_code"}
                      onChange={(e) => setCode(e.target.value)} />
-              <span id="code-hint" className="hint">{t(staff ? "login.codeHint" : "login.codeHint.email")}</span>
+              <span id="code-hint" className="hint">{t("login.codeHint")}</span>
               {Boolean(error) && !passwordError && <div id="code-error"><ErrorNote error={error} />
-                {errorCode === "invalid_code" && <p className="hint">{t(staff ? "login.fixCode" : "login.fixCode.email")}</p>}</div>}
+                {errorCode === "invalid_code" && <p className="hint">{t("login.fixCode")}</p>}</div>}
             </div>
-            {!staff && passwordField(true)}
+            {passwordField(true)}
             <div className="actions">
-              <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy || !code.trim() || left === 0 || (!staff && !password)}>{t(creating ? "login.create" : resetting ? "login.resetDone" : "login.verify")}</button>
+              <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy || !code.trim() || left === 0 || !password}>{t("login.resetDone")}</button>
               <button type="button" disabled={busy || wait > 0} onClick={onResend}>
                 {wait > 0 ? t("login.resendIn", { time: mmss(wait) }) : t("login.resend")}
               </button>
-              <button type="button" onClick={() => { setStep(resetting ? "reset" : signup ? "profile" : "phone"); setCode(""); setProfile(null); setResent(false); setError(null); }}>{t("login.changePhone")}</button>
+              <button type="button" onClick={() => { setStep("reset"); setCode(""); setResent(false); setError(null); }}>{t("login.changePhone")}</button>
             </div>
           </form>
         )}
 
         {step === "profile" && (
           <form onSubmit={onProfile} noValidate>
-            {!signup && <p className="notice">{t("login.newHere")}</p>}
-            {!signup && errorCode !== "invalid_dob" && <ErrorNote error={error} />}
             <div className="field">
               <label htmlFor="name">{t("login.name")}</label>
-              <input id="name" autoComplete="name" required maxLength={120} value={draft.name} autoFocus={!signup} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+              <input id="name" autoComplete="name" required maxLength={120} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
             </div>
             {!staff && <>
             <div className="field">
@@ -337,31 +297,28 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
               </select>
             </div>
             </>}
-            {signup && phoneField}
-            {!staff && <>
-            <div className="field">
+            {phoneField}
+            {!staff && <div className="field">
               <label htmlFor="email">{t("login.email")}</label>
               <input id="email" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)}
                      aria-invalid={errorCode === "invalid_email"}
                      aria-describedby={errorCode === "invalid_email" ? "email-error email-hint" : "email-hint"} />
               <span id="email-hint" className="hint">{t("login.emailHint")}</span>
               {errorCode === "invalid_email" && <div id="email-error"><ErrorNote error={error} /></div>}
-            </div>
+            </div>}
             {passwordField(true)}
-            </>}
             <button type="submit" className="btn-primary" aria-busy={busy}
-                    disabled={busy || !draft.name.trim() || (!staff && (!draft.dob || !draft.sex || !password)) || (signup && !phone.trim())}>
-              {t(signup ? (staff ? "login.send" : "login.create") : "login.register")}</button>
+                    disabled={busy || !draft.name.trim() || (!staff && (!draft.dob || !draft.sex)) || !password || !phone.trim()}>{t("login.create")}</button>
           </form>
         )}
-        {portal !== "console" && (signup || !creating) && <p className="auth-switch">{t(signup ? "login.haveAccount" : "login.noAccount")}{" "}
+        {portal !== "console" && <p className="auth-switch">{t(signup ? "login.haveAccount" : "login.noAccount")}{" "}
           <Link to={`/${portal}/${signup ? "login" : "register"}`} state={location.state}>{t(signup ? "login.title" : `login.signup.${portal}` as Key)}</Link></p>}
         </>}
         </div>
 
-        {staff && <details className="auth-help">
-          <summary>{t("login.help")}</summary>
-          <ul>{(["login.help.wait", "login.help.number", "login.help.newest", "login.help.secret"] as const).map((k) => <li key={k}>{t(k)}</li>)}</ul>
+        {staff && !signup && <details className="auth-help">
+          <summary>{t("login.forgot")}</summary>
+          <p>{t("login.forgotStaff")}</p>
         </details>}
         <nav className="auth-portals" aria-label={t("login.portals")}>
           <span className="muted">{t("login.portals")}</span>

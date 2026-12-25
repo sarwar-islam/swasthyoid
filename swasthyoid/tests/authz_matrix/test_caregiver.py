@@ -216,8 +216,9 @@ def test_a_code_is_bound_to_its_own_request(w):
     body = {"patient_health_id": w.patient.health_id}
     if first_code != second_code:  # the son cannot use the daughter's code
         assert w.http.post(f"{URL}/confirm", headers=other.h, json={**body, "code": first_code}).status_code == 403
-    stolen = w.http.post(f"{V1}/auth/otp/verify", json={"phone": PATIENT, "code": second_code, "device_id": "x"})
-    assert stolen.status_code == 401  # nor can it log anyone in as the patient
+    stolen = w.http.post(f"{V1}/auth/password/reset", json={"phone": PATIENT, "code": second_code, "device_id": "x",
+                                                            "new_password": "a stolen one 1"})
+    assert stolen.status_code == 401  # nor can it take over the patient's account
     assert w.http.post(f"{URL}/confirm", headers=other.h, json={**body, "code": second_code}).status_code == 200
     assert can(w, other) == {"view_timeline"} and can(w) == set()
 
@@ -598,10 +599,8 @@ def test_dev_code_logging_is_off_by_default_and_refused_outside_development(monk
     assert "123456" in caplog.text and "+8801700000001" not in caplog.text and "Synthetic" not in caplog.text
 
 
-def test_without_a_gateway_login_codes_are_unavailable_not_logged(w, caplog):
+def test_without_a_gateway_codes_are_unavailable_not_logged(w, caplog):
     app.dependency_overrides.pop(deps.get_code_sender)
-    r = w.http.post(f"{V1}/auth/otp/request", json={"phone": OTHER, "device_id": "d"})
-    assert (r.status_code, r.json()["code"]) == (503, "code_delivery_unavailable")
     assert ask(w).status_code == 202  # the caregiver answer stays uniform; delivery failure is logged without the code
     assert "code delivery failed: ApiError" in caplog.text
 

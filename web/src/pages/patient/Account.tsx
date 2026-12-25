@@ -33,7 +33,8 @@ function Problem({ error }: { error: unknown }) {
     ? <p className="error-note" role="alert">{t("account.wrongCurrent")}</p> : <ErrorNote error={error} />;
 }
 
-function PasswordForm({ phone }: { phone: string }) {
+/** Also on the staff account page (components/Sessions.tsx), where the number is not known: `phone` is then empty. */
+export function PasswordForm({ phone }: { phone: string }) {
   const { t } = useI18n();
   const { api, signIn } = useSession();
   const [current, setCurrent] = useState("");

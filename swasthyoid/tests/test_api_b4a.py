@@ -7,9 +7,9 @@ import json
 
 import pytest
 
-from swasthyoid import pii
 from swasthyoid.capture import extraction_crypto
-from swasthyoid.identity import accounts
+from swasthyoid.identity import accounts, passwords
+from swasthyoid.tests.test_api_m1 import PASSWORD, enter
 from swasthyoid.tests.test_extraction_integration import V1, patient, prod, upload  # noqa: F401
 from swasthyoid.verification import review
 
@@ -48,15 +48,14 @@ def staff(b, phone, role, name):
         admin = conn.execute("SELECT id FROM users WHERE role = 'admin'").fetchone()
         admin_id = admin[0] if admin else accounts.seed_admin(conn, phone="+8801900000001", name="Synthetic Admin")["id"]
         if role == "doctor":
-            user = accounts.register_user(conn, phone=phone, role="doctor", name=name)
+            user = accounts.register_user(conn, phone=phone, role="doctor", name=name, password_hash=passwords.hashed(PASSWORD))
             cred = accounts.submit_credential(conn, user_id=user["id"], type="BMDC", number=f"SYNTH-{phone[-4:]}",
                                               doc_key="credentials/synthetic.jpg")
             accounts.approve_credential(conn, cred["id"], admin_id=admin_id)
         else:
-            accounts.create_staff(conn, admin_id=admin_id, role=role, name=name, phone=phone)
-    assert b.http.post(f"{V1}/auth/otp/request", json={"phone": phone, "device_id": "dev-1"}).status_code == 204
-    r = b.http.post(f"{V1}/auth/otp/verify", json={"phone": phone, "code": b.codes[pii.normalize_phone(phone)],
-                                                   "device_id": "dev-1", "account": "staff"})
+            accounts.create_staff(conn, admin_id=admin_id, role=role, name=name, phone=phone,
+                                  password_hash=passwords.hashed(PASSWORD))
+    r = enter(b.http, "login", phone, account="staff")
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 

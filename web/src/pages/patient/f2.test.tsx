@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ApiError, type ApiRequest, createClient, type Transport } from "../../api/client";
-import { MOCK_CODE, MOCK_PATIENT_ID, MOCK_RED_FLAG, mockTransport } from "../../api/mock";
+import { MOCK_PATIENT_ID, MOCK_RED_FLAG, mockTransport } from "../../api/mock";
 import type { Rule, VitalSaved } from "../../api/types";
 import { ADMIN_TOKEN, axeViolations, DOCTOR_TOKEN, PATIENT_TOKEN, renderApp, REVIEWER_TOKEN } from "../../test-utils";
 
@@ -41,9 +41,9 @@ async function withSetting(transport: Transport, overrides: Record<string, numbe
 /** A SYNTHETIC plausibility rule, written and approved by two reviewers (B5 four-eyes); no clinical number. */
 async function approvePlausibility(transport: Transport) {
   await createClient(transport, () => ADMIN_TOKEN).request("POST", "/admin/staff",
-    { body: { role: "clinical_reviewer", name: "Synthetic Reviewer 2", phone: "+8801900000011" } });
-  const { access_token } = await createClient(transport).request<{ access_token: string }>("POST", "/auth/otp/verify",
-    { body: { phone: "+8801900000011", code: MOCK_CODE, device_id: "t", account: "staff" } });
+    { body: { role: "clinical_reviewer", name: "Synthetic Reviewer 2", phone: "+8801900000011", password: "a synthetic one" } });
+  const { access_token } = await createClient(transport).request<{ access_token: string }>("POST", "/auth/password/login",
+    { body: { phone: "+8801900000011", password: "a synthetic one", device_id: "t", account: "staff" } });
   const rule = await createClient(transport, () => access_token).request<Rule>("POST", "/rules", { body: { rule_type: "vital_plausibility", severity: null,
     definition: { schema: 1, vital_type: "bp", unit: "mmHg", component: "systolic", at_least: 81, at_most: 9999 },
     explanation: { en: "SYNTH plausibility", bn: "SYNTH plausibility" } } });

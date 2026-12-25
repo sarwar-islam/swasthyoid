@@ -90,6 +90,18 @@ def test_a_reading_is_saved_as_written_and_patient_reported(api, b5):
     assert [x["id"] for x in api.http.get(f"{V1}/vitals", headers=b5.patient).json()] == [body["id"]]
 
 
+@pytest.mark.parametrize("vital, value, unit, context", [("pulse", "72", "bpm", "resting"), ("weight", "61.5", "kg", "home")])
+def test_pulse_and_weight_are_kept_and_never_judged(api, b5, vital, value, unit, context):
+    rule(api, b5, VT_BP)  # an approved rule about another vital says nothing about these
+    body = {**bp(), "vital_type": vital, "value": value, "unit": unit, "context": context}
+    r = post(api, b5.patient, body)
+    assert r.status_code == 201, r.text
+    assert (r.json()["reading"]["value"], r.json()["reading"]["unit"]) == (value, unit)
+    assert r.json()["evaluation"]["level"] == "not_evaluated"
+    for wrong in ({"unit": "mmHg"}, {"context": "fasting"}, {"value": "0"}, {"value": "120/80"}):
+        assert post(api, b5.patient, {**body, "id": str(uuid4()), **wrong}).json()["code"] == "invalid_reading"
+
+
 def test_glucose_keeps_its_unit_with_no_conversion(api, b5):
     r = post(api, b5.patient, glucose("110", unit="mg/dL", context="post_meal")).json()["reading"]
     assert (r["value"], r["unit"], r["context"]) == ("110", "mg/dL", "post_meal")

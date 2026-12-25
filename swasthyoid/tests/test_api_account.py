@@ -77,10 +77,10 @@ def test_an_account_without_a_password_is_told_to_use_the_reset(api, patient):  
     assert change_password(api, who)[:2] == (409, "password_not_set")
 
 
-def test_only_a_signed_in_patient_can_change_them(api, mail):  # noqa: F811
+def test_only_a_signed_in_patient_has_an_email_to_change(api, mail):  # noqa: F811
+    assert api.http.post(f"{V1}/me/password", json={"current_password": GOOD, "new_password": OTHER}).status_code == 401
     doctor = login(api, DOCTOR, account="staff", staff={"role": "doctor", "name": "Synthetic Doctor"})
-    for path, body in (("/me/password", {"current_password": GOOD, "new_password": OTHER}),
-                       ("/me/email", {"current_password": GOOD, "new_email": NEW_EMAIL}),
+    for path, body in (("/me/email", {"current_password": GOOD, "new_email": NEW_EMAIL}),
                        ("/me/email/confirm", {"code": "123456"})):
         assert api.http.post(f"{V1}{path}", json=body).status_code == 401
         assert api.http.post(f"{V1}{path}", headers=doctor, json=body).status_code == 403

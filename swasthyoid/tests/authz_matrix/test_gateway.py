@@ -15,7 +15,7 @@ from swasthyoid.api.main import app
 from swasthyoid.core import audit
 from swasthyoid.core import consent_authz as c1
 from swasthyoid.identity import accounts
-from swasthyoid.tests.test_api_m1 import PROFILE, V1, api, approve, login, people, request_consent  # noqa: F401
+from swasthyoid.tests.test_api_m1 import PASSWORD, PROFILE, V1, api, approve, login, people, request_consent  # noqa: F401
 
 served = []  # patient ids whose data the probe handler actually returned
 
@@ -109,7 +109,8 @@ def test_other_roles_are_denied_even_with_a_consent_in_place(world, role):
     else:
         # an admin creates the account (console roles never self-register; owner decision 2026-11-16)
         r = world.api.http.post(f"{V1}/admin/staff", headers=world.p.admin,
-                                json={"role": role, "name": "Synthetic Staff", "phone": "+8801900000009"})
+                                json={"role": role, "name": "Synthetic Staff", "phone": "+8801900000009",
+                                      "password": PASSWORD})
         assert r.status_code == 201, r.text
         headers = login(world.api, "+8801900000009", account="staff")
     r = read(world, headers)

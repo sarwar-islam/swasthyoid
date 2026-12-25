@@ -13,6 +13,7 @@ import { ErrorBoundary, NotFound } from "./pages/Problem";
 import { CareDocument, CaregiverFrame, CareIndex, CareRoute, CARE_TABS, Caregiving } from "./pages/patient/Caregiver";
 import { ConsentCenter, QrConsentPage } from "./pages/patient/Consent";
 import { Inbox } from "./pages/patient/Inbox";
+import { Ask } from "./pages/patient/Ask";
 import { Capture } from "./pages/patient/Capture";
 import { DocumentPage } from "./pages/patient/Document";
 import { Home } from "./pages/patient/Home";
@@ -136,6 +137,7 @@ export function AppRoutes() {
           <Route path="profile" element={<Profile />} />
           <Route path="account" element={<Account />} />
           <Route path="records" element={<Records />} />
+          <Route path="ask" element={<Ask />} />
           <Route path="summary" element={<HealthSummary />} />
           <Route path="trends" element={<Trends />} />
           <Route path="check" element={<RecordCheck />} />

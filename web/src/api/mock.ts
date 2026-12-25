@@ -1,9 +1,9 @@
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
-  ChangeEmailBody, ChangePasswordBody, ChangePhoneBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, SimilarMedicine, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientProfile, PatientNotification, ResetBody, SignUpBody, VaccinationEntry, VisitNote,
+  ChangeEmailBody, ChangePasswordBody, ChangePhoneBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, SimilarMedicine, NotificationKind, PasswordLoginBody, PatientProfile, PatientNotification, ResetBody, SignUpBody, VaccinationEntry, VisitNote,
   QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
-  StaffVerifyBody, Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
+  Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
   WorkerMetrics,
 } from "./types";
@@ -288,6 +288,7 @@ function createState() {
              [MOCK_PENDING_VERIFIER_ID]: { id: MOCK_PENDING_VERIFIER_ID, role: "verifier", name: "সিনথেটিক নতুন স্বাস্থ্যকর্মী", status: "pending",
                                            emergency_enabled: false, credential: null },
            } as Record<string, StaffMe>,
+           staffPasswords: new Map<string, string>(), // the seeded ones have MOCK_PASSWORD
            staffPhones: new Map([[MOCK_DOCTOR_PHONE, DOCTOR_ID], [MOCK_PENDING_DOCTOR_PHONE, PENDING_DOCTOR_ID], [MOCK_VERIFIER_PHONE, MOCK_VERIFIER_ID],
                                  [MOCK_REVIEWER_PHONE, MOCK_REVIEWER_ID], [MOCK_ADMIN_PHONE, MOCK_ADMIN_ID],
                                  [MOCK_PENDING_VERIFIER_PHONE, MOCK_PENDING_VERIFIER_ID]]),
@@ -379,6 +380,8 @@ const notEvaluated = (reason: string): VitalEvaluation => ({ level: "not_evaluat
 const VITAL_VOCAB: Record<VitalType, { units: VitalUnit[]; contexts: VitalContext[]; components: string[] }> = {
   bp: { units: ["mmHg"], contexts: ["home", "resting"], components: ["systolic", "diastolic"] },
   glucose: { units: ["mmol/L", "mg/dL"], contexts: ["fasting", "post_meal", "random"], components: [] },
+  pulse: { units: ["bpm"], contexts: ["home", "resting"], components: [] },
+  weight: { units: ["kg"], contexts: ["home"], components: [] },
 };
 const positive = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
 /** null when the definition fits; "unit" or "shape" otherwise. */
@@ -738,6 +741,7 @@ export function mockTransport(): Transport {
   const SEVERITIES: Severity[] = ["contraindicated", "major", "moderate", "minor"];
   const credentialView = (u: StaffMe): CredentialReview => ({ id: `cred-${u.id.slice(0, 8)}`, user_id: u.id, name: u.name, role: "doctor", type: "BMDC",
     number: u.credential!.number, status: u.credential!.status, user_status: u.status, has_document: u.credential!.has_document });
+  const staffPassword = (id: string) => s.staffPasswords.get(id) ?? MOCK_PASSWORD;
   const staffView = (x: StaffMe): StaffAccount => ({ id: x.id, role: x.role as StaffAccount["role"], name: x.name, status: x.status,
     phone_tail: [...s.staffPhones].find(([, id]) => id === x.id)?.[0].slice(-4) ?? null });
   // W2: credential id -> the uploaded image; the submitted doctor starts with a synthetic one so the admin can approve
@@ -797,37 +801,17 @@ export function mockTransport(): Transport {
       const held = body?.refresh_token === undefined ? cookies[body?.account ?? "patient"] : undefined;
       return held ? signedIn(r, held.sub, held.role) : error(401, "invalid_session", "Log in again.");
     }],
-    ["POST", "/auth/otp/request", (r) => {
-      return bdMobile((r.body as { phone?: unknown } | undefined)?.phone) ? ok(null, 204) : error(422, "invalid_phone", "Enter a phone number.");
-    }],
-    ["POST", "/auth/otp/verify", (r) => {
-      const body = r.body as Partial<OtpVerifyBody & StaffVerifyBody> | undefined;
-      if (body?.code !== MOCK_CODE) return error(401, "invalid_code", "The code is wrong or has expired.");
-      const phone = bdMobile(body.phone) ?? "";
-      if (body.account === "staff") {
-        let id = s.staffPhones.get(phone);
-        if (!id) {
-          if (!body.staff?.name) return error(409, "registration_required", "Request a new code and send your profile with it.");
-          if (body.staff.role !== "doctor" && body.staff.role !== "verifier") return error(422, "invalid_role", "This role cannot register here.");
-          id = crypto.randomUUID();
-          s.staffPhones.set(phone, id);
-          s.staff[id] = { id, role: body.staff.role, name: body.staff.name, status: "pending", emergency_enabled: false, credential: null };
-        }
-        if (s.staff[id].status === "suspended") return error(403, "user_suspended", "This account is suspended.");
-        return signedIn(r, id, s.staff[id].role);
-      }
-      if (!s.phones.has(phone)) {
-        if (!body.profile) return error(409, "registration_required", "Request a new code and send your profile with it.");
-        s.phones.add(phone); // shortcut: every mock registration signs in to the one synthetic patient
-      }
-      if (s.passwords.has(phone)) return error(403, "password_required", "This account signs in with its password.");
-      return signedIn(r, MOCK_PATIENT_ID, "patient");
-    }],
-    // patient passwords, as the server (the mock does not count wrong ones, and its email code is MOCK_CODE)
+    // passwords, as the server (the mock does not count wrong ones, and its email code is MOCK_CODE)
     ["POST", "/auth/password/login", (r) => {
       const body = r.body as PasswordLoginBody;
       const phone = bdMobile(body.phone);
       if (!phone) return error(422, "invalid_phone", "Enter a phone number.");
+      if (body.account === "staff") {
+        const id = s.staffPhones.get(phone);
+        if (!id || staffPassword(id) !== body.password) return error(401, "invalid_password", "The number or the password is wrong.");
+        if (s.staff[id].status === "suspended") return error(403, "user_suspended", "This account is suspended.");
+        return signedIn(r, id, s.staff[id].role);
+      }
       if (s.passwords.get(phone) === body.password) s.account = phone;
       return s.passwords.get(phone) === body.password ? signedIn(r, MOCK_PATIENT_ID, "patient") : error(401, "invalid_password", "The number or the password is wrong.");
     }],
@@ -835,6 +819,15 @@ export function mockTransport(): Transport {
       const body = r.body as SignUpBody;
       const phone = bdMobile(body.phone);
       if (!phone) return error(422, "invalid_phone", "Enter a phone number.");
+      if (body.account === "staff") {
+        if (body.staff?.role !== "doctor" && body.staff?.role !== "verifier") return error(422, "invalid_role", "This role cannot register here.");
+        if (s.staffPhones.has(phone)) return error(409, "phone_registered", "This number already has an account.");
+        const id = crypto.randomUUID();
+        s.staffPhones.set(phone, id);
+        s.staffPasswords.set(id, body.password);
+        s.staff[id] = { id, role: body.staff.role, name: body.staff.name, status: "pending", emergency_enabled: false, credential: null };
+        return signedIn(r, id, body.staff.role);
+      }
       if (s.phones.has(phone)) return error(409, "phone_registered", "This number already has an account.");
       s.phones.add(phone); // shortcut: every mock registration signs in to the one synthetic patient
       s.passwords.set(phone, body.password);
@@ -852,8 +845,15 @@ export function mockTransport(): Transport {
     }],
     // the account page, as the server: the current password again; a new email only after MOCK_CODE (no limits counted here)
     ["POST", "/me/password", (r) => {
-      if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
       const body = r.body as ChangePasswordBody;
+      const u = s.staff[who(r)?.sub ?? ""];
+      if (u) {
+        if (staffPassword(u.id) !== body.current_password) return error(403, "invalid_password", "The current password is wrong.");
+        if ([...body.new_password].length < 8) return error(422, "weak_password", "Choose a stronger password.");
+        s.staffPasswords.set(u.id, body.new_password);
+        return signedIn(r, u.id, u.role);
+      }
+      if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
       if (s.passwords.get(s.account) !== body.current_password) return error(403, "invalid_password", "The current password is wrong.");
       if ([...body.new_password].length < 8) return error(422, "weak_password", "Choose a stronger password.");
       s.passwords.set(s.account, body.new_password);
@@ -1454,7 +1454,7 @@ export function mockTransport(): Transport {
       // P6, as the server (safety/definitions.py parse_vital): the strict vital shapes; the vocabulary is the existing one
       if (b.rule_type === "vital_threshold" || b.rule_type === "vital_plausibility") {
         const bad = vitalShapeError(b.rule_type, def as Record<string, unknown>);
-        if (bad === "unit") return error(422, "invalid_vital_threshold", "A vital rule needs vital_type bp or glucose and a matching unit.");
+        if (bad === "unit") return error(422, "invalid_vital_threshold", "A vital rule needs vital_type bp, glucose, pulse or weight and a matching unit.");
         if (bad) return error(422, "invalid_rule_definition", "This rule type needs its schema-1 definition.");
       }
       if (!engineShapeOk(b.rule_type!, b.severity, def as Record<string, unknown>)) {
@@ -1593,18 +1593,32 @@ export function mockTransport(): Transport {
     ["POST", "/admin/staff", (r) => {
       const u = consoleUser(r, "admin");
       if (!isUser(u)) return u;
-      const b = (r.body ?? {}) as { role?: unknown; name?: unknown; phone?: unknown };
+      const b = (r.body ?? {}) as { role?: unknown; name?: unknown; phone?: unknown; password?: unknown };
       if (b.role !== "verifier" && b.role !== "clinical_reviewer") return error(422, "invalid_role", "Choose verifier or clinical reviewer.");
       const name = String(b.name ?? "").trim();
       const phone = bdMobile(b.phone);
       if (!name) return error(422, "invalid_name", "Enter the person's name.");
       if (!phone) return error(422, "invalid_phone", "Enter a phone number.");
+      const password = String(b.password ?? "");
+      if (password.length < 8) return error(422, "weak_password", "Choose a stronger password.");
       if (s.staffPhones.has(phone)) return error(409, "phone_exists", "This phone number already has an account.");
       const id = crypto.randomUUID();
       s.staff[id] = { id, role: b.role, name, status: "verified", emergency_enabled: false, credential: null };
       s.staffPhones.set(phone, id);
+      s.staffPasswords.set(id, password);
       staffAudit(u, "staff.create", id);
       return ok(staffView(s.staff[id]), 201);
+    }],
+    ["POST", "/admin/users/{id}/password", (r, p) => {
+      const u = consoleUser(r, "admin");
+      if (!isUser(u)) return u;
+      const target = s.staff[p.id];
+      if (!target || target.role === "admin") return error(404, "not_found", "No staff member with this id.");
+      const password = String((r.body as { password?: unknown } | undefined)?.password ?? "");
+      if (password.length < 8) return error(422, "weak_password", "Choose a stronger password.");
+      s.staffPasswords.set(target.id, password);
+      staffAudit(u, "auth.password_set", target.id);
+      return ok(null, 204);
     }],
     ["POST", "/admin/staff/{id}/approve", (r, p) => {
       const u = consoleUser(r, "admin");

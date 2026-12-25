@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient, type ApiRequest, type Transport } from "../api/client";
-import { MOCK_ADMIN_PHONE, MOCK_CODE, MOCK_REVIEWER_PHONE, mockTransport } from "../api/mock";
+import { MOCK_ADMIN_PHONE, MOCK_PASSWORD, MOCK_REVIEWER_PHONE, mockTransport } from "../api/mock";
 import { ADMIN_TOKEN, axeViolations, renderApp, REVIEWER_TOKEN } from "../test-utils";
 
 // F5 console screens in Bangla and English on the in-memory mock (no network). Widths and focus rings are checked in the browser.
@@ -26,28 +26,28 @@ const click = (name: RegExp | string) => fireEvent.click(screen.getByRole("butto
 const asReviewer = (path: string, lang: "bn" | "en" = "en", transport?: Transport) => renderApp(path, { lang, token: REVIEWER_TOKEN, transport });
 const asAdmin = (path: string, lang: "bn" | "en" = "en", transport?: Transport) => renderApp(path, { lang, token: ADMIN_TOKEN, transport });
 
-async function signIn(phone: string) {
+function signIn(phone: string) {
   type("Mobile number", phone);
-  click("Send code");
-  type(await screen.findByLabelText("One-time code") && "One-time code", MOCK_CODE);
+  type("Password", MOCK_PASSWORD);
   click("Sign in");
 }
 
 describe("console sign-in", () => {
   it("an admin lands on credential approvals and a reviewer on the rule registry", async () => {
     renderApp("/console/login", { lang: "en" });
-    await signIn(MOCK_ADMIN_PHONE);
+    signIn(MOCK_ADMIN_PHONE);
     expect(await screen.findByRole("heading", { level: 1, name: "Credential approvals" })).toBeTruthy();
     cleanup();
     renderApp("/console/login", { lang: "en" });
-    await signIn(MOCK_REVIEWER_PHONE);
+    signIn(MOCK_REVIEWER_PHONE);
     expect(await screen.findByRole("heading", { level: 1, name: "Rule registry" })).toBeTruthy();
   });
 
   it("never offers self-registration for a console account", async () => {
     renderApp("/console/login", { lang: "en" });
-    await signIn("+8801900000099");
-    expect((await screen.findByRole("alert")).textContent).toMatch("Only an admin can create console accounts.");
+    signIn("+8801900000099");
+    expect((await screen.findByRole("alert")).textContent).toMatch("The number or the password isn't right.");
+    expect(screen.queryByText("New here?")).toBeNull();
     expect(screen.queryByLabelText("Full name")).toBeNull();
   });
 
@@ -238,11 +238,21 @@ describe("admin", () => {
     type("Role", "clinical_reviewer");
     type("Full name", "Synthetic Reviewer 2");
     type("Mobile number", "+৮৮০১৯০০০০০০১১"); // Bangla digits are converted before sending
+    type("Password", "a synthetic one");
     click("Create account");
     expect(await screen.findByText("Synthetic Reviewer 2's account is created. They can sign in now.")).toBeTruthy();
     expect(seen.find((r) => r.method === "POST" && r.path === "/admin/staff")!.body)
-      .toEqual({ role: "clinical_reviewer", name: "Synthetic Reviewer 2", phone: "+8801900000011" });
+      .toEqual({ role: "clinical_reviewer", name: "Synthetic Reviewer 2", phone: "+8801900000011", password: "a synthetic one" });
     const row = (await screen.findByText("Synthetic Reviewer 2")).closest("li")!;
+    // they forgot it: a new one, refused while too easy
+    fireEvent.click(within(row).getByRole("button", { name: "Set a new password" }));
+    fireEvent.change(within(row).getByLabelText("New password"), { target: { value: "short" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Save new password" }));
+    expect((await within(row).findByRole("alert")).textContent).toMatch("too short or too easy");
+    fireEvent.change(within(row).getByLabelText("New password"), { target: { value: "another synthetic" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Save new password" }));
+    expect(await within(row).findByText(/Synthetic Reviewer 2 has a new password/)).toBeTruthy();
+    expect(seen.filter((r) => r.path.endsWith("/password")).at(-1)!.body).toEqual({ password: "another synthetic" });
     fireEvent.click(within(row).getByRole("button", { name: "Suspend" }));
     fireEvent.click(within(row).getByRole("button", { name: "Suspend" }));
     expect(within(row).getByRole("alert").textContent).toBe("Write a reason.");

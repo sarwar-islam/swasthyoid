@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { mockTransport } from "../api/mock";
+import { MOCK_PASSWORD, mockTransport } from "../api/mock";
 import type { ApiRequest } from "../api/client";
 import { axeViolations, DOCTOR_TOKEN, renderApp } from "../test-utils";
 
@@ -36,5 +36,27 @@ describe("UX-3c where you're signed in", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "My account" })).toBeTruthy();
     expect(await screen.findByText("This device")).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("a doctor signs out on every device there, as a patient does", async () => {
+    const inner = mockTransport();
+    const seen: string[] = [];
+    renderApp("/doctor/account", { lang: "en", token: DOCTOR_TOKEN, transport: (r) => { seen.push(r.path); return inner(r); } });
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out on all devices" }));
+    expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+    expect(seen).toContain("/auth/logout-all");
+  });
+
+  it("a doctor changes their own password there", async () => {
+    renderApp("/doctor/account", { lang: "en", token: DOCTOR_TOKEN });
+    const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const save = () => fireEvent.click(screen.getByRole("button", { name: "Save new password" }));
+    type("Current password", "not the password");
+    type("New password", "another synthetic");
+    save();
+    expect((await screen.findByRole("alert")).textContent).toMatch("The current password isn't right.");
+    type("Current password", MOCK_PASSWORD);
+    save();
+    expect(await screen.findByText(/Password changed/)).toBeTruthy();
   });
 });

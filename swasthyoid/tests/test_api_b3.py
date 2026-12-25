@@ -3,7 +3,7 @@ import json
 
 from swasthyoid.core import notification
 from swasthyoid.tests.test_api_b2 import cast, qr_request  # noqa: F401
-from swasthyoid.tests.test_api_m1 import PATIENT, PROFILE, V1, api, login, people, request_consent  # noqa: F401
+from swasthyoid.tests.test_api_m1 import PATIENT, PROFILE, V1, api, enter, login, people, request_consent  # noqa: F401
 
 CAREGIVER = "+8801700000005"
 
@@ -78,10 +78,7 @@ def test_a_patient_is_told_about_a_sign_in_from_a_new_device_once(api):  # noqa:
     assert inbox(api, first) == []  # the device the account was opened on
 
     def sign_in(device, agent):
-        body = {"phone": PATIENT, "device_id": device}
-        assert api.http.post(f"{V1}/auth/otp/request", json=body).status_code == 204
-        r = api.http.post(f"{V1}/auth/otp/verify", headers={"User-Agent": agent},
-                          json={**body, "account": "patient", "code": api.codes[PATIENT]})
+        r = enter(api.http, "login", PATIENT, device, {"User-Agent": agent})
         assert r.status_code == 200, r.text
 
     agent = "Mozilla/5.0 (Linux; Android 14) Chrome/130.0 Mobile Safari/537.36"
