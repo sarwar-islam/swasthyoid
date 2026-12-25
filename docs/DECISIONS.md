@@ -3485,3 +3485,24 @@ The owner asked for the half-built parts to be finished. Reminders are the one t
 - **Not built:** SMS and push (S2), an end for a written duration, advised-test nudges.
 - **Left as they were, because the text or approval is not ours to write:** real safety rules, triage questions, first-aid cards (clinical
   reviewer) and emergency access (clinical reviewer and lawyer, FRD M10).
+
+## Every account signs in the same way (2026-12-25)
+
+Owner decision: one rule for signing in and out, for every role. The phone code for staff is gone, and with it `POST /auth/otp/request`
+and `/auth/otp/verify`. This replaces "Staff keep signing in with a phone code" of 2026-12-15; the rest of that section holds for all.
+
+- **Sign-in:** number and password for patient, doctor, verifier, clinical reviewer and admin. The request says which kind of account
+  (`account`: `patient` or `staff`), because one number may hold both. Each has its own password and its own count of wrong ones.
+- **Sign-up:** a doctor or verifier signs up as a patient does, and can still do nothing until an admin approves them.
+- **First password of an admin-created account:** the admin types it in and tells it to the person.
+- **Forgotten:** a patient's by a code to their email, as before. Staff have no email here, so an admin sets a new one
+  (`POST /admin/users/{id}/password`): every session ends, and the audit log names the admin. Never another admin's.
+- **Change it:** the staff account page has the patient's form (`POST /me/password`).
+- **Signing out:** the same button and question everywhere, and "Sign out on all devices" is now on the staff account page too.
+- **An account without a password** (staff from before today, or an admin seeded without one) lets nobody in until one is set, and its
+  number cannot be registered again.
+- **Not changed:** the codes a patient reads out for a consent, an assisted session or a caregiver request (they prove consent, they
+  sign nobody in), and the idle limits: 30 minutes for patients, 15 for staff (W2).
+- **Known gaps:** a staff member's number is no longer proved by a code. The admin who approves must know the person: for a doctor the
+  BMDC certificate, for a verifier only what the admin knows. The admin knows a password they set until it is changed; nothing forces that.
+- **Order:** the server and the web must be updated together: each calls or offers routes the other's older version does not have.

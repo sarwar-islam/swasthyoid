@@ -113,16 +113,21 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 | `worker-safety` | `python -m swasthyoid.workers.safety` | no catalog: every check is `blocked: catalog_unavailable` (fail closed) |
 | `worker-notify` | `python -m swasthyoid.workers.deliver` | `NOTIFY_CHANNEL` = `in_app` or `sms_console`; `sms_gateway` exits 2 until S2 |
 | `web` | the built web app (live API mode, landing pre-rendered) | static files only |
-| `nginx` | edge proxy on port 80 | `/api` to api, the rest to web; CSP, HSTS, nosniff, no-referrer; 10 r/s per address on `/api`, 10 a minute on sign-in codes |
+| `nginx` | edge proxy on port 80 | `/api` to api, the rest to web; CSP, HSTS, nosniff, no-referrer; 10 r/s per address on `/api`, 10 a minute on password sign-in |
 
 Workers restart on failure up to five times; exit 2 is a configuration error and fails the same way each time.
 **TLS:** terminate it in front of nginx (a load balancer, or a `listen 443 ssl` block with your certificates). HSTS only
 takes effect over HTTPS. The CSP pins the one inline script by its hash: if `web/scripts/prerender.mjs` changes that
 script, update the hash in `deploy/nginx.conf` and `deploy/vercel.json` (the test fails until you do).
 
+**The first admin:** `accounts.seed_admin(conn, phone=..., name=..., password_hash=passwords.hashed(...))`, run once against the
+database (never over HTTP). An admin's own forgotten password is replaced the same way, with `passwords.set_password(conn, id, ...,
+role="admin")`: no other admin can do it in the app. Staff accounts from before 2026-12-25 have no password: an admin sets one.
+
 **Synthetic demo data:** set `APP_ENV=development` in `deploy/.env`, then
 `docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile demo run --rm seed`. It fills an empty
-database only. With `DEV_LOG_CODES=1` the API writes sign-in codes to its own log (there is no SMS gateway until S2):
+database only. The seed prints the password of its synthetic accounts. With `DEV_LOG_CODES=1` the API writes the codes a patient
+reads out (consent, assisted session, caregiver) to its own log (there is no SMS gateway until S2):
 acceptable for a synthetic demo, **never with real people**.
 
 ## Backup and restore
@@ -162,8 +167,8 @@ and serves the API. Gradio must own port 7860 on ZeroGPU, with SSR off, and forw
 from exactly those files.
 
 - **Update it:** `python deploy/hf-space/push.py sarwarcss/swasthyoid-api` (needs your own `huggingface_hub` login).
-- **Sign-in codes:** in the Space's Logs tab (`DEV one-time code for ...`). There is no SMS gateway until S2. Patients sign in
-  with a password: the seed prints the synthetic patients' password in the same log.
+- **Signing in:** every synthetic account, staff too, has the password the seed prints in the Space's Logs tab (a new one at each
+  restart). The codes a patient reads out for a consent are in the same log (`DEV one-time code for ...`): no SMS gateway until S2.
 - **Password reset email:** without settings the reset code is in the Logs tab (`DEV password reset code ...`). To send real
   email: make a free Brevo account, verify the sender address there, create an API key, and add `BREVO_API_KEY` as a Space
   **secret** and `EMAIL_FROM` (the verified address) as a variable; then restart the Space.
