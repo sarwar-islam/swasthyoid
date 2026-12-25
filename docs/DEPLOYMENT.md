@@ -111,7 +111,7 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 | `api` | uvicorn, `--proxy-headers` | applies the schema at startup; `RATE_LIMIT_PER_MINUTE` per client address |
 | `worker-extract` | `python -m swasthyoid.workers.extract` | idles until an OCR adapter is approved (D18) |
 | `worker-safety` | `python -m swasthyoid.workers.safety` | no catalog: every check is `blocked: catalog_unavailable` (fail closed) |
-| `worker-notify` | `python -m swasthyoid.workers.deliver` | `NOTIFY_CHANNEL` = `in_app` or `sms_console`; `sms_gateway` exits 2 until S2 |
+| `worker-notify` | `python -m swasthyoid.workers.deliver` | the in-app inbox only: no SMS, email or push |
 | `web` | the built web app (live API mode, landing pre-rendered) | static files only |
 | `nginx` | edge proxy on port 80 | `/api` to api, the rest to web; CSP, HSTS, nosniff, no-referrer; 10 r/s per address on `/api`, 10 a minute on password sign-in |
 
@@ -126,9 +126,8 @@ role="admin")`: no other admin can do it in the app. Staff accounts from before 
 
 **Synthetic demo data:** set `APP_ENV=development` in `deploy/.env`, then
 `docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile demo run --rm seed`. It fills an empty
-database only. The seed prints the password of its synthetic accounts. With `DEV_LOG_CODES=1` the API writes the codes a patient
-reads out (consent, assisted session, caregiver) to its own log (there is no SMS gateway until S2):
-acceptable for a synthetic demo, **never with real people**.
+database only. The seed prints the password of its synthetic accounts. The codes a patient
+reads out (consent, assisted session, caregiver) show in that patient's own app, on the Consent page; they are never logged or sent.
 
 ## Backup and restore
 
@@ -168,10 +167,7 @@ from exactly those files.
 
 - **Update it:** `python deploy/hf-space/push.py sarwarcss/swasthyoid-api` (needs your own `huggingface_hub` login).
 - **Signing in:** every synthetic account, staff too, has the password the seed prints in the Space's Logs tab (a new one at each
-  restart). The codes a patient reads out for a consent are in the same log (`DEV one-time code for ...`): no SMS gateway until S2.
-- **Password reset email:** without settings the reset code is in the Logs tab (`DEV password reset code ...`). To send real
-  email: make a free Brevo account, verify the sender address there, create an API key, and add `BREVO_API_KEY` as a Space
-  **secret** and `EMAIL_FROM` (the verified address) as a variable; then restart the Space.
+  restart). The codes a patient reads out are on the Consent page of that patient's app.
 - **Restarts:** the database, uploads and keys start fresh; the synthetic seed runs again.
 - **Checked live:** `/health`, sign-in as the seeded patient, a synthetic English prescription uploaded, PaddleOCR read
   it (document moved to `needs_review`, no failed attempts). Reading is English only; Bangla needs Jonaki.

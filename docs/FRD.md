@@ -133,7 +133,6 @@ flowchart LR
 
     SYS[["SwasthyoID Platform"]]
 
-    SYS --> SMS["SMS and Push gateway"]
     SYS --> MOD["Owner-supplied AI models (local, behind adapters)"]
     SYS --> AI["Cloud AI provider (only with patient opt-in)"]
     SYS --> CAT["Drug catalog source (licence checked)"]
@@ -230,7 +229,6 @@ flowchart TB
     WK --> S3
     WK -. "opt-in only" .-> EXT["External AI provider"]
     SCH["Scheduled jobs (reminders, expiry sweeps, audit integrity job)"] --> PG
-    WK --> GW["SMS and push gateway"]
 ```
 
 ### 3.5 Technology stack
@@ -345,26 +343,20 @@ sequenceDiagram
     participant SRC as Source module
     participant Q as Notification queue
     participant W as Worker
-    participant PUSH as Push channel
-    participant SMS as SMS channel
     participant APP as In-app inbox
     participant AUD as Audit
 
     SRC->>Q: enqueue event (persisted first)
     Q->>W: deliver
-    W->>PUSH: send
-    alt push fails
-        W->>SMS: send
-    end
-    alt SMS fails
+    W->>APP: show
+    alt it fails
         W->>W: retry with backoff up to limit
-        W->>APP: in-app fallback
         W->>AUD: log notification failure
     end
     W->>Q: record delivery status
 ```
 
-Bangla by default, quiet hours in Asia/Dhaka (emergency-access alerts and critical safety messages ignore quiet hours). Templates for vitals and emergency are clinician-approved. Consent and emergency-access security notices cannot be switched off. The health event or audit record exists regardless of delivery.
+**In-app only: no SMS, email or push (owner decision 2026-12-25).** Bangla by default, quiet hours in Asia/Dhaka (emergency-access alerts and critical safety messages ignore quiet hours). Templates for vitals and emergency are clinician-approved. Consent and emergency-access security notices cannot be switched off. The health event or audit record exists regardless of delivery.
 
 ### 4.4 C4 — Event and Provenance
 
@@ -389,11 +381,11 @@ Appointment-Bound Explicit Consent. Their numbers are not reused; doctor access 
 
 ### M1 — Identity, Health ID and Consent Center
 - Patient registration with a profile (name, date of birth, sex, language), Health ID issue.
-- Patient password (owner decision 2026-12-15, no SMS and no paid service): a patient signs up with the profile, the number and a password, and an optional email; signs in with the number and the password, with no OTP; a forgotten password is replaced with a code sent to that email. The number is not verified. Owner decision 2026-12-25: every other role signs in the same way. Doctors and verifiers sign up with a password; an admin gives verifiers and reviewers their first one, and replaces a forgotten staff password. No OTP signs anyone in.
+- Patient password (owner decision 2026-12-15, no SMS and no paid service): a patient signs up with the profile, the number and a password; signs in with the number and the password, with no OTP; a forgotten password cannot be recovered or reset by anyone (owner decision 2026-12-25): the person opens a new account with another number. The number is not verified. Owner decision 2026-12-25: every other role signs in the same way. Doctors and verifiers sign up with a password; an admin gives verifiers and reviewers their first one, and replaces a forgotten staff password. No OTP signs anyone in.
 - Doctor and verifier onboarding with credential verification (section 2).
 - Short-lived JWT access and refresh tokens, device binding.
 - **Consent Center:** one list of every consent (who, purpose, categories, expiry), one-tap revoke, access history from the audit log, separate cloud-AI opt-in toggle, emergency profile settings.
-- Doctor requests consent by Health ID, the patient confirms by OTP or QR.
+- Doctor requests consent by Health ID, the patient confirms by OTP or QR. An OTP is a one-time code shown only in the patient's own signed-in app, for them to read out; it is never sent anywhere (owner decision 2026-12-25).
 - Edge cases: phone number change (re-verify, log out old devices), shared phone (app lock), minors and guardians (open question).
 - **Done when:** a doctor without consent gets 403 and an audit entry exists; revoke blocks the next request; an unverified doctor cannot request consent.
 
@@ -409,7 +401,7 @@ sequenceDiagram
 
     Doc->>API: POST /consents/requests (Health ID, scope)
     API->>C1: create consent (pending)
-    C1->>C3: send one-time code to patient
+    C1->>C3: show one-time code in the patient's app
     C3-->>Pat: OTP or QR prompt
     Pat-->>Doc: tells code or shows QR
     Doc->>API: POST /consents/requests/id/confirm (code)
@@ -440,7 +432,7 @@ sequenceDiagram
 - Drug names resolve to generic ingredients through the catalog with suggestions.
 - **Confirm:** one database transaction writes immutable events (`document_verified`), sets the document `verified`, logs each correction as before/after, and queues indexing and reminder proposals. **Reject:** status `rejected`.
 - The verifier is the patient, or staff/CHW assisting a present, consenting patient. **Presence and consent (owner decision
-  2026-11-16):** the staff member enters the patient's Health ID, a one-time code goes to the patient's own phone, and the present
+  2026-11-16):** the staff member enters the patient's Health ID, a one-time code shows in the patient's own app, and the present
   patient reads it out; only a correct, unexpired, unused code opens a short session for that staff member and patient. A tick-box
   never stands in for it. In the session the staff member may upload, list the documents not yet verified and check them; never the
   timeline, verified content or consent. The backend routes and the C1 purpose name are still to be approved (`docs/DECISIONS.md`,
@@ -590,7 +582,7 @@ flowchart TD
 
 ### M8 — Reminders and Follow-up
 - Proposals come only from verified events: medicine times from the written frequency and duration, follow-up visits, advised tests.
-- **Nothing activates until the patient confirms.** Delivery by push and SMS in Bangla with quiet hours (Asia/Dhaka).
+- **Nothing activates until the patient confirms.** Delivery in the app's inbox, in Bangla, and through the phone's own calendar if the patient adds the times; no SMS, email or push (owner decision 2026-12-25).
 - Log taken, skipped, snoozed. If an advised test has no result in its window, send a nudge.
 - Reminders repeat what the prescription says and never suggest a dose. A patient may create their own "measure BP" reminder, labelled as self-created.
 
@@ -1068,7 +1060,6 @@ All endpoints need a bearer token except password sign-up, sign-in and reset, an
 |---|---|---|
 | M1 | `POST /auth/password/register`, `/auth/password/login`, `/auth/refresh`, `/me/password` (`account`: patient or staff; owner decisions 2026-12-15 and 2026-12-25) | Any |
 | M1 | `POST /admin/users/{id}/password` (a staff member's forgotten password) | Admin |
-| M1 | `POST /auth/password/forgot`, `/auth/password/reset` (owner decision 2026-12-15); `POST /me/email`, `/me/email/confirm` (the account page) | Patient |
 | M1 | `GET /me` (approved 2026-11-15 for the patient: own `id`, `health_id`, `name`, `language`, `cloud_ai_opt_in`; approved 2026-11-16 for staff: `id`, `role`, `name`, `status`, `emergency_enabled`, `credential`) | Patient; doctor, verifier, clinical reviewer, admin |
 | M1 | `POST /credentials`, `POST /credentials/{id}/approve` | Doctor; admin |
 | M1/C1 | `POST /consents/requests`, `POST /consents/requests/{id}/confirm` (both responses carry `patient_id` and the echoed `health_id`, approved 2026-11-16) | Doctor |
@@ -1333,7 +1324,7 @@ gantt
 |---|---|---|
 | 1 | Which drug catalog source can we legally use, and on what terms? | P0 |
 | 2 | MongoDB + Qdrant, or one PostgreSQL with pgvector and pg_trgm? **DECIDED 2026-11-11: one PostgreSQL** (`docs/DECISIONS.md`) | P0 |
-| 3 | Who verifies in the pilot: patient only, or clinic staff too? **Mechanism decided 2026-11-16:** when staff/CHW verify, the present patient reads out a one-time code sent to their own phone (M3). Still open: the backend routes and C1 purpose (`docs/DECISIONS.md`, F4) and the session length (REVIEWER-PENDING) | P2 |
+| 3 | Who verifies in the pilot: patient only, or clinic staff too? **Mechanism decided 2026-11-16:** when staff/CHW verify, the present patient reads out a one-time code shown in their own app (M3). Still open: the backend routes and C1 purpose (`docs/DECISIONS.md`, F4) and the session length (REVIEWER-PENDING) | P2 |
 | 4 | Where is the system hosted, and must health data stay in Bangladesh? | P0 |
 | 5 | Is any cloud AI provider used at all, and on which terms, or is the system local-only? | P0 |
 | 6 | Is emergency access in scope, and what is the break-glass policy? | P8 |
