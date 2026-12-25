@@ -9,7 +9,7 @@ reading.PROMPT, plus their usual spellings. They only decide which box a written
 every item, and each number of a medicine on its own, before anything is saved.
 
 Input: the validated OCR result (`{"pages": [{"items": [{"text", "confidence", "position"}]}]}`) and each page's size.
-Output: a raw reading for reading.validate(), or None when nothing was recognised.
+Output: a raw reading for reading.validate(), or None when no line has a letter or a digit.
 """
 import math
 import re
@@ -70,6 +70,8 @@ _MISREAD = _re(rf"(?<!{D})(?<!{D}\s)(?:(?<!\w)(?:দিন|সপ্তাহ|�
                rf"^[0০o]\s*\+\s*[0০o]\s*\+\s*[0০o]$|^(?=.*\+)[\d\s+]*7[\d\s+]*$|"  # a schedule of nothing but zeros; or with a 7, as a handwritten 1 can look
                rf"^(?=.*\+)(?=.*[.,o-])[{D[1:-1]}o+.,\s-]+$|^{D}\s?[.,]\s?{D}\s?[.,]\s?{D}$")  # a schedule whose plus or zero was not read as one
 _TWO_SCRIPTS = _re(r"(?=.*[0-9])(?=.*[০-৯])")
+# a written-out schedule says that the line is about a medicine, also with no Rx and no "Tab." on the page
+_SCHEDULE = _re(rf"{N}\s*\+\s*{N}\s*\+\s*{N}")
 _DATE = _re(rf"(?<!{D}){D}{{1,4}}\s?[/.-]\s?(?:{D}{{1,2}}|[a-z]{{3,9}})\s?[/.-]\s?{D}{{2,4}}(?!{D})")
 _DOCTOR = _re(r"^(?:dr|prof|professor|assoc(?:iate)?\.? prof|asst\.? prof|ডা|ডাঃ|ডাক্তার|অধ্যাপক|ড)\s*[.:ঃ]?\s+\S|^(?:dr|ডা)[.ঃ]\S")
 _FACILITY = _re(r"hospital|clinic|medical college|diagnostic|health complex|হাসপাতাল|ক্লিনিক|মেডিকেল কলেজ|মেডিক্যাল কলেজ|ডায়াগনস্টিক|স্বাস্থ্য কমপ্লেক্স")
@@ -291,9 +293,20 @@ class _Reader:
             self.add("allergy", text, line)
         elif _FOLLOW.search(text) or (self.section == "follow_up" and not _DOCTOR.search(text)):
             self.add("follow_up", _bare(text), line, self.heading if self.section == "follow_up" else None)
-        elif self.section == "medication" or (self.section != "history" and _FORM.match(_bare(text))):
+        elif self.section == "medication" or (self.section != "history" and (_FORM.match(_bare(text)) or _SCHEDULE.search(text))):
             if self.section != "medication":
+                before = self.items[-1] if self.section is None and self.items else None
                 self.section, self.heading, self.medicine = "medication", None, None
+                if not _FORM.match(_bare(text)):  # a schedule: its medicine is named before it, or on the line above
+                    name, rest = _split_name(_bare(text))
+                    if re.search(r"[^\W\d_]{3}", name):
+                        self.start_medicine(line, _bare(text))
+                    elif before and before["category"] == "other" and before["label"] is None:
+                        before.update(category="medication", label=before["original_text"], rest=[(text, line)], guessed=True)
+                        self.medicine = before
+                    else:
+                        self.add("other", text, line)
+                    return
             if self.medicine is not None and _DOCTOR.search(text):
                 self.add("doctor", text, line)
             else:
@@ -326,6 +339,7 @@ def _status(text, lines, doubt=False):
 def _finish(item):
     """The item in the reading's shape (reading.validate checks it again)."""
     medicine = "rest" in item  # its dose lines have their own status; the name has its line's
+    guessed = item.pop("guessed", False)  # the line above a schedule was taken as its medicine: the patient is asked
     lines, attributes, extra, doubted = item.pop("lines"), {}, [], set()
     for text, line in item.pop("rest", []):
         found, left = _take(text)
@@ -341,7 +355,7 @@ def _finish(item):
     if extra:
         attributes["special_instruction"] = ("; ".join(t for t, _ in extra), [line for _, line in extra])
     # a medicine with no word on how much or how often: more likely unread than unwritten, so the patient is asked to look
-    doubt = medicine and (not attributes.keys() & {"dose", "frequency"} or _MISREAD.search(item["original_text"]))
+    doubt = guessed or medicine and (not attributes.keys() & {"dose", "frequency"} or _MISREAD.search(item["original_text"]))
     here = [line["box"] for line in lines if line["page"] == lines[0]["page"]]
     return {**item, "normalized": None, "source": {"page": lines[0]["page"], "box": _union(here)},
             "status": _status(item["original_text"], lines[:1] if medicine else lines, doubt),
@@ -362,7 +376,8 @@ def summary(items):
     def words(item, lang):
         if item["category"] != "medication":
             return marked(item["original_text"], item["status"], lang)
-        how = [marked(value["original_text"], value["status"], lang) for name in ("dose", "frequency", "duration", "food_instruction", "special_instruction")
+        how = [marked(value["original_text"], value["status"], lang) for name in
+               ("dose", "frequency", "duration", "route", "timing", "food_instruction", "special_instruction")
                if (value := item["attributes"].get(name)) and value["status"] != "not_mentioned"]
         return marked(item["label"], item["status"], lang) + (f" ({', '.join(how)})" if how else "")
 
@@ -373,9 +388,11 @@ def summary(items):
     for category, bn, en in parts:
         found = [i for i in items if i["category"] == category][:1 if category in ("date", "doctor") else None]
         for lang, name, stop in (("bn", bn, "।"), ("en", en, ".")):
-            if found:
+            if found and category == "medication":  # one medicine on a line
+                out[lang].append("\n".join([f"{name}:", *(f"• {words(i, lang)}" for i in found)]))
+            elif found:
                 out[lang].append(f"{name}: " + "; ".join(words(i, lang) for i in found).rstrip("।. ") + stop)
-    return {lang: " ".join(sentences) or None for lang, sentences in out.items()}
+    return {lang: "\n".join(sentences) or None for lang, sentences in out.items()}
 
 
 def lines_of(got, sizes):
@@ -391,8 +408,9 @@ def transcript(got, sizes):
 
 
 def structure(got, sizes):
-    """The raw reading of one prescription from its OCR result, or None when no part of a prescription was recognised (the
-    patient then types it). sizes: (width, height) of each page image the OCR saw."""
+    """The raw reading of one prescription from its OCR result, or None when nothing was read (the patient then types it).
+    A page on which no part of a prescription was recognised is still given, line by line, as "other": what was read is
+    never thrown away. sizes: (width, height) of each page image the OCR saw."""
     lines = lines_of(got, sizes)
     if not lines:
         return None
@@ -414,4 +432,17 @@ def structure(got, sizes):
             continue  # the same name again as a signature
         seen.add(key)
         items.append(_finish(item))
-    return {"summary": summary(items), "items": items} if any(i["category"] != "other" for i in items) else None
+    return {"summary": summary(items), "items": items} if items else None
+
+
+def typed(lines):
+    """A person's own lines, with no page behind them, put into raw items by the same rules."""
+    reader = _Reader()
+    for line in _page_lines({"items": [{"text": text} for text in lines]}, 1, (1, 1)):
+        reader.read("body", line)
+    return [_finish(item) for item in reader.items]
+
+
+def recognised(items):
+    """Whether any part of a prescription was found, or only lines."""
+    return any(i["category"] != "other" for i in items)

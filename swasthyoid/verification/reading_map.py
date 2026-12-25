@@ -43,17 +43,20 @@ def to_fields(doc_type, items):
     text = lambda item: item.get("original_text") or item.get("label")  # noqa: E731
     follow = [(i, _date(i)) for i in by.get("follow_up", [])]
     doctors = by.get("doctor", [])
-    registration = [i for i in doctors if any(w in (text(i) or "").lower() for w in ("reg", "bmdc"))]
+    registration = [i for i in doctors if any(w in f"{i.get('label') or ''} {text(i) or ''}".lower() for w in ("reg", "bmdc"))]
     out = {
         DATE_FIELD.get(doc_type, ""): _date(by["date"][0]) if len(by.get("date", [])) == 1 else None,
         "prescriber_name": next((text(i) for i in doctors if i not in registration), None),
         "prescriber_registration": next((text(i) for i in registration), None),
+        "admission_date": _date(by["admission"][0]) if len(by.get("admission", [])) == 1 else None,
         "facility_name": next((text(i) for i in by.get("facility", [])), None),
+        "lab_name": next((text(i) for i in by.get("facility", [])), None),
         "allergy_text": _join(text(i) for i in by.get("allergy", [])),
         "advice_text": _join([text(i) for i in by.get("advice", [])] + [text(i) for i, d in follow if not d]),
         "follow_up_date": next((d for _, d in follow if d), None),
         "medications": [{k: v for k, v in {
             "name_as_written": i.get("label") or i.get("original_text"),
+            "strength": _written(i, "strength"), "form": _written(i, "form"),
             "dose_instruction": _join(_written(i, p) for p in _DOSE_PARTS),
             "duration": _written(i, "duration")}.items() if v} for i in by.get("medication", [])],
         "tests": [{k: v for k, v in {

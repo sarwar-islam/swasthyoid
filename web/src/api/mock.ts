@@ -2,7 +2,7 @@ import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
   ChangeEmailBody, ChangePasswordBody, ChangePhoneBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientProfile, PatientNotification, ResetBody, SignUpBody, VaccinationEntry, VisitNote,
-  QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
+  QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
   StaffVerifyBody, Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
   WorkerMetrics,
@@ -94,6 +94,70 @@ function prescriptionFields(): ExtractionResponse["extraction"] {
       printed_patient_name: empty(),
     },
   };
+}
+
+/** What the server writes from a reading (capture/reading_text.py), for the documents the mock has "read". */
+const READ_TEXT = {
+  bn: `প্রেসক্রিপশনের তথ্য
+তারিখ: 12/11/2026
+হাসপাতাল বা ক্লিনিক: Synthetic Clinic
+
+ডাক্তারের তথ্য
+Dr. Synthetic Prescriber
+Registration number: SYNTH-REG-0001
+
+ওষুধ, মাত্রা ও খাওয়ার নিয়ম
+1. SYNTH-DRUG-001 500 mg
+- দিনে কতবার: 1+0+1
+- কতদিন: 7 days
+
+2. SYNTH-DRUG-002
+
+অন্যান্য তথ্য
+পরামর্শ: rest and fluids [অস্পষ্ট]`,
+  en: `Prescription Information
+Date: 12/11/2026
+Hospital or clinic: Synthetic Clinic
+
+Doctor Information
+Dr. Synthetic Prescriber
+Registration number: SYNTH-REG-0001
+
+Prescribed Medicines, Dosage and Instructions
+1. SYNTH-DRUG-001 500 mg
+- How often: 1+0+1
+- How long: 7 days
+
+2. SYNTH-DRUG-002
+
+Additional Notes
+Advice: rest and fluids [Unclear]`,
+};
+const READ_SUMMARY = { bn: "তারিখ: 12/11/2026।\nওষুধ:\n• SYNTH-DRUG-001 500 mg, 1+0+1, 7 days\n• SYNTH-DRUG-002",
+  en: "Date: 12/11/2026.\nMedicines:\n• SYNTH-DRUG-001 500 mg, 1+0+1, 7 days\n• SYNTH-DRUG-002" };
+
+/** A sketch of the server reading a text back: the date, the doctor and each numbered medicine with its "- ..." lines. */
+function fieldsOf(text: string): { fields: ReviewResponse["fields"]; unclear: string[] } {
+  const lines = text.split("\n").map((l) => l.trim());
+  const date = lines.map((l) => l.match(/^(?:তারিখ|Date):\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/)).find(Boolean);
+  const medications: Array<Record<string, string | null>> = [];
+  const unclear: string[] = [];
+  let open = false;
+  for (const l of lines) {
+    const name = l.match(/^[0-9০-৯]+[.)]\s+(.+)/);
+    if (name) medications.push({ name_as_written: name[1], dose_instruction: null });
+    else if (open && l.startsWith("- ")) {
+      const row = medications[medications.length - 1];
+      row.dose_instruction = [row.dose_instruction, l.replace(/^- [^:]*:\s*/, "")].filter(Boolean).join(", ");
+    }
+    open = !!name || (open && l.startsWith("- "));
+    if (open && /\[(?:অস্পষ্ট|Unclear|মেলেনি|Differs)/.test(l)) unclear.push(l);
+  }
+  return { unclear, fields: {
+    prescription_date: date ? `${date[3]}-${date[2].padStart(2, "0")}-${date[1].padStart(2, "0")}` : null,
+    prescriber_name: lines[lines.findIndex((l) => /^(?:ডাক্তারের তথ্য|Doctor Information)$/.test(l)) + 1 || -1] || null,
+    medications,
+  } };
 }
 
 function createState() {
@@ -200,7 +264,7 @@ function createState() {
     opened_at: iso(hoursAgo - 2), closed_at: iso(hoursAgo), fields_shown: fields, status: "review_pending", note: null, reviewed_at: null,
     capability_suspended: false });
 
-  return { me, consents, history, documents, extractions, timeline, phones: new Set([MOCK_PHONE]), passwords: new Map([[MOCK_PHONE, MOCK_PASSWORD]]), account: MOCK_PHONE /* the number signed in last */, reviews: {} as Record<string, NonNullable<ReviewBody["fields"]>>,
+  return { me, consents, history, documents, extractions, timeline, phones: new Set([MOCK_PHONE]), passwords: new Map([[MOCK_PHONE, MOCK_PASSWORD]]), account: MOCK_PHONE /* the number signed in last */, reviews: {} as Record<string, ReviewResponse["fields"]>, texts: {} as Record<string, { bn: string; en: string }>,
            visitNote: { text: "", written_at: null } as VisitNote, vitals, reminders, emergency, triage: {} as Record<string, number>, records, histories, patientOf, codes,
            // P6: what each reading id was saved with (its fingerprint) and its evaluation, for idempotent retries
            vitalSaved: Object.fromEntries(vitals.map((v) => [v.id, { fingerprint: "", evaluation: notEvaluated("no_applicable_threshold") }])) as
@@ -1164,8 +1228,15 @@ export function mockTransport(): Transport {
       gate(r, p.id, { care: "upload_documents", verifier: true }, "document.upload") ?? (s.records[p.id] ? upload(r, p.id) : notFound)],
     ["GET", "/documents/{id}", (r, p) => withDoc(r, p.id, VIEW, "document.read", ok, true)],
     ["GET", "/documents/{id}/extraction", (r, p) => withDoc(r, p.id, WORK, "extraction.read",
-      (d) => ok({ document_id: d.id, status: d.status, threshold: 0.85, extraction: s.extractions[d.id] ?? null,
-                  reading: null, reading_review: null, cloud_ai: { opted_in: !!s.me.cloud_ai_opt_in, available: !!s.me.cloud_ai_available } }))],
+      (d) => {
+        const extraction = s.extractions[d.id] ?? null;
+        const read = !!extraction && extraction.engine !== "manual";
+        const open = ["needs_review", "verified"].includes(d.status);
+        return ok({ document_id: d.id, status: d.status, threshold: 0.85, extraction, reading: null, reading_review: null,
+          text: open ? s.texts[d.id] ?? (read ? READ_TEXT : { bn: "", en: "" }) : null,
+          summary: open && read && who(r)?.role === "patient" ? READ_SUMMARY : null,
+          cloud_ai: { opted_in: !!s.me.cloud_ai_opt_in, available: !!s.me.cloud_ai_available, can_reread: d.status === "needs_review" } });
+      })],
     ["GET", "/documents/{id}/images/{n}", (r, p) => withDoc(r, p.id, VIEW, "document.image.read", () => ok(syntheticPage()))],
     ["POST", "/documents/{id}/manual-entry", (r, p) => withDoc(r, p.id, WORK, "document.manual_entry", (d) => {
       if (!["uploaded", "extracting", "extraction_failed"].includes(d.status)) return error(409, "not_allowed_state", "The document is not in a state that allows this.");
@@ -1176,23 +1247,20 @@ export function mockTransport(): Transport {
       return ok({ document_id: d.id, status: d.status, extraction: s.extractions[d.id] });
     })],
     ["POST", "/documents/{id}/retry-extraction", (r, p) => withDoc(r, p.id, WORK, "document.retry", (d) => {
-      if (d.status !== "extraction_failed") return error(409, "not_allowed_state", "The document is not in a state that allows this.");
+      if (!["extraction_failed", "needs_review"].includes(d.status)) return error(409, "not_allowed_state", "The document is not in a state that allows this.");
       d.status = "extracting";
+      delete s.reviews[d.id]; // a check of the old reading no longer counts
+      delete s.texts[d.id];
       return ok({ document_id: d.id, status: d.status, retries_used: 1, attempts_used: 3, attempts_allowed: 5 });
     })],
     ["PUT", "/documents/{id}/review", (r, p) => withDoc(r, p.id, WORK, "document.review", (d) => {
       if (d.status !== "needs_review") return error(409, "not_allowed_state", "Only a document in review can be changed.");
-      const body = r.body as ReviewBody;
-      // a reading check: a sketch of verification/reading_map (date, doctor, medicine names); the real mapping is the backend's
-      const items = body.reading?.items ?? [];
-      const first = (cat: string) => items.find((i) => i.category === cat);
-      const iso = first("date")?.normalized?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      s.reviews[d.id] = body.reading ? {
-        prescription_date: iso ? `${iso[3]}/${iso[2]}/${iso[1]}` : first("date")?.original_text ?? null,
-        prescriber_name: first("doctor")?.original_text ?? null,
-        medications: items.filter((i) => i.category === "medication").map((i) => ({ name_as_written: i.label || i.original_text })),
-      } : body.fields ?? {};
-      return ok({ document_id: d.id, status: d.status, fields: s.reviews[d.id], ...(body.reading ? { reading: body.reading } : {}) });
+      const { text } = r.body as ReviewBody;
+      const { fields, unclear } = fieldsOf(text);
+      if (unclear.length) return error(422, "unclear_left", "Some lines are still unclear. Match them with the paper first.", { lines: unclear });
+      s.reviews[d.id] = fields;
+      s.texts[d.id] = { bn: text, en: text };
+      return ok({ document_id: d.id, status: d.status, fields });
     })],
     ["POST", "/documents/{id}/confirm", (r, p) => withDoc(r, p.id, WORK, "document.confirm", (d) => {
       if (d.status !== "needs_review") return error(409, "not_allowed_state", "Only a document in review can be confirmed.");
@@ -1205,8 +1273,7 @@ export function mockTransport(): Transport {
       // what the patient checked becomes document_verified events (a sketch of M3 -> C4; the real mapping is the backend's)
       const reviewed = s.reviews[d.id] ?? {};
       const text = (v: unknown) => (typeof v === "string" ? v : "");
-      const dmy = text(reviewed.prescription_date).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); // the backend parses dates itself
-      const date = dmy ? `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}` : new Date().toISOString().slice(0, 10);
+      const date = text(reviewed.prescription_date) || new Date().toISOString().slice(0, 10);
       const event = (n: number, type: TimelineEvent["event_type"], payload: Record<string, string>): TimelineEvent => ({
         event_id: `e-${d.id}-${n}`, event_type: type, date, date_precision: "day", verification_status: "document_verified",
         checked_by: who(r)?.role === "verifier" ? "staff" : "patient",

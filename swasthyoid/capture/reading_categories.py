@@ -6,6 +6,7 @@ confirm (plan 2.4); None means it stays in the verified reading only (D7 Q4 for 
 """
 CATEGORIES = {
     "date": {"legacy": "prescription_date"},
+    "admission": {"legacy": "admission_date"},
     "doctor": {"legacy": "prescriber"},
     "facility": {"legacy": "facility_name"},
     "symptom": {"legacy": None},

@@ -72,8 +72,11 @@ describe("verifier/CHW app", () => {
     await waitFor(() => expect(screen.getAllByRole("link", { name: /Prescription|Lab report/ }).length).toBe(3));
     expect(screen.queryByText("Verified")).toBeNull();
     fireEvent.click(screen.getAllByRole("link", { name: /Prescription/ })[0]);
-    expect(await screen.findByRole("heading", { name: "Check against the photo" })).toBeTruthy();
-    click("All correct, confirm");
+    expect(await screen.findByRole("heading", { name: "What the paper says" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Simplified summary" })).toBeNull(); // the summary is the patient's alone (R4)
+    fireEvent.click(await screen.findByRole("button", { name: "Save to patient history" }));
+    (await screen.findAllByRole("checkbox", { name: /^Matches the paper/ })).forEach((b) => fireEvent.click(b));
+    click("They match, save");
     expect(await screen.findByText("Confirmed. The details are now on the patient's timeline.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /timeline/i })).toBeNull();
   });
@@ -149,7 +152,7 @@ describe("caregiver mode", () => {
     await waitFor(() => expect(screen.getAllByRole("link", { name: /Prescription/ }).length).toBe(2));
     fireEvent.click(screen.getAllByRole("link", { name: /Prescription/ })[0]);
     expect(await screen.findByRole("heading", { name: /Document photos/ })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Check against the photo" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "What the paper says" })).toBeNull();
     expect(seen.some((r) => r.path.endsWith("/extraction"))).toBe(false);
     fireEvent.click(screen.getByRole("link", { name: "Upload for them" }));
     fireEvent.change(await screen.findByLabelText(/Page photos/), { target: { files: [new File(["x"], "page.png", { type: "image/png" })] } });

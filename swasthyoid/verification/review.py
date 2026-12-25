@@ -11,7 +11,7 @@ from uuid import uuid4
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from swasthyoid.capture import documents, extraction, extraction_crypto, reading
+from swasthyoid.capture import documents, extraction, extraction_crypto, reading_text
 from swasthyoid.core import audit, events_provenance
 from swasthyoid.safety import checks
 
@@ -99,11 +99,6 @@ def save(conn, document_id, fields, *, actor, reading=None):
         return cleaned
 
 
-def _latest_review(conn, document_id):
-    return conn.cursor(row_factory=dict_row).execute(
-        "SELECT * FROM document_reviews WHERE document_id = %s ORDER BY version DESC LIMIT 1", [document_id]).fetchone()
-
-
 def _flat(spec, fields):
     """{path: value} of a fields object: a reviewed one (plain values) or an extracted one ({"value": ...} cells)."""
     out = {}
@@ -185,7 +180,7 @@ def confirm(conn, document_id, *, actor, context=None):
         conn.execute("SELECT 1 FROM patients WHERE id = %s FOR NO KEY UPDATE", [doc["patient_id"]])
         if documents.verified_twin(conn, doc):
             raise Invalid("duplicate_document", None)
-        review = _latest_review(conn, document_id)
+        review = reading_text.last_check(conn, document_id)
         if review is None or review["reviewed_by"] != actor.id:  # nobody puts their name on another person's check (C-05)
             raise Invalid("review_required", None)
         fields = extraction_crypto.open_fields(review["fields"])
@@ -195,9 +190,8 @@ def confirm(conn, document_id, *, actor, context=None):
             raise Invalid("date_required", date_field)
         extracted = extraction.latest(conn, document_id)
         if review["reading"] is not None:  # a reading check: count against the AI's items, not the OCR fields (R8)
-            read = reading.latest(conn, document_id)
             checked_items = extraction_crypto.open_fields(review["reading"])["items"]
-            total, changed = item_corrections(read and read["reading"]["items"], checked_items)
+            total, changed = item_corrections(reading_text.read_items(conn, document_id), checked_items)
         else:
             total, changed = corrections(spec, extracted and extracted["fields"], fields)
         now = conn.execute("SELECT clock_timestamp()").fetchone()[0]

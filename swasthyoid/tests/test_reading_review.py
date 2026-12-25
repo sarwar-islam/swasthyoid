@@ -140,7 +140,7 @@ def test_the_extraction_view_says_why_there_may_be_no_reading(b):
     """R10: the page tells an opted-out patient how to turn the AI reading on, instead of showing nothing."""
     doc_id = in_review(b)
     got = b.http.get(f"{V1}/documents/{doc_id}/extraction", headers=b.patient).json()
-    assert got["reading"] is None and got["cloud_ai"] == {"opted_in": False, "available": False, "can_reread": False}
+    assert got["reading"] is None and got["cloud_ai"] == {"opted_in": False, "available": False, "can_reread": True}
 
 
 def test_with_several_dates_the_code_picks_none_and_confirm_asks_for_the_date(b):

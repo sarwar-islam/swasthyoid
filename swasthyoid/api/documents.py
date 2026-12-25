@@ -21,7 +21,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from swasthyoid.api.deps import (Actor, ApiError, actor, authorize_patient_access, client_info, get_conn, idempotent,
                                  patient_read, require)
-from swasthyoid.capture import cloud_ai, documents, extraction, extraction_crypto, imaging, reading
+from swasthyoid.capture import cloud_ai, documents, extraction, extraction_crypto, imaging, reading, reading_text, structuring
 from swasthyoid.capture.guidance import guidance_for
 from swasthyoid.verification import reading_map, review
 
@@ -147,19 +147,32 @@ def get_extraction(document_id: UUID, request: Request, conn=Depends(get_conn), 
     doc = _workable(request, conn, a, document_id)
     try:  # the opt-in AI reading and the patient's latest check of it (DECISIONS Q5a), both unverified
         read = reading.latest(conn, document_id)
-        checked = conn.execute("SELECT reading FROM document_reviews WHERE document_id = %s ORDER BY version DESC LIMIT 1",
-                               [document_id]).fetchone()
-        checked = extraction_crypto.open_fields(checked[0]) if checked and checked[0] is not None else None
-    except extraction_crypto.Undecryptable:
+        checked = reading_text.last_check(conn, document_id)
+        checked = extraction_crypto.open_fields(checked["reading"]) if checked and checked["reading"] is not None else None
+        text, short = _text(conn, a, doc, read)
+    except (extraction_crypto.Undecryptable, extraction.SchemaVersionError):
         raise ApiError(500, "extraction_unreadable", "The stored extraction could not be read.")
     opted_in = conn.execute("SELECT cloud_ai_opt_in FROM patients WHERE id = %s", [doc["patient_id"]]).fetchone()[0]
     return {"document_id": doc["id"], "status": doc["status"], "threshold": extraction.CONFIDENCE_THRESHOLD,
             "extraction": _latest(conn, document_id), "reading": read, "reading_review": checked,
+            "text": text, "summary": short,  # the reading as one text to check and edit, and in short (DECISIONS Q5c)
             # the same photos were already checked and saved: confirming this copy is refused (duplicate_document)
             "duplicate_of": documents.verified_twin(conn, doc) if doc["status"] == "needs_review" else None,
             # why there may be no reading (R10): the patient's opt-in and whether a provider is configured
             "cloud_ai": {"opted_in": opted_in is True, "available": cloud_ai.available(),
-                         "can_reread": extraction.can_reread(conn, document_id, ai_available=cloud_ai.available())}}
+                         "can_reread": extraction.can_reread(conn, document_id)}}
+
+
+def _text(conn, a, doc, read):
+    """(the text of what was read or checked, its short summary), each {"bn", "en"}; (None, None) before there is any. The
+    summary only restates the items, and only the patient gets it (R4)."""
+    if doc["status"] not in ("needs_review", "verified"):
+        return None, None
+    items, checked = reading_text.shown_items(conn, doc["id"])
+    short = None
+    if a.role == "patient" and items:
+        short = (None if checked or read is None else read["reading"]["summary"]) or structuring.summary(items)
+    return reading_text.write(items, doc["doc_type"]), short
 
 
 @router.get("/documents/{document_id}/images/{n}")
@@ -241,8 +254,20 @@ def _m3(work_fn, conn, document_id):
         raise ApiError(500, "extraction_unreadable", "The stored extraction could not be read.")
 
 
+def _from_text(conn, doc, text):
+    if not isinstance(text, str) or len(text) > reading_text.MAX_LENGTH:
+        raise ApiError(422, "invalid_text", "Send the text of the document, at most 40000 characters.")
+    source = _m3(lambda: reading_text.shown_items(conn, doc["id"])[0], conn, doc["id"])
+    items, unsettled = reading_text.read(text, source, doc["doc_type"])
+    if unsettled:  # fail closed: nothing unsure becomes a confirmed medicine, date, doctor or allergy
+        raise ApiError(422, "unclear_left", "Some lines are still unclear. Match them with the paper first.", lines=unsettled)
+    return items
+
+
 @router.put("/documents/{document_id}/review")
 async def save_review(document_id: UUID, request: Request, conn=Depends(get_conn), a: Actor = Depends(VERIFIERS)):
+    """Save a check, not a record: {text} (the page's one text, DECISIONS Q5c), {reading: {items}} or {fields}. The answer's
+    `fields` are what confirm would put into the history. 422 unclear_left names the lines that are still unsure."""
     try:
         body = await request.json()
     except ValueError:
@@ -250,14 +275,16 @@ async def save_review(document_id: UUID, request: Request, conn=Depends(get_conn
     fields = body.get("fields") if isinstance(body, dict) else None
     # a check of the AI reading (DECISIONS Q5a): the patient's items, mapped to the same fields a field check has
     checked = body.get("reading") if isinstance(body, dict) and "reading" in body else None
+    text = body.get("text") if isinstance(body, dict) else None
 
     def work():  # database calls off the event loop, as for uploads
         doc = _workable(request, conn, a, document_id)
-        items = None
-        if checked is not None:
-            pages = len(documents.get(conn, document_id)["images"])
+        items, given = None, checked.get("items") if isinstance(checked, dict) else None
+        if text is not None:
+            given = _from_text(conn, doc, text)
+        if checked is not None or text is not None:
             try:
-                items = reading.check_items(checked.get("items") if isinstance(checked, dict) else None, pages=pages)
+                items = reading.check_items(given, pages=len(doc["images"]))
             except reading.ReadingInvalid as e:
                 raise ApiError(422, e.args[0], "Check this item.", field=e.args[1])
         mapped = fields if items is None else reading_map.to_fields(doc["doc_type"], items)
@@ -295,15 +322,14 @@ def reject_document(document_id: UUID, request: Request, conn=Depends(get_conn),
 def retry_extraction(document_id: UUID, request: Request, conn=Depends(get_conn),
                      a: Actor = Depends(require("patient", "verifier"))):
     """Try a failed extraction again while the document's lifetime budget of MAX_LIFETIME_ATTEMPTS OCR executions
-    has attempts left, or read a document in review again when its opt-in AI reading is missing (cloud_ai.can_reread in
-    the extraction view). 409 not_allowed_state from any other state; 409 retry_limit_reached when the budget
-    is used up; 409 not_retryable after a permanent failure."""
+    has attempts left, or read a document in review again (cloud_ai.can_reread in the extraction view). 409
+    not_allowed_state from any other state; 409 retry_limit_reached when the budget is used up; 409 not_retryable after a
+    permanent failure."""
     _workable(request, conn, a, document_id)
 
     def work():
         try:
-            used = extraction.retry_extraction(conn, document_id, actor=a, context=client_info(request),
-                                               ai_available=cloud_ai.available())
+            used = extraction.retry_extraction(conn, document_id, actor=a, context=client_info(request))
         except extraction.Conflict as e:
             raise ApiError(409, e.args[0], _CONFLICTS[e.args[0]])
         return {"document_id": document_id, "status": "extracting", "retries_used": used,

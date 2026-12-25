@@ -100,6 +100,30 @@ Questions are copied from FRD section 12. Options are listed only where the FRD 
 - **Owner:** project owner
 - **Date:** 2026-12-24
 
+## Q5c — One text instead of a form
+
+- **Status:** DECIDED (owner, 2026-12-25, by handing over the specification "Redesign the Prescription AI Extraction Interface and
+  Workflow"). Q5a and Q5b stand, except that reading again (below) no longer needs the opt-in.
+- **The page:** the photo, and beside it the state of the reading and ONE editable text with everything that was read, under
+  headings. A heading with nothing under it is not written; there are no empty fields. The short summary is a second view and never
+  replaces the text. It replaces the field form and the item cards.
+- **The text is made and read back by fixed rules** (`capture/reading_text.py`), never by a model: `GET /documents/{id}/extraction`
+  gives `text {bn, en}` and `summary` (the patient only, R4); `PUT /documents/{id}/review {text}` turns the edited text into items.
+  `{fields}` and `{reading}` are still accepted. The JSON, the lines as read, the summary, the certainty and the photo stay stored.
+- **Unsure is written, never guessed:** `[অস্পষ্ট]`/`[Unclear]`, and `[মেলেনি: a | b]`/`[Differs: a | b]` where two readers differ.
+  While a medicine, date, doctor or other part that goes into the record carries a mark, saving is refused (422 `unclear_left`).
+- **Into the history in two steps:** the save shows exactly what would be written; the patient matches each date, medicine, dose and
+  duration with the paper; only then is it confirmed. Nothing is confirmed by itself.
+- **The dose stays under its own medicine**, not under a separate "Dosage" heading as in the specification: in two lists, deleting
+  one medicine would give its dose to the next.
+- **Nothing read is thrown away.** Lines that fit no rule are kept under "Additional Notes". Before, a page on which no line fitted
+  ended as an empty form (seen live 2026-12-24). For a patient who opted in, the outside AI then sorts the lines; a word it adds that is
+  not in the copied text is marked. Without the opt-in, sorting is by our own rules only.
+- **Reading again** is possible from `needs_review` while the document has executions left, with or without the opt-in; the opt-in is
+  checked when a photo would be sent. A check saved before the new reading no longer counts and cannot be confirmed.
+- **Owner:** project owner
+- **Date:** 2026-12-25
+
 ## Q7 — Which clinician signs off rules, red flags, thresholds and emergency messages?
 
 - **Status:** OPEN

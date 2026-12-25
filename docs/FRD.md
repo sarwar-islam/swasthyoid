@@ -428,6 +428,7 @@ sequenceDiagram
 - **No OCR adapter available** (none configured, or it fails its integrity or load check before any document is taken): nothing is claimed, no attempt is counted, the document stays `uploaded` (due), and it is never marked `extraction_failed` for that reason. The patient can send it straight to manual entry (decided 2026-11-12, `docs/DECISIONS.md`, Option A). *Whether a load failure counts as "unavailable" is an open sub-decision there.*
 - **The adapter fails during an attempt:** that attempt fails and counts toward the retry limit. No other engine is tried.
 - **Manual entry** can start from `uploaded`, from `extracting` while no worker holds a live claim, or from `extraction_failed`. It moves the document to `needs_review` with every field empty, is audited, and never races a running extraction (only one of them can store).
+- **One text (owner, 2026-12-25, DECISIONS Q5c):** the patient checks and edits everything that was read as one text with headings, unsure places marked, instead of a form; the server turns it back into the structured fields and refuses an unsure one.
 - Parse to a typed schema with per-field confidence, validate types and dates, normalise Bangla and English numerals, fuzzy-match drug names to the catalog.
 - Blur and glare detection asks for a retake.
 - Retries with backoff, idempotent by `(document_id, version)`.
@@ -486,7 +487,7 @@ stateDiagram-v2
     extracting --> extraction_failed : attempts used up
     extraction_failed --> extracting : re-queue
     extraction_failed --> needs_review : manual entry
-    needs_review --> extracting : another AI reading, opted in and none yet
+    needs_review --> extracting : read again, while executions are left
     needs_review --> verified : confirm
     needs_review --> rejected : reject
     verified --> [*]
