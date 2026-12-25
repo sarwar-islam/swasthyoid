@@ -206,6 +206,7 @@ INBOX_KINDS = {
     # approved explanation, read when shown. No quiet-hours bypass: there is no approved policy (safeguard 2).
     "VITAL_CRITICAL_PLACEHOLDER": "vital_critical",
     "VITAL_FLAGGED_PLACEHOLDER": "vital_flagged",
+    "REMINDER_PLACEHOLDER": "reminder",  # M8: a clock time the patient picked has come (reminders/service.py fire_due)
 }
 INBOX_LIMIT = 100
 
@@ -214,7 +215,9 @@ def inbox(conn, recipient_id, limit=INBOX_LIMIT):
     """In-app inbox: the recipient's newest notifications, whatever happened to push or SMS delivery (B3). The in-app
     copy is always there; a delivery failure only adds the audit entry."""
     return conn.cursor(row_factory=dict_row).execute(
-        "SELECT * FROM notifications WHERE recipient_id = %s ORDER BY created_at DESC, id LIMIT %s",
+        # an old reminder says nothing, and several a day would push the security notices out of the limit
+        "SELECT * FROM notifications WHERE recipient_id = %s "
+        "AND (template_id <> 'REMINDER_PLACEHOLDER' OR created_at > clock_timestamp() - interval '1 day') ORDER BY created_at DESC, id LIMIT %s",
         [recipient_id, limit],
     ).fetchall()
 

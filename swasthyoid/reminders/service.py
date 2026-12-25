@@ -2,27 +2,32 @@
 
 - A proposal comes only from a current `document_verified` event and repeats its words; no dose or time is inferred.
 - Nothing is active until the patient says so. A source that was corrected, or a follow-up day that has passed, ends it.
-- REVIEWER-PENDING: clock times for a written frequency, and when a written duration is over, so a medicine reminder has no
-  times and ends only when the patient stops it.
-- PLACEHOLDER: nothing is delivered yet. Delivery needs those times, quiet hours and an SMS gateway (C3, S2).
+- The patient picks the clock times of a medicine themself; fire_due() then writes an inbox notice at each one. No quiet hours:
+  a notice comes only at a time the patient picked.
+- REVIEWER-PENDING: clock times for a written frequency, and when a written duration is over, so no time is ever suggested and
+  a medicine reminder ends only when the patient stops it.
+- PLACEHOLDER: no SMS or push. They need a gateway (C3, S2).
 - PLACEHOLDER: no `test` proposals. The verified fields hold test results, not advised tests.
 """
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
-from swasthyoid.core import audit, events_provenance
+from swasthyoid.core import audit, events_provenance, notification
 from swasthyoid.vitals.readings import BD, CLOCK_SKEW
 
 ALLOWED = {"proposed": ("active", "ended"), "active": ("paused", "ended"), "paused": ("active", "ended"), "ended": ()}
 ACTIONS = ("taken", "skipped", "snoozed")
+MAX_TIMES = 6  # engineering limit, not a clinical value
 KINDS = {"medication": "medicine", "follow_up": "follow_up"}  # event type -> reminder kind
 _MEDICINE_FIELDS = ("name_as_written", "strength", "form", "dose_instruction", "duration")
 
 
 class Invalid(Exception):
-    """422: invalid_action, invalid_time."""
+    """422: invalid_action, invalid_time, invalid_times."""
 
 
 class Conflict(Exception):
@@ -109,10 +114,55 @@ def update_status(conn, reminder_id, patient_id, next_status, actor):
         row = _locked(conn, reminder_id, patient_id)
         if next_status not in ALLOWED[row["status"]]:
             raise Conflict("not_allowed_state")
-        conn.execute("UPDATE reminders SET status = %s, updated_at = clock_timestamp() WHERE id = %s", [next_status, reminder_id])
+        conn.execute("UPDATE reminders SET status = %s, next_fire_at = %s, updated_at = clock_timestamp() WHERE id = %s",
+                     [next_status, _next_fire(row["times"]) if next_status == "active" else None, reminder_id])
         _record(conn, "reminders.status_change", row, patient_id, actor.id, actor.role, actor.device_id,
                f"{row['status']} -> {next_status}")
         return _view(conn, reminder_id, patient_id)
+
+
+def _next_fire(times, after=None):
+    """The first of the "HH:MM" times (Bangladesh) after `after` (now)."""
+    after = (after or datetime.now(BD)).astimezone(BD)
+    slots = [after.replace(hour=int(t[:2]), minute=int(t[3:]), second=0, microsecond=0) for t in times]
+    return min((s if s > after else s + timedelta(days=1) for s in slots), default=None)
+
+
+def set_times(conn, reminder_id, patient_id, times, actor):
+    """The clock times the patient picked for a medicine that is switched on; an empty list means no notices."""
+    with conn.transaction():
+        _end_outdated(conn, patient_id)
+        row = _locked(conn, reminder_id, patient_id)
+        if row["status"] != "active" or row["kind"] != "medicine":
+            raise Conflict("not_allowed_state")
+        if not (isinstance(times, list) and len(times) <= MAX_TIMES
+                and all(isinstance(t, str) and re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", t) for t in times)):
+            raise Invalid("invalid_times")
+        times = sorted(set(times))
+        conn.execute("UPDATE reminders SET times = %s, next_fire_at = %s, updated_at = clock_timestamp() WHERE id = %s",
+                     [Jsonb(times), _next_fire(times), reminder_id])
+        _record(conn, "reminders.times_change", row, patient_id, actor.id, actor.role, actor.device_id)
+        return _view(conn, reminder_id, patient_id)
+
+
+def fire_due(conn):
+    """Write one inbox notice per patient and clock time that has come, and return how many. Safe from several workers. After a
+    stop, each reminder gives only the one notice it was waiting for: the notice names its time, and missed ones are not repeated."""
+    sent = 0
+    for (patient_id,) in conn.execute("SELECT DISTINCT patient_id FROM reminders WHERE status = 'active' "
+                                      "AND next_fire_at <= clock_timestamp()").fetchall():
+        with conn.transaction():
+            _end_outdated(conn, patient_id)
+            due = conn.cursor(row_factory=dict_row).execute(
+                "SELECT id, times, next_fire_at FROM reminders WHERE patient_id = %s AND status = 'active' "
+                "AND next_fire_at <= clock_timestamp() ORDER BY id FOR UPDATE SKIP LOCKED", [patient_id]).fetchall()
+            for r in due:
+                conn.execute("UPDATE reminders SET next_fire_at = %s WHERE id = %s", [_next_fire(r["times"]), r["id"]])
+            for time in sorted({r["next_fire_at"].astimezone(BD).strftime("%H:%M") for r in due}):
+                # the time only: which medicine stays on the reminders page
+                notification.enqueue(conn, recipient_id=patient_id, template_id="REMINDER_PLACEHOLDER", payload={"time": time})
+                sent += 1
+    return sent
 
 
 def log_adherence(conn, reminder_id, patient_id, action, at, actor):

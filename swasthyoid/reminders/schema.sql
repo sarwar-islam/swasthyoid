@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS reminders (
     kind             text NOT NULL CHECK (kind IN ('medicine', 'follow_up', 'test')),
     status           text NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed', 'active', 'paused', 'ended')),
     as_written       text NOT NULL CHECK (btrim(as_written) <> ''),
-    -- REVIEWER-PENDING: which clock times a written frequency such as 1+0+1 means; empty until that is approved
+    -- "HH:MM" in Bangladesh, chosen by the patient. REVIEWER-PENDING: which times a written frequency such as 1+0+1 means
     times            jsonb NOT NULL DEFAULT '[]'::jsonb,
     source_event_id  uuid NOT NULL UNIQUE REFERENCES events (id),
     created_at       timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS reminders (
 );
 
 CREATE INDEX IF NOT EXISTS reminders_patient ON reminders (patient_id, status);
+ALTER TABLE reminders ADD COLUMN IF NOT EXISTS next_fire_at timestamptz;
+CREATE INDEX IF NOT EXISTS reminders_due ON reminders (status, next_fire_at);
 
 CREATE TABLE IF NOT EXISTS reminder_logs (
     id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),

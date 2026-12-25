@@ -3,7 +3,7 @@
 Verified prescription events generate proposed reminders, strict state machine for status transitions,
 and active-only adherence logging.
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -223,3 +223,53 @@ def test_another_patients_reminder_is_not_found(conn, patient_id):
     assert service.list_reminders(conn, other) == []
     with pytest.raises(LookupError):
         service.update_status(conn, rid, other, "active", SimpleNamespace(id=other, role="patient", device_id=None))
+
+
+def _due(conn, rid):
+    conn.execute("UPDATE reminders SET next_fire_at = next_fire_at - interval '1 day' WHERE id = %s", [rid])
+
+
+def _notices(conn):
+    return [p for (p,) in conn.execute("SELECT payload FROM notifications WHERE template_id = 'REMINDER_PLACEHOLDER' ORDER BY created_at")]
+
+
+def test_a_time_the_patient_picked_gives_one_notice_when_it_comes(conn, patient_id):
+    actor = SimpleNamespace(id=patient_id, role="patient", device_id=None)
+    for name in ("SYNTH-MED-01", "SYNTH-MED-02"):
+        _ev(conn, patient_id, "medication", {"name_as_written": name, "dose_instruction": "1+0+1"})
+    first, second = [r["id"] for r in service.generate_proposals(conn, patient_id)]
+    with pytest.raises(service.Conflict):  # nothing runs before the patient switches it on
+        service.set_times(conn, first, patient_id, ["08:00"], actor)
+    for rid in (first, second):
+        service.update_status(conn, rid, patient_id, "active", actor)
+        assert service.set_times(conn, rid, patient_id, ["20:30", "20:30"], actor)["times"] == ["20:30"]
+    assert service.fire_due(conn) == 0  # not yet
+    _due(conn, first), _due(conn, second)
+    assert service.fire_due(conn) == 1  # two medicines at one time: one notice, which names neither
+    assert _notices(conn) == [{"time": "20:30"}]
+    assert service.fire_due(conn) == 0  # waits for tomorrow
+
+    _due(conn, first), _due(conn, second)
+    service.update_status(conn, first, patient_id, "paused", actor)
+    service.set_times(conn, second, patient_id, [], actor)
+    assert service.fire_due(conn) == 0
+    assert service.update_status(conn, first, patient_id, "active", actor)["times"] == ["20:30"]
+    assert service.fire_due(conn) == 0  # switched on again: the missed one is not sent late
+
+
+def test_a_corrected_prescription_sends_no_more_notices(conn, patient_id):
+    actor = SimpleNamespace(id=patient_id, role="patient", device_id=None)
+    old = _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-01", "dose_instruction": "1+0+1"})
+    rid = service.generate_proposals(conn, patient_id)[0]["id"]
+    service.update_status(conn, rid, patient_id, "active", actor)
+    service.set_times(conn, rid, patient_id, ["08:00"], actor)
+    _ev(conn, patient_id, "medication", {"name_as_written": "SYNTH-MED-02", "dose_instruction": "1+0+1"}, supersedes=old)
+    _due(conn, rid)
+    assert service.fire_due(conn) == 0
+
+
+@pytest.mark.parametrize("after, expected", [("2026-12-25T07:59:00", "2026-12-25T08:00:00"), ("2026-12-25T08:00:00", "2026-12-25T20:00:00"),
+                                             ("2026-12-31T23:30:00", "2027-01-01T08:00:00")])
+def test_the_next_time(after, expected):
+    at = lambda s: datetime.fromisoformat(s).replace(tzinfo=service.BD)  # noqa: E731
+    assert service._next_fire(["08:00", "20:00"], at(after)) == at(expected)

@@ -1,6 +1,7 @@
 """M8 reminders routes (P8; FRD section 7): the patient's own reminders only.
 
-GET /reminders (also proposes from verified events), PATCH /reminders/{id}, POST /reminders/{id}/log. Another patient's id is
+GET /reminders (also proposes from verified events), PATCH /reminders/{id} with a status or with the
+patient's own clock times, POST /reminders/{id}/log. Another patient's id is
 simply not found.
 """
 from typing import Any
@@ -13,6 +14,7 @@ from swasthyoid.reminders import service
 router = APIRouter()
 patient_only = require("patient")
 _TEXT = {"not_allowed_state": "The reminder is not in a state that allows this.",
+         "invalid_times": "Send up to 6 times as HH:MM.",
          "invalid_action": "Use taken, skipped or snoozed.",
          "invalid_time": "Send the time with its time zone, not in the future."}
 
@@ -37,6 +39,8 @@ def list_reminders(conn=Depends(get_conn), a: Actor = Depends(patient_only)):
 @router.patch("/reminders/{reminder_id}")
 def set_status(reminder_id: str, body: Any = Body(None), conn=Depends(get_conn), a: Actor = Depends(patient_only)):
     body = body if isinstance(body, dict) else {}
+    if "times" in body:
+        return _call(service.set_times, conn, reminder_id, a.id, body["times"], a)
     return _call(service.update_status, conn, reminder_id, a.id, body.get("status"), a)
 
 

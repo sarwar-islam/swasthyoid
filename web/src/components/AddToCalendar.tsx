@@ -10,6 +10,16 @@ export const followUpFile = (date: string, title: string, now = new Date()) => [
   `DTSTART;VALUE=DATE:${date.replaceAll("-", "")}`, `SUMMARY:${title}`,
   "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${title}`, "TRIGGER:-PT15H", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
 
+/** One entry per clock time, every day from today, with an alert at that time on the phone's own clock. It has no end: when a written
+ * duration is over is the clinical reviewer's to say. */
+export const dailyFile = (id: string, times: string[], title: string, now = new Date()) => {
+  const day = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SwasthyoID//Reminder//EN", ...times.map((x) => x.replace(":", "")).flatMap((x) => [
+    "BEGIN:VEVENT", `UID:${id}-${x}@swasthyoid`, `DTSTAMP:${now.toISOString().replace(/[-:]|\.\d{3}/g, "")}`,
+    `DTSTART:${day}T${x}00`, "DURATION:PT5M", "RRULE:FREQ=DAILY", `SUMMARY:${title}`,
+    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${title}`, "TRIGGER:PT0M", "END:VALARM", "END:VEVENT"]), "END:VCALENDAR", ""].join("\r\n");
+};
+
 /** Saves a written follow-up date as a calendar file; the phone does the reminding. A calendar is often synced and shown on a lock
  * screen, so the file holds the date only: no name, doctor, illness or medicine. `date` is YYYY-MM-DD. */
 export function AddToCalendar({ date }: { date: string }) {
