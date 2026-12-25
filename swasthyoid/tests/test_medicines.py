@@ -48,9 +48,11 @@ class Sources:
 def sources(monkeypatch):
     medicines._search.cache_clear()
     medicines._pages.cache_clear()
+    medicines._similar.cache_clear()
     s = Sources()
     monkeypatch.setattr(medicines.httpx, "get", s.get)
     yield s
+    medicines._similar.cache_clear()
     medicines._search.cache_clear()
     medicines._pages.cache_clear()
 
@@ -127,17 +129,18 @@ def test_an_answer_of_an_unknown_shape_is_unavailable_and_never_cached(sources):
 
 def test_only_a_signed_in_patient_asks_and_only_the_name_leaves(api, b5, sources):  # noqa: F811
     sources.brands = [product("Synbrand", "Synthol  5 mg")]
-    calls = (("search", {"query": " Synbrand "}), ("about", {"ingredients": ["Synthol"], "form": "Tablet"}))
+    calls = (("search", {"query": " Synbrand "}), ("similar", {"query": "Tab. Synbrend"}), ("about", {"ingredients": ["Synthol"], "form": "Tablet"}))
     for path, body in calls:
         assert api.http.post(f"{V1}/medicines/{path}", json=body).status_code == 401
         for staff in (b5.doctor, b5.verifier, b5.reviewer, b5.admin):
             assert api.http.post(f"{V1}/medicines/{path}", headers=staff, json=body).status_code == 403
     assert sources.asked == []
-    found, told = (api.http.post(f"{V1}/medicines/{path}", headers=b5.patient, json=body) for path, body in calls)
+    found, near, told = (api.http.post(f"{V1}/medicines/{path}", headers=b5.patient, json=body) for path, body in calls)
     assert (found.status_code, found.json()["items"][0]["name"]) == (200, "Synbrand")
+    assert (near.status_code, [i["name"] for i in near.json()["items"]]) == (200, ["Synbrand"])
     assert (told.status_code, told.json()["items"][0]["title"]) == (200, "Synthol")
     assert {str(v) for _, p in sources.asked for v in p.values()} == {
-        "synbrand", "50", "100", "true", "synthol", "2", "IN", "1", medicines.RXCUI, "application/json"}
+        "synbrand", "50", "100", "synbrend", "syn*", "*ynbr*", "*rend", "1000", "300", "true", "synthol", "2", "IN", "1", medicines.RXCUI, "application/json"}
 
 
 def test_bad_input_is_refused_and_a_silent_source_is_a_503(api, b5, sources):  # noqa: F811
@@ -147,5 +150,28 @@ def test_bad_input_is_refused_and_a_silent_source_is_a_503(api, b5, sources):  #
     for body in ({"ingredients": [], "form": ""}, {"ingredients": ["x" * 201], "form": ""}, {"ingredients": ["x"] * 41, "form": ""}):
         assert post("about", body).status_code == 422
     sources.down = True
-    r = post("search", {"query": "synbrand"})
-    assert (r.status_code, r.json()["code"]) == (503, "medicine_source_unavailable")
+    for path in ("search", "similar"):
+        r = post(path, {"query": "synbrand"})
+        assert (r.status_code, r.json()["code"]) == (503, "medicine_source_unavailable")
+
+
+def test_near_names_are_offered_with_what_is_in_them_and_never_one_answer(sources):
+    sources.brands = [product("Synorma", "Hormonol  2 mg"), product("Synova", "Synthol  500 mg"), product("Synova XR", "Synthol  665 mg", "Xr Tablet"),
+                      product("Synova 250", "Synthol  250 mg", "Suppository"), product("Faraway", "Synthol  5 mg"), product("Synovet Vet", "Synthol  5 mg")]
+    got = medicines.similar("Tab. Synom XR [?] 500 mg")
+    assert [(o["name"], o["ingredients"]) for o in got] == [("Synova XR", ["Synthol"]), ("Synova", ["Synthol"]), ("Synorma", ["Hormonol"])]
+    synova = got[1]
+    assert synova["forms"] == ["Tablet", "Suppository"] and synova["strengths"] == ["500 mg", "250 mg"]  # what is registered, not a dose
+    assert synova["form_fits"] is True and synova["strength_fits"] is True and got[2]["strength_fits"] is False
+
+
+def test_the_form_on_the_paper_decides_the_order_also_with_a_letter_lost(sources):
+    sources.brands = [product("Syncoril", "Synthol  1 gm/vial", "Injection"), product("Syncoral", "Synthol  5 mg")]
+    assert [(o["name"], o["form_fits"]) for o in medicines.similar("(ab. Syncorin (OVD)")] == [("Syncoral", True), ("Syncoril", False)]
+    assert all(o["strength_fits"] is None for o in medicines.similar("(ab. Syncorin (OVD)"))
+
+
+def test_nothing_is_looked_up_for_a_name_the_registry_cannot_hold_and_only_the_name_leaves(sources):
+    assert medicines.similar("ট্যাব. নমুনা") == [] and medicines.similar("HHI- 91") == [] and sources.asked == []
+    medicines.similar("Tab. Synom 500 mg")
+    assert {p["q"] for _, p in sources.asked} == {"synom", "syn*", "*ynom*", "*ynom"}

@@ -1,7 +1,7 @@
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
-  ChangeEmailBody, ChangePasswordBody, ChangePhoneBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientProfile, PatientNotification, ResetBody, SignUpBody, VaccinationEntry, VisitNote,
+  ChangeEmailBody, ChangePasswordBody, ChangePhoneBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, SimilarMedicine, NotificationKind, OtpVerifyBody, PasswordLoginBody, PatientProfile, PatientNotification, ResetBody, SignUpBody, VaccinationEntry, VisitNote,
   QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
   StaffVerifyBody, Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
@@ -1391,6 +1391,13 @@ export function mockTransport(): Transport {
       if (!words.length) return error(422, "invalid_request", "Write at least 3 letters.");
       const items = MEDICINES.filter((m) => words.some((w) => m.name.toLowerCase().startsWith(w) || m.ingredients.some((i) => i.toLowerCase().startsWith(w))));
       return ok({ items, more: false } satisfies MedicineSearch);
+    }],
+    ["POST", "/medicines/similar", (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      return ok({ items: [
+        { name: "SYNTH-TOO", ingredients: ["Synthol"], forms: ["Tablet"], strengths: ["500 mg"], form_fits: true, strength_fits: null },
+        { name: "SYNTH-TOW", ingredients: ["Othersynth"], forms: ["Injection"], strengths: ["40 mg/vial"], form_fits: false, strength_fits: null },
+      ] satisfies SimilarMedicine[] });
     }],
     ["POST", "/medicines/about", (r) => {
       if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;

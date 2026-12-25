@@ -18,6 +18,7 @@ CATEGORIES = {
     "allergy": {"legacy": "allergy_text"},
     "patient": {"legacy": None},
     "other": {"legacy": None},
+    "unread": {"legacy": None},  # bits nobody could read: shown apart, not part of the text the patient saves
 }
 # Every medicine keeps all of these; an unwritten one is "not_mentioned", never guessed, and no reminder is inferred from it.
 # quantity is the total amount supplied, not how to take it: it stays in the reading and is never mapped to an event.

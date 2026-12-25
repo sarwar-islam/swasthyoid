@@ -760,6 +760,15 @@ export interface MedicineSearch {
   items: Medicine[]; // closest first; never one chosen answer
   more: boolean;
 }
+/** A registered name that looks like one that was misread (POST /medicines/similar): something to compare with the paper, never the answer. */
+export interface SimilarMedicine {
+  name: string;
+  ingredients: string[];
+  forms: string[];
+  strengths: string[]; // what is registered, not what was prescribed
+  form_fits: boolean | null; // null: the paper says nothing about it
+  strength_fits: boolean | null;
+}
 /** What MedlinePlus says about one ingredient, used this way; nulls when it has no exact page (POST /medicines/about). */
 export interface MedicineInfo {
   ingredient: string;

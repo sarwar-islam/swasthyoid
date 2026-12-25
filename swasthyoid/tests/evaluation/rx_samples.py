@@ -4,7 +4,8 @@ every text below was typed by hand: the expected answers come from here, never f
     python -m swasthyoid.tests.evaluation.rx_samples DIR [--browser PATH]
 
 Ten papers (3 Bangla, 3 English, 4 mixed), each in print and in two handwriting-LIKE font styles, and eight of them again as poor
-photos; then three held-out papers in three other styles, on which no rule was tuned: 47 images. Fonts drawn by a browser are far more regular than a doctor's hand, so the scores are an upper bound: they
+photos; then three held-out papers in three other styles, on which no rule was tuned; and five
+papers with a letterhead in two languages and a printed foot (LETTERHEADS, two styles each): 57 images. Fonts drawn by a browser are far more regular than a doctor's hand, so the scores are an upper bound: they
 compare readers with each other and say nothing about real handwriting. Needs a Chromium browser and, for the fonts, the internet
 (Google Fonts, OFL). DIR gets NAME.jpg and NAME.json (the format of reading_eval.load_cases); it must not be committed.
 """
@@ -77,6 +78,48 @@ PAPERS = {
                   [_m("Tab. Calcifake 500 mg", "০+১+০", "৩ মাস", "খাবারের পরে"), _m("Cap. Vitamock 1 mg", "০+০+১", "১৯ দিন"),
                    _m("Tab. Synthol 650 mg", "১+১+১", "৮ দিন", "খাবারের পরে")], "রোদে হাঁটবেন", "৩ মাস পর আবার আসবেন"),
 }
+
+
+def _head(en, bn, stamp, patient, date, diagnosis, meds, foot):
+    """A paper whose doctor is printed twice, in English on the left and in Bangla on the right, with a printed foot and no
+    headings over what is written by hand. foot: (the printed advice line, the chamber, its address or phone)."""
+    return dict(en=en, bn=bn, stamp=stamp, patient=patient, date=date, diagnosis=diagnosis, meds=meds, foot=foot)
+
+
+# en, bn: name, degrees, post, hospital, registration. Every name, number and place is made up.
+LETTERHEADS = {
+    "lh1": _head(("Dr. Namuna Ibne Kalpan (Joy)", "MBBS, BCS (Health), FCPS (Surgery)", "Assistant Professor, Surgery Department",
+                  "Udahoron Medical College Hospital, Namunapur.", "BMDC Reg. No: A-00000"),
+                 ("ডা. নমুনা ইবনে কল্পন (জয়)", "এমবিবিএস, বিসিএস (স্বাস্থ্য), এফসিপিএস (সার্জারী)", "সহকারী অধ্যাপক, সার্জারী বিভাগ",
+                  "উদাহরণ মেডিকেল কলেজ হাসপাতাল, নমুনাপুর।"),
+                 "সিরিয়াল নাম্বারে ফোন করে আসবেন", ("Name: Mock Patient", "Age: 23y"), "15/9/26", "Synthetic cyst in Rt arm",
+                 [_m("Tab. Merofict 500 mg", "1+0+1", "5 days"), _m("Tab. Renotest XR", "1+1+1", "5 days"), _m("Cap. Esomock 20 mg", "1+0+1", "1 month")],
+                 ("............ দিন/সপ্তাহ/মাস পর দেখা করবেন। পরবর্তী সাক্ষাতের সময় ব্যবস্থাপত্র সাথে নিয়ে আসবেন।",
+                  "চেম্বার: কল্পনা ডায়াগনস্টিক এন্ড কনসালটেশন সেন্টার, নমুনাপুর", "সিরিয়ালের জন্য: ০১০০০-০০০০০০")),
+    "lh2": _head(("Dr. Kalpona Udahoron", "MBBS, MD (Cardiology)", "Consultant, Cardiology", "Namuna General Hospital", ""),
+                 ("ডা. কল্পনা উদাহরণ", "এমবিবিএস, এমডি (কার্ডিওলজি)", "কনসালটেন্ট, কার্ডিওলজি", "নমুনা জেনারেল হাসপাতাল"),
+                 "", ("Name: Sample Person", "Age: 54"), "02/11/2026", "Test pain",
+                 [_m("Tab. Fakelol 25 mg", "1+0+0", "1 month"), _m("Tab. Imagistat 10 mg", "0+0+1", "2 months")],
+                 ("পরবর্তী সাক্ষাতের সময় প্রেসক্রিপশন সাথে আনবেন।", "Chamber: Rehearsal Diagnostic Centre, Mock Road", "Visiting hours: 5 pm - 9 pm")),
+    "lh3": _head(("Prof. Dr. Porikkha Rahman", "MBBS, FCPS (Medicine), FACP", "Professor of Medicine", "Trial Medical College", "BMDC Reg. No: A-11111"),
+                 ("অধ্যাপক ডা. পরীক্ষা রহমান", "এমবিবিএস, এফসিপিএস (মেডিসিন)", "মেডিসিন বিশেষজ্ঞ", "ট্রায়াল মেডিকেল কলেজ"),
+                 "", ("Name: Nobody Real", "Age: 38"), "21/10/2026", "",
+                 [_m("Cap. Unrealzole 40 mg", "1+0+1", "14 days"), _m("Syp. Fictocof 100 ml", "3 times daily", "7 days", dose="2 tsp"),
+                  _m("Tab. Inventril 8 mg", "1+1+1", "6 days"), _m("Tab. Synthol 650 mg", "1+1+1", "3 days")],
+                 ("১৫ দিন/সপ্তাহ/মাস পর দেখা করবেন।", "চেম্বার: মহড়া ক্লিনিক, উদাহরণ সড়ক", "রোগী দেখার সময়: বিকাল ৫টা - রাত ৯টা")),
+    "lh4": _head(("Dr. Anuman Hossain", "BDS, MPH", "Dental Surgeon", "Mohora Dental Hospital", "BMDC Reg. No: 22222"),
+                 ("ডা. অনুমান হোসেন", "বিডিএস, এমপিএইচ", "ডেন্টাল সার্জন", "মহড়া ডেন্টাল হাসপাতাল"),
+                 "", ("Name: Test Person", "Age: 30"), "05/12/2026", "Mock tooth pain",
+                 [_m("Tab. Calcifake 500 mg", "0+1+0", "3 months"), _m("Cap. Vitamock 1 mg", "0+0+1", "19 days")],
+                 ("", "Chamber: Practice Clinic, Namuna Road, Dhaka", "Mobile: 01000-000000")),
+    "lh5": _head(("Dr. Dharona Akter", "MBBS, DGO, FCPS (Gynae)", "Associate Professor, Gynae Department", "Mock Medical College Hospital", ""),
+                 ("ডা. ধারণা আক্তার", "এমবিবিএস, ডিজিও, এফসিপিএস (গাইনী)", "সহযোগী অধ্যাপক, গাইনী বিভাগ", "মক মেডিকেল কলেজ হাসপাতাল"),
+                 "", ("Name: Pretend Name", "Age: 27"), "11/08/2026", "Follow-up test",
+                 [_m("Tab. Fabletin 15 mg", "1+0+0", "2 months"), _m("Tab. Mythoxin 90 mg", "0+0+1", "21 days"), _m("Inj. Mockicin 80 mg", "1+0+1", "3 days")],
+                 ("", "চেম্বার: অনুশীলন হাসপাতাল, পরীক্ষা রোড, ঢাকা", "মোবাইল: ০১০০০-০০০০০০")),
+}
+CUT = ("lh1", "lh3")  # photographed with the left edge of the paper out of the picture
+
 # (fonts for Latin letters, for Bangla letters, font size, ink)
 STYLES = {"print": ("Hind Siliguri", "Hind Siliguri", 30, "#1a1a1a"), "handA": ("Caveat", "Galada", 40, "#1c2f86"),
           "handB": ("Reenie Beanie", "Atma", 41, "#20242c")}
@@ -121,6 +164,35 @@ p{{margin:0 0 14px}}.top{{display:flex;justify-content:space-between;border-bott
 <div class=right><p>Rx</p>{meds}{div(p['advice'], p['back'])}</div></div></div>"""
 
 
+def _letter_lines(p):
+    how = lambda m: "  ".join(v for v in (m["dose"], m["frequency"], m["duration"]) if v)  # noqa: E731
+    return [t for t in (*p["en"], *p["bn"], p["stamp"], *p["patient"], p["date"], p["diagnosis"],
+                        *(t for m in p["meds"] for t in (m["name"], how(m))), *p["foot"]) if t]
+
+
+def letter_expected(p):
+    return [_item("doctor", p["en"][0]), _item("date", p["date"]), *([_item("diagnosis", p["diagnosis"])] if p["diagnosis"] else []),
+            *(_med(m["name"], **{k: v for k, v in m.items() if k != "name" and v}) for m in p["meds"])]
+
+
+def letter_page(p, fonts):
+    latin, bangla, size, ink = fonts
+    e = html.escape
+    families = "&family=".join(f.replace(" ", "+") for f in dict.fromkeys((latin, bangla)))
+    div = lambda texts: "".join(f"<p>{e(t)}</p>" for t in texts if t)  # noqa: E731
+    how = lambda m: " &nbsp; ".join(e(v) for v in (m["dose"], m["frequency"]) if v) + f" &mdash; {e(m['duration'])}"  # noqa: E731
+    meds = "".join(f"<p>{e(m['name'])}</p><p class=how>{how(m)}</p>" for m in p["meds"])
+    diagnosis = f"<p>&Delta; {e(p['diagnosis'])}</p>" if p["diagnosis"] else ""
+    return f"""<!doctype html><meta charset=utf-8><link rel=stylesheet href="https://fonts.googleapis.com/css2?family={families}&display=block">
+<style>body{{margin:0;background:#fff}}.paper{{position:relative;width:1240px;height:1640px;padding:40px;box-sizing:border-box;font:25px 'Hind Siliguri','Nirmala UI'}}
+p{{margin:0 0 6px}}.top,.strip{{display:flex;justify-content:space-between}}.top>div+div{{text-align:right}}.strip{{background:#dde3f5;padding:8px 0;margin:14px 0}}
+.stamp{{color:#6b3fa0;width:260px;float:left}}.pen{{margin-left:460px;padding-top:40px;color:{ink};font:{size + 6}px '{latin}','{bangla}'}}.pen p{{margin-bottom:22px}}
+.how{{margin:0 0 40px 90px!important}}.foot{{position:absolute;left:40px;right:40px;bottom:30px;text-align:center}}</style>
+<div class=paper><div class=top><div>{div(p['en'])}</div><div>{div(p['bn'])}</div></div>
+<div class=strip><span>{e(p['patient'][0])}</span><span>{e(p['patient'][1])}</span><span>Date: {e(p['date'])}</span></div>
+<div class=stamp>{e(p['stamp'])}</div><div class=pen>{diagnosis}<p>Rx</p>{meds}</div><div class=foot>{div(p['foot'])}</div></div>"""
+
+
 def _draw(browser, folder, name, source):
     """One page as a picture, with a browser profile of its own so that several can run at once."""
     path, shot = Path(folder, f"{name}.html"), Path(folder, f"{name}.png")
@@ -157,7 +229,10 @@ def main(argv=None):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work, ThreadPoolExecutor(4) as pool:
         jobs = {(paper, style): pool.submit(_draw, args.browser, work, f"{paper}-{style}", page(p, fonts))
                 for paper, p in PAPERS.items() for style, fonts in styles(paper).items()}
+        letters = {(paper, style): pool.submit(_draw, args.browser, work, f"{paper}-{style}", letter_page(p, STYLES[style]))
+                   for paper, p in LETTERHEADS.items() for style in ("handA", "handB")}
         images = {key: job.result() for key, job in jobs.items()}
+        letters = {key: job.result() for key, job in letters.items()}
     pictures = {f"{paper}-{style}": (paper, _jpeg(image)) for (paper, style), image in images.items()}
     pictures.update({f"{paper}-handA-{how}": (paper, poor(images[paper, "handA"], how)) for paper, how in POOR.items()})
     for name, (paper, data) in pictures.items():
@@ -165,7 +240,14 @@ def main(argv=None):
         folder.joinpath(f"{name}.json").write_text(json.dumps(
             {"pages": [f"{name}.jpg"], "written_text": "\n".join(_lines(PAPERS[paper])), "expected": expected(PAPERS[paper])},
             ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"{len(pictures)} images in {folder}")
+    for (paper, style), image in letters.items():
+        p, name = LETTERHEADS[paper], f"{paper}-{style}"
+        folder.joinpath(f"{name}.jpg").write_bytes(_jpeg(image.crop((62, 0, image.width, image.height)) if paper in CUT else image))
+        folder.joinpath(f"{name}.json").write_text(json.dumps(
+            {"pages": [f"{name}.jpg"], "written_text": "\n".join(_letter_lines(p)), "expected": letter_expected(p),
+             "letterhead": {"names": [p["en"][0], p["bn"][0]], "details": [*p["en"][1:], *p["bn"][1:]], "foot": p["foot"]}},
+            ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{len(pictures) + len(letters)} images in {folder}")
     return 0
 
 

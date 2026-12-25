@@ -1,6 +1,6 @@
 """What is this medicine? (owner decision 2026-12-23): general facts from public sources for a signed-in patient.
 
-POST /medicines/search, POST /medicines/about. POST, so that a medicine's name never lands in a URL or an access log. No
+POST /medicines/search, POST /medicines/similar, POST /medicines/about. POST, so that a medicine's name never lands in a URL or an access log. No
 patient data is read or written, so there is no consent or audit step; signing in keeps the public sources from being
 used through us.
 """
@@ -35,6 +35,11 @@ def _ask(look, *args):
 @router.post("/medicines/search")
 def search(body: Search):
     return _ask(medicines.search, body.query)
+
+
+@router.post("/medicines/similar")
+def similar(body: Search):
+    return {"items": _ask(medicines.similar, body.query)}
 
 
 @router.post("/medicines/about")
