@@ -423,10 +423,10 @@ def too_many_requests(conn, *, grantee_id, patient_id):
 
 
 def expire_stale_requests(conn, patient_id, grantee_id=None):
-    """Close requests nobody approved in time: caregiver requests after a day, TIMELINE requests once their code and
-    QR are gone. Called at request time, so this never depends on a background job."""
+    """Close requests nobody approved in time: caregiver requests after a day, a doctor's or health worker's once its
+    code and QR are gone. Called at request time, so this never depends on a background job."""
     where = ("status = 'pending' AND patient_id = %s AND ((purpose = 'CAREGIVER' AND created_at <= clock_timestamp() - %s) "
-             "OR (purpose = 'TIMELINE' AND created_at <= clock_timestamp() - %s))")
+             "OR (purpose IN ('TIMELINE', 'ASSISTED_CAPTURE') AND created_at <= clock_timestamp() - %s))")
     params = [patient_id, CAREGIVER_PENDING_TTL, TIMELINE_PENDING_TTL]
     if grantee_id is not None:
         where += " AND grantee_id = %s"

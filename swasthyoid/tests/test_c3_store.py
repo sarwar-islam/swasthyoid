@@ -161,15 +161,15 @@ def test_if_the_audit_write_fails_the_notification_stays_queued(conn, monkeypatc
     assert deliveries(conn, n) == []
 
 
-# ---- W3: claim -> send -> record, attempt keys, two workers
+# ---- W3: claim -> send -> record, two workers
 
-def test_delivered_exactly_once_and_the_gateway_gets_the_attempt_key(conn):
-    keys = []
+def test_delivered_exactly_once(conn):
+    sent = []
     n = queue(conn)
-    assert c3.deliver_due(conn, [("sms", lambda m: keys.append(c3.attempt_key(m)))]) == 1
+    assert c3.deliver_due(conn, [("sms", lambda m: sent.append(m["id"]))]) == 1
     make_due(conn)
-    assert c3.deliver_due(conn, [("sms", lambda m: keys.append(c3.attempt_key(m)))]) == 0
-    assert keys == [f"{n['id']}:1"]
+    assert c3.deliver_due(conn, [("sms", lambda m: sent.append(m["id"]))]) == 0
+    assert sent == [n["id"]]
     assert deliveries(conn, n) == [("sms", 1, "sent")]
 
 
@@ -244,16 +244,3 @@ def test_gateway_down_keeps_retrying_then_falls_back_in_app_with_audit(conn):
     assert [d[0] for d in deliveries(conn, n)] == ["sms", "sms", "sms", "in_app"]
     assert conn.execute("SELECT count(*) FROM audit_logs WHERE action = 'notification.failure'").fetchone()[0] == 1
     assert [i["id"] for i in c3.inbox(conn, n["recipient_id"])] == [n["id"]]  # never lost
-
-
-def test_sms_console_logs_only_the_template_and_last_three_digits(conn, caplog):
-    from swasthyoid.identity import accounts
-    from swasthyoid.tests.test_api_m1 import PROFILE
-    me = accounts.register_patient(conn, phone="01700000123", **PROFILE)["id"]
-    n = queue(conn, me)
-    with caplog.at_level("INFO"):
-        c3.deliver_due(conn, [("sms_console", c3.sms_console_channel(conn))])
-    assert row(conn, n) == ("delivered", 1)
-    text = caplog.text
-    assert "PLACEHOLDER_TEMPLATE" in text and "...123" in text
-    assert "01700000" not in text and "synthetic" not in text

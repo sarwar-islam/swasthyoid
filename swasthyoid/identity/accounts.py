@@ -14,17 +14,17 @@ from swasthyoid.core import audit, consent_authz
 from swasthyoid.identity import health_id, passwords, sessions
 
 
-def register_patient(conn, *, phone, name, dob, sex, language="bn", password_hash=None, email=None):
+def register_patient(conn, *, phone, name, dob, sex, language="bn", password_hash=None):
     """Create a patient with a new Health ID. Raises UniqueViolation if the phone is already registered."""
     phone = pii.normalize_phone(phone)
     for _ in range(5):  # a Health ID collision is retried with a fresh random ID
         try:
             with conn.transaction():
                 return conn.cursor(row_factory=dict_row).execute(
-                    """INSERT INTO patients (id, health_id, phone_hash, phone_enc, name_enc, dob, sex, language, password_hash,
-                                         email_enc) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
+                    """INSERT INTO patients (id, health_id, phone_hash, phone_enc, name_enc, dob, sex, language, password_hash)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
                     [uuid4(), health_id.generate(), pii.phone_hash(phone), pii.encrypt(phone),
-                     pii.encrypt(name), dob, sex, language, password_hash, email and pii.encrypt(email)],
+                     pii.encrypt(name), dob, sex, language, password_hash],
                 ).fetchone()
         except psycopg.errors.UniqueViolation as e:
             if e.diag.constraint_name != "patients_health_id_key":

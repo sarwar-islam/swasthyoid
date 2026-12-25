@@ -210,7 +210,7 @@ def test_same_key_runs_once_and_replays_the_response(world):
     assert (first.status_code, second.status_code) == (201, 201)
     assert first.json() == second.json()
     assert consents(world) == 1
-    assert world.api.codes["+8801700000001"] == code  # no second code was sent
+    assert world.api.codes["+8801700000001"] == code  # no second code was made
 
     different = world.api.http.post(f"{V1}/consents/requests", headers=key,
                                     json={**body, "categories": ["documents"]})

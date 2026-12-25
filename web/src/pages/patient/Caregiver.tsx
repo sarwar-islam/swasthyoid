@@ -24,7 +24,7 @@ export const CARE_TABS: Array<{ path: string; scope: CaregiverScope; label: Key 
 const scopeList = (a: { scopes: CaregiverScope[] }, t: (k: Key) => string) => a.scopes.map((s) => t(`cat.${s}`)).join(", ");
 
 /** M1 caregiver side: the people I may act for now, and asking for access (approved by the patient in their app, or by the code
- * sent to the patient's own phone, which the patient reads out). Pending requests are never listed (the backend's rule). */
+ * shown in the patient's own app, which the patient reads out). Pending requests are never listed (the backend's rule). */
 export function Caregiving() {
   const { t, lang } = useI18n();
   const { api } = useSession();

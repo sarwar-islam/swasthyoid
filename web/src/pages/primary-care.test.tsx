@@ -23,7 +23,7 @@ function spy(fail?: (r: ApiRequest) => boolean) {
 
 async function openSession() {
   type(await screen.findByLabelText("Patient's Health ID") && "Patient's Health ID", MOCK_HEALTH_ID);
-  click("Send a code to the patient's phone");
+  click("Show a code in the patient's app");
   type(await screen.findByLabelText("Code from the patient") && "Code from the patient", MOCK_CODE);
   click("Start with the code");
   await screen.findByRole("region", { name: "Current session" });

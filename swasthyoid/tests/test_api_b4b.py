@@ -48,6 +48,11 @@ def test_the_patients_code_read_out_opens_a_short_session(v):
     s = start(v).json()
     assert (s["status"], s["patient_id"], s["purpose"]) == ("pending", None, "ASSISTED_CAPTURE")
     code = v.codes[PATIENT_PHONE]
+    assert code not in json.dumps(s)  # the worker never gets it; the patient's own app shows it, and the inbox says who asks
+    [asked] = v.http.get(f"{V1}/consents", headers=v.patient).json()
+    assert (asked["id"], asked["status"], asked["purpose"], asked["code"]) == (s["id"], "pending", "ASSISTED_CAPTURE", code)
+    notes = v.http.get(f"{V1}/notifications", headers=v.patient)
+    assert notes.json()[0]["kind"] == "assist_request" and code not in notes.text
     # nothing is reachable while the session waits for the code
     r = v.http.get(f"{V1}/patients/{v.pid}/documents", headers=v.verifier)
     assert (r.status_code, r.json()["code"]) == (403, "not_active")

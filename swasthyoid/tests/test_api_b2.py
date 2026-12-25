@@ -97,7 +97,7 @@ def test_a_doctor_reads_only_their_own_request(api, cast):
 def test_qr_only_the_named_patient_approves_once_in_their_own_app(api, cast):
     sent_before = dict(api.codes)
     req = qr_request(api, cast)
-    assert api.codes == sent_before  # no SMS code for a QR request
+    assert api.codes == sent_before  # no code to read out for a QR request
     token, code = req["qr"]["token"], req["qr"]["short_code"]
     assert len(code) == 8 and set(code) <= set("ABCDEFGHJKMNPQRSTUVWXYZ23456789")
     stored = api.conn.execute("SELECT token_hash, code_hash FROM consent_qr").fetchone()

@@ -1,29 +1,27 @@
 """Caregiver-assisted access: request, approve, decline, list (DECISIONS.md, "Caregiver access").
 
 A caregiver is an ordinary person account. They ask; only the patient can authorise, either
-signed in to the app (approve) or by reading out the code sent to the patient's own phone
-(confirm). Revoking is the existing POST /consents/{id}/revoke. Rules live in core/.
+by approving it in their own app or by reading out the code shown there (confirm).
+Revoking is the existing POST /consents/{id}/revoke. Rules live in core/.
 
 Health IDs must not be guessable from this API: asking and confirming answer the same way
 whether or not the Health ID exists, no request id is returned, pending requests are not
 listed to the caregiver, limits count attempts not hits, and responses take a minimum time.
 """
-import logging
 import time
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from swasthyoid import pii
-from swasthyoid.api.deps import Actor, ApiError, client_info, get_code_sender, get_conn, idempotent, person_labels, require
+from swasthyoid.api.deps import Actor, ApiError, client_info, get_conn, idempotent, person_labels, require
 from swasthyoid.api.m1 import CONSENT_VERSION, POLICY_VERSION
 from swasthyoid.core import audit, consent_authz, notification
 from swasthyoid.identity import otp
 
 router = APIRouter()
-log = logging.getLogger(__name__)
 
 # Configurable security defaults, PROVISIONAL, not FRD values (docs/DECISIONS.md).
 RESPONSE_FLOOR = 0.3          # seconds; request and confirm never answer faster than this
@@ -51,13 +49,6 @@ def _floor(started):
         time.sleep(remaining)
 
 
-def _deliver(send, phone, code, context):
-    try:
-        send(phone, code, context)
-    except Exception as e:  # never let a delivery problem, or the code, reach the logs
-        log.error("code delivery failed: %s", type(e).__name__)
-
-
 def _patient(conn, health_id, not_id):
     row = conn.execute("SELECT id, phone_enc FROM patients WHERE health_id = %s", [health_id]).fetchone()
     return None if row is None or row[0] == not_id else row
@@ -78,11 +69,10 @@ def _granted(conn, row):
 
 
 @router.post("/caregiver-authorizations", status_code=202)
-def request_authorization(body: RequestBody, request: Request, background: BackgroundTasks,
-                          conn=Depends(get_conn), send=Depends(get_code_sender),
+def request_authorization(body: RequestBody, request: Request, conn=Depends(get_conn),
                           a: Actor = Depends(require("patient"))):
     """Ask to act for a patient. Always 202 {"status": "pending"}; grants nothing. The patient
-    sees who is asking, for which scopes and for how long, in the app and in the code message."""
+    sees who is asking, for which scopes and for how long, and the code, in their own app."""
     started = time.monotonic()
     info = {"actor_id": a.id, "actor_role": "caregiver", "device_id": a.device_id, **client_info(request)}
 
@@ -108,16 +98,10 @@ def request_authorization(body: RequestBody, request: Request, background: Backg
             notification.enqueue(conn, recipient_id=patient[0], template_id="CAREGIVER_REQUEST_PLACEHOLDER",
                                  payload={"consent_id": str(row["id"])})
         try:
-            phone, code = otp.create_code(conn, pii.decrypt(patient[1]), "caregiver", str(row["id"]),
-                                          max_per_ref=MAX_CODES_PER_REQUEST)
+            otp.create_code(conn, pii.decrypt(patient[1]), "caregiver", str(row["id"]),
+                            max_per_ref=MAX_CODES_PER_REQUEST)
         except otp.TooManyRequests:
-            return {"status": "pending"}  # same answer; the limit is not revealed
-        me = person_labels(conn, [a.id])[a.id]
-        # Sent after the response, so gateway latency cannot reveal that the Health ID exists.
-        background.add_task(_deliver, send, phone, code, {
-            "caregiver_name": me["name"], "caregiver_phone_tail": me["phone_tail"],
-            "scopes": sorted(row["allowed_categories"]), "days": row["requested_ttl"].days,
-        })
+            pass  # same answer; the limit is not revealed
         return {"status": "pending"}
 
     try:
@@ -129,7 +113,7 @@ def request_authorization(body: RequestBody, request: Request, background: Backg
 @router.post("/caregiver-authorizations/confirm")
 def confirm_authorization(body: ConfirmBody, request: Request, conn=Depends(get_conn),
                           a: Actor = Depends(require("patient"))):
-    """The caregiver enters the code the patient read out from the patient's own phone.
+    """The caregiver enters the code the patient read out from the patient's own app.
     Every failure is the same 403 invalid_code."""
     started = time.monotonic()
     invalid = ApiError(403, "invalid_code", "The code is wrong or has expired.")

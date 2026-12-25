@@ -14,7 +14,6 @@ x-app: &app
     HMAC_KEY: ${HMAC_KEY:?}
     JWT_SECRET: ${JWT_SECRET:?}
     APP_ENV: ${APP_ENV:-production}
-    DEV_LOG_CODES: ${DEV_LOG_CODES:-0}
   volumes: [documents:/data/documents]
 
 services:
@@ -52,7 +51,7 @@ services:
     <<: *app
     restart: on-failure:5
     depends_on: { api: { condition: service_healthy } }
-    environment: { <<: *env, NOTIFY_POLL_SECONDS: "5", NOTIFY_CHANNEL: "${NOTIFY_CHANNEL:-in_app}" }
+    environment: { <<: *env, NOTIFY_POLL_SECONDS: "5" }
     command: ["python", "-m", "swasthyoid.workers.deliver"]
 
   # synthetic demo data, on request only: docker compose ... --profile demo run --rm seed (needs APP_ENV=development)

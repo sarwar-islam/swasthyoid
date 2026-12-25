@@ -1,7 +1,7 @@
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
-  ChangeEmailBody, ChangePasswordBody, ChangePhoneBody, EmailCodeBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, SimilarMedicine, NotificationKind, PasswordLoginBody, PatientProfile, PatientNotification, ResetBody, SignUpBody, VaccinationEntry, VisitNote,
+  ChangePasswordBody, ChangePhoneBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, SimilarMedicine, NotificationKind, PasswordLoginBody, PatientProfile, PatientNotification, SignUpBody, VaccinationEntry, VisitNote,
   QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
   Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
@@ -165,7 +165,7 @@ function createState() {
   const iso = (offsetHours: number) => new Date(now + offsetHours * 3600_000).toISOString();
   const me: Me = { id: MOCK_PATIENT_ID, health_id: "SID-4827190356", name: "সিনথেটিক রোগী", language: "bn", cloud_ai_opt_in: false,
                 dob: "1990-01-01", sex: "F", phone_tail: MOCK_PHONE.slice(-4), created_at: "2026-11-01T09:00:00Z",
-                email: "synthetic.patient@example.test", email_pending: null, has_password: true, cloud_ai_available: false };
+                has_password: true, cloud_ai_available: false };
   const consents: Consent[] = [
     { id: "c-active", grantee_id: DOCTOR_ID, grantee_role: "doctor", purpose: "TIMELINE", allowed_categories: ["timeline", "documents", "safety"],
       status: "active", activated_at: iso(-2), expires_at: iso(22), created_at: iso(-2), grantee_name: "ডা. সিনথেটিক চিকিৎসক",
@@ -571,7 +571,7 @@ export function mockTransport(): Transport {
   const invalidCode = () => error(403, "invalid_code", "The code is wrong or has expired.");
   const patientByHealthId = (hid: unknown) =>
     Object.keys(s.records).find((id) => s.records[id].health_id === String(hid ?? "").trim().toUpperCase()) ?? null;
-  /** A one-time code "sent to the patient's own phone" (the mock has no SMS; the code is always MOCK_CODE). Single use, expires
+  /** A one-time code for the patient's own app (always MOCK_CODE). Single use, expires
    * after CODE_TTL_MS, dead after MAX_CODE_ATTEMPTS wrong tries. */
   const issueCode = (ref: string) => s.codes.set(ref, { sentAt: Date.now(), tries: 0, used: false });
   const useCode = (ref: string, code: unknown): boolean => {
@@ -584,6 +584,16 @@ export function mockTransport(): Transport {
     c.used = true;
     return true;
   };
+  /** As the server: a waiting request carries its code only here, in the patient's own list. */
+  const withCode = (c: Consent): Consent => {
+    const k = s.codes.get(c.id);
+    const works = c.status === "pending" && k && !k.used && k.tries < MAX_CODE_ATTEMPTS && Date.now() - k.sentAt <= CODE_TTL_MS;
+    return { ...c, code: works ? MOCK_CODE : null, code_expires_at: works ? new Date(k.sentAt + CODE_TTL_MS).toISOString() : null };
+  };
+  const waitingSessions = () => s.sessions.filter((x) => x.patient_id === MOCK_PATIENT_ID && x.status === "pending").map((x): Consent => ({
+    id: x.id, grantee_id: x.verifier_id, grantee_role: "verifier", purpose: "ASSISTED_CAPTURE", allowed_categories: ["documents", "triage", "vitals"],
+    status: "pending", activated_at: null, expires_at: null, created_at: new Date(s.codes.get(x.id)!.sentAt).toISOString(),
+    grantee_name: s.staff[x.verifier_id].name, grantee_phone_tail: null, requested_days: null }));
   /** C1 for a caregiver: an active, unexpired CAREGIVER authorization of this person for this patient holding the scope. Audited. */
   const careFor = (sub: string, patientId: string, scope: CareScope, action: string): ApiResponse | null => {
     const c = s.consents.find((x) => x.purpose === "CAREGIVER" && x.grantee_id === sub && s.patientOf[x.id] === patientId
@@ -801,7 +811,7 @@ export function mockTransport(): Transport {
       const held = body?.refresh_token === undefined ? cookies[body?.account ?? "patient"] : undefined;
       return held ? signedIn(r, held.sub, held.role) : error(401, "invalid_session", "Log in again.");
     }],
-    // passwords, as the server (the mock does not count wrong ones, and its email code is MOCK_CODE)
+    // passwords, as the server (the mock does not count wrong ones)
     ["POST", "/auth/password/login", (r) => {
       const body = r.body as PasswordLoginBody;
       const phone = bdMobile(body.phone);
@@ -834,16 +844,7 @@ export function mockTransport(): Transport {
       s.account = phone;
       return signedIn(r, MOCK_PATIENT_ID, "patient");
     }],
-    ["POST", "/auth/password/forgot", (r) => bdMobile((r.body as { phone?: unknown }).phone) ? ok(null, 204) : error(422, "invalid_phone", "Enter a phone number.")],
-    ["POST", "/auth/password/reset", (r) => {
-      const body = r.body as ResetBody;
-      const phone = bdMobile(body.phone) ?? "";
-      if (body.code !== MOCK_CODE || !s.phones.has(phone)) return error(401, "invalid_code", "The code is wrong or has expired.");
-      s.passwords.set(phone, body.new_password);
-      s.account = phone;
-      return signedIn(r, MOCK_PATIENT_ID, "patient");
-    }],
-    // the account page, as the server: the current password again; a new email only after MOCK_CODE (no limits counted here)
+    // the account page, as the server: the current password again (no limits counted here)
     ["POST", "/me/password", (r) => {
       const body = r.body as ChangePasswordBody;
       const u = s.staff[who(r)?.sub ?? ""];
@@ -859,21 +860,6 @@ export function mockTransport(): Transport {
       s.passwords.set(s.account, body.new_password);
       notify("password_changed", null, []);
       return signedIn(r, MOCK_PATIENT_ID, "patient");
-    }],
-    ["POST", "/me/email", (r) => {
-      if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
-      const body = r.body as ChangeEmailBody;
-      if (s.passwords.get(s.account) !== body.current_password) return error(403, "invalid_password", "The current password is wrong.");
-      s.me.email_pending = body.new_email;
-      return ok(null, 204);
-    }],
-    ["POST", "/me/email/confirm", (r) => {
-      if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
-      if (!s.me.email_pending || (r.body as EmailCodeBody).code !== MOCK_CODE) return error(403, "invalid_code", "The code is wrong or has expired.");
-      s.me.email = s.me.email_pending;
-      s.me.email_pending = null;
-      notify("email_changed", null, []);
-      return ok({ email: s.me.email });
     }],
     ["POST", "/me/phone", (r) => {
       if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
@@ -975,8 +961,9 @@ export function mockTransport(): Transport {
       s.consents.unshift(c);
       s.patientOf[c.id] = s.me.id;
       notify("consent_request", doctor.name, categories);
+      if (body.method !== "qr") issueCode(c.id);
       if (body.method !== "qr") return ok(doctorView(c), 201);
-      // GAP: the server signs the token; the mock's is random. No SMS code is sent for a QR request.
+      // GAP: the server signs the token; the mock's is random. There is no code to read out for a QR request.
       const pick = () => QR_ALPHABET[crypto.getRandomValues(new Uint32Array(1))[0] % QR_ALPHABET.length];
       s.qr[c.id] = { token: `qr.${crypto.randomUUID()}`, short_code: Array.from({ length: 8 }, pick).join(""),
                      expires_at: new Date(Date.now() + CODE_TTL_MS).toISOString() };
@@ -993,7 +980,7 @@ export function mockTransport(): Transport {
       if (!doctor) return error(403, "role_not_allowed", "You are not allowed to do this.");
       const c = s.consents.find((x) => x.id === p.id && x.grantee_id === doctor.id && x.status === "pending");
       if (!c) return error(404, "not_found", "No pending consent request with this id.");
-      // a QR request has no SMS code to read out: only the patient's own app can approve it
+      // a QR request has no code to read out: only the patient's own app can approve it
       if (s.qr[c.id] || (r.body as { code?: string }).code !== MOCK_CODE) return error(403, "invalid_code", "The code is wrong or has expired.");
       activate(c);
       return ok(doctorView(c));
@@ -1109,7 +1096,7 @@ export function mockTransport(): Transport {
         capability_suspended: false });
       return ok(session, 201);
     }],
-    ["GET", "/consents", (r) => (authed(r) ? ok(s.consents.filter((c) => s.patientOf[c.id] === MOCK_PATIENT_ID)) : unauthenticated)],
+    ["GET", "/consents", (r) => (authed(r) ? ok([...waitingSessions(), ...s.consents.filter((c) => s.patientOf[c.id] === MOCK_PATIENT_ID)].map(withCode)) : unauthenticated)],
     ["POST", "/consents/{id}/revoke", (r, p) => {
       if (!authed(r)) return unauthenticated;
       const c = ownConsent(p.id);
@@ -1185,6 +1172,7 @@ export function mockTransport(): Transport {
       const x = { id: `vs-${crypto.randomUUID().slice(0, 8)}`, verifier_id: v.id, patient_id: pid, status: "pending" as const, activated_at: null, expires_at: null };
       s.sessions.push(x);
       issueCode(x.id);
+      notify("assist_request", v.name, ["documents", "vitals", "triage"], null, pid);
       audit(pid, { actor_id: v.id, actor_role: "verifier", action: "assist.request", purpose: ASSIST_PURPOSE, result: "allow", reason: null,
                    consent_id: x.id, actor_name: v.name });
       return ok(sessionView(x), 201);

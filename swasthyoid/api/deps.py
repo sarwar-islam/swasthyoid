@@ -5,7 +5,6 @@ Reads of patient data by anyone but the patient then go through C1 (consent) and
 C2 (audit): use patient_read() on those routes.
 """
 import logging
-import os
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from uuid import UUID
@@ -16,7 +15,7 @@ from psycopg.types.json import Jsonb
 
 from swasthyoid import db, pii, runtime_mode
 from swasthyoid.capture import extraction_crypto
-from swasthyoid.core import audit, consent_authz, notification
+from swasthyoid.core import audit, consent_authz
 from swasthyoid.identity import sessions
 
 IDEMPOTENCY_TTL = timedelta(hours=24)  # engineering default, not an FRD value
@@ -36,15 +35,8 @@ def get_conn():
         yield conn
 
 
-def dev_codes_enabled():
-    return os.environ.get("DEV_LOG_CODES", "0") == "1"
-
-
 def check_config():
-    """Refuse to start if codes would be logged anywhere but an explicit development setup, or
-    if APP_ENV=test lacks its confirmation (runtime_mode)."""
-    if dev_codes_enabled() and os.environ.get("APP_ENV") != "development":
-        raise RuntimeError("DEV_LOG_CODES=1 is only allowed with APP_ENV=development")
+    """Refuse to start if APP_ENV=test lacks its confirmation (runtime_mode)."""
     runtime_mode.check_test_mode_config()
     try:  # extracted text is stored sealed (D2): refuse to start without the key
         extraction_crypto.check_key()
@@ -54,28 +46,6 @@ def check_config():
         # owner decision 4A §2.4 pending; option (ii), a warning, implemented as recommended
         logging.getLogger(__name__).warning("%s is set but APP_ENV is not test: test mode is off",
                                             runtime_mode.CONFIRM)
-
-
-def no_code_delivery(*args, **kwargs):
-    raise ApiError(503, "code_delivery_unavailable", "No SMS gateway is configured.")
-
-
-def get_code_sender():
-    """send(phone, code, context=None). PLACEHOLDER: no SMS gateway is chosen, so by default
-    codes cannot be delivered. Logging them is an explicit local-development opt-in."""
-    if dev_codes_enabled() and os.environ.get("APP_ENV") == "development":
-        return notification.send_code_dev
-    return no_code_delivery
-
-
-def get_email_sender():
-    """send(email, purpose, code=None) for the patient's emails (core/notification.py EMAILS), or None when nothing can send them: Brevo when BREVO_API_KEY and
-    EMAIL_FROM are set, else the log in an explicit development setup (as get_code_sender)."""
-    if os.environ.get("BREVO_API_KEY") and os.environ.get("EMAIL_FROM"):
-        return notification.send_email
-    if dev_codes_enabled() and os.environ.get("APP_ENV") == "development":
-        return notification.send_email_dev
-    return None
 
 
 def person_labels(conn, ids):

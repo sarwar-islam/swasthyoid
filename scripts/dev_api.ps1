@@ -23,7 +23,6 @@ $env:EXTRACTION_KEY = Get-Dev "SWASTHYOID_DEV_EXTRACTION_KEY"
 $env:HMAC_KEY = Get-Dev "SWASTHYOID_DEV_HMAC_KEY"
 $env:JWT_SECRET = Get-Dev "SWASTHYOID_DEV_JWT_SECRET"
 $env:APP_ENV = "development"
-$env:DEV_LOG_CODES = "1"  # one-time codes go to this process's log (APP_ENV=development only; api/deps.py)
 Remove-Item Env:SWASTHYOID_TEST_MODE_CONFIRM, Env:EMERGENCY_ACCESS_ENABLED -ErrorAction SilentlyContinue
 
 # DEVELOPMENT-ONLY technical values so the workflows can be clicked through. They are NOT the production values and NOT

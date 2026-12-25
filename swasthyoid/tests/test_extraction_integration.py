@@ -3,7 +3,7 @@
 Each test gets a brand-new, empty PostgreSQL database. The application's own startup applies
 the real schema files to it (core, identity, capture), requests go through the real
 connection path with no database override, and the field list is the product one, which is
-empty until approved. Only one-time-code delivery and the OCR engine are faked.
+empty until approved. Only the OCR engine is faked.
 """
 import os
 import threading
@@ -16,11 +16,11 @@ from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
 
 from swasthyoid import db
-from swasthyoid.api import deps
 from swasthyoid.api.main import app
 from swasthyoid.capture import extraction
 from swasthyoid.tests import images
 from swasthyoid.tests.conftest import require_database
+from swasthyoid.tests.test_api_m1 import record_codes
 
 V1 = "/api/v1"
 JPEG = images.JPEG  # a real, decodable synthetic page: an upload is decoded and quality-checked
@@ -44,12 +44,10 @@ def prod(monkeypatch, tmp_path):
         admin.execute(f"CREATE DATABASE {name}")
     monkeypatch.setenv("DATABASE_URL", make_conninfo(admin_url, dbname=name))
     monkeypatch.setenv("DOCUMENT_STORE", str(tmp_path))
-    monkeypatch.delenv("DEV_LOG_CODES", raising=False)
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.setenv("SWASTHYOID_TEST_MODE_CONFIRM", "1")  # test mode needs both (runtime_mode)
     monkeypatch.setattr(extraction, "HARD_TIMEOUT", None)  # in-process engines unless a test sets a hard timeout
-    codes = {}
-    app.dependency_overrides[deps.get_code_sender] = lambda: lambda phone, code, context=None: codes.update({phone: code})
+    codes = record_codes(monkeypatch)
     try:
         with TestClient(app) as http:  # startup runs check_config and applies the real schema
             yield SimpleNamespace(http=http, codes=codes, connect=lambda: db.connect(autocommit=True))

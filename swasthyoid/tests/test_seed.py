@@ -24,7 +24,6 @@ def dev_db(monkeypatch, tmp_path):
     monkeypatch.setenv("DOCUMENT_STORE", str(tmp_path))
     monkeypatch.setenv("APP_ENV", "development")
     monkeypatch.delenv("SWASTHYOID_TEST_MODE_CONFIRM", raising=False)
-    monkeypatch.delenv("DEV_LOG_CODES", raising=False)
     yield url
     with psycopg.connect(admin_url, autocommit=True) as admin:
         admin.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
