@@ -124,6 +124,30 @@ Questions are copied from FRD section 12. Options are listed only where the FRD 
 - **Owner:** project owner
 - **Date:** 2026-12-25
 
+## Q5d — Doctor, medicines and unclear names sorted by rules
+
+- **Status:** DECIDED (owner, 2026-12-25, after trying a handwritten prescription on the live site). Q5c stands: one text, the
+  same reading, the same steps into the history. No model is added; everything below is fixed rules and the registry.
+- **The doctor once** (`capture/letterhead.py`): a name printed in Bangla and in English is one name, matched by the sound of its
+  consonants. Degrees, post, BMDC number, chamber and contact stand under the doctor. A printed foot (address, hours, serial
+  number) is never part of a medicine.
+- **Every medicine on its own**, also when "Tab." or "Cap." was misread: such a guess is marked unclear. The page shows one card per
+  medicine, with that medicine's unclear lines on it. The text stays the one source; the cards edit it.
+- **"Is it one of these?"** (`POST /medicines/similar`, patients only): for an unclear name, only when the patient asks, up to six
+  registered names that look like it, with ingredient, form, strength and whether these fit the paper. Only the name leaves the
+  server; nothing is stored. No name is marked as likely or chosen for the patient: "Renom" is spelled nearest to Renorma
+  (tibolone), not Renova (paracetamol). Choosing changes the name only; form, strength and dose stay as read from the paper. "None
+  of these" leaves the text as it is. A name that is not in the registry is never made up.
+- **Letters nobody could read** are in one closed part, not in the text, and never a question each; the patient can take one in.
+- **Three layers, as before:** the lines as read, the reading sorted from them, and what the patient checked. None overwrites another.
+- **PROPOSED, reviewer-pending:** how alike two names must be (`ALIKE`) and how many are shown (`MAX_SIMILAR`) in `medicines.py`.
+- **Measured** on the same kept OCR text of made-up papers, before → after. Ten with a letterhead (drawn while the rules were
+  written, so not independent): name twice 10 → 0, loose doctor details 46 of 66 → 0, foot inside a medicine 22 → 0, medicines
+  32 → 28 of 28. The 47 older ones: durations right 85% → 91%, wrong parts 73 → 66, wrong and unmarked 19 → 16; the held-out ones
+  did not change. Real handwriting is not measured.
+- **Owner:** project owner
+- **Date:** 2026-12-25
+
 ## Q7 — Which clinician signs off rules, red flags, thresholds and emergency messages?
 
 - **Status:** OPEN

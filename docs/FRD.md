@@ -429,6 +429,7 @@ sequenceDiagram
 - **The adapter fails during an attempt:** that attempt fails and counts toward the retry limit. No other engine is tried.
 - **Manual entry** can start from `uploaded`, from `extracting` while no worker holds a live claim, or from `extraction_failed`. It moves the document to `needs_review` with every field empty, is audited, and never races a running extraction (only one of them can store).
 - **One text (owner, 2026-12-25, DECISIONS Q5c):** the patient checks and edits everything that was read as one text with headings, unsure places marked, instead of a form; the server turns it back into the structured fields and refuses an unsure one.
+- **Doctor, medicines and unclear names (owner, 2026-12-25, DECISIONS Q5d):** the doctor stands once with the letterhead's details, every medicine has its own card, an unclear name can be compared with registered names that look like it (never chosen for the patient), and letters nobody could read stay closed in one part.
 - Parse to a typed schema with per-field confidence, validate types and dates, normalise Bangla and English numerals, fuzzy-match drug names to the catalog.
 - Blur and glare detection asks for a retake.
 - Retries with backoff, idempotent by `(document_id, version)`.
