@@ -1,8 +1,9 @@
-"""One-time codes by phone (FRD M1). Only a keyed hash of each code is stored.
+"""One-time codes a patient reads out (FRD M1). Nothing is sent: there is no SMS, email or push (owner decision 2026-12-25).
 
-A code is tied to a kind and a reference (one consent request, one caregiver request,
-a password reset) and works for nothing else. No code signs anyone in: every account uses
-its password (identity/passwords.py). Codes are never logged, audited or queued.
+The code waits in the patient's own signed-in app (GET /consents), sealed until it is used, and is checked by its keyed
+hash. It is tied to a kind and a reference (one consent request, assisted session or caregiver request) and works for
+nothing else. No code signs anyone in: every account uses its password (identity/passwords.py). Codes are never logged,
+audited or queued, and nobody but the patient gets them from the API.
 
 The limits below are configurable security defaults, not FRD values; change them here.
 """
@@ -33,7 +34,7 @@ def _code_hash(phone_hash, kind, ref, code):
 
 
 def create_code(conn, phone, kind, ref="", max_per_ref=None):
-    """Store a new code (hashed) and return (normalised phone, code) for the caller to deliver.
+    """Store a new code for the patient's app to show (waiting_codes). It is returned to nobody, so no caller can leak it.
     Older codes for the same thing stop working. max_per_ref caps codes per reference."""
     phone = pii.normalize_phone(phone)
     h = pii.phone_hash(phone)
@@ -52,31 +53,28 @@ def create_code(conn, phone, kind, ref="", max_per_ref=None):
             if for_ref >= max_per_ref:
                 raise TooManyRequests("too many codes for this request")
         conn.execute(
-            "UPDATE otp_codes SET used_at = clock_timestamp() "
+            "UPDATE otp_codes SET used_at = clock_timestamp(), code_enc = NULL "
             "WHERE phone_hash = %s AND kind = %s AND ref = %s AND used_at IS NULL",
             [h, kind, ref],
         )
         conn.execute(
-            "INSERT INTO otp_codes (id, phone_hash, kind, ref, code_hash, expires_at) "
-            "VALUES (%s, %s, %s, %s, %s, clock_timestamp() + %s)",
-            [uuid4(), h, kind, ref, _code_hash(h, kind, ref, code), CODE_TTL],
+            "INSERT INTO otp_codes (id, phone_hash, kind, ref, code_hash, code_enc, expires_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s, clock_timestamp() + %s)",
+            [uuid4(), h, kind, ref, _code_hash(h, kind, ref, code), pii.encrypt(code), CODE_TTL],
         )
-    return phone, code
 
 
-def request_code(conn, phone, send, kind, ref=""):
-    """Create a code and hand it to send(phone, code)."""
-    send(*create_code(conn, phone, kind, ref))
+def waiting_codes(conn, phone, refs):
+    """{ref: (code, expires_at)} of the codes that still work, for the signed-in patient whose phone this is."""
+    return {ref: (pii.decrypt(sealed), expires_at) for ref, sealed, expires_at in conn.execute(
+        "SELECT ref, code_enc, expires_at FROM otp_codes WHERE phone_hash = %s AND ref = ANY(%s) AND code_enc IS NOT NULL "
+        "AND used_at IS NULL AND attempts < %s AND expires_at > clock_timestamp()",
+        [pii.phone_hash(phone), refs, MAX_ATTEMPTS])}
 
 
 def verify_code(conn, phone, code, kind, ref="", **who):
-    """True once for the right, unexpired code."""
-    return check_code(conn, phone, code, kind, ref, **who) is None
-
-
-def check_code(conn, phone, code, kind, ref="", **who):
-    """None once for the right, unexpired code, otherwise why it failed. Every failure is audited, without the phone or
-    the code. `who` adds audit context such as actor_id and patient_id."""
+    """True once for the right, unexpired code. Every failure is audited, without the phone or the code. `who` adds audit
+    context such as actor_id and patient_id."""
     try:
         h = pii.phone_hash(phone)
     except ValueError:
@@ -98,7 +96,7 @@ def check_code(conn, phone, code, kind, ref="", **who):
             conn.execute("UPDATE otp_codes SET attempts = attempts + 1 WHERE id = %s", [row[0]])
         else:
             reason = None
-            conn.execute("UPDATE otp_codes SET used_at = clock_timestamp() WHERE id = %s", [row[0]])
+            conn.execute("UPDATE otp_codes SET used_at = clock_timestamp(), code_enc = NULL WHERE id = %s", [row[0]])
         if reason:
             audit.append(conn, action="auth.otp_failed", result="deny", reason=reason, **who)
-    return reason
+    return reason is None

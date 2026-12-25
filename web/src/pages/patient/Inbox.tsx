@@ -29,8 +29,8 @@ export function Inbox() {
   const someone = (n: PatientNotification) => n.actor_name ?? t("history.someone");
   const TEXT: Record<Exclude<PatientNotification["kind"], "emergency_access">, Key> = {
     consent_request: "inbox.consent", consent_granted: "inbox.consentGranted",
-    caregiver_request: "inbox.caregiver", caregiver_granted: "inbox.caregiverGranted",
-    new_device: "inbox.newDevice", password_changed: "inbox.passwordChanged", email_changed: "inbox.emailChanged", phone_changed: "inbox.phoneChanged",
+    assist_request: "inbox.assist", caregiver_request: "inbox.caregiver", caregiver_granted: "inbox.caregiverGranted",
+    new_device: "inbox.newDevice", password_changed: "inbox.passwordChanged", phone_changed: "inbox.phoneChanged",
     reminder: "inbox.reminder",
     vital_critical: "vitals.critical", vital_flagged: "vitals.flagged", // M13: the approved rule text follows (P6)
   };
@@ -65,8 +65,8 @@ export function Inbox() {
                 ? <Link to="/patient/consent?tab=past">{t("inbox.history")}</Link>
                 : n.kind === "reminder" ? <Link to="/patient/reminders">{t("inbox.openReminders")}</Link>
                 : n.kind === "new_device" ? <Link to="/patient/more">{t("sessions.title")}</Link>
-                : ["password_changed", "email_changed", "phone_changed"].includes(n.kind) ? <Link to="/patient/account">{t("account.title")}</Link>
-                : <Link to={`/patient/consent${n.kind === "caregiver_request" || n.kind === "consent_request" ? "?tab=requests" : ""}`}>{t(n.kind === "caregiver_request" ? "inbox.answer" : "pqr.toConsent")}</Link>}
+                : ["password_changed", "phone_changed"].includes(n.kind) ? <Link to="/patient/account">{t("account.title")}</Link>
+                : <Link to={`/patient/consent${["caregiver_request", "consent_request", "assist_request"].includes(n.kind) ? "?tab=requests" : ""}`}>{t(n.kind === "caregiver_request" ? "inbox.answer" : "pqr.toConsent")}</Link>}
               {!n.read_at && <button type="button" aria-describedby={`note-${n.id}`} onClick={() => markRead(n)}>{t("inbox.read")}</button>}
             </div>
           </li>

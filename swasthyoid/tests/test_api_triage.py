@@ -20,11 +20,9 @@ PROFILE = {"name": "Synthetic Triage Patient", "dob": "1990-01-01", "sex": "F"}
 def api(connect, monkeypatch):
     conn = connect()
     conn.autocommit = True
-    codes = {}
     app.dependency_overrides[deps.get_conn] = lambda: conn
-    app.dependency_overrides[deps.get_code_sender] = lambda: codes.__setitem__
     monkeypatch.setenv("TIMELINE_CONSENT_HOURS", "24")
-    yield SimpleNamespace(http=TestClient(app), conn=conn, codes=codes)
+    yield SimpleNamespace(http=TestClient(app), conn=conn)
     app.dependency_overrides.clear()
 
 

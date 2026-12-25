@@ -16,11 +16,8 @@ CREATE TABLE IF NOT EXISTS patients (
     updated_at      timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
--- A patient's password (identity/passwords.py): salt and scrypt hash. The email, encrypted, only receives a code to reset it.
+-- A patient's password (identity/passwords.py): salt and scrypt hash.
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS password_hash text;
-ALTER TABLE patients ADD COLUMN IF NOT EXISTS email_enc text;
--- a new email waiting for its code; the email above stays in use until then
-ALTER TABLE patients ADD COLUMN IF NOT EXISTS email_pending_enc text;
 -- what the patient wants to tell the next doctor (api/entries.py): one text, encrypted; NULL when there is none
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS visit_note_enc text;
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS visit_note_at timestamptz;
@@ -77,11 +74,11 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS status_reason text;
 -- As patients.password_hash (owner decision 2026-12-25). NULL: cannot sign in until an admin sets one.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text;
 
--- One-time codes. Only a keyed hash of the code is stored.
+-- One-time codes, checked by a keyed hash. code_enc is the code sealed for the patient's own app, NULL once used.
 CREATE TABLE IF NOT EXISTS otp_codes (
     id         uuid PRIMARY KEY,
     phone_hash text NOT NULL,
-    kind       text NOT NULL,                   -- 'consent', 'assist', 'caregiver', 'reset' or 'email'
+    kind       text NOT NULL,                   -- 'consent', 'assist' or 'caregiver'
     ref        text NOT NULL DEFAULT '',        -- what the code confirms, e.g. a consent id
     code_hash  text NOT NULL,
     expires_at timestamptz NOT NULL,
@@ -89,6 +86,7 @@ CREATE TABLE IF NOT EXISTS otp_codes (
     used_at    timestamptz,
     created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+ALTER TABLE otp_codes ADD COLUMN IF NOT EXISTS code_enc text;
 CREATE INDEX IF NOT EXISTS otp_codes_phone ON otp_codes (phone_hash, created_at);
 
 -- Refresh tokens, bound to a device. Only a keyed hash of the token is stored.

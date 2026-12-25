@@ -16,7 +16,7 @@ from fastapi import Depends
 from swasthyoid import pii
 from swasthyoid.api import caregivers, deps
 from swasthyoid.api.main import app
-from swasthyoid.core import audit, notification
+from swasthyoid.core import audit
 from swasthyoid.core import consent_authz as c1
 from swasthyoid.identity import otp
 from swasthyoid.tests.test_api_m1 import PROFILE, V1, api, login  # noqa: F401
@@ -53,13 +53,6 @@ PROBES = {"upload_documents": "post", "view_documents": "get", "view_timeline": 
 def w(api, monkeypatch):  # noqa: F811
     handled.clear()
     monkeypatch.setattr(caregivers, "RESPONSE_FLOOR", 0)
-    api.messages = {}
-
-    def send(phone, code, context=None):  # mocked code delivery
-        api.codes[phone] = code
-        api.messages[phone] = context
-
-    app.dependency_overrides[deps.get_code_sender] = lambda: send
 
     def person(phone, name):
         headers = login(api, phone, profile={**PROFILE, "name": name})
@@ -138,9 +131,8 @@ def test_request_grants_nothing_and_patient_sees_who_and_what(w):
     assert (shown[0]["grantee_name"], shown[0]["grantee_phone_tail"]) == ("Synthetic Daughter", "002")
     assert sorted(shown[0]["allowed_categories"]) == ["upload_documents", "view_timeline"]
     assert shown[0]["requested_days"] == 14
-    # the message carrying the code states the same identity, scopes and duration
-    assert w.api.messages[PATIENT] == {"caregiver_name": "Synthetic Daughter", "caregiver_phone_tail": "002",
-                                       "scopes": ["upload_documents", "view_timeline"], "days": 14}
+    assert shown[0]["code"] == w.api.codes[PATIENT] and shown[0]["code_expires_at"]  # beside who asks, for what and how long
+    assert [c["code"] for c in w.http.get(f"{V1}/consents", headers=w.caregiver.h).json()] == []  # never the caregiver's to see
     assert w.http.get(URL, headers=w.caregiver.h).json() == []  # pending is never listed to the caregiver
 
 
@@ -182,7 +174,7 @@ def test_code_expiry_and_brute_force_lockout(w):
     w.conn.execute("UPDATE otp_codes SET expires_at = clock_timestamp() - interval '1 second' WHERE kind = 'caregiver'")
     assert w.http.post(f"{URL}/confirm", headers=w.caregiver.h, json=body).status_code == 403
 
-    ask(w)  # asking again sends a fresh code for the same request
+    ask(w)  # asking again makes a fresh code for the same request
     code = w.api.codes[PATIENT]
     wrong = "000000" if code != "000000" else "111111"
     for _ in range(otp.MAX_ATTEMPTS):
@@ -216,9 +208,6 @@ def test_a_code_is_bound_to_its_own_request(w):
     body = {"patient_health_id": w.patient.health_id}
     if first_code != second_code:  # the son cannot use the daughter's code
         assert w.http.post(f"{URL}/confirm", headers=other.h, json={**body, "code": first_code}).status_code == 403
-    stolen = w.http.post(f"{V1}/auth/password/reset", json={"phone": PATIENT, "code": second_code, "device_id": "x",
-                                                            "new_password": "a stolen one 1"})
-    assert stolen.status_code == 401  # nor can it take over the patient's account
     assert w.http.post(f"{URL}/confirm", headers=other.h, json={**body, "code": second_code}).status_code == 200
     assert can(w, other) == {"view_timeline"} and can(w) == set()
 
@@ -555,54 +544,6 @@ def test_response_time_floor_applies_to_hits_and_misses(w, monkeypatch):
     ask(w, health_id="SID-0000000000")
     w.http.post(f"{URL}/confirm", headers=w.caregiver.h, json={"patient_health_id": "SID-0000000000", "code": "1"})
     assert len(slept) == 3 and all(25 < s <= 30 for s in slept)
-
-
-def test_code_is_sent_after_the_response(w):
-    order = []
-    app.dependency_overrides[deps.get_code_sender] = lambda: lambda *a: order.append("sent")
-    real = caregivers._floor
-    caregivers._floor = lambda started: order.append("answered")
-    try:
-        ask(w)
-    finally:
-        caregivers._floor = real
-    assert order == ["answered", "sent"]
-
-
-# ---- DEV_LOG_CODES
-
-def test_dev_code_logging_is_off_by_default_and_refused_outside_development(monkeypatch, caplog):
-    monkeypatch.delenv("DEV_LOG_CODES", raising=False)
-    monkeypatch.delenv("APP_ENV", raising=False)
-    deps.check_config()
-    assert deps.get_code_sender() is deps.no_code_delivery
-    with pytest.raises(deps.ApiError) as e:
-        deps.get_code_sender()("+8801700000001", "123456")
-    assert (e.value.status, e.value.code) == (503, "code_delivery_unavailable")
-
-    monkeypatch.setenv("DEV_LOG_CODES", "1")
-    for env in (None, "production", "staging"):
-        monkeypatch.delenv("APP_ENV", raising=False) if env is None else monkeypatch.setenv("APP_ENV", env)
-        with pytest.raises(RuntimeError):
-            deps.check_config()
-        assert deps.get_code_sender() is deps.no_code_delivery
-    monkeypatch.setenv("APP_ENV", "production")
-    from fastapi.testclient import TestClient
-    with pytest.raises(RuntimeError):
-        with TestClient(app):  # the application itself refuses to start
-            pass
-
-    monkeypatch.setenv("APP_ENV", "development")
-    deps.check_config()
-    assert deps.get_code_sender() is notification.send_code_dev
-    deps.get_code_sender()("+8801700000001", "123456", {"caregiver_name": "Synthetic Daughter"})
-    assert "123456" in caplog.text and "+8801700000001" not in caplog.text and "Synthetic" not in caplog.text
-
-
-def test_without_a_gateway_codes_are_unavailable_not_logged(w, caplog):
-    app.dependency_overrides.pop(deps.get_code_sender)
-    assert ask(w).status_code == 202  # the caregiver answer stays uniform; delivery failure is logged without the code
-    assert "code delivery failed: ApiError" in caplog.text
 
 
 # ---- audit attribution

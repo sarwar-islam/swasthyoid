@@ -6,10 +6,8 @@ import { localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import { useLoad, useSession } from "../../session";
 import { weakPassword } from "./Login";
 
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/; // the server's typing check (api/m1.py EMAIL_PATTERN)
-
-/** The patient's password, sign-in number and email. Each needs the current password again; a new email is used only after the code sent to
- * it comes back, and the old one stays until then. Changing the password signs out every other device (api/m1.py). */
+/** The patient's password and sign-in number. Each needs the current password again. Changing the password signs out every other
+ * device (api/m1.py). */
 export function Account() {
   const { t } = useI18n();
   const { api } = useSession();
@@ -20,7 +18,7 @@ export function Account() {
       <p className="muted">{t("account.intro")}</p>
       {me.loading ? <Loading lines={2} /> : <ErrorNote error={me.error} onRetry={me.reload} />}
       {me.data && (me.data.has_password
-        ? <><PasswordForm phone={me.data.phone_tail} /><PhoneForm tail={me.data.phone_tail} reload={me.reload} /><EmailForm me={me.data} reload={me.reload} /></>
+        ? <><PasswordForm phone={me.data.phone_tail} /><PhoneForm tail={me.data.phone_tail} reload={me.reload} /></>
         : <p className="card">{t("err.password_not_set")}</p>)}
     </>
   );
@@ -130,84 +128,5 @@ function PhoneForm({ tail, reload }: { tail: string; reload: () => void }) {
       {done && <p className="ok-note" role="status">{t("account.phoneDone")}</p>}
       <div className="actions"><button className="btn-primary" disabled={busy}>{t("account.savePhone")}</button></div>
     </form>
-  );
-}
-
-function EmailForm({ me, reload }: { me: Me; reload: () => void }) {
-  const { t } = useI18n();
-  const { api } = useSession();
-  const [current, setCurrent] = useState("");
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [done, setDone] = useState(false);
-  const run = (work: () => Promise<void>) => async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setDone(false);
-    setBusy(true);
-    try {
-      await work();
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const ask = run(async () => {
-    if (!EMAIL.test(email.trim())) throw new ApiError(422, "invalid_email", "");
-    await api.request("POST", "/me/email", { body: { current_password: current, new_email: email.trim() } });
-    setCurrent("");
-    setSent(true);
-    reload();
-  });
-  const confirm = run(async () => {
-    await api.request("POST", "/me/email/confirm", { body: { code: toAsciiDigits(code.trim()) } });
-    setCode("");
-    setEmail("");
-    setSent(false);
-    setDone(true);
-    reload();
-  });
-  return (
-    <section className="card section" aria-labelledby="email-title">
-      <h2 id="email-title">{t("account.email")}</h2>
-      <p>{me.email ? <>{t("account.emailNow")} <bdi className="mono" lang="en">{me.email}</bdi></> : t("account.noEmail")}</p>
-      {me.email_pending && !done && <p className="muted">{t("account.pending", { email: me.email_pending })}</p>}
-      {done && <p className="ok-note" role="status">{t("account.emailDone")}</p>}
-      {!sent ? (
-        <form onSubmit={ask}>
-          <div className="field">
-            <label htmlFor="email-new">{t("account.newEmail")}</label>
-            <input id="email-new" type="email" autoComplete="email" required maxLength={254} value={email}
-                   onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="email-current">{t("account.current")}</label>
-            <input id="email-current" type="password" autoComplete="current-password" required maxLength={128} value={current}
-                   onChange={(e) => setCurrent(e.target.value)} />
-          </div>
-          <Problem error={error} />
-          <div className="actions"><button className="btn-primary" disabled={busy}>{t("account.sendCode")}</button></div>
-        </form>
-      ) : (
-        <form onSubmit={confirm}>
-          <p>{t("account.codeSent", { email: email.trim() })}</p>
-          <div className="field">
-            <label htmlFor="email-code">{t("login.code")}</label>
-            <input id="email-code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6} value={code}
-                   aria-describedby="email-code-hint" onChange={(e) => setCode(e.target.value)} />
-            <span id="email-code-hint" className="hint">{t("account.codeHint")}</span>
-          </div>
-          <Problem error={error} />
-          <div className="actions">
-            <button className="btn-primary" disabled={busy}>{t("account.confirm")}</button>
-            <button type="button" onClick={() => { setSent(false); setError(null); }}>{t("account.otherEmail")}</button>
-          </div>
-        </form>
-      )}
-    </section>
   );
 }

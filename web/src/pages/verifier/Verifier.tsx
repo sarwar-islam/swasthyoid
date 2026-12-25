@@ -69,7 +69,7 @@ function WithSession({ children }: { children: ReactNode }) {
   );
 }
 
-/** M2/M3 assisted capture, step one: the patient's Health ID, then the one-time code sent to the patient's own phone, which the
+/** M2/M3 assisted capture, step one: the patient's Health ID, then the one-time code shown in the patient's own app, which the
  * present patient reads out. No tick-box stands in for it: no code, no access. */
 function StartForm() {
   const { t, lang } = useI18n();
@@ -125,7 +125,7 @@ function StartForm() {
           {apiMode === "mock" && <p className="notice">{t("common.mockMode", { code: localDigits(MOCK_CODE, lang) })}</p>}
           <div className="field">
             <label htmlFor="vf-code">{t("req.code")}</label>
-            {/* the code is the patient's, read out; not this device's SMS, so no one-time-code autofill */}
+            {/* the code is the patient's, read out; not this device's, so no one-time-code autofill */}
             <input id="vf-code" inputMode="numeric" autoComplete="off" value={code} autoFocus onChange={(e) => setCode(e.target.value)} />
           </div>
           <ErrorNote error={error} />

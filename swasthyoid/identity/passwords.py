@@ -1,8 +1,8 @@
 """Passwords, the one way to sign in for every account (patients: owner decision 2026-12-15; staff: 2026-12-25).
 
-Everyone signs in with their number and password, on any device; no code. A forgotten patient password is replaced with a
-code sent to the email given at sign-up (api/m1.py); a forgotten staff password is replaced by an admin (accounts.py). Only a
-salted scrypt hash is stored. One number may hold a patient and a staff account: each has its own password and its own count
+Everyone signs in with their number and password, on any device; no code. A forgotten staff password is replaced by
+an admin (accounts.py); a forgotten patient password by nobody (owner decision 2026-12-25). Only a salted scrypt hash is
+stored. One number may hold a patient and a staff account: each has its own password and its own count
 of wrong ones.
 
 Wrong passwords are counted per number for 15 minutes, apart for devices that signed in to the account before, so a stranger
@@ -23,7 +23,7 @@ from swasthyoid.identity import sessions
 
 MIN_LENGTH, MAX_LENGTH = 8, 128
 MAX_FAILURES = 5                      # wrong passwords per number (and kind of device) before password sign-in pauses ...
-PAUSE = timedelta(minutes=15)         # ... until the oldest of them is this old; a reset by email still works
+PAUSE = timedelta(minutes=15)         # ... until the oldest of them is this old
 _SCRYPT = {"n": 2**14, "r": 8, "p": 5}
 _UNUSED = "0" * 32 + "$" + "0" * 128  # checked against when there is no account, so that takes as long as a real check
 
@@ -54,8 +54,8 @@ def _matches(password, stored):
 
 
 def set_password(conn, who, password, *, role="patient", admin_id=None, **context):
-    """Call only after a code sent to the patient's email was verified, the current password was checked, or for an admin who
-    gives a staff member a new one (admin_id). Every session on every device ends."""
+    """Call only after the current password was checked, or for an admin who gives a staff member a
+    new one (admin_id). Every session on every device ends."""
     account = "patient" if role == "patient" else "staff"
     by = {"actor_id": admin_id, "actor_role": "admin", "resource_type": "user", "resource_id": who} if admin_id else \
         {"actor_id": who, "actor_role": role}

@@ -6,7 +6,7 @@
   a notice comes only at a time the patient picked.
 - REVIEWER-PENDING: clock times for a written frequency, and when a written duration is over, so no time is ever suggested and
   a medicine reminder ends only when the patient stops it.
-- PLACEHOLDER: no SMS or push. They need a gateway (C3, S2).
+- No SMS, email or push: the inbox and the phone's own calendar only (owner decision 2026-12-25).
 - PLACEHOLDER: no `test` proposals. The verified fields hold test results, not advised tests.
 """
 import re

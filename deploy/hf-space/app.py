@@ -9,7 +9,7 @@
 4. The FastAPI app on port 7860, with a small Gradio status page at /ui. The web app (Vercel) proxies /api here.
 
 The OCR weights are downloaded on first start and pinned by their SHA-256 manifest in an approved list built from exactly
-those files; Orus-OCR's must also match the hashes recorded in devtools/orus_prepare.py. The seed's password and the codes a patient reads out go to the Space log (no SMS gateway until S2). Without
+those files; Orus-OCR's must also match the hashes recorded in devtools/orus_prepare.py. The seed's password goes to the Space log. Without
 DATABASE_URL every restart starts from an empty database with fresh throwaway keys.
 
 Local smoke run: set DATABASE_URL (an empty database), SPACE_DATA (a writable folder), PADDLEOCR_PYTHON and ORUS_PYTHON
@@ -155,7 +155,7 @@ def start_workers():
     keep("safety", "swasthyoid.workers.safety", SAFETY_POLL_SECONDS="10",
          DRUG_CATALOG_PATH=str(ROOT / "swasthyoid/devtools/synthetic_catalog.csv"),
          DRUG_CATALOG_SOURCE="SYNTHETIC demo catalog: made-up names, no real medicine")
-    keep("deliver", "swasthyoid.workers.deliver", NOTIFY_POLL_SECONDS="5", NOTIFY_CHANNEL="in_app")
+    keep("deliver", "swasthyoid.workers.deliver", NOTIFY_POLL_SECONDS="5")
     threading.Thread(target=extract_worker, name="extract-setup", daemon=True).start()
 
 
@@ -181,8 +181,7 @@ def main():
     DATA.mkdir(parents=True, exist_ok=True)
     keys()
     postgres()
-    # the API process: development mode writes one-time codes to this log (demo only; no SMS gateway)
-    os.environ.update(APP_ENV="development", DEV_LOG_CODES="1")
+    os.environ.update(APP_ENV="development")  # the seed runs only in development
     os.environ.setdefault("RATE_LIMIT_PER_MINUTE", "300")
     if not os.environ.get("PROXY_SECRET"):
         say("PROXY_SECRET is not set: a caller that skips the web app can fake its address")

@@ -1,9 +1,9 @@
 """Verifier (CHW) assisted sessions (B4b; FRD M3, question 3; owner decisions 2026-11-16).
 
-The verifier enters the patient's Health ID; a one-time code goes to the patient's own phone; the present patient reads it
-out; only then does a short session open, for this verifier and this patient. The code is single use, lives as long as any
-one-time code and dies after its wrong tries; no response or audit entry carries it. The session length is the
-REVIEWER-PENDING setting ASSIST_SESSION_MINUTES, with no default: sessions refuse to open (503) until it is set.
+The verifier enters the patient's Health ID; a one-time code shows in the patient's own app; the present patient reads
+it out; only then does a short session open, for this verifier and this patient. The code is single use, lives as long as any
+one-time code and dies after its wrong tries; no response to anyone else and no audit entry carries it. The
+session length is the REVIEWER-PENDING setting ASSIST_SESSION_MINUTES, with no default: sessions refuse to open (503) until it is set.
 In the session the verifier may upload, list the documents not yet verified and check them (api/documents.py); never the
 timeline, verified content, consent or access history. Every step is audited to the patient's access history by C1.
 """
@@ -15,9 +15,9 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
 from swasthyoid import pii
-from swasthyoid.api.deps import Actor, ApiError, get_code_sender, get_conn, idempotent, require
+from swasthyoid.api.deps import Actor, ApiError, get_conn, idempotent, require
 from swasthyoid.api.m1 import CONSENT_VERSION, POLICY_VERSION
-from swasthyoid.core import consent_authz
+from swasthyoid.core import consent_authz, notification
 from swasthyoid.identity import otp
 
 router = APIRouter()
@@ -58,7 +58,7 @@ def _own(conn, a, session_id):
 
 
 @router.post("/verifier/sessions", status_code=201)
-def start(body: StartBody, request: Request, conn=Depends(get_conn), send=Depends(get_code_sender),
+def start(body: StartBody, request: Request, conn=Depends(get_conn),
           a: Actor = Depends(verifier)):
     def work():
         _minutes()
@@ -72,10 +72,12 @@ def start(body: StartBody, request: Request, conn=Depends(get_conn), send=Depend
                 conn, patient_id=patient[0], grantee_id=a.id, grantee_role="verifier", purpose="ASSISTED_CAPTURE",
                 allowed_categories=consent_authz.ASSIST_CATEGORIES, consent_version=CONSENT_VERSION,
                 policy_version=POLICY_VERSION, actor_id=a.id, method="OTP")
+            notification.enqueue(conn, recipient_id=patient[0], template_id="ASSIST_REQUEST_PLACEHOLDER",
+                                 payload={"consent_id": str(row["id"])})
         try:
-            otp.request_code(conn, pii.decrypt(patient[1]), send, kind="assist", ref=str(row["id"]))
+            otp.create_code(conn, pii.decrypt(patient[1]), "assist", str(row["id"]))
         except otp.TooManyRequests:
-            raise ApiError(429, "too_many_requests", "Too many codes sent to this patient. Try again later.")
+            raise ApiError(429, "too_many_requests", "Too many codes for this patient. Try again later.")
         return _view(conn, row)
 
     return idempotent(conn, request, a, body, work)

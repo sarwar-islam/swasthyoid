@@ -168,8 +168,8 @@ describe("F6 screens", () => {
     const t = mockTransport();
     const req = await qrRequest(t);
     renderApp("/patient/consent?tab=requests", { lang: "en", signedIn: true, transport: t });
-    expect(await screen.findByText(/asked by QR to see your record/)).toBeTruthy(); // not "the code from the SMS"
-    expect(screen.getAllByText(/code from the SMS/)).toHaveLength(1); // the seeded code request only
+    expect(await screen.findByText(/asked by QR to see your record/)).toBeTruthy(); // no code to read out
+    expect(screen.getAllByText(/tell only them the code/)).toHaveLength(1); // the seeded code request only
     fireEvent.change(await screen.findByLabelText("Code shown on the doctor's screen"), { target: { value: req.qr.short_code.toLowerCase() } });
     fireEvent.click(screen.getByRole("button", { name: "Open request" }));
     expect(await screen.findByRole("button", { name: "Allow" })).toBeTruthy();
@@ -252,7 +252,7 @@ describe("F6 screens", () => {
     const { container } = renderApp("/doctor", { lang: "en", token: DOCTOR_TOKEN, transport });
     fireEvent.change(await screen.findByLabelText("Patient's Health ID"), { target: { value: MOCK_HEALTH_ID } });
     fireEvent.click(screen.getByLabelText("safety information"));
-    fireEvent.click(screen.getByLabelText("Code by SMS, read out to you")); // QR is the default; this test uses the code
+    fireEvent.click(screen.getByLabelText("Code in the patient's app, read out to you")); // QR is the default; this test uses the code
     await waitFor(() => expect((screen.getByRole("button", { name: "Send consent request" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Send consent request" }));
     fireEvent.change(await screen.findByLabelText("Code from the patient"), { target: { value: MOCK_CODE } });
@@ -275,10 +275,10 @@ describe("F6 screens", () => {
 
   it.each([
     ["en", "Patient's Health ID", "safety information", "Send consent request", "Code from the patient", "Confirm with the code",
-     "Vital thresholds", "No approved threshold rules yet.", "Save thresholds", "Code by SMS, read out to you"],
+     "Vital thresholds", "No approved threshold rules yet.", "Save thresholds", "Code in the patient's app, read out to you"],
     ["bn", "রোগীর Health ID", "নিরাপত্তা তথ্য", "সম্মতির অনুরোধ পাঠান", "রোগীর বলা কোড", "কোড দিয়ে নিশ্চিত করুন",
-     "ভাইটাল সীমা", "এখনো কোনো অনুমোদিত সীমার নিয়ম নেই।", "সীমা সংরক্ষণ করুন", "SMS-এ যাওয়া কোড, রোগী আপনাকে বলবেন"],
-  ] as const)("doctor (%s): with no approved threshold rule the screen says so and offers no save", async (lang, hid, safety, send, code, confirm, tab, note, save, bySms) => {
+     "ভাইটাল সীমা", "এখনো কোনো অনুমোদিত সীমার নিয়ম নেই।", "সীমা সংরক্ষণ করুন", "রোগীর অ্যাপে আসা কোড, রোগী আপনাকে বলবেন"],
+  ] as const)("doctor (%s): with no approved threshold rule the screen says so and offers no save", async (lang, hid, safety, send, code, confirm, tab, note, save, byCode) => {
     const inner = mockTransport();
     // B6: the server lists fields only from approved vital_threshold rules, and none is approved yet
     const transport: Transport = async (r) => {
@@ -288,7 +288,7 @@ describe("F6 screens", () => {
     const { container } = renderApp("/doctor", { lang, token: DOCTOR_TOKEN, transport });
     fireEvent.change(await screen.findByLabelText(hid), { target: { value: MOCK_HEALTH_ID } });
     fireEvent.click(screen.getByLabelText(safety));
-    fireEvent.click(screen.getByLabelText(bySms)); // QR is the default; this test uses the code
+    fireEvent.click(screen.getByLabelText(byCode)); // QR is the default; this test uses the code
     await waitFor(() => expect((screen.getByRole("button", { name: send }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: send }));
     fireEvent.change(await screen.findByLabelText(code), { target: { value: MOCK_CODE } });
@@ -302,7 +302,7 @@ describe("F6 screens", () => {
   it("doctor: no thresholds tab without safety; Bangla screen passes axe", async () => {
     renderApp("/doctor", { lang: "bn", token: DOCTOR_TOKEN });
     fireEvent.change(await screen.findByLabelText("রোগীর Health ID"), { target: { value: MOCK_HEALTH_ID } });
-    fireEvent.click(screen.getByLabelText("SMS-এ যাওয়া কোড, রোগী আপনাকে বলবেন")); // QR is the default; this test uses the code
+    fireEvent.click(screen.getByLabelText("রোগীর অ্যাপে আসা কোড, রোগী আপনাকে বলবেন")); // QR is the default; this test uses the code
     fireEvent.click(screen.getByRole("button", { name: "সম্মতির অনুরোধ পাঠান" }));
     fireEvent.change(await screen.findByLabelText("রোগীর বলা কোড"), { target: { value: MOCK_CODE } });
     fireEvent.click(screen.getByRole("button", { name: "কোড দিয়ে নিশ্চিত করুন" }));

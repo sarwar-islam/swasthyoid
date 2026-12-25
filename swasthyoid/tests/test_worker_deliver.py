@@ -6,14 +6,9 @@ from swasthyoid.core import notification as c3
 from swasthyoid.workers import deliver as notify
 
 
-def test_unknown_or_unbuilt_channels_are_configuration_errors(monkeypatch, capsys):
-    for name, reason in (("sms_gateway", "not_built"), ("carrier_pigeon", "unknown")):
-        monkeypatch.setenv("NOTIFY_CHANNEL", name)
-        assert notify.main(["--once"]) == 2
-        assert f"setting=NOTIFY_CHANNEL reason={reason}" in capsys.readouterr().err
-    monkeypatch.setenv("NOTIFY_CHANNEL", "in_app")
+def test_loop_mode_needs_the_interval(monkeypatch):
     monkeypatch.delenv("NOTIFY_POLL_SECONDS", raising=False)
-    assert notify.main([]) == 2  # loop mode needs the interval
+    assert notify.main([]) == 2
 
 
 def test_one_pass_delivers_the_queue(connect, monkeypatch, capsys):
@@ -21,7 +16,6 @@ def test_one_pass_delivers_the_queue(connect, monkeypatch, capsys):
     conn.autocommit = True
     n = c3.enqueue(conn, recipient_id=uuid4(), template_id="PLACEHOLDER_TEMPLATE", payload={"synthetic": "SECRET-PAYLOAD"})
     monkeypatch.setattr(notify.db, "connect_worker", lambda: contextlib.nullcontext(conn))
-    monkeypatch.setenv("NOTIFY_CHANNEL", "in_app")
     fired = []
     monkeypatch.setattr(notify.reminders, "fire_due", fired.append)
     assert notify.main(["--once"]) == 0

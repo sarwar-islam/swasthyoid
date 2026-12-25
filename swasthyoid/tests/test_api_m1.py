@@ -16,13 +16,23 @@ PATIENT, DOCTOR, ADMIN = "+8801700000001", "+8801900000002", "+8801900000001"
 PROFILE = {"name": "Synthetic Patient 1", "dob": "1990-01-01", "sex": "F"}
 
 
+def record_codes(monkeypatch):
+    """{phone: the last code made for it}, read the way the patient's app gets it."""
+    codes, create = {}, otp.create_code
+
+    def recording(conn, phone, kind, ref="", **kw):
+        create(conn, phone, kind, ref, **kw)
+        codes[phone] = otp.waiting_codes(conn, phone, [ref])[ref][0]
+    monkeypatch.setattr(otp, "create_code", recording)
+    return codes
+
+
 @pytest.fixture
 def api(connect, monkeypatch):
     conn = connect()
     conn.autocommit = True
-    codes = {}
+    codes = record_codes(monkeypatch)
     app.dependency_overrides[deps.get_conn] = lambda: conn
-    app.dependency_overrides[deps.get_code_sender] = lambda: codes.__setitem__
     monkeypatch.setenv("TIMELINE_CONSENT_HOURS", "24")
     yield SimpleNamespace(http=TestClient(app), conn=conn, codes=codes)
     app.dependency_overrides.clear()
@@ -214,11 +224,22 @@ def test_suspended_user_is_locked_out_at_once(api, people):
 
 # ---- Consent Center
 
+def test_a_saved_export_never_holds_a_waiting_code(api, people):
+    approve(api, people)
+    consent_id = request_consent(api, people).json()["id"]
+    [exported] = api.http.get(f"{V1}/me/export", headers=people.patient).json()["consents"]
+    assert exported["id"] == consent_id and "code" not in exported
+
+
 def test_consent_request_confirm_list_revoke(api, people):
     approve(api, people)
     r = request_consent(api, people, categories=["timeline", "safety"])
     assert r.status_code == 201 and r.json()["status"] == "pending"
     consent_id, code = r.json()["id"], api.codes[PATIENT]
+    waiting = api.http.get(f"{V1}/consents", headers=people.patient)
+    assert (waiting.json()[0]["code"], waiting.headers["cache-control"]) == (code, "no-store")  # only the patient sees it
+    assert waiting.json()[0]["code_expires_at"] and code not in r.text
+    assert code not in api.http.get(f"{V1}/consents/requests/{consent_id}", headers=people.doctor).text
     confirm = f"{V1}/consents/requests/{consent_id}/confirm"
 
     wrong = "000000" if code != "000000" else "111111"
@@ -231,6 +252,7 @@ def test_consent_request_confirm_list_revoke(api, people):
     listed = api.http.get(f"{V1}/consents", headers=people.patient).json()
     assert [(c["id"], c["status"], c["grantee_name"], c["purpose"]) for c in listed] == [
         (consent_id, "active", "Synthetic Doctor", "TIMELINE")]
+    assert listed[0]["code"] is None
     assert sorted(listed[0]["allowed_categories"]) == ["safety", "timeline"]
     # B3: the request itself is a notice too, before the grant
     assert api.conn.execute("SELECT template_id FROM notifications ORDER BY created_at").fetchall() == [

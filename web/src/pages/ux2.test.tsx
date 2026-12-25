@@ -49,7 +49,7 @@ describe("UX-2 sign-out confirmation", () => {
       const { container } = renderApp("/verifier", { lang, token: VERIFIER_TOKEN });
       await screen.findByRole("heading", { level: 1 });
       type(lang === "bn" ? "রোগীর Health ID" : "Patient's Health ID", MOCK_HEALTH_ID);
-      fireEvent.click(screen.getByRole("button", { name: lang === "bn" ? "রোগীর ফোনে কোড পাঠান" : "Send a code to the patient's phone" }));
+      fireEvent.click(screen.getByRole("button", { name: lang === "bn" ? "রোগীর অ্যাপে কোড দেখান" : "Show a code in the patient's app" }));
       await screen.findByLabelText(lang === "bn" ? "রোগীর বলা কোড" : "Code from the patient");
       type(lang === "bn" ? "রোগীর বলা কোড" : "Code from the patient", MOCK_CODE);
       fireEvent.click(screen.getByRole("button", { name: lang === "bn" ? "কোড দিয়ে শুরু করুন" : "Start with the code" }));

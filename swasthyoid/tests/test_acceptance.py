@@ -9,7 +9,6 @@ from datetime import datetime, timedelta
 
 from fastapi.testclient import TestClient
 
-from swasthyoid.api import deps
 from swasthyoid.api.main import app
 from swasthyoid.devtools import seed
 from swasthyoid.tests.test_seed import dev_db  # noqa: F401
@@ -36,9 +35,7 @@ def run_safety_worker():
 
 def test_the_prototype_scenario(dev_db, monkeypatch):  # noqa: F811
     monkeypatch.setenv("TIMELINE_CONSENT_HOURS", "24")
-    summary, codes = seed.run(out=lambda *_: None), {}
-    monkeypatch.setitem(app.dependency_overrides, deps.get_code_sender,
-                        lambda: lambda phone, code, context=None: codes.__setitem__(phone, code))
+    summary = seed.run(out=lambda *_: None)
     http = TestClient(app)
 
     def call(method, path, headers=None, status=200, **kw):

@@ -26,7 +26,7 @@ async function asDoctor(transport: Transport) {
   renderApp("/doctor", { lang: "en", token: DOCTOR_TOKEN, transport });
   await screen.findByText("Request patient consent");
   type("Patient's Health ID", MOCK_HEALTH_ID);
-  fireEvent.click(screen.getByLabelText("Code by SMS, read out to you"));
+  fireEvent.click(screen.getByLabelText("Code in the patient's app, read out to you"));
   const send = screen.getByRole("button", { name: "Send consent request" }) as HTMLButtonElement;
   await waitFor(() => expect(send.disabled).toBe(false));
   fireEvent.click(send);

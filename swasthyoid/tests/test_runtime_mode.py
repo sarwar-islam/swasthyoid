@@ -34,7 +34,6 @@ def test_only_both_exact_values_enable_test_mode(monkeypatch, app_env, marker):
 
 def no_database(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)  # startup then skips the schema
-    monkeypatch.delenv("DEV_LOG_CODES", raising=False)
 
 
 @pytest.mark.parametrize("marker", [None, "0", "true"])

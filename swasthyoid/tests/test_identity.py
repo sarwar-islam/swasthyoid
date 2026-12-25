@@ -169,59 +169,57 @@ def test_suspend_stops_grants_and_sessions_and_restore_brings_grants_back(conn, 
 
 # ---- one-time codes
 
-@pytest.fixture
-def sent():
-    box = []
-    return box, lambda phone, code: box.append((phone, code))
+def new_code(conn, phone=PHONE):
+    otp.create_code(conn, phone, "consent")
+    return otp.waiting_codes(conn, phone, [""])[""][0]
 
 
-def test_code_works_once(conn, sent):
-    box, send = sent
-    otp.request_code(conn, "01700000001", send, "consent")
-    phone, code = box[0]
-    assert phone == PHONE and len(code) == 6 and code.isdigit()
-    assert code not in " ".join(map(str, conn.execute("SELECT * FROM otp_codes").fetchone()))  # hash only
+def test_code_works_once(conn):
+    code = new_code(conn, "01700000001")
+    assert len(code) == 6 and code.isdigit()
+    assert code not in " ".join(map(str, conn.execute("SELECT * FROM otp_codes").fetchone()))  # a hash and a sealed copy
 
     assert otp.verify_code(conn, PHONE, code, "consent") is True
+    assert otp.waiting_codes(conn, PHONE, [""]) == {}  # used: no longer shown, and the sealed copy is gone
+    assert conn.execute("SELECT code_enc FROM otp_codes").fetchone()[0] is None
     assert otp.verify_code(conn, PHONE, code, "consent") is False
     assert audit_rows(conn) == [("auth.otp_failed", "deny", "no_valid_code")]
 
 
-def test_wrong_codes_lock_the_code(conn, sent):
-    box, send = sent
-    otp.request_code(conn, PHONE, send, "consent")
-    code = box[0][1]
+def test_wrong_codes_lock_the_code(conn):
+    code = new_code(conn)
     wrong = "000000" if code != "000000" else "111111"
     for _ in range(otp.MAX_ATTEMPTS):
         assert otp.verify_code(conn, PHONE, wrong, "consent") is False
     assert otp.verify_code(conn, PHONE, code, "consent") is False  # even the right code is dead now
+    assert otp.waiting_codes(conn, PHONE, [""]) == {}  # and a dead code is not shown
     reasons = [r[2] for r in audit_rows(conn)]
     assert reasons == ["wrong_code"] * otp.MAX_ATTEMPTS + ["too_many_attempts"]
 
 
-def test_code_expires_is_per_phone_and_a_new_request_replaces_the_old(conn, sent):
-    box, send = sent
-    otp.request_code(conn, PHONE, send, "consent")
-    assert otp.verify_code(conn, "+8801700000002", box[0][1], "consent") is False  # another phone
-    assert otp.verify_code(conn, "garbage", box[0][1], "consent") is False
-    otp.request_code(conn, PHONE, send, "consent")
-    assert otp.verify_code(conn, PHONE, box[0][1], "consent") is (box[0][1] == box[1][1])  # old code replaced
+def test_code_expires_is_per_phone_and_a_new_request_replaces_the_old(conn):
+    first = new_code(conn)
+    assert otp.waiting_codes(conn, "+8801700000002", [""]) == {}
+    assert otp.verify_code(conn, "+8801700000002", first, "consent") is False  # another phone
+    assert otp.verify_code(conn, "garbage", first, "consent") is False
+    second = new_code(conn)
+    assert otp.verify_code(conn, PHONE, first, "consent") is (first == second)  # old code replaced
 
-    otp.request_code(conn, PHONE, send, "consent")
+    third = new_code(conn)
     conn.execute("UPDATE otp_codes SET expires_at = clock_timestamp() - interval '1 second'")
-    assert otp.verify_code(conn, PHONE, box[2][1], "consent") is False
+    assert otp.verify_code(conn, PHONE, third, "consent") is False
+    assert otp.waiting_codes(conn, PHONE, [""]) == {}
 
 
-def test_request_rate_limit(conn, sent):
-    box, send = sent
+def test_request_rate_limit(conn):
     for _ in range(otp.MAX_REQUESTS):
-        otp.request_code(conn, PHONE, send, "consent")
+        new_code(conn)
     with pytest.raises(otp.TooManyRequests):
-        otp.request_code(conn, PHONE, send, "consent")
-    assert len(box) == otp.MAX_REQUESTS
-    otp.request_code(conn, "+8801700000002", send, "consent")  # other phones are unaffected
+        new_code(conn)
+    assert conn.execute("SELECT count(*) FROM otp_codes").fetchone()[0] == otp.MAX_REQUESTS
+    new_code(conn, "+8801700000002")  # other phones are unaffected
     with pytest.raises(ValueError):
-        otp.request_code(conn, "not a phone", send, "consent")
+        otp.create_code(conn, "not a phone", "consent")
 
 
 # ---- sessions

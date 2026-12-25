@@ -161,45 +161,6 @@ describe("UX-1 timeline", () => {
   });
 });
 
-describe("UX-1 the code screen of a patient's password reset", () => {
-  const askCode = async (lang: "bn" | "en") => {
-    fireEvent.change(await screen.findByLabelText(lang === "en" ? "Mobile number" : "মোবাইল নম্বর"), { target: { value: MOCK_PHONE } });
-    fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Forgot your password?" : "পাসওয়ার্ড ভুলে গেছেন?" }));
-    fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Send code" : "কোড পাঠান" }));
-  };
-  for (const [lang, sent, resend, wait, resent] of [
-    ["bn", /এই নম্বরের অ্যাকাউন্টে ইমেইল থাকলে সেখানে কোড পাঠানো হয়েছে/, "আবার কোড পাঠান", "১:০০ পরে আবার কোড পাঠান", "নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না।"],
-    ["en", /a code was sent there/, "Send the code again", "Send the code again in 1:00", "A new code was sent. The earlier code no longer works."]] as const) {
-    it(`shows the time left, never the number,, and resends (${lang})`, async () => {
-      const { container } = renderApp("/patient/login", { lang });
-      await askCode(lang);
-      expect(await screen.findByText(sent)).toBeTruthy();
-      expect(container.querySelector("form")!.textContent).not.toContain(MOCK_PHONE.slice(-8));
-      expect(screen.getByText(lang === "en" ? /The code works for 5:00 more/ : /কোডের মেয়াদ আছে আর ৫:০০/)).toBeTruthy();
-      expect(await axeViolations(container)).toEqual([]);
-      // audit M-06: no resend for a minute, so taps do not use up the 5 codes the server allows in 15 minutes
-      expect((screen.getByRole("button", { name: wait }) as HTMLButtonElement).disabled).toBe(true);
-      vi.spyOn(Date, "now").mockReturnValue(Date.now() + 61_000);
-      fireEvent.click(await screen.findByRole("button", { name: resend }, { timeout: 3000 }));
-      expect(await screen.findByText(resent)).toBeTruthy();
-      vi.restoreAllMocks();
-    });
-  }
-
-  it("after five minutes the code is expired and the reset waits for a new one", async () => {
-    renderApp("/patient/login", { lang: "en" });
-    await askCode("en");
-    await screen.findByLabelText("One-time code");
-    const later = Date.now() + 5 * 60_000 + 1000;
-    vi.spyOn(Date, "now").mockReturnValue(later);
-    expect(await screen.findByText("The code has expired. Send a new one.", {}, { timeout: 3000 })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("One-time code"), { target: { value: "123456" } });
-    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "another synthetic" } });
-    expect((screen.getByRole("button", { name: "Save password and sign in" }) as HTMLButtonElement).disabled).toBe(true);
-    vi.restoreAllMocks();
-  });
-});
-
 describe("UX-1 landing, profile and records", () => {
   for (const lang of ["bn", "en"] as const) {
     it(`landing has section links and the doctor application (${lang})`, async () => {

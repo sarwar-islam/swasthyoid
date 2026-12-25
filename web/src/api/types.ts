@@ -29,19 +29,10 @@ export interface PasswordLoginBody {
 
 export interface SignUpBody extends PasswordLoginBody {
   staff?: { role: "doctor" | "verifier"; name: string }; // with account "staff"
-  profile?: PatientProfile & { email?: string }; // the email only receives a code when the password is forgotten
+  profile?: PatientProfile;
 }
 
-/** POST /auth/password/forgot (204 whether or not the account has an email; 503 `email_unavailable`), then
- * POST /auth/password/reset with the code from the email: signs in, and every other session ends. */
-export interface ResetBody {
-  phone: string;
-  code: string;
-  new_password: string;
-  device_id: string;
-}
-
-/** POST /auth/password/login, /register and /reset, /me/password, /auth/refresh. BUILT. The access token is a JWT with `sub` (the user id) and `role`. */
+/** POST /auth/password/login, /register, /me/password, /auth/refresh. BUILT. The access token is a JWT with `sub` (the user id) and `role`. */
 export interface TokenPair {
   access_token: string;
   refresh_token?: string; // the web gets it as an HttpOnly cookie instead (W2)
@@ -59,15 +50,13 @@ export interface Me {
   sex: string;
   phone_tail: string; // the last four digits only (UX-1)
   created_at: string;
-  email: string | null; // the patient's own; gets reset codes
-  email_pending: string | null; // asked for, not confirmed by its code yet: never used until then
   has_password: boolean; // false only for an account from before passwords
   cloud_ai_available?: boolean; // the server has a cloud AI (OpenRouter, Groq or Gemini) set up; only then can cloud_ai_opt_in be turned on
 }
 
 // ---- C1 consent (M1 Consent Center)
 
-export type ConsentPurpose = "TIMELINE" | "EMERGENCY" | "CLOUD_AI" | "CAREGIVER";
+export type ConsentPurpose = "TIMELINE" | "EMERGENCY" | "CLOUD_AI" | "CAREGIVER" | "ASSISTED_CAPTURE";
 export type ConsentStatus = "pending" | "active" | "expired" | "revoked" | "declined" | "suspended";
 
 /** An item of GET /consents. BUILT. */
@@ -85,6 +74,8 @@ export interface Consent {
   grantee_phone_tail: string | null; // caregivers only
   requested_days: number | null; // caregiver requests
   method?: "otp" | "qr"; // GAP (F6): how a doctor's request is confirmed, so the patient is told the right way to answer
+  code?: string | null; // a waiting request's one-time code, for the patient to read out: shown here and nowhere else
+  code_expires_at?: string | null;
 }
 
 /** An item of GET /me/access-history (newest first). BUILT. */
@@ -482,13 +473,13 @@ export interface CaregiverAuthorization {
 }
 
 // ---- F4 verifier/CHW assisted capture (M2/M3). GAP, FRD open question 3: the backend gives a verifier no access to uploads or
-// extractions yet. Proposed here and mocked: the verifier enters the Health ID, a one-time code goes to the patient's own phone, the
+// extractions yet. Proposed here and mocked: the verifier enters the Health ID, a one-time code shows in the patient's own app, the
 // present patient reads it out, and a short session opens for this verifier and patient only. While it is active the verifier may
 // upload (POST /patients/{id}/documents), list the documents not yet verified (GET /patients/{id}/documents, filtered by the
 // server), and check one beside its image (GET /documents/{id}, /images/{n}, /extraction; PUT /documents/{id}/review;
 // POST /documents/{id}/confirm, /reject, /manual-entry, /retry-extraction). Never the timeline, verified documents or consent.
 
-/** POST /verifier/sessions { health_id } -> 201 (pending; the code is sent to the patient's phone, never returned);
+/** POST /verifier/sessions { health_id } -> 201 (pending; the code shows only in the patient's app);
  * POST /verifier/sessions/{id}/confirm { code } -> active (403 invalid_code for a wrong, expired, used or dead code);
  * POST /verifier/sessions/{id}/end. BUILT (B4b, owner approval 2026-11-16), C1 purpose `ASSISTED_CAPTURE`. The
  * session length is REVIEWER-PENDING (the server sets `expires_at`). */
@@ -633,8 +624,8 @@ export interface AuditPage {
 // ---- F6 (owner decisions 2026-11-16). Every route here is GAP: proposed by the frontend, mocked, not in the backend or the FRD table.
 
 /** Consent by QR (M1: "the patient confirms by OTP or QR"; owner decision 2026-11-16: the doctor shows the QR, the patient approves
- * in their own signed-in app). GAP: POST /consents/requests { health_id, categories, method: "qr" } -> DoctorQrConsent (no SMS code
- * is sent; `method` absent or "otp" is the BUILT flow); GET /consents/requests/{id} -> DoctorConsent, which the doctor's screen
+ * in their own signed-in app). GAP: POST /consents/requests { health_id, categories, method: "qr" } -> DoctorQrConsent (no code
+ * is made; `method` absent or "otp" is the BUILT flow); GET /consents/requests/{id} -> DoctorConsent, which the doctor's screen
  * checks until the patient answers. The token is signed by the server and opaque to the browser; token and short code expire with
  * the backend's OTP lifetime (5 minutes) and work once. */
 export interface ConsentQr {
@@ -664,9 +655,9 @@ export interface QrConsentRequest {
  * `emergency_access` exists only where M10 is enabled (the server writes one for every break-glass session, FRD M10).
  * BUILT in B3, with `consent_granted` and `caregiver_granted` added (owner decision 2026-11-16). A notice about a request that
  * later closed stays as history. */
-export type NotificationKind = "consent_request" | "consent_granted" | "caregiver_request" | "caregiver_granted" | "emergency_access"
+export type NotificationKind = "consent_request" | "consent_granted" | "assist_request" | "caregiver_request" | "caregiver_granted" | "emergency_access"
   | "new_device" // a sign-in from a device new to the account
-  | "password_changed" | "email_changed" | "phone_changed" // from the account page; security notices
+  | "password_changed" | "phone_changed" // from the account page; security notices
   | "reminder" // M8: a clock time the patient picked has come
   | "vital_critical" | "vital_flagged"; // M13 (P6): a home reading an approved threshold rule fired on
 export interface PatientNotification {
@@ -730,10 +721,8 @@ export interface WorkerMetrics {
   };
 }
 
-// ---- the account page (POST /me/password, any role; for a patient also /me/email, /me/email/confirm)
+// ---- the account page (POST /me/password, any role)
 export interface ChangePasswordBody { current_password: string; new_password: string } // answer: a TokenPair, as at sign-in
-export interface ChangeEmailBody { current_password: string; new_email: string } // 204; a code goes to new_email
-export interface EmailCodeBody { code: string }
 
 /** A product in the DGDA registry (POST /medicines/search), as registered. */
 export interface Medicine {

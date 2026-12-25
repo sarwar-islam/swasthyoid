@@ -86,7 +86,7 @@ export function Patients() {
   const navigate = useNavigate();
   const [healthId, setHealthId] = useState("");
   const [categories, setCategories] = useState<string[]>(["timeline"]);
-  const [method, setMethod] = useState<"otp" | "qr">("qr"); // no SMS gateway yet: a code by SMS reaches no one
+  const [method, setMethod] = useState<"otp" | "qr">("qr");
   const [pending, setPending] = useState<DoctorConsent | DoctorQrConsent | null>(null);
   const [code, setCode] = useState("");
   const [badId, setBadId] = useState(false);

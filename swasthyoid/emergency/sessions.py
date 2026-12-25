@@ -1,8 +1,8 @@
 """M10 break-glass sessions and their post-hoc review (B7; FRD M10, owner decisions 2026-11-17).
 
 A session is opened only after core.consent_authz.check_emergency allowed it and wrote the audit entry. It is
-time-boxed, notifies the patient in the same transaction (the emergency contact's notice is unbuilt until an SMS
-gateway exists, owner decision 3), and once closed waits for a clinical reviewer. "Unjustified" turns the doctor's
+time-boxed, notifies the patient in the same transaction (there is no notice to the
+emergency contact: the app sends no SMS, owner decision 2026-12-25), and once closed waits for a clinical reviewer. "Unjustified" turns the doctor's
 emergency capability off. emergency/schema.sql guards the rows.
 """
 from uuid import uuid4

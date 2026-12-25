@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
 import type { AccessEntry, Consent, Me, QrConsentRequest } from "../../api/types";
-import { TimeLeft } from "../../components/clock";
+import { clock, TimeLeft, useSecondsLeft } from "../../components/clock";
 import { Bridge } from "../../components/River";
 import { ConfirmDialog, ErrorNote, Loading, RowLink, Section } from "../../components/ui";
 import { formatDateTime, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
@@ -149,6 +149,20 @@ function Pass({ name, note, categories, until, onStop }:
   );
 }
 
+/** The one-time code of a waiting request, to read out. Nothing is sent by SMS or email: it shows only here. */
+function ReadOutCode({ consent: c }: { consent: Consent }) {
+  const { t, lang } = useI18n();
+  const left = useSecondsLeft(c.code_expires_at ?? null);
+  if (!c.code || !left) return <p className="muted">{t("consent.codeGone")}</p>;
+  return (
+    <>
+      <p className="muted">{t("consent.code")}</p>
+      <p className="qr-code mono">{localDigits(c.code, lang)}</p>
+      <p className="muted">{t("qr.left", { time: clock(left, lang) })}</p>
+    </>
+  );
+}
+
 const TABS = [["now", "consent.tab.now"], ["requests", "consent.tab.requests"], ["past", "consent.tab.past"]] as const;
 
 /** M1/C1 Consent Center, in three parts. Now: who can see the record, one-tap revoke (confirmed). Requests: doctors and caregivers
@@ -171,6 +185,14 @@ export function ConsentCenter() {
   const [done, setDone] = useState<string | null>(null);
   useEffect(() => { setError(null); setDone(null); }, [tab]); // a message belongs to the part it was given on
 
+  // a request may arrive while this part is open (the doctor or health worker is in the room)
+  const { reload } = consents;
+  useEffect(() => {
+    if (tab !== "requests") return;
+    const timer = setInterval(() => document.visibilityState === "visible" && reload(), 5000);
+    return () => clearInterval(timer);
+  }, [tab]);
+
   const what = (c: Consent) => c.allowed_categories.map((k) => t(`cat.${k}` as Key)).join(", ");
   const name = (c: Consent) => c.grantee_name ?? t("history.someone");
   const all = consents.data ?? [];
@@ -178,10 +200,11 @@ export function ConsentCenter() {
   const byDoctor = new Map<string, Consent[]>();
   for (const c of all) if (c.purpose === "TIMELINE" && c.status === "active") byDoctor.set(c.grantee_id, [...(byDoctor.get(c.grantee_id) ?? []), c]);
   const doctors = [...byDoctor.values()];
-  const pendingDoctors = all.filter((c) => c.purpose === "TIMELINE" && c.status === "pending");
+  // doctors and health workers: both wait for a code read out (a doctor's QR request has none)
+  const pendingStaff = all.filter((c) => ["TIMELINE", "ASSISTED_CAPTURE"].includes(c.purpose) && c.status === "pending");
   const caregivers = all.filter((c) => c.purpose === "CAREGIVER" && c.status === "active");
   const pendingCaregivers = all.filter((c) => c.purpose === "CAREGIVER" && c.status === "pending");
-  const waiting = pendingDoctors.length + pendingCaregivers.length;
+  const waiting = pendingStaff.length + pendingCaregivers.length;
   const past = all.filter((c) => CLOSED.includes(c.status));
 
   async function act(path: string | string[], message: string | null = null) {
@@ -208,7 +231,7 @@ export function ConsentCenter() {
       </nav>
       <ErrorNote error={error ?? consents.error} />
       {done && <p className="ok-note" role="status">{done}</p>}
-      {consents.loading && <Loading />}
+      {consents.loading && !consents.data && <Loading />}
 
       {tab === "now" && <>
         <section aria-labelledby="doctors">
@@ -240,10 +263,15 @@ export function ConsentCenter() {
 
       {tab === "requests" && <>
         {consents.data && waiting === 0 && <p className="notice">{t("consent.noPending")}</p>}
-        {pendingDoctors.length > 0 && (
+        {pendingStaff.length > 0 && (
           <Section id="pending" title={t("consent.pending")}>
             <ul className="list">
-              {pendingDoctors.map((c) => <li key={c.id} className="card">{t(c.method === "qr" ? "consent.pendingDoctorQr" : "consent.pendingDoctor", { name: name(c) })}</li>)}
+              {pendingStaff.map((c) => (
+                <li key={c.id} className="card">
+                  <p>{t(c.purpose === "ASSISTED_CAPTURE" ? "consent.pendingAssist" : c.method === "qr" ? "consent.pendingDoctorQr" : "consent.pendingDoctor", { name: name(c) })}</p>
+                  {c.method !== "qr" && <ReadOutCode consent={c} />}
+                </li>
+              ))}
             </ul>
           </Section>
         )}
@@ -260,6 +288,7 @@ export function ConsentCenter() {
                     </button>
                     <button type="button" onClick={() => act(`/caregiver-authorizations/${c.id}/decline`, t("pqr.declined"))}><Ban size={18} aria-hidden="true" />{t("consent.decline")}</button>
                   </div>
+                  {c.code && <><p>{t("consent.codeOr")}</p><ReadOutCode consent={c} /></>}
                 </li>
               ))}
             </ul>

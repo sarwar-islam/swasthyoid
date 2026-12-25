@@ -25,10 +25,10 @@ const type = (label: RegExp | string, value: string) => fireEvent.change(screen.
 const click = (name: RegExp | string) => fireEvent.click(screen.getByRole("button", { name }));
 const { full, timeline: timelineOnly, revoked } = MOCK_OTHERS;
 
-/** On the verifier start page: send the code to the mock patient's phone and enter `code`. */
+/** On the verifier start page: ask for the mock patient's code and enter `code`. */
 async function startSession(code = MOCK_CODE) {
   type(await screen.findByLabelText("Patient's Health ID") && "Patient's Health ID", MOCK_HEALTH_ID);
-  click("Send a code to the patient's phone");
+  click("Show a code in the patient's app");
   type(await screen.findByLabelText("Code from the patient") && "Code from the patient", code);
   click("Start with the code");
 }
@@ -58,6 +58,30 @@ describe("verifier/CHW app", () => {
     // no request ever carried the code back, and no screen shows the code outside the mock-mode notice
     const confirm = seen.find((r) => r.path.endsWith("/confirm"))!;
     expect(seen.filter((r) => JSON.stringify(r.body ?? "").includes(MOCK_CODE)).map((r) => r.path)).toEqual([confirm.path]);
+  });
+
+  it("the patient's own app shows who asks and the code to read out, until it runs out", async () => {
+    const transport = mockTransport();
+    renderApp("/verifier", { lang: "en", token: VERIFIER_TOKEN, transport });
+    type(await screen.findByLabelText("Patient's Health ID") && "Patient's Health ID", MOCK_HEALTH_ID);
+    click("Show a code in the patient's app");
+    await screen.findByLabelText("Code from the patient");
+    cleanup();
+    const { container } = renderApp("/patient/consent?tab=requests", { lang: "en", signedIn: true, transport });
+    const card = (await screen.findByText(/^Health worker .* wants to help you/)).closest("li")!;
+    expect(within(card).getByText(MOCK_CODE)).toBeTruthy();
+    expect(within(card).getByText(/^Time left: 00:0[45]:/)).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    cleanup();
+    renderApp("/patient/inbox", { lang: "en", signedIn: true, transport });
+    expect(await screen.findByText(/Health worker .* asked to help you/)).toBeTruthy(); // also with the session's own categories
+    cleanup();
+    renderApp("/patient/consent?tab=requests", { lang: "en", signedIn: true, transport });
+    const again = (await screen.findByText(/^Health worker .* wants to help you/)).closest("li")!;
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 5 * 60_000 + 1000);
+    expect(await within(again).findByText(/The code for this request no longer works/, {}, { timeout: 3000 })).toBeTruthy();
+    expect(within(again).queryByText(MOCK_CODE)).toBeNull();
+    vi.restoreAllMocks();
   });
 
   it("the queue holds only unverified documents; the check has no way to the timeline", async () => {
@@ -101,7 +125,7 @@ describe("verifier/CHW app", () => {
     expect(await axeViolations(container)).toEqual([]);
     const healthId = lang === "bn" ? "রোগীর Health ID" : "Patient's Health ID";
     type(healthId, MOCK_HEALTH_ID);
-    click(lang === "bn" ? "রোগীর ফোনে কোড পাঠান" : "Send a code to the patient's phone");
+    click(lang === "bn" ? "রোগীর অ্যাপে কোড দেখান" : "Show a code in the patient's app");
     const code = await screen.findByLabelText(lang === "bn" ? "রোগীর বলা কোড" : "Code from the patient");
     expect(document.activeElement).toBe(code);
     expect(await axeViolations(container)).toEqual([]);

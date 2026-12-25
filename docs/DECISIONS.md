@@ -3525,3 +3525,22 @@ Owner request: a fuller home page in the same river look, with nothing made up. 
   decision first (which provider, consent, cost), and must keep to R4 and R5.
 - **Emergency information** shows allergies only while M10 is switched off; with its flag on, also the card and what it shows.
 - **Theme:** the dark theme is unchanged and still a choice; light stays the default.
+
+## No SMS, email or push (2026-12-25)
+
+Owner decision: the three are removed, not switched off. This replaces the reset email and the account page's email of 2026-12-15, the
+email line under "Forgotten" in "Every account signs in the same way", and gateway decision S2 (no longer needed).
+
+- **Codes to read out** (a doctor's consent request, a health worker's assisted session, a caregiver request) show on the Consent page
+  of the patient's own signed-in app (`GET /consents`: `code`, `code_expires_at`). The patient still reads the code out, so the consent
+  rule is unchanged. The code is stored as a keyed hash for checking and a sealed copy for showing; the copy is cleared once used. No
+  one else's response, notice, audit entry or log carries it. Lifetime, tries and limits are as before (5 minutes, 5 tries).
+- **A health worker's request** now also writes an inbox notice, because no message tells the patient of it. An unanswered one closes
+  after six minutes, as a doctor's does.
+- **A patient's forgotten password cannot be recovered**, by a code or by an admin. The sign-in and sign-up pages say so. The person
+  opens a new account with another number, and the old record stays closed. Staff are as before: an admin sets a new one.
+- **Notices** go to the in-app inbox only. Reminders with the app closed come from the phone's own calendar (the file the app makes).
+- **Removed:** `POST /auth/password/forgot`, `/auth/password/reset`, `/me/email`, `/me/email/confirm`; the settings `DEV_LOG_CODES`,
+  `NOTIFY_CHANNEL`, `BREVO_API_KEY`, `EMAIL_FROM`; the email columns in the schema (an existing database keeps them, unused).
+- **Known gaps:** an assisted session or a code request needs the patient's own app open, so a patient without a phone cannot use
+  them. Whoever can open the patient's signed-in app can see the code, as whoever held the phone could read the SMS.

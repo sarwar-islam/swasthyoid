@@ -8,7 +8,7 @@ def test_every_route_difference_is_known_and_explained():
     assert mock - server == set(routes.UNBUILT)
     assert server - mock == set(routes.SERVER_ONLY)
     assert ("GET", "/health") in server & mock
-    assert len(server) == len(mock) == 98  # staff passwords: +1 admin reset, -2 login codes; P8: +2 triage, +3 reminders; patient passwords: +4; account page: +3; profile edit: +1; cloud-AI switch: +1; health worker vitals and triage: +3; medicines: +2, near names +1; own entries: +4, new number: +1
+    assert len(server) == len(mock) == 94  # staff passwords: +1 admin reset, -2 login codes; P8: +2 triage, +3 reminders; patient passwords: +4; account page: +3; profile edit: +1; cloud-AI switch: +1; health worker vitals and triage: +3; medicines: +2, near names +1; own entries: +4, new number: +1; no email: -4
 
 
 def test_the_route_report_is_current():
