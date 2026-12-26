@@ -3599,9 +3599,12 @@ The owner asked for all four together: "the doctor approves" for appointments, a
   data only**. Each question is audited (`cloud_ai.ask`) before it is sent and shown in the access history. Neither the question nor the
   answer is stored or logged.
 - **Provider.** OpenRouter's free models, because its key is the only one the server has and nothing may be paid: GLM 5.3, then Gemma 4 31B, then
-  INTELLECT-4. They were chosen by OpenRouter's public list and uptime of 2026-12-26. **No real model has answered a question yet:** no key
-  exists on the development computer. `swasthyoid/devtools/chat_eval.py` compares them on ten made-up questions; set `CHAT_EVAL=1` on the
-  Space, restart, read its log, then set `OPENROUTER_CHAT_MODEL` to the best one and remove `CHAT_EVAL`.
+  INTELLECT-4. They were chosen by OpenRouter's public list and uptime of 2026-12-26. No key
+  exists on the development computer, so `swasthyoid/devtools/chat_eval.py` compares them on the Space with ten made-up questions: set
+  `CHAT_EVAL=1`, read its log, then set `OPENROUTER_CHAT_MODEL` to the best one and remove `CHAT_EVAL`.
+- **First run, 2026-12-26: no comparison yet.** The questions were sent without a pause and 25 of 30 came back as 429 (too many
+  requests). Right answers: INTELLECT-4 4 of 4 answered (three in Bangla), Gemma 1 of 1, GLM answered none; no wrong answer. INTELLECT-4 is asked first
+  for now (`OPENROUTER_CHAT_MODEL` on the Space). The script now waits 12 seconds between questions; run it again on another day.
 - **Limits.** 15 questions a day per patient and 30 for the whole server, since the free plan allows about 50 requests a day and reading
   papers needs some. When the AI fails or the limit is reached, the page searches by words as before and says so.
 
