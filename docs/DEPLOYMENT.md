@@ -169,6 +169,25 @@ with the app closed, give a medicine a time two minutes ahead and close the app,
 database only. The seed prints the password of its synthetic accounts. The codes a patient
 reads out (consent, assisted session, caregiver) show in that patient's own app, on the Consent page; they are never logged or sent.
 
+## The web build: pages, search and who runs the site
+
+`npm --prefix web run build` writes one HTML file per kind of page (`web/scripts/prerender.mjs`): `index.html`, `bn.html`, `en.html` (the landing page, drawn),
+`privacy.html`, `terms.html`, `demo.html` (their own sharing tags), `app.html` (every portal; `noindex`) and `404.html`, with `sitemap.xml` and `robots.txt`.
+A host must choose them as `web/vercel.json` and `deploy/web.conf` do. The one inline script's hash is in their CSP (a test compares it). `npm --prefix web run site`
+serves the built files by those rules and checks them in Chrome.
+
+These are read at build time; set them where the web is built (Vercel: Project settings, Environment variables). All are public.
+
+| Variable | What it is |
+|---|---|
+| `VITE_SITE_URL` | the site's own address for canonical links, sharing pictures and the sitemap; default `https://swasthyoid.vercel.app` |
+| `VITE_SITE_OPERATOR` | OWNER TO FILL: the person or organisation answerable for the site |
+| `VITE_SITE_EMAIL` | OWNER TO FILL: a contact address that somebody reads |
+| `VITE_SITE_TEAM` | OWNER TO FILL: `Name, role; Name, role` |
+
+While the last three are empty the public site shows nothing in their place; the development site shows the variable's name. The pictures (`icon-*.png`,
+`apple-touch-icon.png`, `badge-96.png`, `favicon.ico`, `og-*.png`) are drawn from `web/public/favicon.svg` by `node scripts/icons.mjs`, only when the mark changes.
+
 ## Backup and restore
 
 - `deploy/backup.sh` writes `deploy/backups/swasthyoid-<UTC time>.dump` (pg_dump custom format).

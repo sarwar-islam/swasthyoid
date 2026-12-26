@@ -113,7 +113,7 @@ describe("W1 landing refinement", () => {
       const footer = screen.getByRole("navigation", { name: lang === "en" ? "Page links" : "পাতার লিংক" });
       await within(footer).findByRole("link", { name: lang === "en" ? "Sign in" : "লগইন" }); // after the session lookup
       expect(within(footer).getAllByRole("link").map((a) => a.getAttribute("href")))
-        .toEqual(["#how", "#patients", "#doctors", "#yours", "/patient/login"]);
+        .toEqual(["#how", "#patients", "#doctors", "#yours", "#faq", "#about", "/demo", "/patient/login"]);
       expect(await axeViolations(container)).toEqual([]);
     });
   }

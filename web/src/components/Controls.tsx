@@ -1,6 +1,6 @@
 import { Languages } from "lucide-react";
-import { useSyncExternalStore } from "react";
-import { useI18n } from "../i18n/i18n";
+import { useEffect, useSyncExternalStore } from "react";
+import { langOfPath, useI18n } from "../i18n/i18n";
 import { useTheme, type Theme } from "../theme";
 
 const narrow = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(max-width: 1023px)") : null);
@@ -15,9 +15,14 @@ export const useNarrow = () => useSyncExternalStore((changed) => {
 
 export function LanguageToggle() {
   const { lang, setLang, t } = useI18n();
+  const other = lang === "bn" ? "en" : "bn";
+  const change = () => {
+    setLang(other);
+    if (langOfPath(location.pathname)) history.replaceState(history.state, "", `/${other}`); // /bn and /en are one language each; no router here: the error page has none
+  };
   return (
-    <button type="button" onClick={() => setLang(lang === "bn" ? "en" : "bn")} aria-label={t("lang.switchLabel")}
-            lang={lang === "bn" ? "en" : "bn"}>
+    <button type="button" onClick={change} aria-label={t("lang.switchLabel")}
+            lang={other}>
       <Languages size={18} aria-hidden="true" />
       {t("lang.switch")}
     </button>
@@ -37,4 +42,18 @@ export function ThemeSelect() {
       </select>
     </label>
   );
+}
+
+export function SkipLink() {
+  const { t } = useI18n();
+  return <a className="skip-link" href="#main">{t("a11y.skip")}</a>;
+}
+
+/** The browser tab's words while this page is open. Never a person's name or anything from a record: titles stay in the history. */
+export function usePageTitle(title: string | undefined) {
+  useEffect(() => {
+    if (!title) return;
+    document.title = `${title} · SwasthyoID`;
+    return () => { document.title = "SwasthyoID"; };
+  }, [title]);
 }

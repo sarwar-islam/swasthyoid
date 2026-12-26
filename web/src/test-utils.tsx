@@ -1,7 +1,7 @@
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { MemoryRouter } from "react-router";
-import { AppRoutes } from "./App";
+import { AppRoutes, loadPages } from "./App";
 import { createClient, type Transport } from "./api/client";
 import { MOCK_ADMIN_ID, MOCK_CAREGIVER_ID, MOCK_CODE, MOCK_DOCTOR_ID, MOCK_PATIENT_ID, MOCK_REVIEWER_ID, MOCK_VERIFIER_ID, mockTransport } from "./api/mock";
 import { I18nProvider, type Lang } from "./i18n/i18n";
@@ -10,9 +10,7 @@ import { ThemeProvider } from "./theme";
 
 // UX-3a: portal pages load on demand in the app; tests load them up front so a slow first import never looks like a
 // missing element
-await Promise.all([import("./pages/doctor/doctor"), import("./pages/doctor/Other"), import("./pages/doctor/Patients"), import("./pages/doctor/Appointments"),
-  import("./pages/doctor/Workspace"), import("./pages/verifier/Verifier"), import("./pages/console/console"),
-  import("./pages/console/Admin"), import("./pages/console/Reviewer"), import("./pages/SecondFactor")]);
+await Promise.all([loadPages(), import("./pages/Legal"), import("./pages/Demo"), import("./pages/SecondFactor")]);
 
 const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
 export const PATIENT_TOKEN = `${b64({ alg: "none" })}.${b64({ sub: MOCK_PATIENT_ID, role: "patient" })}.test`;

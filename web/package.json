@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build && node scripts/prerender.mjs",
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "journeys": "node e2e/journeys.mjs"
+    "journeys": "node e2e/journeys.mjs",
+    "site": "node e2e/site.mjs"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.0",

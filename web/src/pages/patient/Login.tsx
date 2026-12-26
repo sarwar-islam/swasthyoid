@@ -4,17 +4,15 @@ import { ApiError } from "../../api/client";
 import { apiMode } from "../../api";
 import { MOCK_ADMIN_PHONE, MOCK_DOCTOR_PHONE, MOCK_PASSWORD, MOCK_PHONE, MOCK_REVIEWER_PHONE, MOCK_VERIFIER_PHONE } from "../../api/mockConstants";
 import type { PatientProfile, TokenPair } from "../../api/types";
-import { LanguageToggle, ThemeSelect } from "../../components/Controls";
+import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle } from "../../components/Controls";
 import { BirthDate, birthDate, FieldError, focusField, mobileNumber } from "../../components/Fields";
 import { BoatMark } from "../../components/River";
-import { SkipLink } from "../../shells/Shells";
 import { ErrorNote } from "../../components/ui";
 import { toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
-import { OFFLINE_PATH } from "../../offline";
+import { OFFLINE_PATH, useKeptAt } from "../../offline";
 import { POLICY_VERSION } from "../../policy";
 import { accountOf, homeOf, portalOf, useSession } from "../../session";
-import { useKeptAt } from "./Offline";
 
 /** The same check as the server (identity/passwords.py acceptable), so the form says it at once; the server decides. */
 export const weakPassword = (password: string, phone: string): boolean => {
@@ -55,10 +53,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const [entered, setEntered] = useState(false); // this form signed them in, not an earlier session
   useEffect(() => restore(account), [restore, account]); // signed in already: no need to ask again
   const title = t(signup ? `login.signup.${portal}` as Key : "login.title");
-  useEffect(() => {
-    document.title = `${title} · ${t(`portal.${portal}`)} · SwasthyoID`;
-    return () => { document.title = "SwasthyoID"; };
-  }, [title, portal, t]);
+  usePageTitle(`${title} · ${t(`portal.${portal}`)}`);
   // what is wrong with each field now, in the order of the page; said once the field was left or the form was sent
   const wrong: Partial<Record<Field, Key>> = {
     ...(signup && !draft.name.trim() && { name: "err.name_required" }),

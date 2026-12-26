@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import type { Appointment, Reminder, TimelineEvent } from "./api/types";
 import { hasPush } from "./push";
 
@@ -29,7 +30,7 @@ interface Kept {
 }
 
 const KEY = "swasthyoid.offline";
-export const OFFLINE_CHANGED = "swasthyoid-offline"; // window event: turned on, renewed or deleted
+const OFFLINE_CHANGED = "swasthyoid-offline"; // window event: turned on, renewed or deleted
 export const OFFLINE_PATH = "/patient/offline";
 export const MAX_TRIES = 10;
 export const MIN_PIN = 6;
@@ -51,6 +52,9 @@ export function kept(): Kept | null {
     return null;
   }
 }
+const changes = (changed: () => void) => { window.addEventListener(OFFLINE_CHANGED, changed); return () => window.removeEventListener(OFFLINE_CHANGED, changed); };
+/** When the copy on this device was last renewed; null when there is none. */
+export const useKeptAt = () => useSyncExternalStore(changes, () => kept()?.at ?? null, () => null);
 /** Throws when the browser's storage is full or blocked. */
 function keep(value: Kept) {
   localStorage.setItem(KEY, JSON.stringify(value));

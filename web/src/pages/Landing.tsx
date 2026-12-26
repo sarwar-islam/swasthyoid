@@ -3,13 +3,13 @@ import { Activity, ArrowRight, ArrowUp, Camera, Check, ClipboardList, Eye, FileC
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { BoatMark, Scene } from "../components/River";
-import { LanguageToggle, ThemeSelect } from "../components/Controls";
+import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle } from "../components/Controls";
 import { ProvenanceBadge, StatusChip } from "../components/ui";
 import { flags } from "../flags";
-import { SkipLink } from "../shells/Shells";
 import { useHome } from "../session";
 import { useI18n } from "../i18n/i18n";
 import type { Key } from "../i18n/strings";
+import { missing, site } from "../site";
 
 type Icon = typeof Camera;
 const STEPS: Array<{ title: Key; text: Key; icon: Icon }> = [
@@ -26,6 +26,13 @@ const FEATURES: Array<{ title: Key; text: Key; icon: Icon }> = [
   { title: "cap.vitals.t", text: "land.can.vitals", icon: HeartPulse },
   { title: "cap.history.t", text: "land.yours.history", icon: History },
 ];
+// who may look at a document, and what each of them sees: what the server enforces (docs/FRD.md M1, M3)
+const CHECKERS: Array<{ title: Key; text: Key; icon: Icon }> = [
+  { title: "land.who.you.t", text: "land.who.you", icon: UserRound },
+  { title: "land.who.verifier.t", text: "land.who.verifier", icon: FileCheck2 },
+  { title: "land.who.doctor.t", text: "land.who.doctor", icon: Stethoscope },
+  { title: "land.who.admin.t", text: "land.who.admin", icon: ClipboardList },
+];
 const SECTIONS: Array<{ href: string; label: Key }> = [
   { href: "#how", label: "land.how" }, { href: "#patients", label: "land.forPatients" },
   { href: "#doctors", label: "land.doctors" }, { href: "#yours", label: "land.privacy" },
@@ -41,17 +48,17 @@ function Preview() {
       <ol className="preview-rail">
         <li>
           <span className="tl-category">{t("tl.medication")}</span>
-          <strong lang="en">SYNTH-DRUG-003</strong>
+          <strong>{t("land.sample.medicine")}</strong>
           <ProvenanceBadge value="staff" />
         </li>
         <li>
           <span className="tl-category">{t("tl.lab_result")}</span>
-          <strong lang="en">SYNTH-TEST-A</strong>
+          <strong>{t("land.sample.test")}</strong>
           <ProvenanceBadge value="patient" />
         </li>
         <li className="reported">
           <span className="tl-category">{t("tl.vital_reading")}</span>
-          <strong lang="en">SYNTH-READING-1</strong>
+          <strong>{t("land.sample.reading")}</strong>
           <ProvenanceBadge value="patient_reported" />
         </li>
       </ol>
@@ -75,12 +82,31 @@ function AccountLink({ home, className = "" }: { home: string | null | undefined
   return <Link className={`${className} either`} to={home ?? "/patient/login"}><span>{t(shown)}</span><span aria-hidden="true">{t(other)}</span></Link>;
 }
 
+/** Who runs the site and how to reach them, from the build's settings (site.ts). */
+function About() {
+  const { t } = useI18n();
+  const operator = site.operator ?? missing("VITE_SITE_OPERATOR"), email = site.email ?? missing("VITE_SITE_EMAIL");
+  const team = site.team.length ? site.team : [missing("VITE_SITE_TEAM")].filter((x) => x !== null);
+  return (
+    <section id="about" className="land-wrap land-section" aria-labelledby="about-title">
+      <h2 id="about-title" className="land-h2">{t("land.about")}</h2>
+      <p className="about-text">{t("land.about.text")}</p>
+      <dl className="about">
+        {operator && <div><dt>{t("land.about.operator")}</dt><dd>{operator}</dd></div>}
+        {team.length > 0 && <div><dt>{t("land.about.team")}</dt>{team.map((person) => <dd key={person}>{person}</dd>)}</div>}
+        {email && <div><dt>{t("land.contact")}</dt><dd>{site.email ? <a href={`mailto:${email}`}>{email}</a> : email}</dd></div>}
+      </dl>
+    </section>
+  );
+}
+
 /** W1, refined: what a first-time visitor sees at `/`. One page in the app's own design system: header, a calm emergency
  * strip, the hero with a demo preview, how it works, what it does, privacy, the two audiences, footer. Every claim is
  * something the code does today; no numbers, badges, certifications or medical claims (owner plan, 2026-11-17). */
 export function Landing() {
   const home = useHome();
   const { t } = useI18n();
+  usePageTitle(t("land.title"));
   const [menu, setMenu] = useState(false);
   const top = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -136,8 +162,9 @@ export function Landing() {
             <p className="lead">{t("land.lead")}</p>
             <div className="actions">
               <Link className="btn btn-primary btn-lg" to="/patient/register">{t("land.create")}<ArrowRight size={18} aria-hidden="true" /></Link>
-              <a className="btn btn-lg" href="#doctors">{t("land.areDoctor")}</a>
+              <Link className="btn btn-lg" to="/demo">{t("land.demo")}</Link>
             </div>
+            <p className="hero-doctor"><a href="#doctors">{t("land.areDoctor")}</a></p>
             <p className="disclaimer"><Info size={16} aria-hidden="true" /><span>{t("land.prototype")}</span></p>
           </div>
           <Preview />
@@ -190,6 +217,19 @@ export function Landing() {
           </div>
         </section>
 
+        <section id="who" className="land-wrap land-section" aria-labelledby="who-title">
+          <h2 id="who-title" className="land-h2">{t("land.who")}</h2>
+          <ul className="features">
+            {CHECKERS.map(({ title, text, icon: PersonIcon }) => (
+              <li key={title}>
+                <span className="feature-icon"><PersonIcon size={20} aria-hidden="true" /></span>
+                <div><h3>{t(title)}</h3><p>{t(text)}</p></div>
+              </li>
+            ))}
+          </ul>
+          <div className="actions"><Link className="btn" to="/verifier/register">{t("land.who.apply")}</Link></div>
+        </section>
+
         <div className="land-wrap land-section audiences">
           <section id="patients" className="card audience" aria-labelledby="patients-title">
             <h2 id="patients-title"><UserRound size={22} aria-hidden="true" /> {t("land.forPatients")}</h2>
@@ -211,6 +251,19 @@ export function Landing() {
             </div>
           </section>
         </div>
+        <section id="faq" className="land-band" aria-labelledby="faq-title">
+          <div className="land-wrap faq">
+            <h2 id="faq-title" className="land-h2">{t("land.faq")}</h2>
+            <details><summary>{t("land.faq.real.q")}</summary><p>{t("land.faq.real")}</p></details>
+            <details><summary>{t("land.faq.see.q")}</summary>
+              <p>{t(flags.emergencyAccess ? "land.yours.consentEmergency" : "land.yours.consent")} {t("land.yours.history")}</p></details>
+            {(["unclear", "advice", "password", "delete"] as const).map((k) => (
+              <details key={k}><summary>{t(`land.faq.${k}.q`)}</summary><p>{t(`land.faq.${k}`)}</p></details>
+            ))}
+          </div>
+        </section>
+
+        <About />
       </main>
 
       {scrolled > 0.25 && (
@@ -226,6 +279,9 @@ export function Landing() {
           </div>
           <nav aria-label={t("land.footerNav")} className="footer-links">
             {SECTIONS.map(({ href, label }) => <a key={href} href={href}>{t(label)}</a>)}
+            <a href="#faq">{t("land.faq")}</a>
+            <a href="#about">{t("land.about")}</a>
+            <Link to="/demo">{t("land.demo")}</Link>
             <AccountLink home={home} />
           </nav>
           <nav aria-label={t("land.staff")} className="footer-links">

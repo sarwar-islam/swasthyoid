@@ -7,8 +7,8 @@ import { Link, useLocation } from "react-router";
 import type { DocType, DocumentView, EventType, HistoryKind, TimelineEvent } from "../../api/types";
 import { BoatMark, Water } from "../../components/River";
 import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge, type Mark } from "../../components/ui";
-import { formatDate, formatEventDate, formatNumber, localDigits, partFromDayFirst, toAsciiDigits, useI18n } from "../../i18n/i18n";
-import { bn, type Key } from "../../i18n/strings";
+import { hasWord, formatDate, formatEventDate, formatNumber, localDigits, partFromDayFirst, toAsciiDigits, useI18n } from "../../i18n/i18n";
+import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 
 type Filter = "all" | Mark;
@@ -86,7 +86,7 @@ function EventCard({ event, older, docBase, own }: { event: TimelineEvent; older
   const category = t(kindKey(event));
   const { titleKey, unitOf, withUnit } = valuesOf(event);
   const rest = Object.keys(payload).filter((k) => k !== titleKey && k !== "facility_name" && k !== "history_kind" && !(k === "unit" && unitOf) && payload[k] !== event.date);
-  const named = rest.filter((k) => `f.${k}` in bn);
+  const named = rest.filter((k) => hasWord(`f.${k}`));
   const internal = rest.filter((k) => !named.includes(k));
   const verified = event.verification_status === "document_verified";
   const [open, OpenIcon]: [Key, LucideIcon] = event.event_type === "prescription" ? ["tl.openPrescription", FileText]

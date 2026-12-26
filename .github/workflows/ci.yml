@@ -40,7 +40,9 @@ jobs:
       - run: npm --prefix web ci
       - run: npm --prefix web test
       - run: npm --prefix web run typecheck
-      - run: npx --prefix web vite build web
+      - run: npm --prefix web run build
+      # the built open pages in the runner's own Chrome: tags, first download, widths, keyboard, accessibility, demo, no internet
+      - run: npm --prefix web run site
 
   # the main journeys (FRD 1.4) in the runner's own Chrome, against the real API on a throwaway database. Synthetic data only.
   journeys:

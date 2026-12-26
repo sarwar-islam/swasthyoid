@@ -658,6 +658,37 @@ kbd { font: inherit; font-size: 0.875rem; border: var(--hairline) solid var(--li
 .checks li { display: flex; gap: var(--space-2); align-items: flex-start; }
 .checks svg { margin-top: .3em; color: var(--verified); }
 
+/* the demo: the banner stays in view, the paper looks like paper in both themes */
+.demo-banner { position: sticky; top: 0; z-index: 5; max-width: none; margin: 0; padding: var(--space-2) var(--space-4); display: flex; align-items: center; justify-content: center;
+  gap: var(--space-2); background: var(--sand); color: var(--ink); font-weight: var(--weight-bold); }
+.demo-banner svg { flex: none; }
+.demo-steps { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.demo-steps [aria-current] { background: var(--accent); color: var(--on-fill); border-color: var(--accent); }
+.demo h2 { margin-top: var(--space-3); }
+.demo h2:focus { outline: none; }
+.demo-paper { margin: 0 0 var(--space-4); padding: var(--space-5); max-width: 24rem; display: grid; gap: var(--space-2); background: #fffdf6; color: #23303f;
+  border: var(--hairline) solid var(--line); border-radius: var(--radius-inner); box-shadow: 0 2px 6px rgb(0 0 0 / .12); }
+.demo-paper s { letter-spacing: .1em; }
+.demo-read { margin: 0 0 var(--space-3); display: grid; gap: var(--space-2); }
+.demo-read > div { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); padding: var(--space-2) 0; border-bottom: var(--hairline) solid var(--line); }
+.demo-read dt { color: var(--muted); min-width: 9rem; }
+.demo-read dd { margin: 0; font-weight: var(--weight-bold); }
+.demo-lines { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-3); }
+.demo-lines li { padding-bottom: var(--space-3); border-bottom: var(--hairline) solid var(--line); }
+.demo-lines li > span { display: block; font-size: .95rem; }
+
+/* questions, and who runs the site */
+.hero-doctor { margin: var(--space-2) 0 0; }
+.hero-doctor a { display: inline-flex; align-items: center; min-height: var(--target); }
+.faq details { max-width: 52rem; border-top: var(--hairline) solid var(--line); }
+.faq summary { cursor: pointer; min-height: var(--target); display: list-item; align-content: center; padding: var(--space-3) 0; font-weight: var(--weight-semibold); }
+.faq details p { margin: 0 0 var(--space-4); color: var(--muted); max-width: 65ch; }
+.about-text { max-width: 65ch; }
+.about { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-7); margin: 0; }
+.about dt { color: var(--muted); font-size: .95rem; }
+.about dd { margin: 0; overflow-wrap: anywhere; }
+.about dd a { display: inline-flex; align-items: center; min-height: var(--target); }
+
 /* the two audiences side by side */
 .audiences { display: grid; gap: var(--space-5); }
 @media (min-width: 768px) { .audiences { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

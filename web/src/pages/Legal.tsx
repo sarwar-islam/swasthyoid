@@ -1,22 +1,17 @@
 import { Info } from "lucide-react";
-import { useEffect } from "react";
 import { Link } from "react-router";
-import { LanguageToggle, ThemeSelect } from "../components/Controls";
+import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle } from "../components/Controls";
 import { BoatMark } from "../components/River";
 import { LEGAL, type LegalDoc } from "../content/legal";
 import { useI18n } from "../i18n/i18n";
 import { POLICY_VERSION } from "../policy";
-import { SkipLink } from "../shells/Shells";
 
 /** /privacy and /terms: open to everyone, marked as a draft until a lawyer has read them. */
 export function Legal({ doc }: { doc: LegalDoc }) {
   const { t, lang } = useI18n();
   const other = doc === "privacy" ? "terms" : "privacy";
   const title = t(`legal.${doc}`);
-  useEffect(() => {
-    document.title = `${title} · SwasthyoID`;
-    return () => { document.title = "SwasthyoID"; };
-  }, [title]);
+  usePageTitle(title);
   return (
     <div className="shell" data-portal="patient">
       <SkipLink />

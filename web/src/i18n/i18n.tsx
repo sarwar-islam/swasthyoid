@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { bn, en, type Key } from "./strings";
+import type { Key } from "./strings";
+import { bn, en } from "./strings.public";
 
 export type Lang = "bn" | "en";
 const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
@@ -74,7 +75,20 @@ export function formatTime(iso: string, lang: Lang): string {
 
 export const formatSlot = (iso: string, lang: Lang) => `${formatDay(iso, lang)}, ${formatTime(iso, lang)}`;
 
+const WORDS: Record<Lang, Partial<Record<Key, string>>> = { bn: { ...bn }, en: { ...en } };
+/** The portals' words join the first pages' (./all). */
+export function addWords(more: Record<Lang, Record<Key, string>>) {
+  Object.assign(WORDS.bn, more.bn);
+  Object.assign(WORDS.en, more.en);
+}
+export const hasWord = (key: string): key is Key => key in WORDS.bn;
+
+/** /bn and /en are the landing page in one language each; everywhere else the visitor's own choice counts. */
+export const langOfPath = (path: string): Lang | null => (/^\/(bn|en)\/?$/.exec(path)?.[1] as Lang | undefined) ?? null;
+
 function readLang(): Lang {
+  const named = typeof location === "undefined" ? null : langOfPath(location.pathname);
+  if (named) return named;
   try {
     return localStorage.getItem(LANG_KEY) === "en" ? "en" : "bn";
   } catch {
@@ -101,7 +115,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     }
   }, [lang]);
   const t = (key: Key, vars?: Record<string, string>) =>
-    (lang === "bn" ? bn : en)[key].replace(/\{(\w+)\}/g, (_, name: string) => vars?.[name] ?? `{${name}}`);
+    (WORDS[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => vars?.[name] ?? `{${name}}`);
   return <I18nContext.Provider value={{ lang, setLang: setLangState, t }}>{children}</I18nContext.Provider>;
 }
 

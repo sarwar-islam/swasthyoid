@@ -7,7 +7,7 @@ import { useI18n } from "./i18n/i18n";
 import { forget } from "./offline";
 import { dropPush } from "./push";
 
-const SecondFactor = lazy(() => import("./pages/SecondFactor")); // staff only
+const SecondFactor = lazy(() => Promise.all([import("./pages/SecondFactor"), import("./i18n/all")]).then(([m]) => m)); // staff only
 
 export interface Claims {
   sub: string;

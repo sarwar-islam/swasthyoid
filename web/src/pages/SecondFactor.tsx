@@ -4,13 +4,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiMode } from "../api";
 import { MOCK_CODE } from "../api/mockConstants";
 import type { RecoveryCodes, SecondFactorState, TokenPair, TotpSecret } from "../api/types";
-import { LanguageToggle, ThemeSelect } from "../components/Controls";
+import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle } from "../components/Controls";
 import { BoatMark } from "../components/River";
 import { ErrorNote, Loading } from "../components/ui";
 import { formatNumber, toAsciiDigits, useI18n } from "../i18n/i18n";
 import { saveFile } from "../save";
 import { useLoad, useSession } from "../session";
-import { SkipLink } from "../shells/Shells";
 
 /** One code box with its button. Letters are allowed: a recovery code has them. */
 function CodeForm({ hint, onCode }: { hint?: string; onCode: (code: string) => Promise<void> }) {
@@ -94,10 +93,7 @@ export default function SecondFactor({ step }: { step: "enrol" | "verify" }) {
   const { t } = useI18n();
   const { api, signIn, signOut } = useSession();
   const title = t(step === "enrol" ? "2fa.enrolTitle" : "2fa.title");
-  useEffect(() => {
-    document.title = `${title} · SwasthyoID`;
-    return () => { document.title = "SwasthyoID"; };
-  }, [title]);
+  usePageTitle(title);
   return (
     <div className="shell" data-portal="staff">
       <SkipLink />

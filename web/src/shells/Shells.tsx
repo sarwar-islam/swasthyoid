@@ -10,7 +10,7 @@ import { OfflineKeeper } from "../pages/patient/Offline";
 import { PHONE_PATH, PushKeeper } from "../pages/patient/PhoneReminders";
 import { ConfirmDialog, Loading } from "../components/ui";
 import { leaveReasons } from "../leave";
-import { LanguageToggle, ThemeSelect, useNarrow } from "../components/Controls";
+import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle, useNarrow } from "../components/Controls";
 import { flags } from "../flags";
 import { useI18n } from "../i18n/i18n";
 import { homeOf, useSession } from "../session";
@@ -122,11 +122,6 @@ export function Emergency() {
   return <a className="sos" href="tel:999"><Phone size={18} strokeWidth={2.4} aria-hidden="true" />{t("emergency.bar")}</a>;
 }
 
-export function SkipLink() {
-  const { t } = useI18n();
-  return <a className="skip-link" href="#main">{t("a11y.skip")}</a>;
-}
-
 // the patient's pages for the command menu: the bottom bar, then the More pages (all the patient's own)
 const PATIENT_COMMANDS: Command[] = [
   ...PATIENT_NAV.map(({ to, label }) => ({ to, label })),
@@ -137,9 +132,18 @@ const PATIENT_COMMANDS: Command[] = [
   ...(flags.firstAid ? [{ to: "/patient/first-aid", label: "more.firstAid" as Key }] : []), { to: "/patient/emergency", label: "more.emergency" },
 ];
 
+/** The tab's title is the menu's own word for the page (or for the page it belongs to). */
+function useMenuTitle(pages: Command[]) {
+  const { t } = useI18n();
+  const { pathname } = useLocation();
+  const here = pages.filter(({ to }) => pathname === to || pathname.startsWith(`${to}/`)).sort((a, b) => b.to.length - a.to.length)[0];
+  usePageTitle(here && t(here.label));
+}
+
 /** Patient app: mobile-first, the 999 call on every screen, a bottom bar of five (a side menu on wide screens). */
 export function PatientShell() {
   const { t } = useI18n();
+  useMenuTitle(PATIENT_COMMANDS);
   return (
     <div className="shell" data-portal="patient">
       <SkipLink />
@@ -162,6 +166,7 @@ export function StaffShell({ portal }: { portal: keyof typeof STAFF_NAV }) {
   const { claims } = useSession();
   const { title } = STAFF_NAV[portal];
   const items = visible(STAFF_NAV[portal].items, claims?.role);
+  useMenuTitle(items);
   return (
     <div className="shell" data-portal="staff">
       <SkipLink />

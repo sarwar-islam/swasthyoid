@@ -3722,3 +3722,9 @@ password recovery for patients stay out, by the same request.
   time, so "Taken" is offered only when one medicine is due, and pressing it needs no session but the token of that notice (2 hours). A late dose (30
   minutes) is dropped. The end of an idle session does not stop reminders; signing out by hand, anyone else signing in on the device, and deleting the account do.
   A missed dose is never commented on beyond "ask your doctor or pharmacist". The scheduler is the delivery worker (docs/DEPLOYMENT.md).
+- **The first page is small, the portals come later** (Phase 5; owner request 2026-12-26): the landing page downloads 107 KB of compressed JavaScript (209 KB
+  before) and no portal code; the words are in two files (`i18n/strings.public.ts`, `i18n/strings.ts`), and every other page loads with the second. A file that a new release has
+  taken away makes the page load again, once a minute at most; then the error page says so. Fonts: weights 500 and 600 of Hind Siliguri are gone (700 stands in).
+- **Portals are kept out of search by `noindex`**, no longer by robots.txt: a blocked address can still be listed, and the search engine never sees the `noindex`.
+- **/demo is a walkthrough of its own**, with made-up words in `content/demo.ts`, and not the app on the mock server: it asks the server nothing, and there is no shared demo account.
+- **Who runs the site is never made up**: `VITE_SITE_OPERATOR`, `VITE_SITE_EMAIL` and `VITE_SITE_TEAM` are empty until the owner fills them in.

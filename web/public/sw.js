@@ -11,7 +11,7 @@ const kept = (request) => caches.match(request, { ignoreVary: true });
 async function keep() {
   const page = await fetch(PAGE, { cache: "no-cache" });
   if (!page.ok) return;
-  const files = [...(await page.clone().text()).matchAll(/["'](\/assets\/[^"']+\.(?:js|css))["']/g)].map((m) => m[1]);
+  const files = [...new Set([...(await page.clone().text()).matchAll(/["'](\/assets\/[^"']+\.(?:js|css))["']/g)].map((m) => m[1]))]; // addAll refuses one named twice
   const cache = await caches.open(CACHE);
   await cache.addAll(files); // all or none: the page is replaced only when its files are here
   await cache.put(PAGE, page);

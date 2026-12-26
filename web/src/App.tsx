@@ -1,52 +1,73 @@
 import { lazy, Suspense, type ComponentType } from "react";
 import type React from "react";
-import { Link, Navigate, Route, Routes } from "react-router";
-import { LanguageToggle, ThemeSelect } from "./components/Controls";
-import { BoatMark } from "./components/River";
+import { Navigate, Route, Routes } from "react-router";
 import { flags } from "./flags";
-import { useI18n } from "./i18n/i18n";
-import type { Key } from "./i18n/strings";
-import { StaffAccount } from "./components/Sessions";
 import { Loading } from "./components/ui";
 import { Landing } from "./pages/Landing";
 import { ErrorBoundary, NotFound } from "./pages/Problem";
-import { CareDocument, CaregiverFrame, CareIndex, CareRoute, CARE_TABS, Caregiving } from "./pages/patient/Caregiver";
-import { ConsentCenter, QrConsentPage } from "./pages/patient/Consent";
-import { Inbox } from "./pages/patient/Inbox";
-import { Appointments } from "./pages/patient/Appointments";
-import { Ask } from "./pages/patient/Ask";
-import { Capture } from "./pages/patient/Capture";
-import { DocumentPage } from "./pages/patient/Document";
-import { Home } from "./pages/patient/Home";
-import { EmergencyProfile } from "./pages/patient/EmergencyProfile";
-import { Login } from "./pages/patient/Login";
-import { More } from "./pages/patient/More";
-import { Profile, Records } from "./pages/patient/Profile";
-import { Account } from "./pages/patient/Account";
-import { HealthSummary } from "./pages/patient/HealthSummary";
-import { RecordCheck } from "./pages/patient/RecordCheck";
-import { Trends } from "./pages/patient/Trends";
-import { LabTests } from "./pages/patient/LabTests";
-import { Medicines } from "./pages/patient/Medicines";
-import { OfflinePage } from "./pages/patient/Offline";
-import { PrimaryCare } from "./pages/patient/PrimaryCare";
-import { MedicineLog } from "./pages/patient/MedicineLog";
-import { PhoneReminders } from "./pages/patient/PhoneReminders";
-import { OwnHistory, Symptoms, Vaccinations } from "./pages/patient/OwnEntries";
-import { VisitNote } from "./pages/patient/VisitNote";
-import { Reminders } from "./pages/patient/Reminders";
-import { Timeline } from "./pages/patient/Timeline";
-import { EmergencyPage, FirstAid, Triage } from "./pages/patient/Triage";
-import { Vitals } from "./pages/patient/Vitals";
 import { RequireRole } from "./session";
-import { PATIENT_NAV, PatientShell, StaffShell, type NavItem } from "./shells/Shells";
 
-// UX-3a: the doctor, verifier and console pages load only when someone opens that portal; the landing page, sign-in and the
-// patient app stay in the first file (most visitors are patients). `part(load, "Name")` is one named export of a module.
-function part<M extends Record<string, unknown>>(load: () => Promise<M>, name: keyof M & string) {
-  return lazy(() => load().then((m) => ({ default: m[name] as ComponentType<Record<string, unknown>> })));
+// Only the landing page is in the first file (UX-3a; owner request 2026-12-26: 120 KB at most). Every portal, and the sign-in, comes when
+// somebody opens it, with the words it needs. `part(load, "Name")` is one named export of a module.
+type Page = { default: ComponentType<Record<string, unknown>> };
+const files = new Map<() => Promise<unknown>, object | null>(); // each file, once it is here
+const fetched = (load: () => Promise<unknown>) => Promise.all([load(), import("./i18n/all")]).then(([m]) => { files.set(load, m as object); return m; });
+function part<M extends object>(load: () => Promise<M>, name: keyof M & string) {
+  if (!files.has(load)) files.set(load, null);
+  const page = (m: object): Page => ({ default: (m as Record<string, Page["default"]>)[name] });
+  return lazy(() => {
+    const here = files.get(load);
+    // a file that is here is used at once, without a promise: moving between its pages never shows the loading blocks
+    return here ? { then: (use: (page: Page) => void) => use(page(here)) } as Promise<Page> : fetched(load).then((m) => page(m as object));
+  });
 }
-const Legal = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Legal })));
+/** Every page's file (the tests load them first). */
+export const loadPages = () => Promise.all([...files.keys()].map(fetched));
+const Legal = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Legal }))); // its words are the first pages'
+const Demo = lazy(() => import("./pages/Demo").then((m) => ({ default: m.Demo }))); // and this one has its own
+const PortalChooser = part(() => import("./pages/Portals"), "PortalChooser"); // development only
+const Login = part(() => import("./pages/patient/Login"), "Login");
+const patientMod = () => import("./pages/patient/all");
+const Account = part(patientMod, "Account");
+const Appointments = part(patientMod, "Appointments");
+const Ask = part(patientMod, "Ask");
+const Capture = part(patientMod, "Capture");
+const CareDocument = part(patientMod, "CareDocument");
+const CaregiverFrame = part(patientMod, "CaregiverFrame");
+const CareIndex = part(patientMod, "CareIndex");
+const CareRoute = part(patientMod, "CareRoute");
+const Caregiving = part(patientMod, "Caregiving");
+const ConsentCenter = part(patientMod, "ConsentCenter");
+const QrConsentPage = part(patientMod, "QrConsentPage");
+const DocumentPage = part(patientMod, "DocumentPage");
+const EmergencyProfile = part(patientMod, "EmergencyProfile");
+const HealthSummary = part(patientMod, "HealthSummary");
+const Home = part(patientMod, "Home");
+const Inbox = part(patientMod, "Inbox");
+const LabTests = part(patientMod, "LabTests");
+const MedicineLog = part(patientMod, "MedicineLog");
+const Medicines = part(patientMod, "Medicines");
+const More = part(patientMod, "More");
+const OfflinePage = part(patientMod, "OfflinePage");
+const OwnHistory = part(patientMod, "OwnHistory");
+const Symptoms = part(patientMod, "Symptoms");
+const Vaccinations = part(patientMod, "Vaccinations");
+const PhoneReminders = part(patientMod, "PhoneReminders");
+const PrimaryCare = part(patientMod, "PrimaryCare");
+const Profile = part(patientMod, "Profile");
+const Records = part(patientMod, "Records");
+const RecordCheck = part(patientMod, "RecordCheck");
+const Reminders = part(patientMod, "Reminders");
+const Timeline = part(patientMod, "Timeline");
+const Trends = part(patientMod, "Trends");
+const EmergencyPage = part(patientMod, "EmergencyPage");
+const FirstAid = part(patientMod, "FirstAid");
+const Triage = part(patientMod, "Triage");
+const VisitNote = part(patientMod, "VisitNote");
+const Vitals = part(patientMod, "Vitals");
+const PatientShell = part(patientMod, "PatientShell");
+const StaffShell = part(() => import("./shells/Shells"), "StaffShell");
+const StaffAccount = part(() => import("./components/Sessions"), "StaffAccount");
 const doctorMod = () => import("./pages/doctor/doctor");
 const doctorOther = () => import("./pages/doctor/Other");
 const doctorAppointments = () => import("./pages/doctor/Appointments");
@@ -77,7 +98,7 @@ const AssistDocument = part(verifierMod, "AssistDocument");
 const AssistVitals = part(verifierMod, "AssistVitals");
 const AssistTriage = part(verifierMod, "AssistTriage");
 const ConsoleIndex = part(consoleMod, "ConsoleIndex");
-const OnlyRole = lazy(() => consoleMod().then((m) => ({ default: m.OnlyRole })));
+const OnlyRole = part(consoleMod, "OnlyRole");
 const RulesPage = part(consoleReviewer, "RulesPage");
 const ReviewsPage = part(consoleReviewer, "ReviewsPage");
 const CredentialsPage = part(consoleAdmin, "CredentialsPage");
@@ -86,45 +107,6 @@ const CatalogPage = part(consoleAdmin, "CatalogPage");
 const AuditPage = part(consoleAdmin, "AuditPage");
 const MetricsPage = part(consoleAdmin, "MetricsPage");
 
-const PORTALS: Array<{ to: string; title: Key; desc: Key }> = [
-  { to: "/patient", title: "portal.patient", desc: "portal.patient.desc" },
-  { to: "/doctor", title: "portal.doctor", desc: "portal.doctor.desc" },
-  { to: "/verifier", title: "portal.verifier", desc: "portal.verifier.desc" },
-  { to: "/console", title: "portal.console", desc: "portal.console.desc" },
-];
-
-/** Development page at /portals: one card per portal (the landing page at / is for visitors, W1). */
-function PortalChooser() {
-  const { t } = useI18n();
-  return (
-    <div className="shell" data-portal="patient">
-      <header className="topbar">
-        <span className="brand"><BoatMark />{t("app.name")}</span>
-        <div className="controls"><LanguageToggle /><ThemeSelect /></div>
-      </header>
-      <main id="main" className="content">
-        <h1>{t("portal.choose")}</h1>
-        <p>{t("portal.devNote")} {t("app.synthetic")}</p>
-        <ul className="portal-grid" style={{ listStyle: "none", padding: 0 }}>
-          {PORTALS.map((p) => (
-            <li key={p.to}><Link to={p.to} className="card"><strong>{t(p.title)}</strong><span>{t(p.desc)}</span></Link></li>
-          ))}
-        </ul>
-      </main>
-    </div>
-  );
-}
-
-// the patient app's bottom-bar pages by route
-const BUILT: Record<string, React.ReactNode> = {
-  "/patient": <Home />, "/patient/timeline": <Timeline />, "/patient/capture": <Capture />, "/patient/consent": <ConsentCenter />,
-  "/patient/more": <More />,
-};
-
-const pages = (items: NavItem[], base: string) =>
-  items.map((item) => item.to === base
-    ? <Route key={item.to} index element={BUILT[item.to]} />
-    : <Route key={item.to} path={item.to.slice(base.length + 1)} element={BUILT[item.to]} />);
 const reviewer = (page: React.ReactNode) => <OnlyRole role="clinical_reviewer">{page}</OnlyRole>;
 const admin = (page: React.ReactNode) => <OnlyRole role="admin">{page}</OnlyRole>;
 
@@ -134,15 +116,22 @@ export function AppRoutes() {
     <Suspense fallback={<Loading lines={3} />}>
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/bn" element={<Landing />} />
+      <Route path="/en" element={<Landing />} />
       <Route path="/privacy" element={<Legal key="privacy" doc="privacy" />} />
       <Route path="/terms" element={<Legal key="terms" doc="terms" />} />
+      <Route path="/demo" element={<Demo />} />
       {flags.devPortals && <Route path="/portals" element={<PortalChooser />} />}
       <Route path="/patient/login" element={<Login key="patient" portal="patient" />} />
       <Route path="/patient/register" element={<Login key="patient-new" portal="patient" signup />} />
       <Route path="/patient/offline" element={<OfflinePage />} />
       <Route element={<RequireRole role="patient" login="/patient/login" />}>
         <Route path="/patient" element={<PatientShell />}>
-          {pages(PATIENT_NAV, "/patient")}
+          <Route index element={<Home />} />
+          <Route path="timeline" element={<Timeline />} />
+          <Route path="capture" element={<Capture />} />
+          <Route path="consent" element={<ConsentCenter />} />
+          <Route path="more" element={<More />} />
           <Route path="documents/:id" element={<DocumentPage />} />
           <Route path="inbox" element={<Inbox />} />
           <Route path="profile" element={<Profile />} />
@@ -172,7 +161,9 @@ export function AppRoutes() {
           <Route path="caregiving" element={<Caregiving />} />
           <Route path="for/:pid" element={<CaregiverFrame />}>
             <Route index element={<CareIndex />} />
-            {CARE_TABS.map((tab) => <Route key={tab.path} path={tab.path} element={<CareRoute scope={tab.scope} />} />)}
+            <Route path="timeline" element={<CareRoute scope="view_timeline" />} />
+            <Route path="documents" element={<CareRoute scope="view_documents" />} />
+            <Route path="upload" element={<CareRoute scope="upload_documents" />} />
             <Route path="documents/:docId" element={<CareDocument />} />
           </Route>
           <Route path="*" element={<Navigate to="/patient" replace />} />

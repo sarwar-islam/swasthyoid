@@ -1,6 +1,3 @@
+# The portals are not blocked here: their page says noindex, and a search engine must be able to read that.
 User-agent: *
 Disallow: /api/
-Disallow: /patient/
-Disallow: /doctor/
-Disallow: /verifier/
-Disallow: /console/

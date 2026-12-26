@@ -5,15 +5,15 @@ import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import type { CheckedBy, DocStatus, Provenance, ReviewedText } from "../api/types";
 import { EMERGENCY_MESSAGE } from "../content/reviewerPending";
-import { useI18n } from "../i18n/i18n";
-import { bn, type Key } from "../i18n/strings";
+import { hasWord, useI18n } from "../i18n/i18n";
+import type { Key } from "../i18n/strings";
 
 /** Text for an error: the matching `err.<code>` string, or the generic one. Never a raw server message. */
 export function useErrorText() {
   const { t } = useI18n();
   return (error: unknown): string => {
-    const key = error instanceof ApiError ? (`err.${error.code}` as Key) : null;
-    return key && key in bn ? t(key) : t("common.error");
+    const key = error instanceof ApiError ? `err.${error.code}` : "";
+    return hasWord(key) ? t(key) : t("common.error");
   };
 }
 
