@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (1463 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (1467 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -13,7 +13,7 @@ Generated from `web/src/i18n/strings.ts` (1463 strings). Do not edit the strings
 
 ## Groups
 
-[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (11) · [`portal`](#portal) (10) · [`land`](#land) (45) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (26) · [`sessions`](#sessions) (8) · [`idle`](#idle) (3) · [`nav`](#nav) (20) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (38) · [`logout`](#logout) (4) · [`hs`](#hs) (17) · [`vac`](#vac) (19) · [`sym`](#sym) (16) · [`own`](#own) (23) · [`ml`](#ml) (9) · [`vn`](#vn) (10) · [`tr`](#tr) (14) · [`rc`](#rc) (27) · [`err`](#err) (85) · [`home`](#home) (51) · [`vitals`](#vitals) (36) · [`apt`](#apt) (29) · [`dapt`](#dapt) (27) · [`inbox`](#inbox) (22) · [`cat`](#cat) (9) · [`consent`](#consent) (38) · [`ask`](#ask) (24) · [`history`](#history) (17) · [`say`](#say) (9) · [`listen`](#listen) (3) · [`off`](#off) (24) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (21) · [`q`](#q) (5) · [`docpage`](#docpage) (11) · [`verify`](#verify) (9) · [`reading`](#reading) (94) · [`f`](#f) (27) · [`tl`](#tl) (48) · [`prov`](#prov) (4) · [`cloud`](#cloud) (3) · [`me`](#me) (10) · [`records`](#records) (3) · [`account`](#account) (15) · [`reviewer`](#reviewer) (1) · [`notFound`](#notFound) (2) · [`crash`](#crash) (3) · [`problem`](#problem) (1) · [`triage`](#triage) (8) · [`pc`](#pc) (5) · [`med`](#med) (26) · [`lt`](#lt) (8) · [`vf`](#vf) (19) · [`firstAid`](#firstAid) (2) · [`rem`](#rem) (28) · [`stk`](#stk) (10) · [`cal`](#cal) (4) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (7) · [`ws`](#ws) (6) · [`sum`](#sum) (23) · [`chk`](#chk) (20) · [`srch`](#srch) (4) · [`al`](#al) (18) · [`cred`](#cred) (11) · [`bg`](#bg) (12) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`rule`](#rule) (41) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (24) · [`staff`](#staff) (15) · [`role`](#role) (6) · [`met`](#met) (33) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`th`](#th) (13)
+[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (11) · [`portal`](#portal) (10) · [`land`](#land) (45) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (26) · [`sessions`](#sessions) (8) · [`idle`](#idle) (3) · [`nav`](#nav) (20) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (38) · [`logout`](#logout) (4) · [`hs`](#hs) (17) · [`vac`](#vac) (19) · [`sym`](#sym) (16) · [`own`](#own) (23) · [`ml`](#ml) (9) · [`vn`](#vn) (10) · [`tr`](#tr) (14) · [`rc`](#rc) (27) · [`err`](#err) (85) · [`home`](#home) (51) · [`vitals`](#vitals) (36) · [`apt`](#apt) (29) · [`dapt`](#dapt) (27) · [`inbox`](#inbox) (22) · [`cat`](#cat) (9) · [`consent`](#consent) (38) · [`ask`](#ask) (24) · [`history`](#history) (17) · [`say`](#say) (9) · [`listen`](#listen) (3) · [`off`](#off) (24) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (21) · [`q`](#q) (5) · [`docpage`](#docpage) (11) · [`verify`](#verify) (9) · [`reading`](#reading) (94) · [`f`](#f) (27) · [`tl`](#tl) (52) · [`prov`](#prov) (4) · [`cloud`](#cloud) (3) · [`me`](#me) (10) · [`records`](#records) (3) · [`account`](#account) (15) · [`reviewer`](#reviewer) (1) · [`notFound`](#notFound) (2) · [`crash`](#crash) (3) · [`problem`](#problem) (1) · [`triage`](#triage) (8) · [`pc`](#pc) (5) · [`med`](#med) (26) · [`lt`](#lt) (8) · [`vf`](#vf) (19) · [`firstAid`](#firstAid) (2) · [`rem`](#rem) (28) · [`stk`](#stk) (10) · [`cal`](#cal) (4) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (7) · [`ws`](#ws) (6) · [`sum`](#sum) (23) · [`chk`](#chk) (20) · [`srch`](#srch) (4) · [`al`](#al) (18) · [`cred`](#cred) (11) · [`bg`](#bg) (12) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`rule`](#rule) (41) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (24) · [`staff`](#staff) (15) · [`role`](#role) (6) · [`met`](#met) (33) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`th`](#th) (13)
 
 ## app
 
@@ -1180,6 +1180,10 @@ Generated from `web/src/i18n/strings.ts` (1463 strings). Do not edit the strings
 | `tl.own_history` | নিজের স্বাস্থ্যের তথ্য | What I know about my health |  |
 | `tl.search` | টাইমলাইনে খুঁজুন | Search the timeline |  |
 | `tl.searchHint` | ওষুধ, রিপোর্ট, হাসপাতাল বা তারিখ খুঁজুন… | Medicine, report, hospital or date… |  |
+| `tl.from` | এই তারিখ থেকে | From |  |
+| `tl.to` | এই তারিখ পর্যন্ত | Up to |  |
+| `tl.rangeHint` | দিন/মাস/বছর, মাস/বছর বা শুধু বছর লিখুন। যেমন ০৮/২০২৬ | Type day/month/year, month/year or only the year, such as 08/2026 |  |
+| `tl.dateBad` | তারিখটি বোঝা যায়নি, তাই এটি ধরে বাছা হয়নি। | This date could not be read, so it is not used. |  |
 | `tl.sort` | সাজান | Sort |  |
 | `tl.newest` | সর্বশেষ আগে | Newest first |  |
 | `tl.oldest` | পুরোনো আগে | Oldest first |  |

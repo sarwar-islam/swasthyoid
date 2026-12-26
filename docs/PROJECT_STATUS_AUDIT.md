@@ -15,9 +15,10 @@ runs made between the two dates are quoted with their own date.
 | **NOT IMPLEMENTED** | No code for it |
 | **UNKNOWN** | Not enough evidence either way |
 
-**The code described** is `main` at `b913f5e` (PR 67, merged 2026-12-26) with the seven additions of 2026-12-26 on the branch `health-diary`
-(section 2L). The web on Vercel serves `main`. The server on the Hugging Face Space was last updated from the code of PR 66. **The seven
-additions are not on the live site** until that branch is merged and the Space is updated.
+**The code described** is `main` at `8cd684e` (PR 68, merged 2026-12-26) with three small additions on the branch `finish-small-work`: a date range
+on the timeline, automated browser journeys, and an outside check of the FHIR file. The web on Vercel serves `main`, and the server on the Hugging
+Face Space was updated from the same commit on 2026-12-26, so the seven additions of that day (section 2L) are on the live site. The three small ones
+are not yet; they need no server update.
 
 **This is a demonstration prototype on synthetic data.** "Fixed" and "Complete" mean for the prototype; section 12 lists what a
 real-patient pilot would still need.
@@ -27,8 +28,8 @@ real-patient pilot would still need.
 ## 0. Executive summary
 
 1. **Overall maturity: a working prototype on synthetic data, not ready for real patients.**
-   - The software side of most modules is built and heavily tested: 2,190 server tests and 458 web tests pass in CI on `main` (section 6 has the numbers with the new additions).
-   - The end-to-end scenario of FRD §1.4 runs as an automated test and was seen in a browser on a local server (2026-12-23).
+   - The software side of most modules is built and heavily tested: 2,222 server tests and 467 web tests pass in CI on `main`.
+   - The end-to-end scenario of FRD §1.4 runs as an automated test, and its main steps in a real browser too (`web/e2e/journeys.mjs`, 2026-12-26).
    - What is missing for real use is mostly outside the code:
      - a named clinical reviewer, and so no approved safety rules or clinical text;
      - hosting with a persistent database and kept keys;
@@ -191,7 +192,8 @@ backend on the Hugging Face Space `sarwarcss/swasthyoid-api`.
 | Search, sort, filters, admission and discharge | Complete | PR 2 `1efc5eb`, PR 3 `0999272`; filters sit behind one button for patients (PR 56) |
 | Graphs over time | Complete | `/patient/trends` and a doctor's tab, made from the same timeline read (PR 52). No range or colour says whether a value is good |
 | Vaccination record | Complete | `/patient/vaccinations`, always patient-reported (PR 54). It does not say which vaccine is due: that is a clinical rule |
-| Date range filter, detail drawer | **NOT IMPLEMENTED** | An early attempt is kept in `stash@{0}` ("Timeline WIP before finishing (2026-12-13)"), not applied |
+| Date range | Complete, on the branch `finish-small-work` | Two boxes behind "Filter": a day, a month or a year each. An entry known only to its month or year is shown when it may be in the range (`pages/patient/Timeline.tsx`, `pages/ux1.test.tsx`) |
+| Detail drawer | **NOT IMPLEMENTED** | An early attempt is kept in `stash@{0}` ("Timeline WIP before finishing (2026-12-13)"), not applied |
 
 ### F. Doctor and healthcare-worker features
 
@@ -249,10 +251,10 @@ backend on the Hugging Face Space `sarwarcss/swasthyoid-api`.
 |---|---|---|
 | Backend | FastAPI on Python 3.12, PostgreSQL 16 (psycopg) | `swasthyoid/api/main.py` |
 | Frontend | React 19, TypeScript, Vite, Vitest | `web/package.json` |
-| Demo backend | Running | Hugging Face Space, **RUNNING** on `zero-a10g` at Space commit `44821a9` (read 2026-12-26). Database, uploads and keys **reset on every restart**, and it sleeps after 48 hours without a visit (`docs/DEPLOYMENT.md`; audit C-02). Runs `APP_ENV=development` (audit C-01). A new start seeds a synthetic patient with history |
+| Demo backend | Running | Hugging Face Space, **RUNNING** on `zero-a10g` at Space commit `e7ea288` (read 2026-12-26). Database, uploads and keys **reset on every restart**, and it sleeps after 48 hours without a visit (`docs/DEPLOYMENT.md`; audit C-02). Runs `APP_ENV=development` (audit C-01). A new start seeds a synthetic patient with history |
 | Web | Running | Vercel, `swasthyoid.vercel.app`; deploys `main` automatically |
 | Workers | Running on the Space | extract (test mode), safety, deliver (in-app) — `deploy/hf-space/app.py` |
-| CI | Green | GitHub Actions `.github/workflows/ci.yml`: pytest; vitest, tsc, vite build. The latest run on `main` is a **success** (`b913f5e`, 2026-12-26). One run failed on 2026-12-25 (`f527455`); the next was green |
+| CI | Green | GitHub Actions `.github/workflows/ci.yml`: pytest; vitest, tsc, vite build; the browser journeys from the branch `finish-small-work` on. The latest run on `main` is a **success** (`8cd684e`, 2026-12-26). One run failed on 2026-12-25 (`f527455`); the next was green |
 | Migrations | Partial | No migration tool: idempotent `schema.sql` files applied at start (`core/schema.sql:2` `shortcut:` "upgrade to Alembic at the first change to a deployed table") |
 | Docker Compose, nginx, backup and restore | Written, **never run** | `deploy/docker-compose.yml`, `deploy/backup.sh`, `deploy/restore.sh` (no Docker on the development machine; restore drill not done). `tests/test_deploy_files.py` checks the files |
 | Rate limiting | Partial | Per-address per minute, in one process only (`api/ratelimit.py`, `shortcut:`); per-number limits on passwords and codes, and daily limits on the AI, in the database |
@@ -274,12 +276,12 @@ backend on the Hugging Face Space `sarwarcss/swasthyoid-api`.
 | Health summary on paper | Complete | `/patient/summary` with a print button; not printed while a part failed to load (PR 52). Not tried on a real printer |
 | Check my record | Complete | `/patient/check`: waiting, unreadable and repeated documents, results that differ, missing units (PR 52). Text checks only |
 | Home page with today's medicines, follow-ups, emergency facts and recent entries | Complete | `pages/patient/Home.tsx`, `HomeSections.tsx` (PR 63) |
-| The new look, "River and earth" | Complete | The whole web app, light by default (PR 56). None of the 1,463 Bangla texts has been marked by a reviewer yet |
+| The new look, "River and earth" | Complete | The whole web app, light by default (PR 56). None of the 1,467 Bangla texts has been marked by a reviewer yet |
 
-### L. Seven additions of 2026-12-26 (branch `health-diary`)
+### L. Seven additions of 2026-12-26 (PR 68)
 
 Chosen after looking at nine similar apps; reasons in DECISIONS, last section. All were seen in a browser on a local server with the real API and
-made-up data on 2026-12-26. **None is on the live site yet.**
+made-up data on 2026-12-26. They are on the live site since that evening; **nobody has seen them there signed in yet.**
 
 | Feature | Status | Evidence and limits |
 |---|---|---|
@@ -288,7 +290,7 @@ made-up data on 2026-12-26. **None is on the live site yet.**
 | Medicine record of 30 days, printable | Complete | `/patient/medicine-log`, `pages/own-health.test.tsx`. Shows what the patient tapped, no percentage. Not tried on a real printer |
 | Running low | Complete | A count the patient types on a medicine reminder; one inbox notice. `reminders/service.py` `set_stock`, `tests/test_api_reminders.py` |
 | New since the doctor's last look | Complete | `new_since` in `/patients/{id}/summary`; `core/audit.py` `last_read_before`, `tests/test_api_p3_m6.py`. From the second consent on |
-| FHIR R4 file | Complete, **not checked by an outside validator** | `GET /me/export/fhir`, `swasthyoid/fhir.py`, `tests/test_fhir.py`. Names stay text; few codes |
+| FHIR R4 file | Complete | `GET /me/export/fhir`, `swasthyoid/fhir.py`, `tests/test_fhir.py`. Names stay text; few codes. The public HAPI FHIR R4 validator found no error in a made-up file with every kind of entry (2026-12-26); it has no LOINC list, so the five LOINC codes were not checked by it |
 | 16263 and hospitals nearby | Complete | Emergency page. The number was reported suspended in November 2026 and back in December: call it once before a demo |
 
 ---
@@ -373,8 +375,8 @@ The full table, one row per endpoint with its file, function and access rule, is
   - `POST /admin/users/{id}/emergency`: the admin has no page to give a doctor emergency access (M10 is behind a flag).
 - **Mock-only endpoints:** none.
 - **Mismatches:** none found in the generated comparison.
-- **Live web vs. live server:** the web is at `b913f5e`, the server runs the code of PR 66. No route differs between the two. The five new routes
-  (`/symptoms`, `/own-history`, their corrections, `/me/export/fhir`) are on neither yet: put the server up right after the merge.
+- **Live web vs. live server:** both are at `8cd684e` (2026-12-26). The five newest routes (`/symptoms`, `/own-history`, their corrections,
+  `/me/export/fhir`) answer 401 on the live site without signing in, and a made-up path 404.
 
 ---
 
@@ -424,12 +426,11 @@ safety, emergency, vitals, triage, reminders, appointments. **36 tables:**
 
 | Test category | Total | Passed | Failed | Skipped | Last verified |
 |---|---:|---:|---:|---:|---|
-| Server on `main` `b913f5e` (pytest, whole suite) | 2,191 | 2,190 | 0 | 1 | 2026-12-26, GitHub Actions, 6 min 42 s |
-| Server with the seven additions | 2,223 | 2,203 | 0 | 20 | 2026-12-26, the development computer (Windows), in six parts. The first run had one failure, a guard that keeps diagnoses out of the record; the code was corrected and the files it touches were run again. CI has not run on it yet |
-| Web on `main` `b913f5e` (Vitest, 38 test files) | 458 | 458 | 0 | 0 | 2026-12-26, the same CI run |
-| Web with the seven additions (39 test files) | 467 | 467 | 0 | 0 | 2026-12-26, the development computer |
-| Web type check and production build | — | clean | — | — | 2026-12-26, CI on `main` and the development computer with the additions |
-| Automated browser tests (Playwright or similar) | 0 | — | — | — | **NOT IMPLEMENTED** |
+| Server on `main` `8cd684e` (pytest, whole suite) | 2,223 | 2,222 | 0 | 1 | 2026-12-26, GitHub Actions, 6 min 37 s |
+| Web on `main` `8cd684e` (Vitest, 39 test files) | 467 | 467 | 0 | 0 | 2026-12-26, the same CI run |
+| Web on the branch `finish-small-work` (39 test files) | 468 | 468 | 0 | 0 | 2026-12-26, the development computer |
+| Web type check and production build | — | clean | — | — | 2026-12-26, CI on `main` and the development computer with the branch |
+| Browser journeys (`web/e2e/journeys.mjs`): Chrome, the real API, a database of their own | 8 steps | 8 | 0 | 0 | 2026-12-26, the development computer, about 50 s. Breaking the date range, and then the check of the consent code, on purpose made them fail. CI has not run them yet |
 | Test coverage | — | — | — | — | **Not measured** (no coverage tool configured) |
 
 **Skipped tests.** In CI only `tests/test_safety_golden.py` is skipped: **REVIEWER-PENDING**, no clinician-written golden cases.
@@ -458,14 +459,14 @@ On a Windows machine the Linux-only process tests and the symlink tests are skip
 | An admin sets a staff member's forgotten password | Yes (server, web) | Yes | Not checked |
 | Password and number change | Yes | Yes | Not checked |
 | Upload, reading, verification | Yes (test adapters) | Yes | Yes, 2026-12-18; number ticks (PR 43) not seen on a live AI reading |
-| Timeline and reminders | Yes | Yes | Yes, 2026-12-18; not in the new look |
-| Consent by QR or code, doctor's reading, revoke | Yes | Yes, 2026-12-19, 23 and 26 | **Not checked** |
-| Safety alert on the demo rule | Yes (`test_acceptance.py`) | Yes, 2026-12-23 | **Not checked** |
+| Timeline and reminders | Yes, the timeline in a browser too | Yes | Yes, 2026-12-18; not in the new look |
+| Consent by QR or code, doctor's reading, revoke | Yes, by code in a browser too | Yes, 2026-12-19, 23 and 26 | **Not checked** |
+| Safety alert on the demo rule | Yes (`test_acceptance.py`, and in a browser) | Yes, 2026-12-23 | **Not checked** |
 | Health worker session: vitals and triage | Yes | Yes, against the web mock | **Not checked** |
 | Vaccinations, note for the doctor, graphs, record check, summary | Yes | Yes | **Not checked** |
 | Know your medicine and lab test | Yes (made-up answers) | Yes, against the web mock | **Not checked** |
 | Appointments, AI chat, voice, offline copy | Yes (AI and speech with stand-ins) | Yes | **Not checked** (AI: 5 answers on the Space, 2026-12-26) |
-| The seven additions of 2026-12-26 | Yes | Yes, 2026-12-26 | Not deployed |
+| The seven additions of 2026-12-26 | Yes | Yes, 2026-12-26 | **Not checked** (deployed) |
 | Logout and session expiry | Yes | Yes | Not checked |
 
 ---
@@ -475,8 +476,8 @@ On a Windows machine the Linux-only process tests and the symlink tests are skip
 | Place | State on 2026-12-26 | Evidence |
 |---|---|---|
 | Local development | Works. PostgreSQL 16 local; dev server "web" (`.claude/launch.json`) with the mock transport | used 2026-12-26 |
-| Demo backend (Hugging Face) | RUNNING, Space commit `44821a9`, made from the code of PR 66 | the Space's runtime |
-| Vercel web | Deploys `main` by itself (`b913f5e`) | `/api/v1/me` 401 without signing in |
+| Demo backend (Hugging Face) | RUNNING, Space commit `e7ea288`, made from `main` `8cd684e` (PR 68) | the Space's runtime |
+| Vercel web | Deploys `main` by itself (`8cd684e`) | `/api/v1/me` 401 without signing in |
 | Production database | **None.** The demo's PostgreSQL lives inside the Space and resets | `docs/DEPLOYMENT.md` |
 | Environment | `APP_ENV=development`, `RATE_LIMIT_PER_MINUTE=300` from the start script; the Space variables `TIMELINE_CONSENT_HOURS=24`, `ASSIST_SESSION_MINUTES=30` and `OPENROUTER_CHAT_MODEL`; `VITE_API_MODE=live` on Vercel | `deploy/hf-space/app.py`; the Space's settings; `docs/DEPLOYMENT.md` |
 | Cloud AI | `OPENROUTER_API_KEY` is set, the Space's only secret | the names of the Space's secrets |
@@ -495,7 +496,8 @@ On a Windows machine the Linux-only process tests and the symlink tests are skip
 | Know your medicine | Yes | Yes | Yes | No |
 | New look | Yes | Yes | Yes | Public pages only |
 | Appointments, AI chat, voice, offline copy, lab tests | Yes | Yes | Yes | No (AI: 5 answers only) |
-| The seven additions of 2026-12-26 | Yes, on the branch `health-diary` | Yes | **No** | No |
+| The seven additions of 2026-12-26 | Yes | Yes | Yes | No |
+| Date range on the timeline | Yes, on the branch `finish-small-work` | Yes | **No** | No |
 | Emergency access (M10) | Yes | Behind a flag | Off | No |
 
 ---
@@ -503,7 +505,7 @@ On a Windows machine the Linux-only process tests and the symlink tests are skip
 ## 8. Outstanding work and known issues
 
 **Current Git state**
-- `main` at `b913f5e`, the same as on GitHub. The branch `health-diary` holds the seven additions and this document. No open pull request.
+- `main` at `8cd684e`, the same as on GitHub. The branch `finish-small-work` holds the three small additions and this document.
 - Untracked and never committed by rule: `.claude/`, `submission/` and two `.docx` files in the root.
 - `stash@{0}`: "Timeline WIP before finishing (2026-12-13)". Not applied or dropped.
 - Code markers: no `TODO` or `FIXME`. The open items are tracked as markers instead (counted in
@@ -605,10 +607,10 @@ On a Windows machine the Linux-only process tests and the symlink tests are skip
   untested; the OCR reads one column only.
 - **AI chat:** the free models are barely compared (5 answers); run `devtools/chat_eval.py` on the Space again.
 - **Told allergies:** shown to the doctor, not used by the safety check; the clinical reviewer decides whether they should be.
-- **FHIR file:** not checked with an outside validator.
+- **FHIR file:** its LOINC codes were not checked by a validator that has the LOINC list.
 - **Know your medicine:** permission from DGHS/DGDA; Bangla descriptions need the clinical reviewer.
 - **Wording:** the new Bangla texts are not reviewed (`docs/BANGLA_COPY_REVIEW.md`).
-- **Product:** the timeline's date range and drawer; the M10 policy; no page for the emergency-doctor flag.
+- **Product:** the timeline's detail drawer; the M10 policy; no page for the emergency-doctor flag.
 - **Left out on purpose** (DECISIONS, last section): several family members in one account, blood donors, body mass index and pregnancy trackers,
   smart watches, electronic prescribing.
 - **Clinical reviewer:** rules, red flags, thresholds, first-aid cards, emergency messages, reminder times, golden cases.
@@ -648,11 +650,12 @@ On a Windows machine the Linux-only process tests and the symlink tests are skip
 
 ## 10. Git and development history
 
-- **`main`:** `b913f5e` (Merge PR 67, 2026-12-26). 383 commits since `754a91e` (2026-11-11).
+- **`main`:** `8cd684e` (Merge PR 68, 2026-12-26). 386 commits since `754a91e` (2026-11-11).
 - **Merges:**
 
   | PR | Commit | Change |
   |---|---|---|
+  | 68 | `8cd684e` | Symptom diary, own health facts, medicine record and count, what is new for the doctor, FHIR file |
   | 67 | `b913f5e` | The AI chat comparison waits between questions |
   | 66 | `a63e45a` | Appointments, AI chat, voice, offline copy |
   | 65 | `713de1b` | Lab tests; more about a medicine |
@@ -697,10 +700,10 @@ On a Windows machine the Linux-only process tests and the symlink tests are skip
 
 | Priority | Task | Why | Depends on | Size | Needs |
 |---|---|---|---|---|---|
-| Now | Merge `health-diary`, then update the Space (this wipes the demo's data) | The seven additions are not live | Owner's word | S | Owner |
+| Now | Merge `finish-small-work` (web and tests only; the Space needs no update) | The date range is not live | Owner's word | S | Owner |
 | Now | Signed-in check on the live site, on a real phone: patient pages, the doctor's path, the safety alert, a health worker session, a medicine search, voice and the offline copy | Not seen live yet | — | S | Owner |
 | Now | Run the AI model comparison again on the Space | Only 5 answers so far; the free plan's limit stopped the first run | Another day | S | Owner's word, code |
-| Now | Somebody who writes Bangla well reads the wording | No text is marked as reviewed (1,463 in `docs/BANGLA_COPY_REVIEW.md`) | — | S | A reader |
+| Now | Somebody who writes Bangla well reads the wording | No text is marked as reviewed (1,467 in `docs/BANGLA_COPY_REVIEW.md`) | — | S | A reader |
 | Deferred (owner) | Name the clinical reviewer; write and approve rules, red flags, thresholds, first-aid cards, golden cases | Safety modules are empty. Deferred by the owner (2026-12-15) for the prototype; still required before real patients. | — | L | Owner, clinical review, then code to load |
 | Deferred (owner) | Production hosting with a persistent database, kept keys, backups, restore drill, out of development mode | Data loss on restart; demo password in the log. Deferred by the owner (2026-12-15) for the prototype; still required before real patients. | D-HOST | L | Owner decision, external config, code (migration tool) |
 | Deferred (owner) | Privacy policy, terms, consent wording, minors, retention and deletion | Legal precondition for real patients. Deferred by the owner (2026-12-15) for the prototype; still required before real patients. | Lawyer | M | Legal review, then code |
@@ -710,10 +713,8 @@ On a Windows machine the Linux-only process tests and the symlink tests are skip
 | P1 | Admin page for the emergency-doctor flag (if M10 is approved) | Endpoint without UI | D-M10 | S | Code |
 | P1 | A paid, no-training AI provider, or no cloud reading | Free providers may keep what is sent | D-AI | M | Owner, external config |
 | P2 | A way back for a patient who forgot the password, checked by a person | Decided against for the prototype; a pilot needs it | D-RECOV | M | Owner decision, code |
-| P2 | Check the FHIR file with an outside validator | Only our own tests have read it | — | S | Code |
-| P2 | Timeline: date range, detail drawer | Product | — | S | Code |
+| P2 | Timeline: detail drawer | Product | — | S | Code |
 | P2 | Accessibility statement | Audit L-08 | — | S | Owner text |
-| P2 | Automated browser tests of the main journeys against a real server | No end-to-end automation | — | M | Code |
 | P2 | Error monitoring (free tier) | Audit L-02; skipped by the owner for the demo | — | S | External config, code |
 | P3 | Staff TOTP second factor | Audit M-17 | D-MFA | M | Code |
 | P3 | Audit chain head caching; shared rate-limit store | Scale | Load | S | Code |

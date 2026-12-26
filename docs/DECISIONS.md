@@ -3658,10 +3658,24 @@ choice below is Claude's; the owner can take any of it back.
   audited. This replaces "no system to receive it" (2026-12-23): the file is for the patient to keep or hand over; nothing is sent anywhere. Names
   and results stay text as written; the only codes are the unit and the LOINC code of a home blood pressure, pulse or weight. Each entry
   says whether it was checked against a paper. Prescriptions, visits, admissions, discharges, follow-up dates and photos are left out (`swasthyoid/fhir.py`
-  says why), and a diagnosis read from a paper is never an entry (D7 Q4). **Not checked with an outside FHIR validator.**
+  says why), and a diagnosis read from a paper is never an entry (D7 Q4). Checked the same day with the public HAPI FHIR R4 validator:
+  no error (below).
 - **Help that is not an emergency** (emergency page): the government health line 16263 and a link that searches Google Maps for a hospital
   nearby. 999 stays first and largest. The link carries only the search words. News reports said that 16263 was suspended on 12 November 2026
   and working again by 11 December 2026: **call it once before a demo.**
 
 Left out: several family members in one account (guardian consent, S10; caregiver access exists), a blood donor network, body mass index and pregnancy
 trackers (clinical rules), smart watches, and electronic prescribing.
+
+## A date range, browser journeys and an outside FHIR check (2026-12-26)
+
+The owner asked for the three small open items to be done.
+
+- **Date range on the timeline.** Two boxes, "from" and "up to", for a day, a month or a year, in Bangla or English digits. An entry whose date is known only
+  to its month or year is shown when it may lie in the range, so a filter never hides it without a word. A date that cannot be read is said and not used.
+  It filters what the page has already loaded; the server's own `from` and `to` are unchanged.
+- **Browser journeys** (`web/e2e/journeys.mjs`, `npm --prefix web run journeys`, a CI job): the main steps of FRD 1.4 in a real Chrome with the real API, on a
+  database that the script makes and removes. No package was added: Node drives Chrome over its own protocol. The camera and the OCR are not in it; the
+  patient types what the paper says.
+- **FHIR check.** A made-up file with every kind of entry, under a neutral address, was sent once to the public HAPI FHIR R4 test server's `$validate`: no error, 30
+  warnings. They ask for a readable text in each entry and a named performer, which are recommendations, or say that this server has no LOINC list. The file was left as it is.
