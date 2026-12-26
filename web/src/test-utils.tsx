@@ -24,9 +24,17 @@ export const VERIFIER_TOKEN =`${b64({ alg: "none" })}.${b64({ sub: MOCK_VERIFIER
 // another person account (role patient) that has asked to care for the mock patient
 export const CAREGIVER_TOKEN = `${b64({ alg: "none" })}.${b64({ sub: MOCK_CAREGIVER_ID, role: "patient" })}.test`;
 
+/** A browser where someone of this kind signed in before, as after a reload: the app then asks the server for the session. */
+export function cameBefore(account: "patient" | "staff") {
+  localStorage.setItem("swasthyoid.device", "test-device");
+  localStorage.setItem("swasthyoid.session.patient", account === "patient" ? "1" : "0");
+  localStorage.setItem("swasthyoid.session.staff", account === "staff" ? "1" : "0");
+}
+
 /** The whole app at `path`, on a fresh synthetic mock (or the transport given), optionally signed in as the mock patient. */
 export function renderApp(path: string, { lang = "bn", signedIn = false, token, transport }:
   { lang?: Lang; signedIn?: boolean; token?: string; transport?: Transport } = {}) {
+  if (token || signedIn) cameBefore(!token || token === PATIENT_TOKEN || token === CAREGIVER_TOKEN ? "patient" : "staff");
   return render(
     <ThemeProvider>
       <I18nProvider initial={lang}>

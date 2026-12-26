@@ -37,9 +37,10 @@ const TELL_MS = 60_000; // input reaches the server's clock within this time
 
 // Not secret (the refresh cookie is): the device id ties that cookie to this browser, so every tab shares it.
 const DEVICE_KEY = "swasthyoid.device";
-// Set by sign-out, cleared by sign-in: a sign-out that could not reach the server leaves the cookie behind, and this keeps a
-// reload from bringing that session back.
-const signedOutKey = (account: Account) => `swasthyoid.signedOut.${account}`;
+// Not secret either: whether this browser may hold a session of this kind ("1") or not ("0"), so a first visit asks the server for
+// nothing. "0" from sign-out also keeps a reload from bringing back a session whose cookie the server could not clear.
+const sessionKey = (account: Account) => `swasthyoid.session.${account}`;
+const ACCOUNTS: Account[] = ["patient", "staff"];
 
 /** Read a key, after setting it (a string) or removing it (null). Storage may be blocked: then nothing is kept. */
 function store(key: string, value?: string | null): string | null {
@@ -50,6 +51,17 @@ function store(key: string, value?: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+/** Worth asking for? A browser from before sessionKey has a device id and no answer yet: asked once, then it is known. */
+const maySignIn = (account: Account) => (store(sessionKey(account)) ?? (store(DEVICE_KEY) && store(`swasthyoid.signedOut.${account}`) !== "1" ? "1" : "0")) === "1";
+
+/** This browser's id; a new one starts with no session of either kind. */
+function openDevice(): string {
+  const known = store(DEVICE_KEY);
+  if (known) return known;
+  ACCOUNTS.forEach((account) => store(sessionKey(account), "0"));
+  return store(DEVICE_KEY, crypto.randomUUID()) ?? crypto.randomUUID();
 }
 
 interface Session {
@@ -76,7 +88,7 @@ export function SessionProvider({ transport, initialToken = null, children }:
   const [expired, setExpired] = useState(false);
   const [idle, setIdle] = useState(false); // the warning is open
   const [restored, setRestored] = useState<Record<Account, boolean>>({ patient: false, staff: false });
-  const deviceId = useMemo(() => store(DEVICE_KEY) ?? store(DEVICE_KEY, crypto.randomUUID()) ?? crypto.randomUUID(), []);
+  const deviceId = useMemo(openDevice, []);
   const setAccess = useCallback((access: string | null) => {
     tokenRef.current = access;
     setToken(access);
@@ -85,23 +97,26 @@ export function SessionProvider({ transport, initialToken = null, children }:
 
   // One renewal at a time, in this tab (`pending`) and across tabs (navigator.locks): a refresh token works once, and two tabs
   // sending the same one would look like a stolen token and end the session.
-  const pending = useRef<Promise<boolean> | null>(null);
+  const pending = useRef<Partial<Record<Account, Promise<boolean>>>>({});
   const renew = useCallback((account: Account): Promise<boolean> => {
-    if (store(signedOutKey(account)) === "1") return Promise.resolve(false);
+    // a browser that keeps nothing has no answer: it still renews while the page holds a token
+    if (store(sessionKey(account)) === "0" || (!tokenRef.current && !maySignIn(account))) return Promise.resolve(false);
     const run = async () => {
       const response = await transport({ method: "POST", path: "/auth/refresh", body: { device_id: deviceId, account },
                                          headers: { Accept: "application/json", [CSRF_HEADER]: "1" } });
       const access = response.status === 200 ? (response.body as Partial<TokenPair> | null)?.access_token : undefined;
       const role = readClaims(access ?? null)?.role;
+      if (response.status === 401) store(sessionKey(account), "0"); // only a clear no: a server that cannot be reached may say yes later
       if (!access || !role || accountOf(role) !== account) return false;
+      store(sessionKey(account), "1");
       setAccess(access);
       return true;
     };
-    pending.current ??= (typeof navigator !== "undefined" && navigator.locks
+    pending.current[account] ??= (typeof navigator !== "undefined" && navigator.locks
       ? navigator.locks.request(`swasthyoid-refresh-${account}`, run) : run())
       .catch(() => false)
-      .finally(() => { pending.current = null; });
-    return pending.current;
+      .finally(() => { delete pending.current[account]; });
+    return pending.current[account];
   }, [transport, deviceId, setAccess]);
 
   const end = useCallback((account: Account | null) => {
@@ -130,7 +145,7 @@ export function SessionProvider({ transport, initialToken = null, children }:
 
   const signIn = useCallback((tokens: TokenPair) => {
     const role = readClaims(tokens.access_token)?.role;
-    if (role) store(signedOutKey(accountOf(role)), null);
+    if (role) store(sessionKey(accountOf(role)), "1");
     setAccess(tokens.access_token);
     setExpired(false);
   }, [setAccess]);
@@ -179,7 +194,7 @@ export function SessionProvider({ transport, initialToken = null, children }:
   const leave = useCallback(async (path: "/auth/logout" | "/auth/logout-all") => {
     const role = readClaims(tokenRef.current)?.role;
     if (role) {
-      store(signedOutKey(accountOf(role)), "1");
+      store(sessionKey(accountOf(role)), "0");
       settle(accountOf(role));
       if (role === "patient") forget(); // the offline copy goes with a sign-out by hand, not with the idle one
     }
