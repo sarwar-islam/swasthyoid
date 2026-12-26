@@ -3,7 +3,7 @@
     python -m swasthyoid.devtools.chat_eval [--models A:free,B:free]
 
 Needs OPENROUTER_API_KEY. On the demo server: set the variable CHAT_EVAL=1, restart it, and read its log. Each model gets every
-question once (30 requests for three models; a free key has about 50 a day). It prints counts and question numbers, never an answer:
+question once, one every 12 seconds (30 requests for three models, about 8 minutes; a free key has about 50 a day). It prints counts and question numbers, never an answer:
   right     the right kind and the right entries, and its wording passed every check
   entries   the right entries, but the wording was withheld: the patient sees the entries without a sentence
   wrong     another kind, or entries that do not answer the question
@@ -19,6 +19,9 @@ from swasthyoid import ask
 from swasthyoid.capture import openrouter
 from swasthyoid.capture.gemini import ProviderError
 from swasthyoid.capture.reading import ReadingInvalid
+
+
+PAUSE_SECONDS = 12  # asked without a pause on 2026-12-26, 25 of the 30 requests came back as 429 and nothing was compared
 
 
 def _entry(name, kind, day, **payload):
@@ -78,11 +81,16 @@ def main():
         ai = openrouter.chat(only=model.strip())
         if ai is None:
             sys.exit("chat_eval: OPENROUTER_API_KEY is not set")
+
+        def answer(text):
+            time.sleep(PAUSE_SECONDS)
+            return ai.read([], text, limit=45)[0]
+
         started = time.monotonic()
-        got = score(lambda text: ai.read([], text, limit=45)[0])
+        got = score(answer)
         counts = Counter(o.split(" ")[0] for o in got.values())
         print(f"chat_eval: {model} " + " ".join(f"{k}={counts[k]}" for k in ("right", "entries", "wrong", "failed"))
-              + f" seconds_each={(time.monotonic() - started) / len(QUESTIONS):.1f} not_right=" + str({n: o for n, o in got.items() if o != "right"}), flush=True)
+              + f" seconds_each={(time.monotonic() - started) / len(QUESTIONS) - PAUSE_SECONDS:.1f} not_right=" + str({n: o for n, o in got.items() if o != "right"}), flush=True)
 
 
 if __name__ == "__main__":
