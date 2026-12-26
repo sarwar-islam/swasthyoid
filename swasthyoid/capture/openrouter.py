@@ -11,10 +11,21 @@ URL = "https://openrouter.ai/api/v1/chat/completions"
 # names them all and OpenRouter moves to the next. Only :free models here: a fallback is billed at its own price.
 FREE_VISION_MODELS = ("google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free")
 
+# Free models that answer a typed question (swasthyoid/ask.py), from the same list and its public uptime on 2026-12-26. Which of
+# them answers best in Bangla: devtools/chat_eval.py, run with the key.
+FREE_TEXT_MODELS = ("z-ai/glm-5.3:free", "google/gemma-4-31b-it:free", "prime-intellect/intellect-4:free")
+
 
 def provider(*, client=None, schemas=None):
     return chat_provider("openrouter", URL, "OPENROUTER_API_KEY", "OPENROUTER_MODEL", FREE_VISION_MODELS[0],
                          fallbacks=FREE_VISION_MODELS, client=client, schemas=schemas)
+
+
+def chat(*, only=None, client=None):
+    """For typed questions: no photo goes out, so models that read none may answer. OPENROUTER_CHAT_MODEL picks the first one asked;
+    `only` asks exactly that model (devtools/chat_eval.py)."""
+    return chat_provider("openrouter", URL, "OPENROUTER_API_KEY", None if only else "OPENROUTER_CHAT_MODEL", only or FREE_TEXT_MODELS[0],
+                         fallbacks=() if only else FREE_TEXT_MODELS, extra={"reasoning": {"effort": "low"}}, client=client)
 
 
 def single(model, *, reasoning=True, client=None):

@@ -175,6 +175,17 @@ a.card, .card > a.row { text-decoration: none; }
 .section { margin-top: var(--space-6); }
 .stack { display: flex; flex-direction: column; gap: var(--space-3); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+/* read the page aloud: small, at the top right, out of the way of the page's own title */
+.listen { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
+/* on the home page it lies on the river scene, which goes up to the bar */
+.listen:has(+ .scene) { position: relative; z-index: 1; }
+.listen:has(+ .scene) button { background: var(--surface); }
+.listen + .scene { margin-top: calc(-48px - var(--space-3)); padding-top: calc(48px + var(--space-3)); }
+.ai-says { font-size: 1.15em; line-height: 1.7; }
+.say { align-self: center; }
+.slots { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 var(--space-3); padding: 0; list-style: none; }
+.slots li { display: flex; align-items: center; }
+.slots button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
 .error-note { display: flex; gap: var(--space-2); align-items: flex-start; color: var(--danger); background: var(--danger-soft);
   border: var(--hairline) solid var(--danger-line); border-radius: var(--radius); padding: var(--space-2) var(--space-3); }
 .ok-note { color: var(--verified); background: var(--verified-soft); border: 1px solid var(--verified-line);
@@ -436,6 +447,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-2) 0 0
 @media (min-width: 700px) { .trio { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (min-width: 900px) {
   .two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .listen:has(+ .scene) { top: var(--space-3); right: var(--space-5); }
   .scene { margin-left: 0; margin-right: 0; padding: var(--space-3) var(--space-5) 0; border-radius: 28px; overflow: clip; }
   .scene > svg { width: calc(100% + 48px); margin: 0 -24px; height: 230px; }
   .shell:has(.content > .scene) .topbar { background: var(--bg); }

@@ -8,6 +8,7 @@ export interface ApiRequest {
   headers: Record<string, string>;
   body?: unknown; // JSON-serialisable, or FormData for uploads
   binary?: boolean; // the caller wants the body as a Blob (images)
+  waitMs?: number; // longer than WAIT_MS, for an answer that takes its time
 }
 
 export interface ApiResponse {
@@ -42,7 +43,7 @@ const WAIT_MS = 30_000;
 const FILE_WAIT_MS = 5 * 60_000;
 
 export function fetchTransport(base = "/api/v1"): Transport {
-  return async ({ method, path, headers, body, binary }) => {
+  return async ({ method, path, headers, body, binary, waitMs }) => {
     const form = body instanceof FormData; // the browser sets the multipart boundary itself
     let response: Response, text: string;
     try {
@@ -50,7 +51,7 @@ export function fetchTransport(base = "/api/v1"): Transport {
         method,
         headers: body === undefined || form ? headers : { "Content-Type": "application/json", ...headers },
         body: body === undefined ? undefined : form ? body : JSON.stringify(body),
-        signal: AbortSignal.timeout(form || binary ? FILE_WAIT_MS : WAIT_MS),
+        signal: AbortSignal.timeout(form || binary ? FILE_WAIT_MS : waitMs ?? WAIT_MS),
       });
       if (binary && response.ok) return { status: response.status, body: await response.blob() };
       text = await response.text();
@@ -74,6 +75,7 @@ export interface RequestOptions {
   body?: unknown;
   idempotencyKey?: string;
   binary?: boolean;
+  waitMs?: number;
 }
 
 /** Sent on every request: the server gives the web its refresh token only as a cookie, and renews from that cookie only when
@@ -87,7 +89,7 @@ export function createClient(transport: Transport, getToken: () => string | null
     const token = getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
     if (method !== "GET") headers["Idempotency-Key"] = options.idempotencyKey ?? crypto.randomUUID();
-    const response = await transport({ method, path, headers, body: options.body, binary: options.binary });
+    const response = await transport({ method, path, headers, body: options.body, binary: options.binary, waitMs: options.waitMs });
     if (response.status >= 200 && response.status < 300) return response.body as T;
     throw asError(response.status, response.body);
   }

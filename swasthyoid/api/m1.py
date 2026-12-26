@@ -21,6 +21,7 @@ from swasthyoid.api import entries, timeline
 from swasthyoid.api.deps import (
     Actor, ApiError, actor, client_info, get_conn, idempotent, person_labels, require,
 )
+from swasthyoid.appointments import service as appointments
 from swasthyoid.capture import cloud_ai, documents, imaging, storage
 from swasthyoid.core import audit, consent_authz, events_provenance, notification
 from swasthyoid.identity import accounts, otp, passwords, sessions
@@ -610,12 +611,12 @@ def me(conn=Depends(get_conn),
        a: Actor = Depends(require(*EVERYONE, verified=False))):
     if a.role == "patient":
         p = conn.cursor(row_factory=dict_row).execute(
-            "SELECT id, health_id, name_enc, phone_enc, dob, sex, language, cloud_ai_opt_in, created_at, "
+            "SELECT id, health_id, name_enc, phone_enc, dob, sex, language, cloud_ai_opt_in, ai_chat_opt_in, created_at, "
             "password_hash IS NOT NULL AS has_password FROM patients WHERE id = %s",
             [a.id]).fetchone()
         # UX-1 profile: the phone leaves the server only as its last four digits
         return {"id": p["id"], "health_id": p["health_id"], "name": pii.decrypt(p["name_enc"]), "language": p["language"],
-                "cloud_ai_opt_in": p["cloud_ai_opt_in"], "dob": p["dob"], "sex": p["sex"],
+                "cloud_ai_opt_in": p["cloud_ai_opt_in"], "ai_chat_opt_in": p["ai_chat_opt_in"], "dob": p["dob"], "sex": p["sex"],
                 "phone_tail": pii.decrypt(p["phone_enc"])[-4:], "created_at": p["created_at"],
                 "has_password": p["has_password"],
                 # whether the cloud AI step is configured on this server (the worker reads the same variable)
@@ -632,7 +633,10 @@ def revoke_consent(consent_id: UUID, request: Request, conn=Depends(get_conn),
                    a: Actor = Depends(require("patient"))):
     def work():
         try:
-            return _view(consent_authz.revoke(conn, consent_id, actor_id=a.id))
+            with conn.transaction():
+                row = consent_authz.revoke(conn, consent_id, actor_id=a.id)
+                appointments.close(conn, consent_id, "cancelled_by_patient")  # a booking cannot outlive its consent
+            return _view(row)
         except (LookupError, PermissionError):
             raise ApiError(404, "not_found", "No consent with this id.")  # never reveal another patient's consent
         except ValueError:
@@ -657,7 +661,7 @@ def access_history(conn=Depends(get_conn), a: Actor = Depends(require("patient")
 @router.get("/me/export")
 def export(request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
     """Everything this patient may already see, in one JSON file: profile, timeline events, reminders with their log,
-    consents and access history.
+    appointments, consents and access history.
     Home vitals are a separate `patient_reported` section, not mixed with verified events (c). Document images are left
     out for now (d); deletion waits for the legal rules (S4). Audited before anything is read, so it fails closed."""
     audit.append(conn, action="patient.export", result="allow", actor_id=a.id, actor_role=a.role, patient_id=a.id,
@@ -672,6 +676,7 @@ def export(request: Request, conn=Depends(get_conn), a: Actor = Depends(require(
         "events": [timeline.event_view(r) for r in events_provenance.timeline(conn, a.id) if r["id"] not in home],
         "patient_reported": {"vitals": vitals, "vaccinations": vaccinations, "visit_note": entries.visit_note(conn, a.id)},
         "reminders": reminders.list_reminders(conn, a.id),
+        "appointments": appointments.for_patient(conn, a.id),
         "consents": [{k: v for k, v in c.items() if not k.startswith("code")} for c in list_consents(conn, a)],
         "access_history": access_history(conn, a),
         "not_included": ["document_images"],

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { VisitNote as Note } from "../../api/types";
 import { ErrorNote, Loading } from "../../components/ui";
+import { Dictate } from "../../components/Voice";
 import { formatDate, formatNumber, useI18n } from "../../i18n/i18n";
 import { useLoad, useSession } from "../../session";
 
@@ -47,7 +48,8 @@ export function VisitNote() {
           {note.data.written_at && <p className="muted">{t("vn.written", { date: formatDate(note.data.written_at, lang) })}</p>}
           <ErrorNote error={error} />
           {done && <p className="ok-note" role="status">{t(done)}</p>}
-          <div className="actions"><button type="submit" className="btn-primary" disabled={busy || text.trim() === note.data.text}>{t("vitals.save")}</button></div>
+          <div className="actions"><button type="submit" className="btn-primary" disabled={busy || text.trim() === note.data.text}>{t("vitals.save")}</button>
+            <Dictate onText={(said) => { setText((x) => `${x} ${said}`.trim().slice(0, MAX)); setDone(null); }} /></div>
         </form>
       )}
     </>

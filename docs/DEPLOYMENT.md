@@ -32,6 +32,8 @@ Start the API first. The worker refuses to start (exit 1) if the tables or colum
 | `GEMINI_API_KEY`, `CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | both, optional | the outside AI services for patients who opted in (Q5, Q5b): secrets of the host, never in Git. Any one is enough; without any, no page leaves the server |
 | `CLOUD_AI_ORDER` | both, optional | the order they are asked in, for example `groq,gemini`; one left out is off. Default: gemini, cloudflare, groq, openrouter |
 | `GEMINI_MODEL`, `CLOUDFLARE_MODEL`, `GROQ_MODEL`, `OPENROUTER_MODEL` | both, optional | another model of that service |
+| `OPENROUTER_CHAT_MODEL` | API, optional | the OpenRouter model asked first in the AI chat; the free ones stay behind it |
+| `CHAT_EVAL` | the demo Space, optional | `1`: compare the free chat models once at start (about 30 of the day's requests) and write the counts to the log. Remove it afterwards |
 | `DRUG_CATALOG_PATH`, `DRUG_CATALOG_SOURCE`, `DRUG_CATALOG_VERSION` | worker, optional | drug-name candidates (Phase 7B). Unset: off. Set: `DRUG_CATALOG_PATH` is an absolute `medicine.csv`, `DRUG_CATALOG_SOURCE` (the owner's statement of source and terms) is **required**, and a bad value makes the worker **exit 2**. Do not enable until the data's licence is settled (FRD Q1) |
 | `APP_ENV`, `SWASTHYOID_TEST_MODE_CONFIRM` | both | test mode needs **both**; never set in production |
 

@@ -13,6 +13,7 @@ import { ErrorBoundary, NotFound } from "./pages/Problem";
 import { CareDocument, CaregiverFrame, CareIndex, CareRoute, CARE_TABS, Caregiving } from "./pages/patient/Caregiver";
 import { ConsentCenter, QrConsentPage } from "./pages/patient/Consent";
 import { Inbox } from "./pages/patient/Inbox";
+import { Appointments } from "./pages/patient/Appointments";
 import { Ask } from "./pages/patient/Ask";
 import { Capture } from "./pages/patient/Capture";
 import { DocumentPage } from "./pages/patient/Document";
@@ -27,6 +28,7 @@ import { RecordCheck } from "./pages/patient/RecordCheck";
 import { Trends } from "./pages/patient/Trends";
 import { LabTests } from "./pages/patient/LabTests";
 import { Medicines } from "./pages/patient/Medicines";
+import { OfflinePage } from "./pages/patient/Offline";
 import { PrimaryCare } from "./pages/patient/PrimaryCare";
 import { Vaccinations } from "./pages/patient/Vaccinations";
 import { VisitNote } from "./pages/patient/VisitNote";
@@ -44,6 +46,7 @@ function part<M extends Record<string, unknown>>(load: () => Promise<M>, name: k
 }
 const doctorMod = () => import("./pages/doctor/doctor");
 const doctorOther = () => import("./pages/doctor/Other");
+const doctorAppointments = () => import("./pages/doctor/Appointments");
 const doctorPatients = () => import("./pages/doctor/Patients");
 const doctorWs = () => import("./pages/doctor/Workspace");
 const verifierMod = () => import("./pages/verifier/Verifier");
@@ -54,6 +57,7 @@ const DoctorFrame = part(doctorMod, "DoctorFrame");
 const AllAlerts = part(doctorOther, "AllAlerts");
 const BreakGlass = part(doctorOther, "BreakGlass");
 const Credentials = part(doctorOther, "Credentials");
+const DoctorAppointments = part(doctorAppointments, "DoctorAppointments");
 const Patients = part(doctorPatients, "Patients");
 const Workspace = part(doctorWs, "Workspace");
 const SummaryPage = part(doctorWs, "SummaryPage");
@@ -130,6 +134,7 @@ export function AppRoutes() {
       {flags.devPortals && <Route path="/portals" element={<PortalChooser />} />}
       <Route path="/patient/login" element={<Login key="patient" portal="patient" />} />
       <Route path="/patient/register" element={<Login key="patient-new" portal="patient" signup />} />
+      <Route path="/patient/offline" element={<OfflinePage />} />
       <Route element={<RequireRole role="patient" login="/patient/login" />}>
         <Route path="/patient" element={<PatientShell />}>
           {pages(PATIENT_NAV, "/patient")}
@@ -138,6 +143,7 @@ export function AppRoutes() {
           <Route path="profile" element={<Profile />} />
           <Route path="account" element={<Account />} />
           <Route path="records" element={<Records />} />
+          <Route path="appointments" element={<Appointments />} />
           <Route path="ask" element={<Ask />} />
           <Route path="summary" element={<HealthSummary />} />
           <Route path="trends" element={<Trends />} />
@@ -169,6 +175,7 @@ export function AppRoutes() {
         <Route path="/doctor" element={<StaffShell portal="doctor" />}>
           <Route element={<DoctorFrame />}>
             <Route index element={<Patients />} />
+            <Route path="appointments" element={<DoctorAppointments />} />
             <Route path="alerts" element={<AllAlerts />} />
             <Route path="credentials" element={<Credentials />} />
             <Route path="account" element={<StaffAccount />} />

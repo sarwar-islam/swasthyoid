@@ -5,6 +5,9 @@
 and Pharmacist Dispensing, and M12 Appointment-Bound Consent are removed, with the Pharmacist and Receiving Doctor roles and the
 `APPOINTMENT`, `REFERRAL` and `DISPENSING` consent purposes. M6 now checks prescriptions once they are human-verified. Module numbers
 are not reused.
+**Updated 26 December 2026 (owner decision, `docs/DECISIONS.md`, "Appointments, AI chat, voice and offline"):** appointment requests that a
+doctor approves are back in scope in a smaller form than M12, with the `APPOINTMENT` purpose for one request and never for the record; and
+voice, a read-only offline copy and an opt-in AI chat over the patient's own record moved up from "later" and "year 2".
 **Updated 16 November 2026 (owner decisions during the frontend phases F0–F5):** the approved `GET /me` (patient and staff), consent
 response and safety-alert list contracts in section 7, and the verifier's code read-out in sections 2 and 5 (M3) and question 3.
 **Status:** v4 revision, pending owner approval. Decisions it relies on are recorded in `docs/DECISIONS.md`; M2 work is planned in `docs/M2_COMPLETION_PLAN.md`.
@@ -38,7 +41,7 @@ SwasthyoID turns the paper prescriptions and lab reports a patient already holds
 ### 1.2 Scope
 **In scope (prototype and pilot):** ten modules (M1–M8, M10, M13) and four shared core services C1–C4, plus the AI integration architecture (provider interfaces and adapter contracts, section 8).
 
-**Out of scope:** referrals (former M9), e-prescribing and pharmacy dispensing (former M11), appointment booking and appointment-bound consent (former M12), diagnosis or dosing advice, replacing a hospital information system, selling or sharing data with pharma, payments, wearables and device-verified vitals, genomics, medical-image diagnosis, training or selecting AI models (models are supplied and integrated by the project owner; the platform provides the architecture they plug into).
+**Out of scope:** referrals (former M9), e-prescribing and pharmacy dispensing (former M11), appointment-bound access to the record (former M12; plain appointment requests are in scope since 26 December 2026), diagnosis or dosing advice, replacing a hospital information system, selling or sharing data with pharma, payments, wearables and device-verified vitals, genomics, medical-image diagnosis, training or selecting AI models (models are supplied and integrated by the project owner; the platform provides the architecture they plug into).
 
 ### 1.3 Invariants (every module must keep these)
 
@@ -1216,9 +1219,9 @@ The held-out evaluation split is never used to train or tune any model.
 | AI models | The platform never bundles or integrates a model on its own initiative. Owner-supplied models enter a deployment only with the owner's explicit approval, load from pinned, checksum-verified artifacts, run offline when local, and are recorded with every result. No automatic fallback between models. Test adapters refused outside test |
 | Performance targets | Timeline under 2 s, cached summary under 2 s, fresh summary under 10 s, extraction under 60 s per page, authorization check under 100 ms. Tune after measuring. The extraction target is measured on the integrated OCR model. Known risk: 10 pages at 60 s equals the 10-minute hard timeout of an extraction attempt, leaving no room for model load; revisit after the model is measured (M2 plan step 4B) |
 | Availability | Single region, daily backups, documented recovery steps |
-| Offline (year 2) | Mobile offline capture and triage, offline emergency QR |
+| Offline | The patient's own read-only copy, encrypted with a PIN, off by default (built 26 December 2026). Year 2: mobile offline capture and triage, offline emergency QR |
 | Localisation | Bangla UI first, English second, Bangla numerals, Bangla and English OCR and search |
-| Accessibility | Large text, simple flows for low literacy, voice input later |
+| Accessibility | Large text, simple flows for low literacy, pages read aloud, and voice input for the patient's own words (never for a medicine or a dose) |
 | Observability | Structured logs, queue metrics, correction rate, summary validation failure rate, consent deny rate, notification failure rate, break-glass count, adapter error counts by type |
 | Testing | Unit tests for rules and validators, authorization matrix tests, adapter conformance tests, end-to-end scenario, synthetic data only |
 
@@ -1314,7 +1317,7 @@ gantt
 |---|---|
 | Prototype (by 12 Jul 2027) | C1–C4, M1–M6, M13, and the AI provider interfaces with test adapters |
 | Pilot | Everything above plus M7, M8, M10 if approved, and the owner-supplied models that are integrated and have passed their gates |
-| Year 2 | Offline mobile, offline emergency QR, automated credential checks, voice input, guardian flow. Wearables stay out of scope |
+| Year 2 | Offline mobile, offline emergency QR, automated credential checks, guardian flow. Wearables stay out of scope |
 
 ---
 

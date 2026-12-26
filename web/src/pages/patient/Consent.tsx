@@ -1,4 +1,4 @@
-import { Activity, Ban, Camera, CheckCircle2, CircleStop, FileText, History, QrCode, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Activity, Ban, CalendarClock, Camera, CheckCircle2, CircleStop, FileText, History, QrCode, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
@@ -16,16 +16,16 @@ const CLOSED = ["expired", "revoked", "declined"];
  * "GET /patients/{patient_id}/timeline"); null when it is not a part of the record. */
 const PARTS: Array<[RegExp, Key]> = [[/summary/, "history.part.summary"], [/timeline/, "history.part.timeline"],
   [/search/, "history.part.search"], [/safety/, "history.part.safety"], [/vital-thresholds/, "history.part.thresholds"],
-  [/document/, "history.part.documents"]];
+  [/document/, "history.part.documents"], [/^cloud_ai\.ask$/, "ask.title"], [/appointment/, "cat.appointment"]];
 export const partOf = (action: string): Key | null => PARTS.find(([re]) => re.test(action))?.[1] ?? null;
 
 /** What an entry did. Every audit entry that succeeded has result "allow", also a request and an ended access, and neither of those
  * let anyone see the record. */
-export const outcomeOf = (h: AccessEntry): "allow" | "deny" | "asked" | "ended" | "sent" =>
+export const outcomeOf = (h: AccessEntry): "allow" | "deny" | "asked" | "ended" | "sent" | "told" =>
   h.result !== "allow" ? "deny"
     : /^(consent\.create|caregiver\.request)$/.test(h.action) ? "asked"
-    : /^consent\.(end|expire|revoke|suspend)$/.test(h.action) ? "ended"
-    : h.action === "cloud_ai.send" ? "sent" : "allow";
+    : /^(consent\.(end|expire|revoke|suspend)|appointment\.(declined|cancelled_by_doctor))$/.test(h.action) ? "ended"
+    : h.action === "cloud_ai.send" ? "sent" : h.action === "cloud_ai.ask" ? "told" : "allow";
 
 /** Repeated entries in a row (same person, same part, same answer, same day) become one line with a count. */
 function fold(entries: AccessEntry[]) {
@@ -204,6 +204,7 @@ export function ConsentCenter() {
   const pendingStaff = all.filter((c) => ["TIMELINE", "ASSISTED_CAPTURE"].includes(c.purpose) && c.status === "pending");
   const caregivers = all.filter((c) => c.purpose === "CAREGIVER" && c.status === "active");
   const pendingCaregivers = all.filter((c) => c.purpose === "CAREGIVER" && c.status === "pending");
+  const booked = all.filter((c) => c.purpose === "APPOINTMENT" && c.status === "active"); // that request only; ended on its own page
   const waiting = pendingStaff.length + pendingCaregivers.length;
   const past = all.filter((c) => CLOSED.includes(c.status));
 
@@ -256,6 +257,8 @@ export function ConsentCenter() {
           </Section>
         )}
         <ul className="rows section">
+          {booked.length > 0 && <li><RowLink to="/patient/appointments" icon={CalendarClock} title={t("nav.appointments")}>
+            <span className="muted">{t("consent.booked", { name: booked.map(name).join(", ") })}</span></RowLink></li>}
           <li><RowLink to="/patient/consent?tab=requests" icon={QrCode} title={t("pqr.enterTitle")}><span className="muted">{t("pqr.codeHint")}</span></RowLink></li>
           <li><RowLink to="/patient/consent?tab=past" icon={History} title={t("history.title")} /></li>
         </ul>
@@ -307,7 +310,7 @@ export function ConsentCenter() {
               const part = partOf(h.action);
               return (
               <li key={`${h.at}-${i}`} className="card row">
-                <span><strong>{outcome === "sent" ? t("history.cloudAi") : h.actor_name ?? (h.actor_id ? t("history.someone") : "SwasthyoID")}</strong><br />
+                <span><strong>{outcome === "sent" || outcome === "told" ? t("history.cloudAi") : h.actor_name ?? (h.actor_id ? t("history.someone") : "SwasthyoID")}</strong><br />
                   {(part || count > 1) && <>{[part && t(part), count > 1 && t("history.times", { n: formatNumber(count, lang) })].filter(Boolean).join(" · ")}<br /></>}
                   <span className="muted">{formatDateTime(h.at, lang)}</span></span>
                 <span className={`chip ${outcome === "allow" ? "chip-verified" : outcome === "deny" ? "chip-extraction_failed" : ""}`}>

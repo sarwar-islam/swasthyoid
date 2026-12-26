@@ -10,7 +10,7 @@ import { ThemeProvider } from "./theme";
 
 // UX-3a: portal pages load on demand in the app; tests load them up front so a slow first import never looks like a
 // missing element
-await Promise.all([import("./pages/doctor/doctor"), import("./pages/doctor/Other"), import("./pages/doctor/Patients"),
+await Promise.all([import("./pages/doctor/doctor"), import("./pages/doctor/Other"), import("./pages/doctor/Patients"), import("./pages/doctor/Appointments"),
   import("./pages/doctor/Workspace"), import("./pages/verifier/Verifier"), import("./pages/console/console"),
   import("./pages/console/Admin"), import("./pages/console/Reviewer")]);
 

@@ -19,15 +19,17 @@ log = logging.getLogger(__name__)
 
 PROVIDERS = {"gemini": gemini.provider, "cloudflare": cloudflare.provider, "groq": groq.provider,
              "openrouter": openrouter.provider}
+CHAT_PROVIDERS = {"openrouter": openrouter.chat}  # another model for a typed question; the others use the same one
 CHAIN_SECONDS = 240.0     # all providers together; the extraction lease is 5 minutes
 PROVIDER_SECONDS = 100.0  # one provider, while another is still waiting behind it
+CHAT_SECONDS = (45.0, 20.0)  # the same two for a typed question (swasthyoid/ask.py): someone is waiting for it
 LEAST_SECONDS = 10.0      # with less than this left, no further provider is asked
 RETRY_AFTER = (1.0, 2.0)
 _AGAIN = {"status_500", "status_502", "status_503", "status_504", "ConnectError", "ConnectTimeout", "RemoteProtocolError",
           "ReadError"}
 REFUSED = {"status_400", "status_401", "status_403", "status_404"}
 # shortcut: kept in this process, so two workers each learn it on their own; move to the database with more workers
-_resting = {}  # provider -> the monotonic time it may be asked again
+_resting = {}  # (provider, for a question?) -> the monotonic time it may be asked again; a busy chat never stops a paper being read
 
 
 def order():
@@ -39,9 +41,10 @@ def order():
     return known or list(PROVIDERS)
 
 
-def configured():
+def configured(chat=False):
     """[(name, provider)] of the providers whose key is set, in order. A key says nothing about whether the provider works."""
-    return [(name, ai) for name in order() if (ai := PROVIDERS[name]()) is not None]
+    makers = {**PROVIDERS, **CHAT_PROVIDERS} if chat else PROVIDERS
+    return [(name, ai) for name in order() if (ai := makers[name]()) is not None]
 
 
 def name():
@@ -56,19 +59,20 @@ def available():
     return provider() is not None
 
 
-def _ask(name_, ai, pages, prompt, check, deadline, last, calls):
+def _ask(name_, ai, pages, prompt, check, deadline, last, calls, chat=False):
     """One provider's checked answer and model, or the exception it ended with."""
+    most = CHAT_SECONDS[1] if chat else PROVIDER_SECONDS
     for wait in (*RETRY_AFTER, None):
         left = deadline - time.monotonic()
         started, model, outcome = time.monotonic(), ai.model, "ok"
         try:
-            answer, model = ai.read(pages, prompt, limit=left if last else min(PROVIDER_SECONDS, left))
+            answer, model = ai.read(pages, prompt, limit=left if last else min(most, left))
             return check(answer), model
         except Exception as e:  # only these two carry a fixed code; any other message could hold content
             outcome = str(e.args[0]) if isinstance(e, (ProviderError, ReadingInvalid)) and e.args else type(e).__name__
             if outcome not in _AGAIN or wait is None or deadline - time.monotonic() < LEAST_SECONDS + wait:
                 rest = 3600 if outcome in REFUSED else 60 if outcome == "status_429" or outcome in _AGAIN else 0
-                _resting[name_] = time.monotonic() + rest
+                _resting[name_, chat] = time.monotonic() + rest
                 raise
         finally:
             ms = round((time.monotonic() - started) * 1000)
@@ -77,14 +81,14 @@ def _ask(name_, ai, pages, prompt, check, deadline, last, calls):
         time.sleep(wait)
 
 
-def _read(chain, calls, pages, prompt, check):
-    deadline, failure = time.monotonic() + CHAIN_SECONDS, ProviderError("all_resting")
-    awake = [(n, ai) for n, ai in chain if _resting.get(n, 0) <= time.monotonic()]
+def _read(chain, calls, pages, prompt, check, chat=False):
+    deadline, failure = time.monotonic() + (CHAT_SECONDS[0] if chat else CHAIN_SECONDS), ProviderError("all_resting")
+    awake = [(n, ai) for n, ai in chain if _resting.get((n, chat), 0) <= time.monotonic()]
     for i, (name_, ai) in enumerate(awake):
         if deadline - time.monotonic() < LEAST_SECONDS:
             break
         try:
-            answer, model = _ask(name_, ai, pages, prompt, check, deadline, i == len(awake) - 1, calls)
+            answer, model = _ask(name_, ai, pages, prompt, check, deadline, i == len(awake) - 1, calls, chat)
             return answer, model, name_
         except Exception as e:
             failure = e
@@ -97,3 +101,17 @@ def reader():
     an unusable one; when all fail it raises the last failure. calls collects one entry per request for the caller to store."""
     chain, calls = configured(), []
     return {"read": lambda pages, prompt, check: _read(chain, calls, pages, prompt, check), "calls": calls} if chain else None
+
+
+def asker():
+    """As reader(), for a typed question with no page: {"ask", "calls"}; ask(prompt, check)."""
+    chain, calls = configured(chat=True), []
+    return {"ask": lambda prompt, check: _read(chain, calls, [], prompt, check, chat=True), "calls": calls} if chain else None
+
+
+def record(conn, calls):
+    """The cloud requests just made, for the administrator's status page: provider, model, outcome code and time only."""
+    for call in calls:
+        conn.execute("INSERT INTO cloud_ai_calls (provider, model, outcome, ms) VALUES (%s, %s, %s, %s)",
+                     [call["provider"], call["model"], call["outcome"][:100], call["ms"]])
+    calls.clear()

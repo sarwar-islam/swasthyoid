@@ -345,14 +345,6 @@ def _from_transcription(raw, pages):
     return {**reading.validate(items, pages=pages), "lines": structuring.transcript(got, sizes)}
 
 
-def _count_calls(conn, calls):
-    """The cloud requests just made, for the administrator's status page: provider, model, outcome code and time only."""
-    for call in calls:
-        conn.execute("INSERT INTO cloud_ai_calls (provider, model, outcome, ms) VALUES (%s, %s, %s, %s)",
-                     [call["provider"], call["model"], call["outcome"][:100], call["ms"]])
-    calls.clear()
-
-
 def _organised(read):
     """Whether a reading has any known part of the paper, and not only its lines."""
     return structuring.recognised(read["checked"]["items"])
@@ -381,7 +373,8 @@ def _cloud_read(conn, doc, pages, reader, own=None, transcribe=False):
             own["checked"]["second"] = {"state": "failed", "reason": _code_of(e)[:100]}
         return own
     finally:
-        _count_calls(conn, reader.get("calls", []))
+        from swasthyoid.capture import cloud_ai  # here, not on top: every OCR child process loads this module and needs no httpx
+        cloud_ai.record(conn, reader.get("calls", []))
     log.info("cloud_ai: code=read document=%s items=%d dropped=%d stripped=%d summary=%s", doc["id"],
              len(checked["items"]), len(checked["dropped"]), len(checked["stripped"]),
              "yes" if checked["summary"] else "no")

@@ -271,6 +271,10 @@ backend on the Hugging Face Space `sarwarcss/swasthyoid-api`.
 | Primary care page | Complete | `/patient/care`: one place for the self check, readings, medicines, vaccinations and the emergency number (PR 50) |
 | Know your medicine | Complete | `/patient/medicines`, `swasthyoid/medicines.py` (PR 51). DGDA registry through the DGHS server, descriptions from MedlinePlus. No dose, price or interaction. **UNKNOWN:** whether the Space reaches the DGHS server, which only a signed-in search shows. Ask DGHS/DGDA for permission before real use |
 | Know your lab test; same ingredient, same content, antibiotic mark | Complete | `/patient/lab-tests`, `/patient/check`, `/patient/medicines`; `swasthyoid/labtests.py`, `swasthyoid/medicines.py`. General facts only. **UNKNOWN:** whether the Space reaches the sources |
+| Appointments | Complete | `/patient/appointments`, `/doctor/appointments`, `swasthyoid/appointments/`. The doctor approves each request; it never opens the record |
+| AI chat over the own record | Complete, **real models untested** | `/patient/ask`, `swasthyoid/ask.py`. Off by default, made-up data only. No key on the development computer: run `devtools/chat_eval.py` on the Space |
+| Reading aloud, writing by speaking | Complete | `web/src/components/Voice.tsx`. Tested with a stand-in for the browser's speech functions; **not tried on a real phone** |
+| Offline copy | Complete | `/patient/offline`, `web/src/offline.ts`, `web/public/sw.js`. Off by default, encrypted with a PIN, to read only |
 | Health summary on paper | Complete | `/patient/summary` with a print button; not printed while a part failed to load (PR 52). Not tried on a real printer |
 | Check my record | Complete | `/patient/check`: waiting, unreadable and repeated documents, results that differ, missing units (PR 52). Text checks only |
 | The new look, "River and earth" | Complete | The whole web app, light by default (PR 56; DECISIONS, last section). 21 new Bangla texts are not reviewed yet |
@@ -580,7 +584,7 @@ On a Windows machine the Linux-only process tests and the symlink tests are skip
 - **Know your medicine:** permission from DGHS/DGDA; Bangla descriptions need the clinical reviewer.
 - **Wording:** the new Bangla texts are not reviewed (`docs/BANGLA_COPY_REVIEW.md`).
 - **Product:** the timeline's date range and drawer; the M10 policy; no page for the emergency-doctor flag.
-- **Left out on purpose** (DECISIONS 2026-12-23): voice input, an offline copy of the record, FHIR export.
+- **Left out on purpose** (DECISIONS 2026-12-23): FHIR export. Voice and the offline copy were built on 2026-12-26.
 - **Clinical reviewer:** rules, red flags, thresholds, first-aid cards, emergency messages, reminder times, golden cases.
 - **Legal:** privacy policy, terms, consent wording, retention and deletion, minors, the data-protection status (PDPO 2025),
   data residency.

@@ -5,13 +5,13 @@ import json
 import httpx
 import pytest
 
-from swasthyoid.capture import cloud_ai, cloudflare
+from swasthyoid.capture import cloud_ai, cloudflare, openrouter
 from swasthyoid.capture.gemini import ProviderError
 from swasthyoid.capture.reading import ReadingInvalid
 from swasthyoid.tests.images import JPEG
 
 KEYS = ("GEMINI_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "GROQ_API_KEY", "OPENROUTER_API_KEY",
-        "CLOUD_AI_ORDER", "CLOUDFLARE_MODEL")
+        "CLOUD_AI_ORDER", "CLOUDFLARE_MODEL", "OPENROUTER_CHAT_MODEL")
 
 
 @pytest.fixture
@@ -144,3 +144,28 @@ def test_cloudflare_needs_both_settings_and_sends_the_photo_with_the_token_only_
     body = json.loads(request.content)
     assert body["model"] == "@cf/qwen/qwen3.8-27b" and "response_format" not in body
     assert body["messages"][0]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+
+
+def test_a_question_goes_to_the_text_models_and_rests_apart_from_the_papers(waits, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "synthetic-key")
+    seen = []
+
+    def handle(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(429 if len(seen) == 1 else 200, json={"model": "m", "choices": [{"message": {"content": '{"kind": "none"}'}}]})
+    client = httpx.Client(transport=httpx.MockTransport(handle))
+    monkeypatch.setattr(cloud_ai, "CHAT_PROVIDERS", {"openrouter": lambda: openrouter.chat(client=client)})
+    asker = cloud_ai.asker()
+    with pytest.raises(ProviderError):
+        asker["ask"]("SYNTH question", dict)
+    assert seen[0]["models"] == list(openrouter.FREE_TEXT_MODELS) and all(m.endswith(":free") for m in seen[0]["models"])
+    assert [p["type"] for p in seen[0]["messages"][0]["content"]] == ["text"]
+    with pytest.raises(ProviderError) as e:  # resting, so not asked again
+        asker["ask"]("SYNTH question", dict)
+    assert e.value.args == ("all_resting",) and len(seen) == 1
+    providers(monkeypatch, openrouter=[{"lines": []}])
+    assert cloud_ai.reader()["read"]([JPEG], "prompt", usable)[2] == "openrouter"  # a paper is still read
+    cloud_ai._resting.clear()
+    monkeypatch.setattr(cloud_ai, "CHAT_PROVIDERS", {"openrouter": lambda: openrouter.chat(only="x/one:free", client=client)})
+    assert cloud_ai.asker()["ask"]("SYNTH question", dict)[0] == {"kind": "none"}
+    assert seen[1]["model"] == "x/one:free" and "models" not in seen[1]

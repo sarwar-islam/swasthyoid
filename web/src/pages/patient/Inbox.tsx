@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import type { PatientNotification } from "../../api/types";
 import { ErrorNote, Loading, Reviewed } from "../../components/ui";
-import { formatDateTime, localDigits, useI18n } from "../../i18n/i18n";
+import { formatDateTime, formatSlot, localDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 
@@ -32,11 +32,14 @@ export function Inbox() {
     assist_request: "inbox.assist", caregiver_request: "inbox.caregiver", caregiver_granted: "inbox.caregiverGranted",
     new_device: "inbox.newDevice", password_changed: "inbox.passwordChanged", phone_changed: "inbox.phoneChanged",
     reminder: "inbox.reminder",
+    appointment_approved: "inbox.aptApproved", appointment_declined: "inbox.aptDeclined", appointment_cancelled: "inbox.aptCancelled",
     vital_critical: "vitals.critical", vital_flagged: "vitals.flagged", // M13: the approved rule text follows (P6)
   };
   const text = (n: PatientNotification) => n.kind === "emergency_access"
     ? t("inbox.emergency", { name: someone(n), facility: n.facility ?? "" })
-    : t(TEXT[n.kind], { name: someone(n), what: what(n), device: n.device ?? t("sessions.unknown"), time: localDigits(n.time ?? "", lang) });
+    : t(TEXT[n.kind], { name: someone(n), what: what(n), device: n.device ?? t("sessions.unknown"), time: localDigits(n.time ?? "", lang),
+                         when: n.starts_at ? formatSlot(n.starts_at, lang) : "" });
+  const appointment = (n: PatientNotification) => n.kind.startsWith("appointment_");
   const vital = (n: PatientNotification) => n.kind === "vital_critical" || n.kind === "vital_flagged";
 
   return (
@@ -54,7 +57,7 @@ export function Inbox() {
             </div>
             <p id={`note-${n.id}`}>{n.kind === "emergency_access" || n.kind === "vital_critical" ? <ShieldAlert size={18} aria-hidden="true" /> : <Bell size={18} aria-hidden="true" />} {text(n)}</p>
             {vital(n) && n.message && <Reviewed text={n.message} />}
-            {n.kind !== "caregiver_request" && n.kind !== "reminder" && !vital(n) && <p className="muted">{t("inbox.security")}</p>}
+            {n.kind !== "caregiver_request" && n.kind !== "reminder" && !appointment(n) && !vital(n) && <p className="muted">{t("inbox.security")}</p>}
             <div className="actions">
               {vital(n) ? (
                 <>
@@ -63,6 +66,7 @@ export function Inbox() {
                 </>
               ) : n.kind === "emergency_access"
                 ? <Link to="/patient/consent?tab=past">{t("inbox.history")}</Link>
+                : appointment(n) ? <Link to="/patient/appointments">{t("nav.appointments")}</Link>
                 : n.kind === "reminder" ? <Link to="/patient/reminders">{t("inbox.openReminders")}</Link>
                 : n.kind === "new_device" ? <Link to="/patient/more">{t("sessions.title")}</Link>
                 : ["password_changed", "phone_changed"].includes(n.kind) ? <Link to="/patient/account">{t("account.title")}</Link>

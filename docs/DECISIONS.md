@@ -3394,6 +3394,8 @@ dependency; they use the timeline and document reads that already exist.
 Already there: consent-based doctor summary, access history with refusals and ended permissions, correction history on the
 timeline, JSON export, and emergency access (off until the clinical reviewer and the lawyer approve).
 
+(Voice and the offline copy were built on 2026-12-26, with an answer to each reason below; see the last section.)
+
 Not built: voice input (Chrome sends the speech to an outside service, so health details would leave without consent), an
 offline copy of the record (health data left on a shared phone), FHIR export (no system to receive it yet).
 
@@ -3565,3 +3567,64 @@ never a clinical judgement. Patients only; no record is read or written by these
 - **Bangla:** the page's own words are Bangla; the descriptions stay English until a person has checked a translation.
 - **Sources' terms:** MedlinePlus, RxNorm and LOINC are named on the pages and no endorsement is implied. The LOINC licence page could not
   be opened on 2026-12-26: **read https://loinc.org/license before real use.** The registry's missing terms are still open (above).
+
+## Appointments, AI chat, voice and offline (owner decision 2026-12-26)
+
+The owner asked for all four together: "the doctor approves" for appointments, and "your decision, tested" for the AI chat.
+
+### Appointments
+
+- **Flow.** A verified doctor opens free times (`/doctor/appointments`). A patient picks one and may say why (`/patient/appointments`). It is
+  booked only when the doctor approves. Either side can cancel. A request nobody answered lapses when its time comes.
+- **Consent.** Sending a request is the patient's explicit consent, purpose `APPOINTMENT`, for that doctor to read this one request:
+  name, Health ID, time and reason. It ends with the slot, or at once when either side says no, and it **never opens the record**; for that
+  the doctor still needs a `TIMELINE` consent. Each doctor's read passes RBAC, C1 and C2 and is in the patient's access history.
+- **Limits.** Five waiting or approved requests per patient and slots up to 90 days ahead: technical limits, not clinical. One slot cannot be
+  given twice, also when two people press at the same moment. No urgency, triage or priority is worked out; the page points to 999.
+- **Notices** are in the app only (no SMS, email or push), with neutral placeholder texts. An approved one can be saved to the phone's calendar.
+- **Difference from M12:** the former module tied access to the record to an appointment. That stays out.
+
+### AI chat over the patient's own record ("Ask your record")
+
+- **Design.** The model never states a value. It picks entries and writes a sentence with placeholders such as `{e3.result}`; the server fills
+  in what the record holds, as written, and shows those entries under the answer with their source (`swasthyoid/ask.py`).
+- **Checks, all deterministic.** Its own words may hold no digit, count, judgement ("normal", "high"), instruction ("take", "stop"), denial
+  ("you have no ..."), "current", or a name the answer does not point to; a question for the latest needs the newest entry. If one fails the
+  sentence is withheld and only the entries are shown. These are language filters, not clinical rules.
+- **Advice.** "Is this normal?" or "should I stop it?" gets a fixed text: ask a doctor. The model's words are not shown.
+- **What leaves.** The question, up to three earlier questions, and dates, medicines, doses, results, readings, allergies and vaccines of the
+  current confirmed entries. **Never** the name, phone, Health ID, or the names of doctors and clinics; diagnoses are not sent. At most 150
+  entries; the page says when older ones were left out.
+- **Consent.** Off by default and apart from the photo reading. The page says what leaves and that a free service may keep it: **made-up
+  data only**. Each question is audited (`cloud_ai.ask`) before it is sent and shown in the access history. Neither the question nor the
+  answer is stored or logged.
+- **Provider.** OpenRouter's free models, because its key is the only one the server has and nothing may be paid: GLM 5.3, then Gemma 4 31B, then
+  INTELLECT-4. They were chosen by OpenRouter's public list and uptime of 2026-12-26. **No real model has answered a question yet:** no key
+  exists on the development computer. `swasthyoid/devtools/chat_eval.py` compares them on ten made-up questions; set `CHAT_EVAL=1` on the
+  Space, restart, read its log, then set `OPENROUTER_CHAT_MODEL` to the best one and remove `CHAT_EVAL`.
+- **Limits.** 15 questions a day per patient and 30 for the whole server, since the free plan allows about 50 requests a day and reading
+  papers needs some. When the AI fails or the limit is reached, the page searches by words as before and says so.
+
+### Voice
+
+- **Reading aloud** ("Listen to this page", every patient page) uses only a voice that is on the device, so no text leaves. A phone with no
+  Bangla voice gets a hint how to add one.
+- **Speaking instead of typing** is only for the patient's own words: a question, the note for the doctor, the reason for an appointment. Never
+  a medicine's name or a dose, where a misheard word is dangerous. If the browser can recognise speech on the device, nothing leaves.
+  Otherwise the page first says that the browser may send the speech to its maker, and asks each time the app is opened. The text is for the
+  patient to check; nothing is saved by itself. No sound reaches our server.
+
+### Offline copy
+
+- **Off by default**, turned on by the patient on the "More" page with a PIN typed twice. It holds the name, the current timeline entries, active
+  reminders and upcoming appointments; no photos. To read only, at `/patient/offline`, with the time of the last update.
+- **Encrypted.** Each copy is encrypted (AES-GCM) for a key pair whose private key only the PIN opens (PBKDF2, 600,000 rounds). So it can be
+  renewed while the patient uses the app without asking for the PIN. This is the one place where health data is in browser storage.
+- **Deleted** by the patient, by signing out by hand, by another account signing in, or after ten wrong PINs. The automatic sign-out keeps it. It
+  closes when the phone is put away.
+- **Known limit:** someone who copies the browser's files off an unlocked phone can try every 6-digit PIN on a computer. The page says: only on
+  your own phone, with a screen lock. A longer PIN or phrase is allowed.
+- **Service worker** (`web/public/sw.js`): registered only while the copy is on; keeps the app's own page and files and never an API answer.
+- Not for doctors, and nothing can be written offline.
+
+Not built: FHIR export (still no system to receive it).
