@@ -1,6 +1,9 @@
 """A prescription read whole on this server (DECISIONS Q5b), through the real worker, database and OCR child process, with the
 fake Orus runner. A second reading by a fake cloud reader is compared with it. Synthetic only."""
+import io
+
 import pytest
+from PIL import Image
 
 from swasthyoid.capture import extraction, reading
 from swasthyoid.capture.gemini import ProviderError
@@ -21,7 +24,8 @@ def orus(c, monkeypatch):  # noqa: F811
 def cloud(answer=None, error=None, prompts=None):
     calls = []
 
-    def read(pages, prompt, check):
+    def read(pages, prompt, check, tell):
+        tell("fake")
         if prompts is not None:
             prompts.append(prompt)
         calls.append({"provider": "fake", "model": "fake-1", "outcome": error.args[0] if error else "ok", "ms": 12})
@@ -59,6 +63,25 @@ def test_without_any_cloud_a_prescription_is_read_whole_and_nothing_leaves_the_s
     assert got["reading"]["lines"][6]["confidence"] == 0.62
     shown = orus.http.get(f"{V1}/documents/{doc_id}/extraction", headers=orus.headers).json()
     assert shown["reading"]["reading"]["items"] == got["reading"]["items"]
+
+
+def test_only_a_clean_copy_leaves_and_the_patient_sees_where_it_went(orus):
+    doc_id, got = upload(orus, orus.headers), []
+
+    def read(pages, prompt, check, tell):
+        tell("openrouter")
+        got.append((pages, prompt))
+        raise ProviderError("status_503")
+    with orus.connect() as conn:
+        opt_in(orus, conn)
+        run(orus, conn, doc_id, reader={"read": read, "calls": []})
+    [(pages, prompt)] = got
+    assert prompt == reading.TRANSCRIBE and len(pages) == 1  # fixed words only: no name, phone or Health ID beside the photo
+    with Image.open(io.BytesIO(pages[0])) as copy:
+        assert not copy.getexif() and "icc_profile" not in copy.info
+    assert pages[0] != JPEG  # not the stored original
+    [seen] = [h for h in orus.http.get(f"{V1}/me/access-history", headers=orus.headers).json() if h["action"] == "cloud_ai.send"]
+    assert (seen["reason"], seen["document_id"], seen["actor_id"]) == ("openrouter", str(doc_id), None)
 
 
 def test_an_opted_in_patients_second_reading_is_a_transcription_and_a_difference_is_shown_not_settled(orus):
@@ -105,7 +128,7 @@ def test_words_that_fit_no_rule_are_sorted_by_the_ai_that_read_them_and_its_own_
     item = {"category": "medication", "label": "Synthol 500", "original_text": "Synthol 500", "status": "present", "source": {"page": 1},
             "attributes": {"frequency": {"original_text": "sokale rate", "status": "present"}, "duration": {"original_text": "7 din", "status": "present"}}}
     answers = {reading.TRANSCRIBE: copied, reading.PROMPT: {"items": [item], "summary": None}}
-    sorter = {"calls": [], "read": lambda pages, prompt, check: (prompts.append(prompt), (check(answers[prompt]), "fake-1", "fake"))[1]}
+    sorter = {"calls": [], "read": lambda pages, prompt, check, tell: (tell("fake"), prompts.append(prompt), (check(answers[prompt]), "fake-1", "fake"))[2]}
     with orus.connect() as conn:
         opt_in(orus, conn)
         got = run(orus, conn, doc_id, reader=sorter)
@@ -124,7 +147,7 @@ def test_what_was_copied_is_still_shown_when_the_sorting_fails(orus, monkeypatch
     answers = {reading.TRANSCRIBE: {"pages": [{"page": 1, "lines": ["Synthol 500", "sokale rate 5 din"]}]}, reading.PROMPT: "no json"}
     with orus.connect() as conn:
         opt_in(orus, conn)
-        run(orus, conn, doc_id, reader={"calls": [], "read": lambda pages, prompt, check: (check(answers[prompt]), "fake-1", "fake")})
+        run(orus, conn, doc_id, reader={"calls": [], "read": lambda pages, prompt, check, tell: (tell("fake"), (check(answers[prompt]), "fake-1", "fake"))[1]})
     text = orus.http.get(f"{V1}/documents/{doc_id}/extraction", headers=orus.headers).json()["text"]["en"]
     assert text == "Additional Notes\nSynthol 500\nsokale rate 5 din"
 

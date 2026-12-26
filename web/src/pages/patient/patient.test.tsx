@@ -336,7 +336,7 @@ describe("M1/C1 Consent Center", () => {
       return r.method === "GET" && r.path === "/me" ? { ...res, body: { ...(res.body as object), cloud_ai_available: true } } : res;
     };
     renderApp("/patient/consent?tab=past", { lang: "en", signedIn: true, transport });
-    expect(await screen.findByText(/sent to a cloud AI service \(OpenRouter, Groq or Google Gemini\)/)).toBeTruthy();
+    expect(await screen.findByText(/sent to a cloud AI service \(Google Gemini, Cloudflare, Groq or OpenRouter\)/)).toBeTruthy();
     const toggle = (await screen.findAllByRole("switch"))[0] as HTMLInputElement;
     await waitFor(() => expect(toggle.disabled).toBe(false));
     fireEvent.click(toggle);
@@ -419,6 +419,24 @@ describe("M1/C1 Consent Center", () => {
     const items = await history.findAllByRole("listitem");
     expect(items).toHaveLength(1);
     expect(items[0].textContent).toMatch(/^Cloud AI3 times.*Photos sent$/);
+  });
+
+  it("access history names the cloud AI service and links the document, one line for each of both", async () => {
+    const inner = mockTransport();
+    const entry = (minute: number, reason: string, document_id: string) => ({ at: `2026-12-15T10:${minute}:00Z`, actor_id: null, actor_role: null,
+      action: "cloud_ai.send", purpose: "CLOUD_AI", result: "allow", reason, consent_id: null, actor_name: null, document_id });
+    const rows = [entry(40, "openrouter", "d-review"), entry(39, "openrouter", "d-review"), entry(38, "gemini", "d-review"), entry(37, "gemini", "d-other")];
+    const transport: Transport = async (r) => {
+      const res = await inner(r);
+      return r.path === "/me/access-history" ? { ...res, body: rows } : res;
+    };
+    renderApp("/patient/consent?tab=past", { lang: "en", signedIn: true, transport });
+    const history = within((await screen.findByText("Who saw your information, and when")).closest("section")!);
+    const items = await history.findAllByRole("listitem");
+    expect(items.map((x) => x.textContent!.replace(/·.*?(See|Photos)/, "·$1").slice(0, 26))).toEqual(
+      ["Cloud AI: OpenRouter2 time", "Cloud AI: Google Gemini15 ", "Cloud AI: Google Gemini15 "]);
+    expect(history.getAllByRole("link", { name: "See which document" }).map((a) => a.getAttribute("href")))
+      .toEqual(["/patient/documents/d-review", "/patient/documents/d-review", "/patient/documents/d-other"]);
   });
 });
 

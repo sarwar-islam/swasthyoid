@@ -84,6 +84,21 @@ def test_a_broken_server_is_tried_again_with_growing_waits_and_then_left(waits, 
     assert [name for name, *_ in asked] == ["gemini"] * 3 + ["groq"] and waits == [1.0, 2.0]
 
 
+def test_each_provider_is_named_before_its_first_request_and_nothing_leaves_when_that_fails(waits, monkeypatch):
+    asked = providers(monkeypatch, gemini=[ProviderError("status_503")] * 3, groq=[{"lines": 1}])
+    told = []
+    cloud_ai.reader()["read"]([JPEG], "prompt", usable, lambda name: told.append((name, len(asked))))
+    assert told == [("gemini", 0), ("groq", 3)]  # once each, before its requests
+
+    def broken(name):
+        raise RuntimeError("the audit entry could not be written")
+    asked = providers(monkeypatch, gemini=[{"lines": 1}])
+    cloud_ai._resting.clear()
+    with pytest.raises(RuntimeError):
+        cloud_ai.reader()["read"]([JPEG], "prompt", usable, broken)
+    assert asked == []
+
+
 def test_an_answer_that_is_not_usable_also_moves_on(waits, monkeypatch):
     providers(monkeypatch, gemini=[{"chat": "sorry"}], groq=[{"lines": 1}])
     reader = cloud_ai.reader()

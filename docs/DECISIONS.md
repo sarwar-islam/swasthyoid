@@ -3704,3 +3704,6 @@ password recovery for patients stay out, by the same request.
   review". A new account must tick an empty box; the server refuses the sign-up without the current version and keeps the version and the time
   (`patients.policy_version`, `users.policy_version`). When the text changes, change the version in `web/src/policy.ts` and `api/m1.py` together (a test
   compares them). Accounts from before, and staff an admin adds, have no version: whether they must be asked is part of the legal question.
+- **What goes to a cloud AI** (2.4; provider terms in `docs/CLOUD_AI_PROVIDERS.md`): copies without metadata, and with the lines covered that hold only the
+  patient's own name, number or Health ID, where our own OCR found them (`capture/masking.py`). The access history names the service and the document;
+  one entry is written before each service's first request. The page is never called anonymous.

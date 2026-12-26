@@ -27,7 +27,7 @@ are off by default, because a model trained on unprocessed photos may do worse w
 import io
 
 import numpy as np
-from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageDraw, ImageFilter, ImageOps, UnidentifiedImageError
 
 # MPO is what Pillow calls a JPEG that carries extra frames (some phone cameras write them); its first frame is a plain JPEG
 FORMATS = {"JPEG", "PNG", "MPO"}
@@ -179,10 +179,11 @@ def shown_size(data):
         return (height, width) if image.getexif().get(0x0112, 1) in (5, 6, 7, 8) else (width, height)
 
 
-def strip_metadata(data):
+def strip_metadata(data, cover=()):
     """(bytes, content_type) of a COPY of the image with all metadata removed (EXIF including GPS, XMP, ICC profile, PNG
     text): the EXIF orientation is applied first, so the picture looks the same. JPEG is re-encoded (quality 95) and PNG
-    is lossless. Never used on the stored original, which is not changed. Raises ImageRejected like decode()."""
+    is lossless. Each box of cover (x0, y0, x1, y1 as shares of the picture as seen) is painted over. Never used on the stored
+    original, which is not changed. Raises ImageRejected like decode()."""
     try:
         with Image.open(io.BytesIO(data)) as source:
             kind = source.format
@@ -194,6 +195,13 @@ def strip_metadata(data):
             image = ImageOps.exif_transpose(source)
         content_type = CONTENT_TYPES[kind][0]
         image.info = {}  # nothing carried over: no exif, icc_profile, xmp, text chunk or dpi
+        if cover:
+            image = image.convert("RGB")
+            width, height = image.size
+            margin = 0.004 * max(width, height)  # the box is the print's edge; a pen stroke goes a little over it
+            for x0, y0, x1, y1 in cover:
+                ImageDraw.Draw(image).rectangle(
+                    (x0 * width - margin, y0 * height - margin, x1 * width + margin, y1 * height + margin), fill=(128, 128, 128))
         out = io.BytesIO()
         if content_type == "image/png":
             if image.mode == "P":

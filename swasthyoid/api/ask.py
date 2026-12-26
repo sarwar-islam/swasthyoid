@@ -54,10 +54,16 @@ def ask_record(body: AskBody, conn=Depends(get_conn), a: Actor = Depends(patient
     known, left_out = ask.entries(permitted_events(conn, a.id))
     if not known:  # nothing to answer from, so nothing is sent
         return {"kind": "none", "parts": None, "sources": [], "left_out": 0}
-    # before anything leaves; no actor, as cloud_ai.send: the patient sees in the access history that it went to a cloud AI
-    audit.append(conn, action="cloud_ai.ask", result="allow", patient_id=a.id, purpose="CLOUD_AI")
+    told = []
+
+    def tell(provider):
+        """Before anything leaves; no actor, as cloud_ai.send: the patient sees in the access history which service it went to. The
+        question counts once (above), however many services were asked."""
+        audit.append(conn, action="cloud_ai.ask_next" if told else "cloud_ai.ask", result="allow", reason=provider, patient_id=a.id, purpose="CLOUD_AI")
+        told.append(provider)
     try:
-        answer, _, _ = asker["ask"](ask.prompt(body.question, body.previous, body.language, known), lambda raw: ask.checked(raw, known, body.question))
+        answer, _, _ = asker["ask"](ask.prompt(body.question, body.previous, body.language, known), lambda raw: ask.checked(raw, known, body.question),
+                                 tell)
     except Exception as e:  # a fixed code or a type name only: any other message could hold content
         log.warning("ask: code=no_answer reason=%s", type(e).__name__)
         raise ApiError(503, "ai_unavailable", "The AI is not available now.") from None

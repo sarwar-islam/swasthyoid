@@ -132,6 +132,7 @@ export interface AccessEntry {
   result: "allow" | "deny";
   reason: string | null;
   consent_id: string | null;
+  document_id?: string | null; // the document the entry is about, e.g. the one whose photos went to a cloud AI
   actor_name: string | null;
 }
 
