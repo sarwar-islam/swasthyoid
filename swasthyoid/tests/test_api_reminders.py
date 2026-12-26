@@ -22,7 +22,7 @@ def me(api):  # noqa: F811
 
 def test_the_whole_path_from_proposal_to_log(api, me):  # noqa: F811
     [r] = api.http.get(f"{V1}/reminders", headers=me.headers).json()
-    assert set(r) == {"id", "kind", "status", "as_written", "times", "source_event_id", "log"}  # web/src/api/types.ts
+    assert set(r) == {"id", "kind", "status", "as_written", "times", "source_event_id", "stock", "log"}  # web/src/api/types.ts
     assert (r["kind"], r["status"], r["as_written"], r["log"]) == ("medicine", "proposed", "SYNTH-MED-01 · 1+0+1", [])
     assert [x["id"] for x in api.http.get(f"{V1}/reminders", headers=me.headers).json()] == [r["id"]]  # no duplicate
 
@@ -82,3 +82,28 @@ def test_the_patients_own_times_reach_the_inbox(api, me):  # noqa: F811
     assert n["time"] in ("08:00", "20:00")
     api.conn.execute("UPDATE notifications SET created_at = created_at - interval '2 days' WHERE template_id = 'REMINDER_PLACEHOLDER'")
     assert "reminder" not in {x["kind"] for x in api.http.get(f"{V1}/notifications", headers=me.headers).json()}
+
+
+def test_the_patients_own_count_goes_down_and_tells_them_once(api, me):  # noqa: F811
+    rid = api.http.get(f"{V1}/reminders", headers=me.headers).json()[0]["id"]
+    url = f"{V1}/reminders/{rid}"
+    stock = {"left": 3, "each": 0.5, "warn_at": 2}
+    assert api.http.patch(url, headers=me.headers, json={"stock": stock}).status_code == 409  # not switched on
+    assert api.http.patch(url, headers=me.headers, json={"status": "active"}).json()["stock"] is None
+    for bad in ({}, [], "3", {**stock, "left": -1}, {**stock, "each": 0}, {**stock, "each": 0.001}, {**stock, "left": True}, {**stock, "left": "3"},
+                {**stock, "warn_at": 10000}, {**stock, "name": "x"}, {"left": 3, "each": 1}):
+        r = api.http.patch(url, headers=me.headers, json={"stock": bad})
+        assert (r.status_code, r.json()["code"]) == (422, "invalid_stock"), bad
+    assert api.http.patch(url, headers=me.headers, json={"stock": stock}).json()["stock"] == stock
+
+    def take(action="taken"):
+        left = api.http.post(f"{url}/log", headers=me.headers, json={"action": action, "at": AT}).json()["stock"]["left"]
+        notices = [x for x in api.http.get(f"{V1}/notifications", headers=me.headers).json() if x["kind"] == "medicine_low"]
+        return left, len(notices)
+
+    assert [take("skipped"), take("snoozed"), take(), take(), take()] == [(3, 0), (3, 0), (2.5, 0), (2, 1), (1.5, 1)]
+    assert [take(), take(), take(), take()] == [(1, 1), (0.5, 1), (0, 1), (0, 1)]  # never below nothing
+    [payload] = api.conn.execute("SELECT payload FROM notifications WHERE template_id = 'MEDICINE_LOW_PLACEHOLDER'").fetchone()
+    assert payload == {}  # not which medicine
+    assert api.http.patch(url, headers=me.headers, json={"stock": None}).json()["stock"] is None
+    assert api.http.post(f"{url}/log", headers=me.headers, json={"action": "taken", "at": AT}).json()["stock"] is None

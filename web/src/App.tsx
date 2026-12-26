@@ -30,7 +30,8 @@ import { LabTests } from "./pages/patient/LabTests";
 import { Medicines } from "./pages/patient/Medicines";
 import { OfflinePage } from "./pages/patient/Offline";
 import { PrimaryCare } from "./pages/patient/PrimaryCare";
-import { Vaccinations } from "./pages/patient/Vaccinations";
+import { MedicineLog } from "./pages/patient/MedicineLog";
+import { OwnHistory, Symptoms, Vaccinations } from "./pages/patient/OwnEntries";
 import { VisitNote } from "./pages/patient/VisitNote";
 import { Reminders } from "./pages/patient/Reminders";
 import { Timeline } from "./pages/patient/Timeline";
@@ -152,6 +153,9 @@ export function AppRoutes() {
           <Route path="vitals" element={<Vitals />} />
           <Route path="care" element={<PrimaryCare />} />
           <Route path="vaccinations" element={<Vaccinations />} />
+          <Route path="symptoms" element={<Symptoms />} />
+          <Route path="own-history" element={<OwnHistory />} />
+          <Route path="medicine-log" element={<MedicineLog />} />
           <Route path="visit-note" element={<VisitNote />} />
           <Route path="medicines" element={<Medicines />} />
           <Route path="lab-tests" element={<LabTests />} />

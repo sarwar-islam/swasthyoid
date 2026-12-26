@@ -6,6 +6,7 @@ import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge } from "../../compon
 import { formatDate, formatEventDate, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
+import { byDate, currentOf, kindKey } from "./Timeline";
 
 // the values shown per type: summary/build.py FIELDS (plus diagnosis_text); other payload keys (source, correction reason, ...)
 // are internal and stay on the timeline
@@ -17,8 +18,19 @@ const FIELDS: Partial<Record<EventType, string[]>> = {
   follow_up: ["follow_up_date"],
   vital_reading: ["value", "unit", "context"],
   vaccination: ["name_as_written", "dose_label", "facility_name"],
+  symptom: ["symptom_text", "severity"],
+  own_history: ["history_text", "since_text"],
 };
 const RECENT = 5;
+
+/** On paper only: whose sheet it is, and when it was printed. */
+export function PrintHead({ me }: { me?: Me }) {
+  const { t, lang } = useI18n();
+  return me && (
+    <p className="print-only"><strong><bdi>{me.name}</bdi></strong> · {t("hs.healthId")}: <span className="mono" lang="en">{me.health_id}</span>
+      {me.dob && <> · {t("hs.dob")}: {formatDate(me.dob, lang)}</>} · {t("hs.printed")}: {formatDate(new Date().toISOString(), lang)}</p>
+  );
+}
 
 /** UX-2: the patient's own record at a glance, read only, built from their own timeline (no new data, no interpretation, no
  * safety alerts: those are for the doctor). Every row carries its provenance in words; an empty section says only that
@@ -30,14 +42,16 @@ export function HealthSummary() {
   const events = useLoad(() => api.request<TimelineEvent[]>("GET", `/patients/${claims?.sub}/timeline`), [claims?.sub]);
   const me = useLoad(() => api.request<Me>("GET", "/me"), []);
   const note = useLoad(() => api.request<VisitNote>("GET", "/me/visit-note"), []);
-  const all = events.data ?? [];
-  const current = all.filter((e) => !all.some((x) => x.supersedes === e.event_id)).sort((a, b) => b.date.localeCompare(a.date));
+  const current = currentOf(events.data ?? []).sort((a, b) => byDate(b, a));
   const verified = (type: EventType) => current.filter((e) => e.event_type === type && e.verification_status === "document_verified");
+  const own = (allergies: boolean) => current.filter((e) => e.event_type === "own_history" && (e.payload.history_kind === "allergy") === allergies);
   const today = new Date().toISOString().slice(0, 10);
   const sections: Array<{ id: string; title: Key; rows: TimelineEvent[]; none?: Key }> = [
-    { id: "hs-allergy", title: "hs.allergy", rows: verified("allergy"), none: "hs.noAllergy" },
+    { id: "hs-allergy", title: "hs.allergy", rows: [...verified("allergy"), ...own(true)], none: "hs.noAllergy" },
     { id: "hs-meds", title: "hs.meds", rows: verified("medication") },
     { id: "hs-dx", title: "hs.dx", rows: verified("diagnosis") },
+    { id: "hs-own", title: "own.title", rows: own(false) },
+    { id: "hs-symptoms", title: "hs.symptoms", rows: current.filter((e) => e.event_type === "symptom").slice(0, RECENT) },
     { id: "hs-labs", title: "hs.labs", rows: verified("lab_result").slice(0, RECENT) },
     { id: "hs-vitals", title: "hs.vitals",
       rows: current.filter((e) => e.event_type === "vital_reading" && e.verification_status === "patient_reported").slice(0, RECENT) },
@@ -49,10 +63,7 @@ export function HealthSummary() {
     <>
       <h1>{t("hs.title")}</h1>
       <p className="muted">{t("hs.intro")}</p>
-      {me.data && (
-        <p className="print-only"><strong><bdi>{me.data.name}</bdi></strong> · {t("hs.healthId")}: <span className="mono" lang="en">{me.data.health_id}</span>
-          {me.data.dob && <> · {t("hs.dob")}: {formatDate(me.data.dob, lang)}</>} · {t("hs.printed")}: {formatDate(new Date().toISOString(), lang)}</p>
-      )}
+      <PrintHead me={me.data} />
       <ErrorNote error={me.error} onRetry={me.reload} />
       <div className="card no-print">
         <p>{t("hs.printWhy")}</p>
@@ -60,6 +71,7 @@ export function HealthSummary() {
           {/* never a sheet that does not say whose it is, or one with parts still missing */}
           <button type="button" className="btn-primary" disabled={!me.data || !note.data || events.loading || !!events.error} onClick={() => window.print()}>
             <Printer size={18} aria-hidden="true" />{t("hs.print")}</button>
+          <Link className="btn" to="/patient/own-history">{t("own.title")}</Link>
           <Link className="btn" to="/patient/check">{t("rc.title")}</Link>
         </div>
       </div>
@@ -82,7 +94,7 @@ export function HealthSummary() {
                   <Link to={`/patient/timeline#event-${e.event_id}`}>
                     <bdi>{(FIELDS[e.event_type] ?? []).map((k) => e.payload[k]).filter(Boolean).join(" · ")}</bdi>
                   </Link>
-                  <span className="muted"> · {formatEventDate(e, lang)}</span>
+                  <span className="muted">{e.event_type === "own_history" ? ` · ${t(kindKey(e))} · ${t("own.told", { date: formatEventDate(e, lang) })}` : ` · ${formatEventDate(e, lang)}`}</span>
                   <br />
                   <ProvenanceBadge value={markOf(e)} chw={byChw(e)} />
                   {id === "hs-follow" && <AddToCalendar date={e.payload.follow_up_date ?? e.date} />}

@@ -31,7 +31,7 @@ export function Inbox() {
     consent_request: "inbox.consent", consent_granted: "inbox.consentGranted",
     assist_request: "inbox.assist", caregiver_request: "inbox.caregiver", caregiver_granted: "inbox.caregiverGranted",
     new_device: "inbox.newDevice", password_changed: "inbox.passwordChanged", phone_changed: "inbox.phoneChanged",
-    reminder: "inbox.reminder",
+    reminder: "inbox.reminder", medicine_low: "inbox.medicineLow",
     appointment_approved: "inbox.aptApproved", appointment_declined: "inbox.aptDeclined", appointment_cancelled: "inbox.aptCancelled",
     vital_critical: "vitals.critical", vital_flagged: "vitals.flagged", // M13: the approved rule text follows (P6)
   };
@@ -40,6 +40,7 @@ export function Inbox() {
     : t(TEXT[n.kind], { name: someone(n), what: what(n), device: n.device ?? t("sessions.unknown"), time: localDigits(n.time ?? "", lang),
                          when: n.starts_at ? formatSlot(n.starts_at, lang) : "" });
   const appointment = (n: PatientNotification) => n.kind.startsWith("appointment_");
+  const reminder = (n: PatientNotification) => n.kind === "reminder" || n.kind === "medicine_low";
   const vital = (n: PatientNotification) => n.kind === "vital_critical" || n.kind === "vital_flagged";
 
   return (
@@ -57,7 +58,7 @@ export function Inbox() {
             </div>
             <p id={`note-${n.id}`}>{n.kind === "emergency_access" || n.kind === "vital_critical" ? <ShieldAlert size={18} aria-hidden="true" /> : <Bell size={18} aria-hidden="true" />} {text(n)}</p>
             {vital(n) && n.message && <Reviewed text={n.message} />}
-            {n.kind !== "caregiver_request" && n.kind !== "reminder" && !appointment(n) && !vital(n) && <p className="muted">{t("inbox.security")}</p>}
+            {n.kind !== "caregiver_request" && !reminder(n) && !appointment(n) && !vital(n) && <p className="muted">{t("inbox.security")}</p>}
             <div className="actions">
               {vital(n) ? (
                 <>
@@ -67,7 +68,7 @@ export function Inbox() {
               ) : n.kind === "emergency_access"
                 ? <Link to="/patient/consent?tab=past">{t("inbox.history")}</Link>
                 : appointment(n) ? <Link to="/patient/appointments">{t("nav.appointments")}</Link>
-                : n.kind === "reminder" ? <Link to="/patient/reminders">{t("inbox.openReminders")}</Link>
+                : reminder(n) ? <Link to="/patient/reminders">{t("inbox.openReminders")}</Link>
                 : n.kind === "new_device" ? <Link to="/patient/more">{t("sessions.title")}</Link>
                 : ["password_changed", "phone_changed"].includes(n.kind) ? <Link to="/patient/account">{t("account.title")}</Link>
                 : <Link to={`/patient/consent${["caregiver_request", "consent_request", "assist_request"].includes(n.kind) ? "?tab=requests" : ""}`}>{t(n.kind === "caregiver_request" ? "inbox.answer" : "pqr.toConsent")}</Link>}

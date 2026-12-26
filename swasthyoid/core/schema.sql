@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS events (
     patient_id          uuid NOT NULL,
     event_type          text NOT NULL CHECK (event_type IN (
                             'visit', 'diagnosis', 'medication', 'lab_result', 'allergy', 'follow_up',
-                            'prescription', 'vital_reading', 'admission', 'discharge', 'vaccination')),
+                            'prescription', 'vital_reading', 'admission', 'discharge', 'vaccination', 'symptom',
+                            'own_history')),
     event_date          date NOT NULL,
     -- DECISION-PENDING: the FRD names date_precision but not its values; day/month/year assumed.
     date_precision      text NOT NULL CHECK (date_precision IN ('day', 'month', 'year')),
@@ -76,11 +77,11 @@ CREATE TABLE IF NOT EXISTS events (
 -- Foreign keys to patients, users and documents are added with those tables.
 
 -- The same two CHECKs for a database created earlier (FRD v4 removed types; admission and discharge came 2026-12-13,
--- vaccination 2026-12-23).
+-- vaccination 2026-12-23; symptom and own_history 2026-12-26).
 ALTER TABLE events DROP CONSTRAINT IF EXISTS events_event_type_check;
 ALTER TABLE events ADD CONSTRAINT events_event_type_check CHECK (event_type IN (
     'visit', 'diagnosis', 'medication', 'lab_result', 'allergy', 'follow_up', 'prescription', 'vital_reading',
-    'admission', 'discharge', 'vaccination'));
+    'admission', 'discharge', 'vaccination', 'symptom', 'own_history'));
 ALTER TABLE events DROP CONSTRAINT IF EXISTS events_verification_status_check;
 ALTER TABLE events ADD CONSTRAINT events_verification_status_check CHECK (verification_status IN (
     'document_verified', 'patient_reported', 'pending'));

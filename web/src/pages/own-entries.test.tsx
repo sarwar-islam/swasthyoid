@@ -5,7 +5,7 @@ import { MOCK_CODE, MOCK_HEALTH_ID, MOCK_PASSWORD, mockTransport } from "../api/
 import type { AuditEntry } from "../api/types";
 import { ADMIN_TOKEN, axeViolations, DOCTOR_TOKEN, renderApp } from "../test-utils";
 import { auditCsv } from "./console/Admin";
-import { readDate } from "./patient/Vaccinations";
+import { readDate } from "./patient/OwnEntries";
 
 // What the patient writes themself: vaccinations, the note for the doctor, a new sign-in number; and the console's audit file.
 afterEach(() => {

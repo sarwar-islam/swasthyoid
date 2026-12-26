@@ -1,7 +1,7 @@
 """M5 doctor summary (P3; FRD M5, section 8.4; owner decisions D1-D3, D8 and correction 2, 2026-11-17).
 
 Built only from the events the caller may see: current (not superseded) `document_verified` events, plus
-`patient_reported` vital readings and vaccinations in their own section. Every sentence carries `facts`: each value it states, the event
+what the patient reported (PATIENT_TYPES) in its own section. Every sentence carries `facts`: each value it states, the event
 it comes from and the field. The text is those values as written, nothing added, so the template summary can never state
 what its cited events do not hold. The provenance validator (validate.py) checks this for the template and for any LLM
 text alike. Nothing is coded, interpreted, merged or ranked as clinically important:
@@ -31,15 +31,17 @@ FIELDS = {
     "follow_up": ("follow_up_date",),
     "vital_reading": ("value", "unit", "context"),  # M13 (P6): the reading as entered; never a judgement of it
     "vaccination": ("name_as_written", "dose_label", "facility_name"),  # as the patient wrote it; never what is due
+    "symptom": ("symptom_text", "severity"),
+    "own_history": ("history_text", "since_text"),
 }
-PATIENT_TYPES = ("vital_reading", "vaccination")  # the types shown as `patient_reported`
+PATIENT_TYPES = ("own_history", "symptom", "vital_reading", "vaccination")  # the types shown as `patient_reported`
 SECTION_OF = {"medication": "medications_recorded", "allergy": "allergies", "lab_result": "labs", "visit": "visits",
               "admission": "visits", "discharge": "visits",
               "follow_up": "follow_ups"}
 
 
 def permitted_events(conn, patient_id):
-    """The events a summary or search may use: current verified events and current patient-reported readings (D10).
+    """The events a summary or search may use: current verified events and what the patient reported (D10).
     Raw store read: the route has passed RBAC -> C1 -> C2."""
     return [e for e in events_provenance.current_events(conn, patient_id)
             if e["verification_status"] == "document_verified"
@@ -93,11 +95,25 @@ def template(events, today: date):
     return {"mode": "template", "sections": sections, "patient_reported": patient_reported(events)}
 
 
+def _typed(e):
+    """A line outside the fixed sections says itself what it is: its type, and for an own history entry which kind the patient chose."""
+    return {**sentence(e, FIELDS.get(e["event_type"], tuple(sorted(e["payload"])))), "event_type": e["event_type"],
+            "kind": e["payload"].get("history_kind")}
+
+
 def patient_reported(events):
-    """Home readings and the patient's own vaccinations, separate and never interpreted: values and dates only (FRD M5), in
-    every mode. The limit is per type, so many readings never push a vaccination out."""
+    """Home readings and what the patient wrote themself, separate and never interpreted: values and dates only (FRD M5), in
+    every mode. The limit is per type, so many readings never push a vaccination out. What the patient told of their own health has
+    none: an allergy must never be left out without a word."""
     own = [e for e in _newest_first(events) if e["verification_status"] == "patient_reported"]
-    shown = [e for t in PATIENT_TYPES for e in [e for e in own if e["event_type"] == t][:SECTION_LIMIT]]
+    shown = [e for t in PATIENT_TYPES for e in [e for e in own if e["event_type"] == t][:None if t == "own_history" else SECTION_LIMIT]]
     # `source` says who measured it (the patient, or a verifier: chw_measured); still not verified either way
-    return [{**sentence(e, FIELDS.get(e["event_type"], tuple(sorted(e["payload"])))), "source": e["payload"].get("source")}
-            for e in shown]
+    return [{**_typed(e), "source": e["payload"].get("source")} for e in shown]
+
+
+def added_since(events, since):
+    """What was recorded after `since`, newest first: a comparison of times, never of values (D3). A document from years ago that was
+    confirmed yesterday is new; a correction is too."""
+    new = sorted((e for e in events if e["recorded_at"] > since and e["event_type"] in FIELDS), key=lambda e: e["recorded_at"], reverse=True)
+    return {"entries": [_typed(e) for e in new[:SECTION_LIMIT]],
+            "truncated": max(0, len(new) - SECTION_LIMIT)}

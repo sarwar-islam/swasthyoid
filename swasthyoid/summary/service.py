@@ -32,10 +32,12 @@ def _llm_summary(response):
                          for sid in build.SECTION_IDS]}
 
 
-def summarize(conn, patient_id, *, today, catalog=None):
+def summarize(conn, patient_id, *, today, catalog=None, since=None):
+    """`since`: when this doctor last read the record under an earlier consent (None: never), for `new_since`."""
     events = build.permitted_events(conn, patient_id)
     out = build.template(events, today)
-    out.update(generated_at=datetime.now(timezone.utc).isoformat(), model_id=None, fallback_reason=None)
+    out.update(generated_at=datetime.now(timezone.utc).isoformat(), model_id=None, fallback_reason=None,
+               new_since=since and {"since": since.isoformat(), **build.added_since(events, since)})
     try:
         adapter = adapters.resolve("llm")
     except adapters.AdapterRefused as e:

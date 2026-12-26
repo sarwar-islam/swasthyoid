@@ -18,6 +18,12 @@ CREATE INDEX IF NOT EXISTS reminders_patient ON reminders (patient_id, status);
 ALTER TABLE reminders ADD COLUMN IF NOT EXISTS next_fire_at timestamptz;
 CREATE INDEX IF NOT EXISTS reminders_due ON reminders (status, next_fire_at);
 
+-- The patient's own count of a medicine: how many are left, how many they take each time, and how many left is few. All three are
+-- typed by the patient, never read from the prescription; all NULL when they do not count.
+ALTER TABLE reminders ADD COLUMN IF NOT EXISTS stock_left numeric(7,2) CHECK (stock_left >= 0);
+ALTER TABLE reminders ADD COLUMN IF NOT EXISTS stock_each numeric(7,2) CHECK (stock_each > 0);
+ALTER TABLE reminders ADD COLUMN IF NOT EXISTS stock_warn_at numeric(7,2) CHECK (stock_warn_at >= 0);
+
 CREATE TABLE IF NOT EXISTS reminder_logs (
     id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     reminder_id  text NOT NULL REFERENCES reminders (id),

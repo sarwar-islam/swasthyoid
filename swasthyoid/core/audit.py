@@ -95,6 +95,16 @@ def count_last_day(conn, action, patient_id=None):
                         "AND (%s::uuid IS NULL OR patient_id = %s)", [action, patient_id, patient_id]).fetchone()[0]
 
 
+def last_read_before(conn, actor_id, patient_id):
+    """When this doctor last read this patient's record under an earlier TIMELINE consent than the one just used (their newest entry);
+    None the first time. Reads under the current consent do not count, so what is new stays new until the next visit."""
+    return conn.execute(
+        """WITH reads AS (SELECT seq, at, consent_id FROM audit_logs WHERE actor_id = %s AND patient_id = %s AND result = 'allow'
+                              AND purpose = 'TIMELINE' AND starts_with(action, 'GET ') AND consent_id IS NOT NULL)
+           SELECT max(at) FROM reads WHERE consent_id <> (SELECT consent_id FROM reads ORDER BY seq DESC LIMIT 1)""",
+        [actor_id, patient_id]).fetchone()[0]
+
+
 # ---- The admin's view of the log (B5; owner decisions 2026-11-16): metadata only. No name, phone, IP, device, user agent or
 # full id leaves through it; people and records are keyed references that cannot be joined back without HMAC_KEY.
 

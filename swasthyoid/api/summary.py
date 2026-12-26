@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from swasthyoid.api.deps import Actor, ApiError, authorize_patient_access, get_conn, require
 from swasthyoid.api.entries import visit_note
-from swasthyoid.core import consent_authz
+from swasthyoid.core import audit, consent_authz
 from swasthyoid.summary import search as event_search
 from swasthyoid.summary import service
 
@@ -26,7 +26,8 @@ def _documents_covered(conn, a, patient_id):
 @router.get("/patients/{patient_id}/summary")
 def summary(patient_id: UUID, request: Request, conn=Depends(get_conn), a: Actor = Depends(doctor)):
     authorize_patient_access(request, conn, a, patient_id, "TIMELINE", ("timeline",))
-    out = service.summarize(conn, patient_id, today=conn.execute("SELECT current_date").fetchone()[0])
+    out = service.summarize(conn, patient_id, today=conn.execute("SELECT current_date").fetchone()[0],
+                            since=audit.last_read_before(conn, a.id, patient_id))
     return {**out, "patient_note": visit_note(conn, patient_id)}  # the patient's own words, never part of the summary's text
 
 

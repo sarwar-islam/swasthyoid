@@ -2,7 +2,7 @@
 
 Keyword search always: every word of the query must appear in one of the event's values as written (case, spacing and
 Bangla digits aside). The patient and the permitted statuses and event types are hard filters inside the SQL, so another
-patient's row is never read. Only current events: verified ones and patient-reported readings and vaccinations (D10).
+patient's row is never read. Only current events: verified ones and what the patient reported (build.PATIENT_TYPES; D10).
 Semantic search only when an embedding adapter is configured (D9: interface and test adapter only, no vector store): the
 same filtered rows are embedded and ranked, so the filters hold for it too. Any adapter problem leaves keyword results.
 """
@@ -20,7 +20,7 @@ LIMIT = 50           # engineering limits, not clinical values
 SEMANTIC_LIMIT = 10
 MAX_QUERY = 200
 TIMELINE_TYPES = ["visit", "diagnosis", "medication", "lab_result", "allergy", "follow_up", "prescription", "vital_reading",
-                  "admission", "discharge", "vaccination"]
+                  "admission", "discharge", "vaccination", "symptom", "own_history"]
 _BN, _ASCII = "০১২৩৪৫৬৭৮৯", "0123456789"
 
 # Values of one event as one text, Bangla digits as ASCII, lower case. Keys are never searched.

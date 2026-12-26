@@ -1,9 +1,10 @@
-"""What the patient writes in their own record (owner decision 2026-12-23): the vaccinations they had, and one note for the
-next visit. Patients only; caregivers and staff write neither.
+"""What the patient writes in their own record (owner decisions 2026-12-23 and 2026-12-26): the vaccinations they had, how they
+feel, what they know about their own health, and one note for the next visit. Patients only; caregivers and staff write none.
 
-- POST /vaccinations, POST /vaccinations/{event_id}/correct: an append-only `vaccination` event, always `patient_reported`,
-  with the name, dose and place as typed. A correction supersedes the old event and needs a reason. Which vaccine is due, and
-  when, is a clinical rule and is not here (FRD Q7). Read through the timeline, summary and search under the consent those need.
+- POST /vaccinations, /symptoms, /own-history and POST .../{event_id}/correct: an append-only event, always `patient_reported`, with the
+  words as typed. A correction supersedes the old event and needs a reason. Nothing here judges a word or a number: which vaccine is
+  due, what a symptom means and how bad is bad are clinical rules (FRD Q7). An allergy told here is not a verified one: no safety
+  check and no emergency card reads it. Read through the timeline, summary and search under the consent those need.
 - GET, PUT /me/visit-note: one text, encrypted. It is a draft for a conversation, not a record event: saving replaces it and
   clearing removes it. A doctor reads it at the top of the summary (api/summary.py), under a consent covering `timeline`.
 """
@@ -13,7 +14,7 @@ from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer, model_validator
 
 from swasthyoid import pii
 from swasthyoid.api.deps import Actor, ApiError, client_info, get_conn, idempotent, require
@@ -29,11 +30,12 @@ def _text(limit):
     return Annotated[str, StringConstraints(strip_whitespace=True, max_length=limit)]
 
 
-class Vaccination(BaseModel):
+def _required(limit):
+    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=limit)]
+
+
+class Dated(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    name_as_written: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-    dose_label: _text(100) | None = None
-    facility_name: _text(200) | None = None
     date: date
     date_precision: Literal["day", "month", "year"] = "day"
 
@@ -47,43 +49,109 @@ class Vaccination(BaseModel):
         return self
 
 
-class Correction(Vaccination):
+class Vaccination(Dated):
+    name_as_written: _required(200)
+    dose_label: _text(100) | None = None
+    facility_name: _text(200) | None = None
+
+
+class Symptom(Dated):
+    symptom_text: _required(300)
+    severity: Annotated[int, Field(strict=True, ge=0, le=10)] | None = None  # the patient's own number, never interpreted
+
+    @field_serializer("severity")
+    def _out_of_ten(self, value):
+        return None if value is None else f"{value}/10"  # says what it is wherever the payload is shown as written
+
+
+class OwnHistory(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    history_kind: Literal["allergy", "condition", "operation", "medicine", "family"]
+    history_text: _required(300)
+    since_text: _text(100) | None = None  # "since childhood", "2015": as typed. The event's date is the day it was told
+
+
+class Reason(BaseModel):
     reason: _text(500) = ""
 
 
-def _save(conn, request, a, body, supersedes=None):
-    payload = {k: v for k, v in body.model_dump(include={"name_as_written", "dose_label", "facility_name"}).items() if v}
+class VaccinationCorrection(Vaccination, Reason):
+    pass
+
+
+class SymptomCorrection(Symptom, Reason):
+    pass
+
+
+class OwnHistoryCorrection(OwnHistory, Reason):
+    pass
+
+
+def _save(conn, request, a, event_type, body, day, supersedes=None):
+    payload = {k: v for k, v in body.model_dump(exclude={"date", "date_precision", "reason"}).items() if v}
     if supersedes:
         payload["correction_reason"] = body.reason
     with conn.transaction():
         event = events_provenance.append(
-            conn, patient_id=a.id, event_type="vaccination", event_date=body.date, date_precision=body.date_precision, actor_id=a.id,
+            conn, patient_id=a.id, event_type=event_type, event_date=day, date_precision=getattr(body, "date_precision", "day"), actor_id=a.id,
             actor_role=a.role, source_type="patient_entry", verification_status="patient_reported", payload=payload, supersedes=supersedes)
-        audit.append(conn, action="vaccination.correct" if supersedes else "vaccination.create", result="allow", actor_id=a.id,
+        audit.append(conn, action=f"{event_type}.correct" if supersedes else f"{event_type}.create", result="allow", actor_id=a.id,
                      actor_role=a.role, device_id=a.device_id, patient_id=a.id, resource_type="event", resource_id=event["id"],
                      **client_info(request))
     return event_view(event)
 
 
-@router.post("/vaccinations", status_code=201)
-def add_vaccination(body: Vaccination, request: Request, conn=Depends(get_conn), a: Actor = Depends(patient_only)):
-    return idempotent(conn, request, a, body, lambda: _save(conn, request, a, body))
+def _add(conn, request, a, event_type, body):
+    day = getattr(body, "date", None) or datetime.now(BD).date()
+    return idempotent(conn, request, a, body, lambda: _save(conn, request, a, event_type, body, day))
 
 
-@router.post("/vaccinations/{event_id}/correct", status_code=201)
-def correct_vaccination(event_id: UUID, body: Correction, request: Request, conn=Depends(get_conn), a: Actor = Depends(patient_only)):
+def _correct(conn, request, a, event_type, event_id, body):
     def work():
         if not body.reason:
             raise ApiError(422, "reason_required", "A correction needs a reason.")
-        if not conn.execute("SELECT 1 FROM events WHERE id = %s AND patient_id = %s AND event_type = 'vaccination'",
-                            [event_id, a.id]).fetchone():
-            raise ApiError(404, "not_found", "No vaccination with this id.")
+        old = conn.execute("SELECT event_date FROM events WHERE id = %s AND patient_id = %s AND event_type = %s",
+                           [event_id, a.id, event_type]).fetchone()
+        if not old:
+            raise ApiError(404, "not_found", "No entry of this kind with this id.")
         try:
-            return _save(conn, request, a, body, supersedes=event_id)
+            return _save(conn, request, a, event_type, body, getattr(body, "date", None) or old[0], supersedes=event_id)
         except psycopg.errors.UniqueViolation:  # one successor per event
             raise ApiError(409, "already_corrected", "This entry was already corrected. Correct the newest version.")
 
     return idempotent(conn, request, a, body, work)
+
+
+@router.post("/vaccinations", status_code=201)
+def add_vaccination(body: Vaccination, request: Request, conn=Depends(get_conn), a: Actor = Depends(patient_only)):
+    return _add(conn, request, a, "vaccination", body)
+
+
+@router.post("/vaccinations/{event_id}/correct", status_code=201)
+def correct_vaccination(event_id: UUID, body: VaccinationCorrection, request: Request, conn=Depends(get_conn),
+                        a: Actor = Depends(patient_only)):
+    return _correct(conn, request, a, "vaccination", event_id, body)
+
+
+@router.post("/symptoms", status_code=201)
+def add_symptom(body: Symptom, request: Request, conn=Depends(get_conn), a: Actor = Depends(patient_only)):
+    return _add(conn, request, a, "symptom", body)
+
+
+@router.post("/symptoms/{event_id}/correct", status_code=201)
+def correct_symptom(event_id: UUID, body: SymptomCorrection, request: Request, conn=Depends(get_conn), a: Actor = Depends(patient_only)):
+    return _correct(conn, request, a, "symptom", event_id, body)
+
+
+@router.post("/own-history", status_code=201)
+def add_own_history(body: OwnHistory, request: Request, conn=Depends(get_conn), a: Actor = Depends(patient_only)):
+    return _add(conn, request, a, "own_history", body)
+
+
+@router.post("/own-history/{event_id}/correct", status_code=201)
+def correct_own_history(event_id: UUID, body: OwnHistoryCorrection, request: Request, conn=Depends(get_conn),
+                        a: Actor = Depends(patient_only)):
+    return _correct(conn, request, a, "own_history", event_id, body)
 
 
 class Note(BaseModel):

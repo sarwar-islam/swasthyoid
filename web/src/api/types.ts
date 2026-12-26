@@ -245,7 +245,7 @@ export type Provenance = "document_verified" | "patient_reported";
 /** Who checked an entry against the paper (audit C-05); null: nobody, the patient reported it. */
 export type CheckedBy = "staff" | "patient" | null;
 export type EventType = "visit" | "diagnosis" | "medication" | "lab_result" | "allergy" | "follow_up" | "prescription" | "vital_reading"
-  | "admission" | "discharge" | "vaccination";
+  | "admission" | "discharge" | "vaccination" | "symptom" | "own_history";
 
 /** An item of GET /patients/{id}/timeline?from&to&type. BUILT (B4a; C4 mandatory fields, trimmed to what the UI shows). */
 export interface TimelineEvent {
@@ -274,6 +274,12 @@ export interface VaccinationEntry {
   date_precision: "day" | "month" | "year";
   reason?: string;
 }
+/** POST /symptoms and /own-history (and `/{event_id}/correct`, with a `reason`): timeline events, always patient_reported, in the patient's
+ * own words. `severity` is their own number from 0 to 10; its payload reads "6/10". An own history entry has no date of its own: the event's
+ * date is the day it was told. */
+export type HistoryKind = "allergy" | "condition" | "operation" | "medicine" | "family";
+export interface SymptomEntry { symptom_text: string; severity: number | null; date: string; date_precision: "day" | "month" | "year"; reason?: string }
+export interface OwnHistoryEntry { history_kind: HistoryKind; history_text: string; since_text: string | null; reason?: string }
 /** GET, PUT /me/visit-note: one text for the next doctor; "" and null when there is none. */
 export interface VisitNote { text: string; written_at: string | null }
 /** POST /me/phone: a new sign-in number, with the current password; answers with the patient's own Me. */
@@ -356,6 +362,8 @@ export interface Reminder {
   as_written: string; // repeats the verified prescription; never a suggested dose
   times: string[]; // "08:00" in Bangladesh, picked by the patient; PATCH { times } while it is active
   source_event_id: string; // a document_verified event
+  // the patient's own count, in tablets, spoons or puffs: every "taken" lowers `left` by `each`. PATCH { stock } while it is active; null stops
+  stock: { left: number; each: number; warn_at: number } | null;
   log: Array<{ action: ReminderLogAction; at: string }>;
 }
 
@@ -425,7 +433,10 @@ export interface Summary {
   model_id: string | null;
   fallback_reason: string | null;
   sections: Array<{ id: SummarySectionId; note: "not_recorded" | null; sentences: Cited[]; truncated: number }>;
-  patient_reported: Array<Cited & { source?: VitalSource | null }>; // home vitals and vaccinations: a separate section, never verified
+  // what the patient measured or told: a separate section, never verified. `kind`: of an own history entry only
+  patient_reported: Array<Cited & { event_type: EventType; source?: VitalSource | null; kind?: HistoryKind | null }>;
+  // recorded after this doctor last read the record under an earlier consent; null when they never did
+  new_since: { since: string; entries: Array<Cited & { event_type: EventType; kind?: HistoryKind | null }>; truncated: number } | null;
   patient_note: VisitNote | null; // the patient's own words for this visit, or null
 }
 
@@ -690,6 +701,7 @@ export type NotificationKind = "consent_request" | "consent_granted" | "assist_r
   | "password_changed" | "phone_changed" // from the account page; security notices
   | "appointment_approved" | "appointment_declined" | "appointment_cancelled" // what the doctor decided
   | "reminder" // M8: a clock time the patient picked has come
+  | "medicine_low" // the patient's own count of a medicine reached the number they chose; not which one
   | "vital_critical" | "vital_flagged"; // M13 (P6): a home reading an approved threshold rule fired on
 export interface PatientNotification {
   id: string;

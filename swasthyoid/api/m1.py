@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
-from swasthyoid import pii
+from swasthyoid import fhir, pii
 from swasthyoid.api import entries, timeline
 from swasthyoid.api.deps import (
     Actor, ApiError, actor, client_info, get_conn, idempotent, person_labels, require,
@@ -667,14 +667,15 @@ def export(request: Request, conn=Depends(get_conn), a: Actor = Depends(require(
     audit.append(conn, action="patient.export", result="allow", actor_id=a.id, actor_role=a.role, patient_id=a.id,
                  device_id=a.device_id, **client_info(request))
     vitals = readings.listing(conn, a.id, limit=None)
-    vaccinations = [timeline.event_view(r) for r in events_provenance.timeline(conn, a.id, event_type="vaccination")]
-    home = {v["event_id"] for v in vitals + vaccinations}
+    own = {key: [timeline.event_view(r) for r in events_provenance.timeline(conn, a.id, event_type=kind)]
+           for key, kind in (("vaccinations", "vaccination"), ("symptoms", "symptom"), ("own_history", "own_history"))}
+    home = {v["event_id"] for v in sum(own.values(), vitals)}
     data = {
         "format": "swasthyoid-export",
         "exported_at": conn.execute("SELECT clock_timestamp()").fetchone()[0],
         "profile": me(conn, a),
         "events": [timeline.event_view(r) for r in events_provenance.timeline(conn, a.id) if r["id"] not in home],
-        "patient_reported": {"vitals": vitals, "vaccinations": vaccinations, "visit_note": entries.visit_note(conn, a.id)},
+        "patient_reported": {"vitals": vitals, **own, "visit_note": entries.visit_note(conn, a.id)},
         "reminders": reminders.list_reminders(conn, a.id),
         "appointments": appointments.for_patient(conn, a.id),
         "consents": [{k: v for k, v in c.items() if not k.startswith("code")} for c in list_consents(conn, a)],
@@ -683,3 +684,14 @@ def export(request: Request, conn=Depends(get_conn), a: Actor = Depends(require(
     }
     return JSONResponse(jsonable_encoder(data), headers={
         "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="swasthyoid-export.json"'})
+
+
+@router.get("/me/export/fhir")
+def export_fhir(request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
+    """The current entries in the form other health software reads (swasthyoid/fhir.py). Audited first, as the export above."""
+    audit.append(conn, action="patient.export", result="allow", reason="fhir", actor_id=a.id, actor_role=a.role, patient_id=a.id,
+                 device_id=a.device_id, **client_info(request))
+    events = [e for e in events_provenance.current_events(conn, a.id) if e["verification_status"] in events_provenance.TIMELINE_STATUSES]
+    return JSONResponse(fhir.bundle(me(conn, a), events, conn.execute("SELECT clock_timestamp()").fetchone()[0]),
+                        media_type="application/fhir+json", headers={
+        "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="swasthyoid-fhir.json"'})

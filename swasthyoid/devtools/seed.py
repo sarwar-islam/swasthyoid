@@ -161,6 +161,10 @@ def run(out=print):
                                                    "unit": unit, "context": context, "measured_at": at.isoformat()})
     call("POST", "/vaccinations", patient, json={"name_as_written": "SYNTH-VACCINE-01", "dose_label": "SYNTH dose 1",
                                                  "facility_name": "SYNTH Clinic", "date": day(400), "date_precision": "month"})
+    for kind, text, since in (("allergy", "SYNTH-ALLERGEN-02", "SYNTH since childhood"), ("operation", "SYNTH operation", "2015")):
+        call("POST", "/own-history", patient, json={"history_kind": kind, "history_text": text, "since_text": since})
+    for ago, severity in ((9, 6), (4, 4), (1, 3)):
+        call("POST", "/symptoms", patient, json={"symptom_text": "SYNTH headache", "severity": severity, "date": day(ago)})
     call("PUT", "/me/visit-note", patient, json={"text": NOTE})
     me = call("GET", "/me", patient)
 

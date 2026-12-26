@@ -1,31 +1,37 @@
 import { MessageCircleQuestionMark, Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import type { AiAnswer, DocumentView, EventType, Me, TimelineEvent, VitalType } from "../../api/types";
+import type { AiAnswer, DocumentView, EventType, HistoryKind, Me, TimelineEvent, VitalType } from "../../api/types";
 import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge, RowLink, useErrorText } from "../../components/ui";
 import { Dictate } from "../../components/Voice";
 import { formatDate, formatEventDate, formatNumber, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
-import { byDate, currentOf, LOOK, titleOf } from "./Timeline";
+import { byDate, currentOf, kindKey, LOOK, titleOf } from "./Timeline";
 
 /** The everyday words for each part of the record. Words only: nothing here is about health. */
-const TOPICS: Array<{ words: string[]; type: EventType; vital?: VitalType }> = [
+const TOPICS: Array<{ words: string[]; type: EventType; vital?: VitalType; kind?: HistoryKind }> = [
   { words: ["প্রেশার", "রক্তচাপ", "pressure", "bp"], type: "vital_reading", vital: "bp" },
   { words: ["সুগার", "শর্করা", "ডায়াবেটিস", "sugar", "glucose"], type: "vital_reading", vital: "glucose" },
   { words: ["নাড়ি", "হৃদস্পন্দন", "হার্ট রেট", "pulse", "heart rate"], type: "vital_reading", vital: "pulse" },
   { words: ["ওজন", "weight"], type: "vital_reading", vital: "weight" },
   { words: ["ওষুধ", "ঔষধ", "medicine", "medication", "tablet", "drug"], type: "medication" },
+  { words: ["ওষুধ", "ঔষধ", "medicine", "medication"], type: "own_history", kind: "medicine" },
   { words: ["পরীক্ষা", "রিপোর্ট", "টেস্ট", "test", "report", "lab"], type: "lab_result" },
   { words: ["অ্যালার্জি", "এলার্জি", "allerg"], type: "allergy" },
+  { words: ["অ্যালার্জি", "এলার্জি", "allerg"], type: "own_history", kind: "allergy" },
   { words: ["টিকা", "vaccin"], type: "vaccination" },
+  { words: ["উপসর্গ", "লক্ষণ", "symptom"], type: "symptom" },
+  { words: ["অপারেশন", "operation", "surgery"], type: "own_history", kind: "operation" },
+  { words: ["পরিবার", "বংশ", "family"], type: "own_history", kind: "family" },
+  { words: ["দীর্ঘদিনের রোগ", "long-term"], type: "own_history", kind: "condition" },
   { words: ["ডাক্তার", "প্রেসক্রিপশন", "doctor", "prescription"], type: "prescription" },
   { words: ["রোগনির্ণয়", "diagnos"], type: "diagnosis" },
   { words: ["ফলো-আপ", "আবার দেখা", "follow-up", "follow up", "next visit"], type: "follow_up" },
   { words: ["ভর্তি", "admi"], type: "admission" },
   { words: ["ছাড়পত্র", "discharge"], type: "discharge" },
 ];
-const NAMES = ["name_as_written", "test_name", "allergy_text", "diagnosis_text", "prescriber_name", "facility_name"];
+const NAMES = ["name_as_written", "test_name", "allergy_text", "diagnosis_text", "symptom_text", "history_text", "prescriber_name", "facility_name"];
 const plain = (s: string) => toAsciiDigits(s.normalize("NFC")).toLowerCase();
 
 /** The entries a question is about, newest first: those whose own name is in it, else everything of the kind it names. */
@@ -34,7 +40,8 @@ export function answerFrom(question: string, events: TimelineEvent[]): TimelineE
   const words = q.split(/[\s,?!।;:"'()]+/);
   const says = (w: string) => (/^[a-z]{1,3}$/.test(w) ? words.includes(w) : q.includes(w));
   const topics = TOPICS.filter((x) => x.words.some((w) => says(plain(w))));
-  const about = (e: TimelineEvent) => topics.some((x) => x.type === e.event_type && (!x.vital || x.vital === e.payload.vital_type));
+  const about = (e: TimelineEvent) => topics.some((x) => x.type === e.event_type && (!x.vital || x.vital === e.payload.vital_type)
+    && (!x.kind || x.kind === e.payload.history_kind));
   // a name's words of four letters or more; "Dr." and "250 mg" name nothing
   const named = (e: TimelineEvent) => NAMES.some((k) => plain(e.payload[k] ?? "").split(/[\s,.()]+/).some((w) => w.length > 3 && !/^\d/.test(w) && q.includes(w)));
   const all = currentOf(events).sort((a, b) => byDate(b, a));
@@ -52,8 +59,8 @@ export function EntryLines({ event: e }: { event: TimelineEvent }) {
   const { t, lang } = useI18n();
   return (
     <>
-      <span className="muted">{t(e.payload.vital_type ? `vitals.${e.payload.vital_type}` as Key : `tl.${e.event_type}` as Key)} · {formatEventDate(e, lang)}</span>
-      {(["dose_instruction", "duration", "result", "unit"] as const).filter((k) => e.payload[k] && !(k === "unit" && !e.payload.result))
+      <span className="muted">{t(e.payload.vital_type ? `vitals.${e.payload.vital_type}` as Key : kindKey(e))} · {formatEventDate(e, lang)}</span>
+      {(["dose_instruction", "duration", "result", "unit", "severity", "since_text"] as const).filter((k) => e.payload[k] && !(k === "unit" && !e.payload.result))
         .map((k) => <span key={k}><br />{t(`f.${k}`)}: <bdi>{e.payload[k]}</bdi></span>)}
       <br /><ProvenanceBadge value={markOf(e)} chw={byChw(e)} />
     </>
