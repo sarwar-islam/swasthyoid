@@ -751,4 +751,28 @@ export interface MedicineInfo {
   title: string | null;
   summary: string | null;
   url: string | null;
+  antibiotic: boolean; // true only when the source says so; false is also "not known"
+}
+/** Registered products with the very same ingredients, strength and form (POST /medicines/brands). */
+export interface SameMedicines {
+  items: Array<{ name: string; company: string }>;
+  more: boolean;
+}
+/** Which written names contain the same ingredient (POST /medicines/shared, at most 16 names). Names only: no clinical judgement. */
+export interface SharedIngredients {
+  shared: Array<{ ingredient: string; names: string[] }>;
+  unknown: string[]; // not found, so not compared
+}
+/** A lab test that can be explained (GET /lab-tests). */
+export interface LabTest {
+  id: string;
+  name: string;
+  name_bn: string;
+  also: string[]; // other names on reports, for searching
+}
+/** What MedlinePlus says a test is and is used for; nulls when its page did not come back (POST /lab-tests/about). */
+export interface LabTestInfo {
+  title: string | null;
+  parts: Array<{ heading: string; lines: string[] }>;
+  url: string | null;
 }

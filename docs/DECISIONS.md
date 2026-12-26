@@ -3544,3 +3544,24 @@ email line under "Forgotten" in "Every account signs in the same way", and gatew
   `NOTIFY_CHANNEL`, `BREVO_API_KEY`, `EMAIL_FROM`; the email columns in the schema (an existing database keeps them, unused).
 - **Known gaps:** an assisted session or a code request needs the patient's own app open, so a patient without a phone cannot use
   them. Whoever can open the patient's signed-in app can see the code, as whoever held the phone could read the SMS.
+
+## Know your lab test, and more about a medicine (owner decision 2026-12-26)
+
+Four additions to "Know your medicine", under the same rules: public sources, free, asked only when the patient asks, facts and
+never a clinical judgement. Patients only; no record is read or written by these routes.
+
+- **Lab tests** (`/patient/lab-tests`, `swasthyoid/labtests.py`). A fixed table of common tests with their LOINC codes. The patient
+  picks a test; the page shows what it is and what it is used for, from MedlinePlus, in its own English. MedlinePlus answers a code with
+  several pages, so only the page named in the table is ever shown. "What do the results mean", ranges and advice are left out, and
+  nothing is said about the patient's own result. The search runs in the browser: the test's name on a report is not sent.
+- **One ingredient under two names** (`POST /medicines/shared`, on "Check my record"). At most 16 names, because 24 took 32 seconds
+  and the web waits 30. A name counts only for what every registered product of exactly that name contains. Names that were not found are
+  listed as not compared. The page says to ask a doctor or pharmacist and not to stop a medicine; "none found" says it does not mean safe.
+  It is not an interaction check, sends no alert and feeds nothing else.
+- **Other brands with the same content** (`POST /medicines/brands`): the same ingredients, strength and form in the DGDA registry. It never
+  says that one may replace another, and shows no price (the registry has none).
+- **Antibiotic mark:** shown when the ingredient itself is in WHO's ATC group J01 (through RxNorm). Medicines for tuberculosis (J04) are
+  another group and are not marked. When the source is silent there is no mark, and the page says that no mark proves nothing.
+- **Bangla:** the page's own words are Bangla; the descriptions stay English until a person has checked a translation.
+- **Sources' terms:** MedlinePlus, RxNorm and LOINC are named on the pages and no endorsement is implied. The LOINC licence page could not
+  be opened on 2026-12-26: **read https://loinc.org/license before real use.** The registry's missing terms are still open (above).

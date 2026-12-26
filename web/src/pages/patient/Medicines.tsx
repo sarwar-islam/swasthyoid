@@ -1,7 +1,7 @@
 import { ExternalLink, Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useLocation } from "react-router";
-import type { Medicine, MedicineInfo, MedicineSearch } from "../../api/types";
+import type { Medicine, MedicineInfo, MedicineSearch, SameMedicines } from "../../api/types";
 import { ErrorNote, Loading } from "../../components/ui";
 import { useI18n } from "../../i18n/i18n";
 import { useLoad, useSession } from "../../session";
@@ -20,6 +20,7 @@ function About({ medicine }: { medicine: Medicine }) {
       {info.data.items.map((i) => (
         <section key={i.ingredient} aria-label={i.ingredient}>
           <h4><bdi>{i.ingredient}</bdi></h4>
+          {i.antibiotic && <p className="notice"><strong>{t("med.antibiotic")}</strong> {t("med.antibiotic.what")}</p>}
           {i.summary && i.url ? (
             <>
               {i.title?.toLowerCase() !== i.ingredient.toLowerCase() && <p className="muted">{t("med.alsoCalled", { name: i.title ?? "" })}</p>}
@@ -33,9 +34,29 @@ function About({ medicine }: { medicine: Medicine }) {
   );
 }
 
+/** Registered products with the same content. A list of facts: it never says that one may replace another. */
+function Brands({ medicine: m }: { medicine: Medicine }) {
+  const { t } = useI18n();
+  const { api } = useSession();
+  const { ingredients, strength, form } = m;
+  const found = useLoad(() => api.request<SameMedicines>("POST", "/medicines/brands", { body: { ingredients, strength, form } }), []);
+  if (found.loading) return <Loading lines={2} />;
+  if (!found.data) return <ErrorNote error={found.error} onRetry={found.reload} />;
+  const others = found.data.items.filter((i) => i.name !== m.name || i.company !== m.company);
+  return (
+    <section aria-label={t("med.brands")} className="stack">
+      <p className="notice">{t("med.brands.ask")}</p>
+      {others.length ? <ul>{others.map((i) => <li key={`${i.name}|${i.company}`}><bdi>{i.name}</bdi>{i.company && <span className="muted"> · <bdi>{i.company}</bdi></span>}</li>)}</ul>
+        : <p>{t("med.brands.none")}</p>}
+      {found.data.more && <p className="muted">{t("med.brands.more")}</p>}
+    </section>
+  );
+}
+
 function MedicineCard({ medicine: m, onSame }: { medicine: Medicine; onSame: (ingredient: string) => void }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [brands, setBrands] = useState(false);
   return (
     <li className="card stack">
       <h3><bdi>{[m.name, m.form, m.strength].filter(Boolean).join(" · ")}</bdi></h3>
@@ -43,10 +64,12 @@ function MedicineCard({ medicine: m, onSame }: { medicine: Medicine; onSame: (in
       {m.ingredients.length > 0 && (
         <div className="actions">
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{t("med.use")}</button>
+          {m.strength && m.form && <button type="button" aria-expanded={brands} onClick={() => setBrands(!brands)}>{t("med.brands")}</button>}
           {m.ingredients.length === 1 && <button type="button" onClick={() => onSame(m.ingredients[0])}>{t("med.same")}</button>}
         </div>
       )}
       {open && <About medicine={m} />}
+      {brands && <Brands medicine={m} />}
     </li>
   );
 }

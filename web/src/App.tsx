@@ -25,6 +25,7 @@ import { Account } from "./pages/patient/Account";
 import { HealthSummary } from "./pages/patient/HealthSummary";
 import { RecordCheck } from "./pages/patient/RecordCheck";
 import { Trends } from "./pages/patient/Trends";
+import { LabTests } from "./pages/patient/LabTests";
 import { Medicines } from "./pages/patient/Medicines";
 import { PrimaryCare } from "./pages/patient/PrimaryCare";
 import { Vaccinations } from "./pages/patient/Vaccinations";
@@ -147,6 +148,7 @@ export function AppRoutes() {
           <Route path="vaccinations" element={<Vaccinations />} />
           <Route path="visit-note" element={<VisitNote />} />
           <Route path="medicines" element={<Medicines />} />
+          <Route path="lab-tests" element={<LabTests />} />
           <Route path="reminders" element={<Reminders />} />
           <Route path="help" element={<Triage />} />
           <Route path="first-aid" element={<FirstAid />} />

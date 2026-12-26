@@ -1,4 +1,4 @@
-import { AlarmClock, ClipboardList, HeartPulse, IdCard, LifeBuoy, MessageSquareText, Pill, Siren, Syringe } from "lucide-react";
+import { AlarmClock, ClipboardList, FlaskConical, HeartPulse, IdCard, LifeBuoy, MessageSquareText, Pill, Siren, Syringe } from "lucide-react";
 import { useI18n } from "../../i18n/i18n";
 import { TileList, type Tile } from "./More";
 
@@ -6,6 +6,7 @@ const TILES: Tile[] = [
   { to: "/patient/help", title: "more.help", desc: "more.help.desc", icon: LifeBuoy },
   { to: "/patient/vitals", title: "more.vitals", desc: "more.vitals.desc", icon: HeartPulse },
   { to: "/patient/medicines", title: "med.title", desc: "med.desc", icon: Pill },
+  { to: "/patient/lab-tests", title: "lt.title", desc: "lt.desc", icon: FlaskConical },
   { to: "/patient/reminders", title: "more.reminders", desc: "more.reminders.desc", icon: AlarmClock },
   { to: "/patient/vaccinations", title: "vac.title", desc: "vac.desc", icon: Syringe },
   { to: "/patient/visit-note", title: "vn.title", desc: "vn.desc", icon: MessageSquareText },

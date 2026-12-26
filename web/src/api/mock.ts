@@ -1,7 +1,7 @@
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
-  ChangePasswordBody, ChangePhoneBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, SimilarMedicine, NotificationKind, PasswordLoginBody, PatientProfile, PatientNotification, SignUpBody, VaccinationEntry, VisitNote,
+  ChangePasswordBody, ChangePhoneBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, LabTest, LabTestInfo, SameMedicines, SharedIngredients, SimilarMedicine, NotificationKind, PasswordLoginBody, PatientProfile, PatientNotification, SignUpBody, VaccinationEntry, VisitNote,
   QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
   Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
@@ -50,6 +50,10 @@ type CareScope = (typeof CARE_SCOPES)[number];
 const CLOSED_DOCS: DocumentView["status"][] = ["verified", "rejected"];
 
 type Handler = (request: ApiRequest, params: Record<string, string>) => ApiResponse | Promise<ApiResponse>;
+const LAB_TESTS: LabTest[] = [
+  { id: "synth-a", name: "SYNTH-TEST-A", name_bn: "নমুনা পরীক্ষা ক (SYNTH-TEST-A)", also: ["synth a"] },
+  { id: "synth-b", name: "SYNTH-TEST-B", name_bn: "নমুনা পরীক্ষা খ (SYNTH-TEST-B)", also: [] },
+];
 const MEDICINES: Medicine[] = [
   { name: "SYNTH-DRUG-003", ingredients: ["Synthol"], strength: "500 mg", form: "Tablet", company: "Synth Pharma" },
   { name: "SYNTH-DRUG-003", ingredients: ["Synthol"], strength: "120 mg/5 ml", form: "Syrup", company: "Synth Pharma" },
@@ -1390,9 +1394,29 @@ export function mockTransport(): Transport {
     ["POST", "/medicines/about", (r) => {
       if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
       const { ingredients = [] } = (r.body ?? {}) as { ingredients?: string[] };
-      return ok({ items: ingredients.map((ingredient): MedicineInfo => (ingredient === "Synthol" ? { ingredient, title: "Synthol (source name)",
+      return ok({ items: ingredients.map((ingredient): MedicineInfo => (ingredient === "Synthol" ? { ingredient, antibiotic: false, title: "Synthol (source name)",
         summary: "SYNTHETIC TEXT: a made-up description for the demo, not about a real medicine.", url: "https://medlineplus.gov/druginformation.html" }
-        : { ingredient, title: null, summary: null, url: null })) });
+        : { ingredient, title: null, summary: null, url: null, antibiotic: true })) });
+    }],
+    ["POST", "/medicines/brands", (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      return ok({ items: [{ name: "SYNTH-SAME-1", company: "Synth Pharma" }, { name: "SYNTH-SAME-2", company: "Synth Labs" }], more: false } satisfies SameMedicines);
+    }],
+    // the mock's rule: SYNTH-DRUG-003 and SYNTH-DRUG-004 contain Synthol; any other name is unknown
+    ["POST", "/medicines/shared", (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const { names = [] } = (r.body ?? {}) as { names?: string[] };
+      const known = names.filter((n) => /^SYNTH-DRUG-00[34]/.test(n));
+      return ok({ shared: new Set(known.map((n) => n.slice(0, 14))).size > 1 ? [{ ingredient: "Synthol", names: known }] : [],
+        unknown: names.filter((n) => !known.includes(n)) } satisfies SharedIngredients);
+    }],
+    ["GET", "/lab-tests", (r) => (authed(r) ? ok(LAB_TESTS) : who(r) ? roleDenied() : unauthenticated)],
+    ["POST", "/lab-tests/about", (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const { id } = (r.body ?? {}) as { id?: string };
+      if (!LAB_TESTS.some((x) => x.id === id)) return error(404, "not_found", "No lab test with this id.");
+      return ok((id === "synth-a" ? { title: "Synth A Test", url: "https://medlineplus.gov/lab-tests/", parts: [{ heading: "What is a synth A test?",
+        lines: ["SYNTHETIC TEXT: a made-up description for the demo, not about a real test."] }] } : { title: null, parts: [], url: null }) satisfies LabTestInfo);
     }],
     ["GET", "/reminders", (r) => (authed(r) ? ok(s.reminders) : unauthenticated)],
     ["PATCH", "/reminders/{id}", (r, p) => {
