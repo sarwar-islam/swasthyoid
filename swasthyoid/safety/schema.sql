@@ -78,6 +78,9 @@ CREATE INDEX IF NOT EXISTS safety_alerts_patient ON safety_alerts (patient_id, c
 CREATE OR REPLACE FUNCTION safety_alerts_guard() RETURNS trigger AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
+        IF being_erased(OLD.patient_id::text) THEN
+            RETURN OLD;
+        END IF;
         RAISE EXCEPTION 'safety alerts cannot be deleted';
     END IF;
     IF TG_OP = 'INSERT' THEN
@@ -120,7 +123,7 @@ CREATE TABLE IF NOT EXISTS safety_check_jobs (
 );
 CREATE INDEX IF NOT EXISTS safety_check_jobs_due ON safety_check_jobs (next_attempt_at) WHERE status = 'queued';
 DROP TRIGGER IF EXISTS safety_check_jobs_no_delete ON safety_check_jobs;
-CREATE TRIGGER safety_check_jobs_no_delete BEFORE DELETE ON safety_check_jobs FOR EACH ROW EXECUTE FUNCTION append_only();
+CREATE TRIGGER safety_check_jobs_no_delete BEFORE DELETE ON safety_check_jobs FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS safety_check_jobs_no_truncate ON safety_check_jobs;
 CREATE TRIGGER safety_check_jobs_no_truncate BEFORE TRUNCATE ON safety_check_jobs
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();
@@ -148,7 +151,7 @@ CREATE TABLE IF NOT EXISTS safety_checks (
 CREATE UNIQUE INDEX IF NOT EXISTS safety_checks_one_completed ON safety_checks (document_id) WHERE outcome = 'completed';
 CREATE INDEX IF NOT EXISTS safety_checks_patient ON safety_checks (patient_id, created_at DESC);
 DROP TRIGGER IF EXISTS safety_checks_no_change ON safety_checks;
-CREATE TRIGGER safety_checks_no_change BEFORE UPDATE OR DELETE ON safety_checks FOR EACH ROW EXECUTE FUNCTION append_only();
+CREATE TRIGGER safety_checks_no_change BEFORE UPDATE OR DELETE ON safety_checks FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS safety_checks_no_truncate ON safety_checks;
 CREATE TRIGGER safety_checks_no_truncate BEFORE TRUNCATE ON safety_checks FOR EACH STATEMENT EXECUTE FUNCTION append_only();
 
@@ -165,7 +168,7 @@ CREATE TABLE IF NOT EXISTS patient_thresholds (
 );
 DROP TRIGGER IF EXISTS patient_thresholds_no_change ON patient_thresholds;
 CREATE TRIGGER patient_thresholds_no_change BEFORE UPDATE OR DELETE ON patient_thresholds
-    FOR EACH ROW EXECUTE FUNCTION append_only();
+    FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS patient_thresholds_no_truncate ON patient_thresholds;
 CREATE TRIGGER patient_thresholds_no_truncate BEFORE TRUNCATE ON patient_thresholds
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();

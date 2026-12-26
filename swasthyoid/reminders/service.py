@@ -127,6 +127,11 @@ def update_status(conn, reminder_id, patient_id, next_status, actor):
         return _view(conn, reminder_id, patient_id)
 
 
+def pause_all(conn, patient_id, actor):
+    for (reminder_id,) in conn.execute("SELECT id FROM reminders WHERE patient_id = %s AND status = 'active'", [patient_id]).fetchall():
+        update_status(conn, reminder_id, patient_id, "paused", actor)
+
+
 def _next_fire(times, after=None):
     """The first of the "HH:MM" times (Bangladesh) after `after` (now)."""
     after = (after or datetime.now(BD)).astimezone(BD)

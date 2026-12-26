@@ -3694,3 +3694,9 @@ password recovery for patients stay out, by the same request.
   15 minutes the account waits. Setting up, use, failure, switching off and an admin's reset are in the audit log. An admin can clear anyone's but
   their own. **An only admin who lost phone and codes**: whoever runs the server runs
   `python -m swasthyoid.identity.second_factor reset +8801XXXXXXXXX`. A step that a session has given lasts as long as that session, renewals included.
+- **Deleting a patient account** (`swasthyoid/erasure.py`, "Password and number" page): asked for with the password; `ACCOUNT_DELETION_DAYS` (14) to take it back;
+  then the images and every row about the patient are deleted. On the request, at once: every consent ends in both directions, appointments are
+  cancelled, reminders pause, other devices are signed out. These stay ended when the request is taken back. The append-only tables allow a `DELETE`
+  only for a patient whose day has come and who is named in that transaction; the database checks it, not only the code. **The audit log stays whole**,
+  because it is append-only and hash-chained: it keeps a random patient id that no other row explains. LEGAL-PENDING: the 14 days, and whether the log may keep
+  the device id and address of past sign-ins.

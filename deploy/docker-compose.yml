@@ -33,6 +33,7 @@ services:
       <<: *env
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-300}
       SECOND_FACTOR_OPTIONAL_ROLES: ${SECOND_FACTOR_OPTIONAL_ROLES:-}
+      ACCOUNT_DELETION_DAYS: ${ACCOUNT_DELETION_DAYS:-14}
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"], interval: 10s, retries: 10 }
 
   # exit 2 means a configuration error: compose's "on-failure:5" stops retrying rather than looping forever

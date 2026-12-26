@@ -113,7 +113,7 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 | `api` | uvicorn, `--proxy-headers` | applies the schema at startup; `RATE_LIMIT_PER_MINUTE` per client address |
 | `worker-extract` | `python -m swasthyoid.workers.extract` | idles until an OCR adapter is approved (D18) |
 | `worker-safety` | `python -m swasthyoid.workers.safety` | no catalog: every check is `blocked: catalog_unavailable` (fail closed) |
-| `worker-notify` | `python -m swasthyoid.workers.deliver` | the in-app inbox only: no SMS, email or push |
+| `worker-notify` | `python -m swasthyoid.workers.deliver` | the in-app inbox only: no SMS, email or push; also deletes accounts whose day has come |
 | `web` | the built web app (live API mode, landing pre-rendered) | static files only |
 | `nginx` | edge proxy on port 80 | `/api` to api, the rest to web; CSP, HSTS, nosniff, no-referrer; 10 r/s per address on `/api`, 10 a minute on password sign-in |
 
@@ -131,6 +131,10 @@ sign-in, and the update locks nobody out. `SECOND_FACTOR_OPTIONAL_ROLES` (`docto
 be switched off for an admin or a reviewer, and any other value stops the start. A phone and recovery codes both lost: another admin clears it on
 the staff page. **An only admin** cannot do that, so run this where the server runs, with its `DATABASE_URL` and keys:
 `python -m swasthyoid.identity.second_factor reset +8801XXXXXXXXX`. It is written to the audit log.
+
+**Deleting an account:** a patient asks for it in the app and has `ACCOUNT_DELETION_DAYS` (14) to take it back; then the delivery worker deletes the
+images and every row about them, except the audit log. A backup taken before still holds the data: how long backups are kept is part of the same
+legal question, so delete old dumps on a schedule.
 
 **Synthetic demo data:** set `APP_ENV=development` in `deploy/.env`, then
 `docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile demo run --rm seed`. It fills an empty

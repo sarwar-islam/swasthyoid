@@ -31,7 +31,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS vital_readings_one_correction ON vital_reading
 
 DROP TRIGGER IF EXISTS vital_readings_no_change ON vital_readings;
 CREATE TRIGGER vital_readings_no_change BEFORE UPDATE OR DELETE ON vital_readings
-    FOR EACH ROW EXECUTE FUNCTION append_only();
+    FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS vital_readings_no_truncate ON vital_readings;
 CREATE TRIGGER vital_readings_no_truncate BEFORE TRUNCATE ON vital_readings
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();

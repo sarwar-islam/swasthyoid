@@ -23,6 +23,9 @@ ALTER TABLE patients ADD COLUMN IF NOT EXISTS ai_chat_opt_in boolean NOT NULL DE
 -- what the patient wants to tell the next doctor (api/entries.py): one text, encrypted; NULL when there is none
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS visit_note_enc text;
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS visit_note_at timestamptz;
+-- the patient asked for the account to be deleted (swasthyoid/erasure.py); both NULL when not, or when they took it back
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS deletion_requested_at timestamptz;
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS deletion_due_at timestamptz;
 -- Wrong passwords of the last 15 minutes per number, also for numbers without an account; known_device: the device had signed
 -- in to the account before
 CREATE TABLE IF NOT EXISTS password_failures (

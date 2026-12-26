@@ -60,8 +60,13 @@ export interface Me {
   phone_tail: string; // the last four digits only (UX-1)
   created_at: string;
   has_password: boolean; // false only for an account from before passwords
+  deletion_due_at?: string | null; // the patient asked for the account to be deleted: the day it is done (erasure.py)
   cloud_ai_available?: boolean; // the server has a cloud AI (OpenRouter, Groq or Gemini) set up; only then can cloud_ai_opt_in be turned on
 }
+
+/** GET /me/deletion; POST /me/deletion { current_password } (403 `invalid_password`); POST /me/deletion/cancel (204). BUILT (erasure.py). */
+export interface DeletionTerms { days: number } // how long the patient has to take it back
+export interface DeletionDue { deletion_due_at: string }
 
 /** POST /me/ask { question, previous, language } (api/ask.py, owner decision 2026-12-26). BUILT. The AI only picks entries and words the
  * sentence; every {event_id, field, value} is what the record holds. `parts` is null when its wording did not pass the server's checks
@@ -706,7 +711,7 @@ export interface QrConsentRequest {
  * later closed stays as history. */
 export type NotificationKind = "consent_request" | "consent_granted" | "assist_request" | "caregiver_request" | "caregiver_granted" | "emergency_access"
   | "new_device" // a sign-in from a device new to the account
-  | "password_changed" | "phone_changed" // from the account page; security notices
+  | "password_changed" | "phone_changed" | "account_deletion" // from the account page; security notices
   | "appointment_approved" | "appointment_declined" | "appointment_cancelled" // what the doctor decided
   | "reminder" // M8: a clock time the patient picked has come
   | "medicine_low" // the patient's own count of a medicine reached the number they chose; not which one

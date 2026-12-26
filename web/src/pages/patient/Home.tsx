@@ -6,6 +6,7 @@ import { byChw, CopyButton, ErrorNote, Loading, markOf, ProvenanceBadge, RowLink
 import { formatDate, formatEventDate, formatNumber, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
+import { DeletionNotice } from "./Deletion";
 import { Empty, EmergencyInfo, HealthOverview, MedicinesToday, Privacy, RecentPapers, UpcomingVisits } from "./HomeSections";
 import { byDate, currentOf, LOOK, titleOf } from "./Timeline";
 
@@ -36,6 +37,7 @@ export function Home() {
 
   return (
     <>
+      {me.data?.deletion_due_at && <DeletionNotice due={me.data.deletion_due_at} onCancelled={me.reload} />}
       <div className="scene">
         <h1>{me.data ? t("home.welcome", { name: me.data.name }) : t("nav.home")}</h1>
         <section aria-labelledby="hid">

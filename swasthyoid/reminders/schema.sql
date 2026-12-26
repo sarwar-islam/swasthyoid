@@ -37,7 +37,7 @@ CREATE INDEX IF NOT EXISTS reminder_logs_reminder ON reminder_logs (reminder_id,
 
 DROP TRIGGER IF EXISTS reminder_logs_no_change ON reminder_logs;
 CREATE TRIGGER reminder_logs_no_change BEFORE UPDATE OR DELETE ON reminder_logs
-    FOR EACH ROW EXECUTE FUNCTION append_only();
+    FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS reminder_logs_no_truncate ON reminder_logs;
 CREATE TRIGGER reminder_logs_no_truncate BEFORE TRUNCATE ON reminder_logs
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();

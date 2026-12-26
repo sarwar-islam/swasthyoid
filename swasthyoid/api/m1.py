@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
-from swasthyoid import fhir, pii
+from swasthyoid import erasure, fhir, pii
 from swasthyoid.api import entries, timeline
 from swasthyoid.api.deps import (
     Actor, ApiError, actor, client_info, get_conn, idempotent, password_only, person_labels, require,
@@ -318,6 +318,25 @@ def change_phone(body: ChangePhoneBody, request: Request, conn=Depends(get_conn)
     except psycopg.errors.UniqueViolation:
         raise ApiError(409, "phone_registered", "This number already has an account.")
     return me(conn, a)
+
+
+@router.get("/me/deletion")
+def deletion_terms(a: Actor = Depends(require("patient"))):
+    """How many days the patient has to change their mind."""
+    return {"days": erasure.waiting_days()}
+
+
+@router.post("/me/deletion")
+def ask_deletion(body: CurrentPasswordBody, request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
+    """Delete this account after the waiting time (erasure.py), with the current password. 403 invalid_password."""
+    _recheck(conn, request, a, body.current_password)
+    return {"deletion_due_at": erasure.request(conn, a, **client_info(request))}
+
+
+@router.post("/me/deletion/cancel", status_code=204)
+def cancel_deletion(request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
+    if not erasure.cancel(conn, a, **client_info(request)):
+        raise ApiError(409, "not_allowed_state", "There is no deletion to take back.")
 
 
 class CloudAiBody(BaseModel):
@@ -679,13 +698,13 @@ def me(conn=Depends(get_conn),
     if a.role == "patient":
         p = conn.cursor(row_factory=dict_row).execute(
             "SELECT id, health_id, name_enc, phone_enc, dob, sex, language, cloud_ai_opt_in, ai_chat_opt_in, created_at, "
-            "password_hash IS NOT NULL AS has_password FROM patients WHERE id = %s",
+            "password_hash IS NOT NULL AS has_password, deletion_due_at FROM patients WHERE id = %s",
             [a.id]).fetchone()
         # UX-1 profile: the phone leaves the server only as its last four digits
         return {"id": p["id"], "health_id": p["health_id"], "name": pii.decrypt(p["name_enc"]), "language": p["language"],
                 "cloud_ai_opt_in": p["cloud_ai_opt_in"], "ai_chat_opt_in": p["ai_chat_opt_in"], "dob": p["dob"], "sex": p["sex"],
                 "phone_tail": pii.decrypt(p["phone_enc"])[-4:], "created_at": p["created_at"],
-                "has_password": p["has_password"],
+                "has_password": p["has_password"], "deletion_due_at": p["deletion_due_at"],
                 # whether the cloud AI step is configured on this server (the worker reads the same variable)
                 "cloud_ai_available": cloud_ai.available()}
     u = conn.cursor(row_factory=dict_row).execute(
@@ -730,7 +749,7 @@ def export(request: Request, conn=Depends(get_conn), a: Actor = Depends(require(
     """Everything this patient may already see, in one JSON file: profile, timeline events, reminders with their log,
     appointments, consents and access history.
     Home vitals are a separate `patient_reported` section, not mixed with verified events (c). Document images are left
-    out for now (d); deletion waits for the legal rules (S4). Audited before anything is read, so it fails closed."""
+    out for now (d). Audited before anything is read, so it fails closed."""
     audit.append(conn, action="patient.export", result="allow", actor_id=a.id, actor_role=a.role, patient_id=a.id,
                  device_id=a.device_id, **client_info(request))
     vitals = readings.listing(conn, a.id, limit=None)

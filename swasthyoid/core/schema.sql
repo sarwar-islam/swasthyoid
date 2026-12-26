@@ -30,6 +30,25 @@ BEGIN
     RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
 END $$ LANGUAGE plpgsql;
 
+-- The one exception: a patient whose deletion is due (swasthyoid/erasure.py, which names them in this transaction's setting).
+-- The audit log has no exception.
+CREATE OR REPLACE FUNCTION being_erased(whose text) RETURNS boolean AS $$
+BEGIN
+    IF coalesce(current_setting('swasthyoid.erase', true), '') = '' THEN
+        RETURN false;
+    END IF;
+    RETURN EXISTS (SELECT 1 FROM patients WHERE id::text = current_setting('swasthyoid.erase', true)
+                   AND deletion_due_at <= clock_timestamp() AND (whose IS NULL OR id::text = whose));
+END $$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION append_only_until_erased() RETURNS trigger AS $$
+BEGIN
+    IF TG_OP = 'DELETE' AND being_erased(to_jsonb(OLD) ->> 'patient_id') THEN
+        RETURN OLD;
+    END IF;
+    RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
+END $$ LANGUAGE plpgsql;
+
 DROP TRIGGER IF EXISTS audit_logs_no_change ON audit_logs;
 CREATE TRIGGER audit_logs_no_change BEFORE UPDATE OR DELETE ON audit_logs
     FOR EACH ROW EXECUTE FUNCTION append_only();
@@ -91,7 +110,7 @@ CREATE INDEX IF NOT EXISTS events_patient_type ON events (patient_id, event_type
 
 DROP TRIGGER IF EXISTS events_no_change ON events;
 CREATE TRIGGER events_no_change BEFORE UPDATE OR DELETE ON events
-    FOR EACH ROW EXECUTE FUNCTION append_only();
+    FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 
 DROP TRIGGER IF EXISTS events_no_truncate ON events;
 CREATE TRIGGER events_no_truncate BEFORE TRUNCATE ON events
@@ -133,7 +152,7 @@ CREATE TABLE IF NOT EXISTS consent_events (
 
 DROP TRIGGER IF EXISTS consent_events_no_change ON consent_events;
 CREATE TRIGGER consent_events_no_change BEFORE UPDATE OR DELETE ON consent_events
-    FOR EACH ROW EXECUTE FUNCTION append_only();
+    FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 
 DROP TRIGGER IF EXISTS consent_events_no_truncate ON consent_events;
 CREATE TRIGGER consent_events_no_truncate BEFORE TRUNCATE ON consent_events

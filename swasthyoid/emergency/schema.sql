@@ -39,6 +39,9 @@ CREATE INDEX IF NOT EXISTS emergency_sessions_ends ON emergency_sessions (ends_a
 CREATE OR REPLACE FUNCTION emergency_sessions_guard() RETURNS trigger AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
+        IF being_erased(OLD.patient_id::text) THEN
+            RETURN OLD;
+        END IF;
         RAISE EXCEPTION 'emergency sessions cannot be deleted';
     END IF;
     IF (NEW.id, NEW.doctor_id, NEW.patient_id, NEW.reason, NEW.facility, NEW.fields_shown, NEW.started_at, NEW.ends_at)

@@ -1,6 +1,6 @@
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
-  AccessEntry, Appointment, AuditEntry, SecondFactorState, TotpSecret, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
+  AccessEntry, Appointment, AuditEntry, DeletionDue, DeletionTerms, SecondFactorState, TotpSecret, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
   ChangePasswordBody, ChangePhoneBody, EmergencyReview, EmergencySession, EventType, ExtractedField, ExtractionResponse, FieldRow, HistoryKind, Me, Medicine, MedicineInfo, MedicineSearch, LabTest, LabTestInfo, SameMedicines, SharedIngredients, SimilarMedicine, NotificationKind, PasswordLoginBody, PatientProfile, PatientNotification, SignUpBody, VisitNote,
   QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
   Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
@@ -1024,6 +1024,25 @@ export function mockTransport(): Transport {
       s.passwords.set(s.account, body.new_password);
       notify("password_changed", null, []);
       return signedIn(r, MOCK_PATIENT_ID, "patient");
+    }],
+    // deleting the account, as the server; the day itself never comes in the mock
+    ["GET", "/me/deletion", (r) => (authed(r) ? ok({ days: 14 } satisfies DeletionTerms) : unauthenticated)],
+    ["POST", "/me/deletion", (r) => {
+      if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
+      if (s.passwords.get(s.account) !== (r.body as { current_password?: string }).current_password) return error(403, "invalid_password", "The current password is wrong.");
+      if (!s.me.deletion_due_at) {
+        s.me.deletion_due_at = new Date(Date.now() + 14 * 86_400_000).toISOString();
+        s.consents.forEach((c) => { c.status = c.status === "pending" ? "declined" : c.status === "active" || c.status === "suspended" ? "revoked" : c.status; });
+        s.reminders.forEach((m) => { if (m.status === "active") m.status = "paused"; });
+        notify("account_deletion", null, []);
+      }
+      return ok({ deletion_due_at: s.me.deletion_due_at } satisfies DeletionDue);
+    }],
+    ["POST", "/me/deletion/cancel", (r) => {
+      if (!authed(r)) return unauthenticated;
+      if (!s.me.deletion_due_at) return error(409, "not_allowed_state", "There is no deletion to take back.");
+      s.me.deletion_due_at = null;
+      return ok(null, 204);
     }],
     ["POST", "/me/phone", (r) => {
       if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;

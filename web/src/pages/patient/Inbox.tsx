@@ -30,7 +30,7 @@ export function Inbox() {
   const TEXT: Record<Exclude<PatientNotification["kind"], "emergency_access">, Key> = {
     consent_request: "inbox.consent", consent_granted: "inbox.consentGranted",
     assist_request: "inbox.assist", caregiver_request: "inbox.caregiver", caregiver_granted: "inbox.caregiverGranted",
-    new_device: "inbox.newDevice", password_changed: "inbox.passwordChanged", phone_changed: "inbox.phoneChanged",
+    new_device: "inbox.newDevice", password_changed: "inbox.passwordChanged", phone_changed: "inbox.phoneChanged", account_deletion: "inbox.accountDeletion",
     reminder: "inbox.reminder", medicine_low: "inbox.medicineLow",
     appointment_approved: "inbox.aptApproved", appointment_declined: "inbox.aptDeclined", appointment_cancelled: "inbox.aptCancelled",
     vital_critical: "vitals.critical", vital_flagged: "vitals.flagged", // M13: the approved rule text follows (P6)
@@ -70,7 +70,7 @@ export function Inbox() {
                 : appointment(n) ? <Link to="/patient/appointments">{t("nav.appointments")}</Link>
                 : reminder(n) ? <Link to="/patient/reminders">{t("inbox.openReminders")}</Link>
                 : n.kind === "new_device" ? <Link to="/patient/more">{t("sessions.title")}</Link>
-                : ["password_changed", "phone_changed"].includes(n.kind) ? <Link to="/patient/account">{t("account.title")}</Link>
+                : ["password_changed", "phone_changed", "account_deletion"].includes(n.kind) ? <Link to="/patient/account">{t("account.title")}</Link>
                 : <Link to={`/patient/consent${["caregiver_request", "consent_request", "assist_request"].includes(n.kind) ? "?tab=requests" : ""}`}>{t(n.kind === "caregiver_request" ? "inbox.answer" : "pqr.toConsent")}</Link>}
               {!n.read_at && <button type="button" aria-describedby={`note-${n.id}`} onClick={() => markRead(n)}>{t("inbox.read")}</button>}
             </div>

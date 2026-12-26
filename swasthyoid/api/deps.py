@@ -13,7 +13,7 @@ from fastapi import Depends, Request
 from fastapi.encoders import jsonable_encoder
 from psycopg.types.json import Jsonb
 
-from swasthyoid import db, pii, runtime_mode
+from swasthyoid import db, erasure, pii, runtime_mode
 from swasthyoid.capture import extraction_crypto
 from swasthyoid.core import audit, consent_authz
 from swasthyoid.identity import sessions
@@ -39,6 +39,7 @@ def check_config():
     """Refuse to start if APP_ENV=test lacks its confirmation (runtime_mode)."""
     runtime_mode.check_test_mode_config()
     sessions.optional_second_factor()
+    erasure.waiting_days()
     try:  # extracted text is stored sealed (D2): refuse to start without the key
         extraction_crypto.check_key()
     except extraction_crypto.KeyError_ as problem:
