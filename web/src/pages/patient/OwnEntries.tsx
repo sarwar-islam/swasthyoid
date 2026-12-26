@@ -6,7 +6,7 @@ import { ErrorNote, Loading, ProvenanceBadge, Section } from "../../components/u
 import { formatEventDate, formatNumber, localDigits, partFromDayFirst, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
-import { DOB_MIN, dobMax } from "./Login";
+import { DOB_MIN, dobMax } from "../../components/Fields";
 import { byDate, currentOf, HISTORY_KINDS, kindKey } from "./Timeline";
 
 /** "17/08/2021", "08/2021" or "2021": as much of the date as the card or the memory gives. null: not a date from 1900 to today. */

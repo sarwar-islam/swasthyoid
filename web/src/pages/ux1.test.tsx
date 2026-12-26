@@ -215,7 +215,7 @@ describe("UX-1 landing, profile and records", () => {
       expect(screen.getByText(`•••••••${MOCK_PHONE.slice(-4)}`)).toBeTruthy();
       expect(screen.queryByRole("textbox")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Edit details" : "তথ্য বদলান" }));
-      expect(screen.getAllByRole("textbox").length).toBe(2); // name and date of birth; never the Health ID or the phone
+      expect(screen.getAllByRole("textbox").length).toBe(4); // name, and day, month and year of birth; never the Health ID or the phone
       expect(await axeViolations(container)).toEqual([]);
     });
 
@@ -237,7 +237,7 @@ describe("UX-1 profile editing", () => {
     renderApp("/patient/profile", { lang: "en", signedIn: true, transport: async (r) => { seen.push(r); return inner(r); } });
     fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Synthetic Renamed" } });
-    fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "30/06/1985" } });
+    fireEvent.change(screen.getByLabelText("Day"), { target: { value: "30/06/1985" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Synthetic Renamed")).toBeTruthy();
     expect(screen.getByText("Saved your details.")).toBeTruthy();
@@ -250,9 +250,9 @@ describe("UX-1 profile editing", () => {
     const inner = mockTransport();
     renderApp("/patient/profile", { lang: "en", signedIn: true, transport: async (r) => { seen.push(r.method); return inner(r); } });
     fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
-    fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "31/02/1985" } });
+    fireEvent.change(screen.getByLabelText("Day"), { target: { value: "31/02/1985" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByText(/That date of birth isn.t right/)).toBeTruthy();
     expect(seen).not.toContain("PUT");
   });
 });

@@ -1,14 +1,15 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
 import { apiMode } from "../../api";
 import { MOCK_ADMIN_PHONE, MOCK_DOCTOR_PHONE, MOCK_PASSWORD, MOCK_PHONE, MOCK_REVIEWER_PHONE, MOCK_VERIFIER_PHONE } from "../../api/mockConstants";
 import type { PatientProfile, TokenPair } from "../../api/types";
 import { LanguageToggle, ThemeSelect } from "../../components/Controls";
+import { BirthDate, birthDate, FieldError, focusField, mobileNumber } from "../../components/Fields";
 import { BoatMark } from "../../components/River";
 import { SkipLink } from "../../shells/Shells";
 import { ErrorNote } from "../../components/ui";
-import { isoFromDayFirst, toAsciiDigits, useI18n } from "../../i18n/i18n";
+import { toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { OFFLINE_PATH } from "../../offline";
 import { accountOf, homeOf, portalOf, useSession } from "../../session";
@@ -24,11 +25,9 @@ export const weakPassword = (password: string, phone: string): boolean => {
 const PASSWORD_ERRORS = ["weak_password", "invalid_password", "too_many_passwords"];
 type Portal = "patient" | "doctor" | "verifier" | "console";
 const PORTALS: Portal[] = ["patient", "doctor", "verifier", "console"];
-/** The portal a role works in (the console holds two roles). */
-
-// the same bounds as the server (api/m1.py): a typing check, from 1900 to today in Bangladesh (UTC+6)
-export const DOB_MIN = "1900-01-01";
-export const dobMax = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
+// a press on the button leaves the focus in the field: an error that appears on leaving it would move the button away from the press
+const keepField = (e: MouseEvent) => e.preventDefault();
+type Field = "name" | "dob" | "sex" | "phone" | "password"; // also the ids of the fields, in their order on the page
 
 /** M1 sign-in, the same for every account (owner decisions 2026-12-15 and 2026-12-25): sign up with your details, number and a
  * password; sign in with the number and the password; no code. A staff member's forgotten password is replaced by an
@@ -49,6 +48,8 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const [draft, setDraft] = useState<PatientProfile>({ name: "", dob: "", sex: "", language: lang });
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false); // two quick presses arrive before the button is drawn as busy
+  const [left, setLeft] = useState<Partial<Record<Field, boolean>>>({}); // fields the person has finished with once
   const [entered, setEntered] = useState(false); // this form signed them in, not an earlier session
   useEffect(() => restore(account), [restore, account]); // signed in already: no need to ask again
   const title = t(signup ? `login.signup.${portal}` as Key : "login.title");
@@ -56,7 +57,23 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     document.title = `${title} · ${t(`portal.${portal}`)} · SwasthyoID`;
     return () => { document.title = "SwasthyoID"; };
   }, [title, portal, t]);
+  // what is wrong with each field now, in the order of the page; said once the field was left or the form was sent
+  const wrong: Partial<Record<Field, Key>> = {
+    ...(signup && !draft.name.trim() && { name: "err.name_required" }),
+    ...(signup && !staff && !birthDate(draft.dob) && { dob: "err.invalid_dob" }),
+    ...(signup && !staff && !draft.sex && { sex: "err.sex_required" }),
+    ...(!mobileNumber(phone) && { phone: "err.invalid_phone" }),
+    ...(!password ? { password: "err.password_required" } : signup && weakPassword(password, phone) && { password: "err.weak_password" }),
+  };
+  const said = (field: Field) => left[field] && wrong[field];
+  const leave = (field: Field) => () => setLeft((l) => ({ ...l, [field]: true }));
+
   async function run(action: () => Promise<void>) {
+    const first = Object.keys(wrong)[0];
+    setLeft({ name: true, dob: true, sex: true, phone: true, password: true });
+    if (first) return focusField(first);
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -64,6 +81,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     } catch (e) {
       setError(e);
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -72,27 +90,21 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     setEntered(true);
     signIn(tokens); // the render below then leaves this page
   };
-  const strongEnough = () => {
-    if (weakPassword(password, phone)) throw new ApiError(422, "weak_password", "");
-  };
 
   const onPhone = (e: FormEvent) => {
     e.preventDefault();
     run(async () => enter(await api.request<TokenPair>("POST", "/auth/password/login", { body: {
-      phone: toAsciiDigits(phone.trim()), password, device_id: deviceId, account } })));
+      phone: mobileNumber(phone), password, device_id: deviceId, account } })));
   };
 
   const onProfile = (e: FormEvent) => {
     e.preventDefault();
     run(async () => {
-      const dob = staff ? "" : isoFromDayFirst(draft.dob);
-      if (!staff && (!dob || dob < DOB_MIN || dob > dobMax())) throw new ApiError(422, "invalid_dob", "");
-      strongEnough();
       const name = draft.name.trim();
       enter(await api.request<TokenPair>("POST", "/auth/password/register", { body: {
-        phone: toAsciiDigits(phone.trim()), password, device_id: deviceId, account,
+        phone: mobileNumber(phone), password, device_id: deviceId, account,
         ...(staff ? { staff: { role: portal, name } }
-          : { profile: { ...draft, dob: dob!, name, language: lang } }) } }));
+          : { profile: { ...draft, dob: birthDate(draft.dob)!, name, language: lang } }) } }));
     });
   };
 
@@ -105,16 +117,17 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
 
   const errorCode = error instanceof ApiError ? error.code : "";
   const passwordError = PASSWORD_ERRORS.includes(errorCode);
-  const phoneError = Boolean(error) && errorCode !== "invalid_dob" && !passwordError;
+  const phoneError = Boolean(error) && !passwordError;
   const passwordField = (fresh: boolean) => (
     <div className="field">
       <label htmlFor="password">{t("login.password")}</label>
       <input id="password" type={shown ? "text" : "password"} autoComplete={fresh ? "new-password" : "current-password"} required
-             maxLength={128} value={password} aria-invalid={passwordError}
-             aria-describedby={[passwordError && "password-error", fresh && "password-hint"].filter(Boolean).join(" ") || undefined}
-             onChange={(e) => setPassword(e.target.value)} />
+             maxLength={128} value={password} aria-invalid={passwordError || !!said("password")}
+             aria-describedby={["password-error", passwordError && "password-refused", fresh && "password-hint"].filter(Boolean).join(" ")}
+             onBlur={leave("password")} onChange={(e) => setPassword(e.target.value)} />
       {fresh && <span id="password-hint" className="hint">{t("login.passwordHint")}{!staff && <> {t("login.passwordKeep")}</>}</span>}
-      {passwordError && <div id="password-error"><ErrorNote error={error} /></div>}
+      <FieldError id="password-error" error={said("password")} />
+      {passwordError && <div id="password-refused"><ErrorNote error={error} /></div>}
       <label className="check"><input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} /> {t("login.showPassword")}</label>
     </div>
   );
@@ -122,11 +135,11 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     <div className="field">
       <label htmlFor="phone">{t("login.phone")}</label>
       <input id="phone" type="tel" inputMode="tel" autoComplete="username" required value={phone}
-             aria-describedby={phoneError ? "phone-error phone-hint" : "phone-hint"}
-             aria-invalid={errorCode === "invalid_phone"} onChange={(e) => setPhone(e.target.value)} />
+             aria-describedby={`phone-error phone-hint${phoneError ? " phone-refused" : ""}`}
+             aria-invalid={errorCode === "invalid_phone" || !!said("phone")} onBlur={leave("phone")} onChange={(e) => setPhone(e.target.value)} />
       <span id="phone-hint" className="hint">{t("login.phoneHint")}</span>
-      {phoneError && <div id="phone-error"><ErrorNote error={error} />
-        {errorCode === "invalid_phone" && <p className="hint">{t("login.fixPhone")}</p>}</div>}
+      <FieldError id="phone-error" error={said("phone")} hint="login.fixPhone" />
+      {phoneError && <div id="phone-refused"><ErrorNote error={error} /></div>}
     </div>
   );
 
@@ -147,7 +160,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
             {/* the form is gone, so focus comes here and the message is read with it */}
             <button type="button" className="btn-primary" autoFocus aria-describedby="signed-in" onClick={() => navigate(`/${here}`)}>{t("login.goOwn")}</button>
             <button type="button" onClick={() => {
-              setPhone(""); setPassword(""); setEntered(false); signOut();
+              setPhone(""); setPassword(""); setEntered(false); setLeft({}); signOut();
             }}>{t("login.otherNumber")}</button>
           </div>
         </> : <>
@@ -161,7 +174,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
           <form onSubmit={onPhone} noValidate>
             {phoneField}
             {passwordField(false)}
-            <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy || !phone.trim() || !password}>{t("login.verify")}</button>
+            <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy} onMouseDown={keepField}>{t("login.verify")}</button>
           </form>
         )}
 
@@ -169,31 +182,27 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
           <form onSubmit={onProfile} noValidate>
             <div className="field">
               <label htmlFor="name">{t("login.name")}</label>
-              <input id="name" autoComplete="name" required maxLength={120} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+              <input id="name" autoComplete="name" required maxLength={120} value={draft.name} aria-invalid={!!said("name")} aria-describedby="name-error"
+                     onBlur={leave("name")} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+              <FieldError id="name-error" error={said("name")} />
             </div>
             {!staff && <>
-            <div className="field">
-              <label htmlFor="dob">{t("login.dob")}</label>
-              <input id="dob" inputMode="numeric" autoComplete="off" required value={draft.dob}
-                     aria-invalid={errorCode === "invalid_dob"} aria-describedby={errorCode === "invalid_dob" ? "dob-hint dob-error" : "dob-hint"}
-                     onChange={(e) => setDraft({ ...draft, dob: e.target.value })} />
-              <span id="dob-hint" className="hint">{t("f.dateHint")}</span>
-              {errorCode === "invalid_dob" && <div id="dob-error"><ErrorNote error={error} /></div>}
-            </div>
+            <BirthDate value={draft.dob} error={said("dob")} onLeave={leave("dob")} onChange={(dob) => setDraft({ ...draft, dob })} />
             <div className="field">
               <label htmlFor="sex">{t("login.sex")}</label>
-              <select id="sex" required value={draft.sex} onChange={(e) => setDraft({ ...draft, sex: e.target.value })}>
+              <select id="sex" required value={draft.sex} aria-invalid={!!said("sex")} aria-describedby="sex-error" onBlur={leave("sex")}
+                      onChange={(e) => setDraft({ ...draft, sex: e.target.value })}>
                 <option value="" disabled>{t("login.sex.choose")}</option>
                 <option value="F">{t("login.sex.F")}</option>
                 <option value="M">{t("login.sex.M")}</option>
                 <option value="O">{t("login.sex.O")}</option>
               </select>
+              <FieldError id="sex-error" error={said("sex")} />
             </div>
             </>}
             {phoneField}
             {passwordField(true)}
-            <button type="submit" className="btn-primary" aria-busy={busy}
-                    disabled={busy || !draft.name.trim() || (!staff && (!draft.dob || !draft.sex)) || !password || !phone.trim()}>{t("login.create")}</button>
+            <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy} onMouseDown={keepField}>{t("login.create")}</button>
           </form>
         )}
         {portal !== "console" && <p className="auth-switch">{t(signup ? "login.haveAccount" : "login.noAccount")}{" "}

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApiRequest, Transport } from "../api/client";
 import { MOCK_ADMIN_PHONE, MOCK_DOCTOR_PHONE, MOCK_PASSWORD, MOCK_PHONE, MOCK_REVIEWER_PHONE, MOCK_VERIFIER_PHONE, mockTransport } from "../api/mock";
-import { axeViolations, DOCTOR_TOKEN, PATIENT_TOKEN, renderApp } from "../test-utils";
+import { axeViolations, cameBefore, DOCTOR_TOKEN, PATIENT_TOKEN, renderApp } from "../test-utils";
 
 afterEach(() => {
   cleanup();
@@ -10,6 +10,11 @@ afterEach(() => {
 });
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** A date of birth typed or pasted whole into the first box. */
+const born = (date: string) => type("Day", date);
+const boxes = () => ["Day", "Month", "Year"].map((name) => (screen.getByLabelText(name) as HTMLInputElement).value);
+const describedBy = (label: string) => screen.getByLabelText(label).getAttribute("aria-describedby")!.split(" ")
+  .map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 /** The mock, recording requests; `answer` may replace a response. */
@@ -30,14 +35,15 @@ describe("sign up", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Create patient account");
     expect((screen.getByLabelText("Sex") as HTMLSelectElement).value).toBe("");
     type("Full name", "Synthetic Person");
-    type("Date of birth", "01/01/1990");
+    born("01/01/1990");
+    expect(boxes()).toEqual(["01", "01", "1990"]);
     type("Mobile number", "+8801799999999");
     type("Password", "01799999999"); // their own number
-    expect((screen.getByRole("button", { name: "Create account" }) as HTMLButtonElement).disabled).toBe(true);
     type("Sex", "M");
     click("Create account");
-    expect((await screen.findByRole("alert")).textContent).toMatch("too short or too easy");
+    expect(describedBy("Password")).toMatch("too short or too easy");
     expect(screen.getByLabelText("Password").getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByLabelText("Password"));
     expect(await axeViolations(container)).toEqual([]);
     expect(sent("/auth/password/register")).toHaveLength(0);
     type("Password", "a synthetic one");
@@ -50,28 +56,29 @@ describe("sign up", () => {
   it("a number that has an account already is told so, under the number", async () => {
     renderApp("/patient/register", { lang: "en" });
     type("Full name", "Synthetic Person");
-    type("Date of birth", "01/01/1990");
+    born("01/01/1990");
     type("Sex", "F");
     type("Mobile number", MOCK_PHONE);
     type("Password", "a synthetic one");
     click("Create account");
     expect((await screen.findByRole("alert")).textContent).toMatch("This number already has an account.");
     expect(screen.getByLabelText("Mobile number").getAttribute("aria-invalid")).toBe("false"); // not a typing mistake
-    expect(screen.getByLabelText("Mobile number").getAttribute("aria-describedby")).toContain("phone-error");
+    expect(screen.getByLabelText("Mobile number").getAttribute("aria-describedby")).toContain("phone-refused");
   });
 
   // audit M-05: typed day first in every browser, never the browser's own date order
-  it.each(["01/01/2999", "31/12/1899", "31/02/1990", "1990-01-01", "13/13/1990"])("a date of birth of %s is stopped before anything is sent", async (dob) => {
+  it.each(["01/01/2999", "31/12/1899", "31/02/1990", "01/01/90", "13/13/1990", ""])("a date of birth of %s is stopped before anything is sent", async (dob) => {
     const { sent, transport } = server();
     renderApp("/patient/register", { lang: "en", transport });
     type("Full name", "Synthetic Person");
-    type("Date of birth", dob);
+    if (dob) born(dob);
     type("Sex", "O");
     type("Mobile number", "01799999999");
     type("Password", "a synthetic one");
     click("Create account");
-    expect((await screen.findByRole("alert")).textContent).toMatch("That date of birth isn't right");
-    expect(screen.getByLabelText("Date of birth").getAttribute("aria-invalid")).toBe("true");
+    expect(describedBy("Day")).toMatch("That date of birth isn't right");
+    expect(screen.getByLabelText("Year").getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByLabelText("Day"));
     expect(sent("/auth/password/register")).toHaveLength(0);
   });
 
@@ -82,7 +89,7 @@ describe("sign up", () => {
     type("Mobile number", "+8801900000099");
     type("Password", "12345678");
     click("Create account");
-    expect((await screen.findByRole("alert")).textContent).toMatch("too short or too easy");
+    expect(describedBy("Password")).toMatch("too short or too easy");
     type("Password", "a synthetic one");
     click("Create account");
     expect(await screen.findByText(/Submit your BMDC registration number/)).toBeTruthy();
@@ -92,6 +99,59 @@ describe("sign up", () => {
     renderApp("/console/login", { lang: "en" });
     expect(screen.queryByText("New here?")).toBeNull();
   });
+});
+
+describe("the forms say what is wrong", () => {
+  const leave = (label: string) => fireEvent.blur(screen.getByLabelText(label));
+
+  it("on leaving a field, politely, and not before", async () => {
+    const { container } = renderApp("/patient/register", { lang: "en" });
+    type("Day", "99"); type("Month", "99"); type("Year", "2090");
+    fireEvent.blur(screen.getByLabelText("Day"), { relatedTarget: screen.getByLabelText("Month") }); // still in the date
+    type("Mobile number", "123");
+    expect(container.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+    leave("Year");
+    leave("Mobile number");
+    expect(describedBy("Year")).toMatch("That date of birth isn't right");
+    expect(describedBy("Mobile number")).toMatch("Enter a valid mobile number. Enter an 11-digit mobile number");
+    expect(screen.getByLabelText("Mobile number").getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById("phone-error")!.getAttribute("aria-live")).toBe("polite");
+    expect(await axeViolations(container)).toEqual([]);
+    type("Mobile number", "০১৭৯৯-৯৯৯৯৯৯"); // Bangla digits, with a dash
+    expect(screen.getByLabelText("Mobile number").getAttribute("aria-invalid")).toBe("false");
+  });
+
+  it("an empty form can be sent: every problem is shown and the first field gets the focus", () => {
+    const { container } = renderApp("/patient/register", { lang: "en" });
+    click("Create account");
+    expect(document.activeElement).toBe(screen.getByLabelText("Full name"));
+    expect([...container.querySelectorAll('[aria-invalid="true"]')].map((f) => f.id)).toEqual(["name", "dob-day", "dob-month", "dob-year", "sex", "phone", "password"]);
+    cleanup();
+    renderApp("/doctor/login", { lang: "en" });
+    click("Sign in");
+    expect(document.activeElement).toBe(screen.getByLabelText("Mobile number"));
+    expect(describedBy("Password")).toMatch("Enter your password.");
+  });
+
+  it("Bangla digits are sent as the server keeps them, and two quick presses send once", async () => {
+    const { sent, transport } = server();
+    renderApp("/patient/login", { lang: "en", transport });
+    type("Mobile number", "০১৭০০ ০০০০০১");
+    type("Password", MOCK_PASSWORD);
+    const form = screen.getByLabelText("Password").closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(await screen.findByText("Your Health ID")).toBeTruthy();
+    expect(sent("/auth/password/login").map((r) => (r.body as { phone: string }).phone)).toEqual([MOCK_PHONE]);
+  });
+
+  it.each([["17/08/1965", ["17", "08", "1965"]], ["1965-08-17", ["17", "08", "1965"]], ["১৭.০৮.১৯৬৫", ["17", "08", "1965"]]])(
+    "a whole date pasted into any box fills all three: %s", (text, want) => {
+      renderApp("/patient/register", { lang: "en" });
+      type("Year", "19");
+      fireEvent.paste(screen.getByLabelText("Year"), { clipboardData: { getData: () => text } });
+      expect(boxes()).toEqual(want);
+    });
 });
 
 describe("who is signed in already", () => {
@@ -119,6 +179,7 @@ describe("who is signed in already", () => {
     renderApp("/patient/login", { lang: "en", signedIn: true });
     expect(await screen.findByText("Your Health ID")).toBeTruthy();
     cleanup();
+    cameBefore("patient");
     const { transport } = server((r) => (r.path === "/auth/refresh" ? { status: 200, body: { access_token: PATIENT_TOKEN } } : undefined));
     renderApp("/patient/login", { lang: "en", transport });
     expect(await screen.findByText("Your Health ID")).toBeTruthy();
@@ -129,6 +190,7 @@ describe("who is signed in already", () => {
     const inner = mockTransport();
     const transport: Transport = (r) => (r.path !== "/auth/refresh" ? inner(r)
       : new Promise((ok) => { answer = () => ok({ status: 200, body: { access_token: PATIENT_TOKEN } }); }));
+    cameBefore("patient");
     const { container } = renderApp("/patient/register", { lang: "en", transport });
     type("Full name", "Synthetic Mother");
     answer(); // the server finds the live session while the form is being filled in
@@ -137,7 +199,7 @@ describe("who is signed in already", () => {
     expect(await axeViolations(container)).toEqual([]);
     click("Sign out and use another number");
     expect((await screen.findByLabelText("Full name") as HTMLInputElement).value).toBe("Synthetic Mother");
-    type("Date of birth", "1/1/1960");
+    born("1/1/1960");
     type("Sex", "F");
     type("Mobile number", "01799999999");
     type("Password", "a synthetic one");

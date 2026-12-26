@@ -62,7 +62,7 @@ describe("M1 doctor sign-in and BMDC status", () => {
     type(await screen.findByLabelText("Full name") && "Full name", "Dr. New Synthetic");
     type("Mobile number", "+8801900000099");
     type("Password", "a synthetic one");
-    expect(screen.queryByLabelText("Date of birth")).toBeNull(); // staff give a name only
+    expect(screen.queryByLabelText("Day")).toBeNull(); // staff give a name only
     click("Create account");
     expect(await screen.findByText(/Submit your BMDC registration number/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Send consent request" }) as HTMLButtonElement).disabled).toBe(true);
