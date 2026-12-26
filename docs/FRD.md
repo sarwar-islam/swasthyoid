@@ -365,7 +365,7 @@ sequenceDiagram
 
 **Mandatory fields on every event:** `event_id, event_type, patient_id, date + date_precision, actor_id, actor_role, source_type, source_document_id, recorded_at, verified_by, verified_at, verification_status, related_record_id, version, supersedes, payload`.
 
-**Event types:** visit, diagnosis, medication, lab_result, allergy, follow_up, prescription, vital_reading, admission, discharge. A verified discharge summary gives one `admission` event (only if its admission date is written) and one `discharge` event, each on its own date (owner decision 2026-12-13). (`dispense`, `referral` and `referral_feedback` were removed with M11 and M9 in v4.)
+**Event types:** visit, diagnosis, medication, lab_result, allergy, follow_up, prescription, vital_reading, admission, discharge, vaccination, symptom, own_history. The last three are typed by the patient and always `patient_reported` (2026-12-23 and 2026-12-26). A verified discharge summary gives one `admission` event (only if its admission date is written) and one `discharge` event, each on its own date (owner decision 2026-12-13). (`dispense`, `referral` and `referral_feedback` were removed with M11 and M9 in v4.)
 
 | verification_status | Meaning | Example |
 |---|---|---|
@@ -1073,11 +1073,13 @@ All endpoints need a bearer token except password sign-up, sign-in and reset, an
 | M2 | `GET /documents/{id}/extraction` | Patient only (unverified data). Verifier pending (question 3) |
 | M2 | Retry and manual entry endpoints (M2 plan step 8; not built) | Decision D10 |
 | M3 | `PUT /documents/{id}/review`, `POST /documents/{id}/confirm`, `/reject` | Patient, verifier |
+| M4 | `POST /vaccinations`, `/symptoms`, `/own-history`, each with `/{id}/correct` (the patient's own entries, 2026-12-23 and 2026-12-26) | Patient |
+| M4 | `GET /me/export` (JSON), `GET /me/export/fhir` (FHIR R4 Bundle, 2026-12-26) | Patient |
 | M4 | `GET /patients/{id}/timeline?from&to&type` | Patient; doctor with consent; caregiver with `view_timeline`. Never a verifier |
-| M5 | `GET /patients/{id}/summary`, `GET /patients/{id}/search?q=` | Doctor with consent |
+| M5 | `GET /patients/{id}/summary` (with `new_since`, what was added after this doctor's last visit), `GET /patients/{id}/search?q=` | Doctor with consent |
 | M6 | `POST /safety/check` (run on M3 confirm of a prescription), `GET /patients/{id}/safety-alerts` (approved 2026-11-16), `POST /safety/alerts/{id}/ack` | System; treating doctor under consent covering `safety` |
 | M7 | `POST /triage/sessions`, `POST /triage/sessions/{id}/answer` | Patient |
-| M8 | `GET /reminders`, `PATCH /reminders/{id}`, `POST /reminders/{id}/log` | Patient |
+| M8 | `GET /reminders`, `PATCH /reminders/{id}` (also the patient's own `times` and `stock` count), `POST /reminders/{id}/log` | Patient |
 | M10 | `PUT /me/emergency-profile`; `POST /emergency/access`; `GET /admin/emergency/reviews`, `POST .../{id}/review` | Patient; emergency doctor; reviewer |
 | M13 | `POST /vitals`, `GET /vitals`, `POST /vitals/{id}/correct`, `PUT /patients/{id}/vital-thresholds` | Patient; treating doctor |
 | Admin | `POST /rules`, `/rules/{id}/approve`, `POST /catalog/import`, `GET /audit` | Reviewer, admin |

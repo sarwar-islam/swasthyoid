@@ -3630,4 +3630,38 @@ The owner asked for all four together: "the doctor approves" for appointments, a
 - **Service worker** (`web/public/sw.js`): registered only while the copy is on; keeps the app's own page and files and never an API answer.
 - Not for doctors, and nothing can be written offline.
 
-Not built: FHIR export (still no system to receive it).
+Not built then: FHIR export. It was added later the same day; see the next section.
+
+## Seven additions after looking at similar apps (2026-12-26)
+
+The owner asked to look at similar apps and websites, choose what is missing, and build it without further questions. Looked at: DocTime,
+DigiCure BD, Daktarbhai, Eka Care, DRiefcase, MyChart, MyTherapy, Medisafe and the NHS App, from their public store and feature pages. The
+choice below is Claude's; the owner can take any of it back.
+
+- **Symptom diary** (`/patient/symptoms`, `POST /symptoms`, `/symptoms/{id}/correct`). The patient's own words, the day, and if they like a
+  number from 0 to 10 for how bad it was. A new event type, `symptom`, always `patient_reported`. The app draws no conclusion from it, starts no
+  triage and sends no alert.
+- **Own health facts** (`/patient/own-history`, `POST /own-history`, `/own-history/{id}/correct`): an allergy, a long-term illness, an operation,
+  a medicine without a paper, an illness in the family. A new event type, `own_history`, always `patient_reported`. "Since when" is free text, so
+  the entry's date is the day it was told, and the pages say so.
+- **A told allergy is not used by the safety check.** The doctor sees it under "Allergies", apart from the ones read from a paper and marked as
+  not checked. Every safety check lists `patient_reported_allergy: not_verified` among the checks that did not run, so its silence is not taken for safety.
+  Whether it should count is a question for the clinical reviewer.
+- **Medicine record** (`/patient/medicine-log`): what the patient tapped ("taken", "skipped") on each of the last 30 days, to look at or print.
+  Counts only, no percentage and no judgement. A day without a tap is called "nothing noted", because whether the medicine was taken is not known.
+- **Running low** (`PATCH /reminders/{id}` with `stock`): the patient types how many are left, how many they take each time, and at how many to be
+  told. "Taken" lowers the count, and one inbox notice comes when it reaches that number. Nothing is worked out from the prescription, and
+  the notice does not name the medicine. "Skipped" changes nothing.
+- **New since your last look** (doctor's summary, `new_since`): entries recorded after this doctor's last read under an earlier consent. The time comes from
+  the audit log, so nothing new is stored. Shown only from the second consent on; entries the consent does not cover are not counted.
+- **FHIR file** (`GET /me/export/fhir`, "More" page): the patient's own current entries as one FHIR R4 `collection` Bundle, made on request and
+  audited. This replaces "no system to receive it" (2026-12-23): the file is for the patient to keep or hand over; nothing is sent anywhere. Names
+  and results stay text as written; the only codes are the unit and the LOINC code of a home blood pressure, pulse or weight. Each entry
+  says whether it was checked against a paper. Prescriptions, visits, admissions, discharges, follow-up dates and photos are left out (`swasthyoid/fhir.py`
+  says why), and a diagnosis read from a paper is never an entry (D7 Q4). **Not checked with an outside FHIR validator.**
+- **Help that is not an emergency** (emergency page): the government health line 16263 and a link that searches Google Maps for a hospital
+  nearby. 999 stays first and largest. The link carries only the search words. News reports said that 16263 was suspended on 12 November 2026
+  and working again by 11 December 2026: **call it once before a demo.**
+
+Left out: several family members in one account (guardian consent, S10; caregiver access exists), a blood donor network, body mass index and pregnancy
+trackers (clinical rules), smart watches, and electronic prescribing.

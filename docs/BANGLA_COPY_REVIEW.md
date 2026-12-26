@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` (1463 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -13,7 +13,7 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 
 ## Groups
 
-[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (6) · [`portal`](#portal) (10) · [`land`](#land) (45) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (24) · [`sessions`](#sessions) (8) · [`nav`](#nav) (19) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (66) · [`logout`](#logout) (4) · [`hs`](#hs) (16) · [`err`](#err) (76) · [`home`](#home) (17) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (15) · [`q`](#q) (5) · [`docpage`](#docpage) (8) · [`verify`](#verify) (19) · [`f`](#f) (25) · [`tl`](#tl) (46) · [`prov`](#prov) (4) · [`consent`](#consent) (33) · [`cat`](#cat) (6) · [`cloud`](#cloud) (3) · [`history`](#history) (16) · [`me`](#me) (10) · [`records`](#records) (3) · [`reviewer`](#reviewer) (1) · [`vitals`](#vitals) (34) · [`triage`](#triage) (8) · [`firstAid`](#firstAid) (2) · [`rem`](#rem) (23) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (7) · [`ws`](#ws) (6) · [`sum`](#sum) (20) · [`chk`](#chk) (19) · [`srch`](#srch) (4) · [`al`](#al) (18) · [`cred`](#cred) (11) · [`bg`](#bg) (12) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`vf`](#vf) (19) · [`rule`](#rule) (41) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (24) · [`staff`](#staff) (13) · [`role`](#role) (6) · [`met`](#met) (17) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`inbox`](#inbox) (16) · [`th`](#th) (13) · [`vac`](#vac) (19) · [`vn`](#vn) (10) · [`account`](#account) (26) · [`idle`](#idle) (3) · [`tr`](#tr) (14) · [`rc`](#rc) (19) · [`reading`](#reading) (80) · [`notFound`](#notFound) (2) · [`crash`](#crash) (3) · [`problem`](#problem) (1) · [`pc`](#pc) (5) · [`med`](#med) (20) · [`cal`](#cal) (4)
+[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (11) · [`portal`](#portal) (10) · [`land`](#land) (45) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`more`](#more) (26) · [`sessions`](#sessions) (8) · [`idle`](#idle) (3) · [`nav`](#nav) (20) · [`common`](#common) (9) · [`cmd`](#cmd) (8) · [`login`](#login) (38) · [`logout`](#logout) (4) · [`hs`](#hs) (17) · [`vac`](#vac) (19) · [`sym`](#sym) (16) · [`own`](#own) (23) · [`ml`](#ml) (9) · [`vn`](#vn) (10) · [`tr`](#tr) (14) · [`rc`](#rc) (27) · [`err`](#err) (85) · [`home`](#home) (51) · [`vitals`](#vitals) (36) · [`apt`](#apt) (29) · [`dapt`](#dapt) (27) · [`inbox`](#inbox) (22) · [`cat`](#cat) (9) · [`consent`](#consent) (38) · [`ask`](#ask) (24) · [`history`](#history) (17) · [`say`](#say) (9) · [`listen`](#listen) (3) · [`off`](#off) (24) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`capture`](#capture) (21) · [`q`](#q) (5) · [`docpage`](#docpage) (11) · [`verify`](#verify) (9) · [`reading`](#reading) (94) · [`f`](#f) (27) · [`tl`](#tl) (48) · [`prov`](#prov) (4) · [`cloud`](#cloud) (3) · [`me`](#me) (10) · [`records`](#records) (3) · [`account`](#account) (15) · [`reviewer`](#reviewer) (1) · [`notFound`](#notFound) (2) · [`crash`](#crash) (3) · [`problem`](#problem) (1) · [`triage`](#triage) (8) · [`pc`](#pc) (5) · [`med`](#med) (26) · [`lt`](#lt) (8) · [`vf`](#vf) (19) · [`firstAid`](#firstAid) (2) · [`rem`](#rem) (28) · [`stk`](#stk) (10) · [`cal`](#cal) (4) · [`profile`](#profile) (19) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (7) · [`ws`](#ws) (6) · [`sum`](#sum) (23) · [`chk`](#chk) (20) · [`srch`](#srch) (4) · [`al`](#al) (18) · [`cred`](#cred) (11) · [`bg`](#bg) (12) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`rule`](#rule) (41) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (24) · [`staff`](#staff) (15) · [`role`](#role) (6) · [`met`](#met) (33) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`th`](#th) (13)
 
 ## app
 
@@ -55,6 +55,11 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `emergency.open` | জরুরি কার্ড খুলুন | Open the emergency card |  |
 | `emergency.firstAid` | প্রাথমিক চিকিৎসার কার্ড দেখুন | View first-aid cards |  |
 | `emergency.seekCare` | নিকটস্থ স্বাস্থ্যকেন্দ্রে যোগাযোগ করুন। | Contact your nearest health facility. |  |
+| `emergency.other` | জরুরি না হলে | If it isn't an emergency |  |
+| `emergency.healthLine` | সরকারি স্বাস্থ্য বাতায়নে ফোন করে স্বাস্থ্যের বিষয়ে কথা বলতে পারেন। প্রাণের ঝুঁকি মনে হলে আগে ৯৯৯। | You can call Shasthyo Batayon, the government's health line, to talk about a health problem. If a life may be at risk, call 999 first. |  |
+| `emergency.call16263` | ১৬২৬৩-এ ফোন করুন | Call 16263 |  |
+| `emergency.nearbyWhat` | কাছের হাসপাতাল মানচিত্রে খুঁজুন। Google Maps খুলবে আর আপনি কোথায় আছেন জানতে চাইতে পারে। আপনার রেকর্ডের কিছুই সেখানে যায় না। | Look for a nearby hospital on a map. This opens Google Maps, which may ask where you are. Nothing from your record goes there. |  |
+| `emergency.nearby` | কাছের হাসপাতাল খুঁজুন | Find a nearby hospital |  |
 
 ## portal
 
@@ -151,13 +156,15 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 |---|---|---|---|
 | `more.account` | অ্যাকাউন্ট | Account |  |
 | `more.signOutAll` | সব ডিভাইস থেকে লগআউট | Sign out on all devices |  |
-| `more.signOutAll.desc` | ফোন হারালে বা অন্যের ডিভাইসে লগইন থেকে গেলে এটি চাপুন। সব জায়গা থেকে লগআউট হবে, আবার কোড দিয়ে ঢুকতে হবে। | Use this if you lost your phone or stayed signed in on someone else's device. You'll be signed out everywhere and need a code to sign in again. |  |
+| `more.signOutAll.desc` | ফোন হারালে বা অন্যের ডিভাইসে লগইন থেকে গেলে এটি চাপুন। সব জায়গা থেকে লগআউট হবে, আবার পাসওয়ার্ড দিয়ে ঢুকতে হবে। | Use this if you lost your phone or stayed signed in on someone else's device. You'll be signed out everywhere and need your password to sign in again. |  |
 | `more.export` | আমার তথ্য ডাউনলোড | Download my data |  |
-| `more.export.desc` | আপনার টাইমলাইন, রিমাইন্ডার, সম্মতি, কে কখন তথ্য দেখেছেন এবং নিজে লেখা ভাইটালস (আলাদা অংশে) একটি JSON ফাইলে। নথির ছবি এখনো এতে নেই। ফাইলটি নিরাপদে রাখুন। | Your timeline, reminders, consents, who viewed your record and when, and the vitals you entered yourself (in a separate part), as one JSON file. Document photos are not included yet. Keep the file safe. |  |
+| `more.export.desc` | আপনার টাইমলাইন, রিমাইন্ডার, অ্যাপয়েন্টমেন্ট, সম্মতি, কে কখন তথ্য দেখেছেন এবং নিজে লেখা ভাইটালস (আলাদা অংশে) একটি JSON ফাইলে। নথির ছবি এখনো এতে নেই। ফাইলটি নিরাপদে রাখুন। | Your timeline, reminders, appointments, consents, who viewed your record and when, and the vitals you entered yourself (in a separate part), as one JSON file. Document photos are not included yet. Keep the file safe. |  |
 | `more.export.done` | ফাইল ডাউনলোড হয়েছে। | File downloaded. |  |
+| `more.fhir` | FHIR ফাইল ডাউনলোড | Download a FHIR file |  |
+| `more.fhir.desc` | একই রেকর্ড FHIR নামের আন্তর্জাতিক ধরনে, যা অন্য হাসপাতালের software পড়তে পারে। এতে ওষুধ, পরীক্ষার ফল, এলার্জি, রোগনির্ণয়, মাপ, টিকা, উপসর্গ ও আপনার নিজের বলা তথ্য থাকে। প্রেসক্রিপশন, ভর্তি ও ফলো-আপের তারিখ নেই। | The same record as FHIR R4, an international form other hospitals' software can read. It has medicines, test results, allergies, diagnoses, readings, vaccinations, symptoms and what you told us yourself. Prescriptions, hospital stays and follow-up dates are not in it. |  |
 | `more.title` | আরও | More |  |
 | `more.vitals` | হোম ভাইটালস | Home vitals |  |
-| `more.vitals.desc` | নিজে মাপা রক্তচাপ ও শর্করা লিখুন | Log your own blood pressure and glucose |  |
+| `more.vitals.desc` | নিজে মাপা রক্তচাপ, শর্করা, নাড়ির গতি ও ওজন লিখুন | Log your own blood pressure, glucose, heart rate and weight |  |
 | `more.reminders` | রিমাইন্ডার | Reminders |  |
 | `more.reminders.desc` | ওষুধ ও ফলো-আপ মনে করানো | Medicine and follow-up reminders |  |
 | `more.help` | অসুস্থ বোধ করছেন? | Feeling unwell? |  |
@@ -185,7 +192,15 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `sessions.lastActive` | শেষ ব্যবহার: {when} | Last active: {when} |  |
 | `sessions.end` | এই সেশন বন্ধ করুন | End this session |  |
 | `sessions.confirm` | এই ডিভাইস থেকে লগআউট করবেন? | Sign out that device? |  |
-| `sessions.ended` | সেশন বন্ধ হয়েছে। ওই ডিভাইসে আবার কোড দিয়ে ঢুকতে হবে। | Session ended. That device needs a code to sign in again. |  |
+| `sessions.ended` | সেশন বন্ধ হয়েছে। ওই ডিভাইসে আবার পাসওয়ার্ড দিয়ে ঢুকতে হবে। | Session ended. That device needs the password to sign in again. |  |
+
+## idle
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `idle.title` | আপনি কি এখনো আছেন? | Are you still there? |  |
+| `idle.body` | কিছুক্ষণ ধরে এখানে কোনো কাজ হয়নি। আপনার তথ্যের নিরাপত্তায় এক মিনিটের মধ্যে লগআউট হয়ে যাবে। | Nothing has happened here for a while. To keep your information safe, you will be signed out within a minute. |  |
+| `idle.stay` | লগইন রাখুন | Stay signed in |  |
 
 ## nav
 
@@ -207,6 +222,7 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `nav.reviews` | জরুরি প্রবেশ পর্যালোচনা | Break-glass reviews |  |
 | `nav.audit` | অডিট লগ | Audit log |  |
 | `nav.metrics` | ওয়ার্কার মেট্রিক | Worker metrics |  |
+| `nav.appointments` | অ্যাপয়েন্টমেন্ট | Appointments |  |
 | `nav.catalog` | ওষুধের তালিকা আমদানি | Drug catalog import |  |
 | `nav.staff` | কর্মী অ্যাকাউন্ট | Staff accounts |  |
 | `nav.inbox` | বিজ্ঞপ্তি | Notifications |  |
@@ -243,71 +259,43 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
 | `login.fixPhone` | ১১ অঙ্কের মোবাইল নম্বর লিখুন, যেমন ০১৭০০০০০০০১। | Enter an 11-digit mobile number, for example 01700000001. |  |
-| `login.fixCode` | ছয় অঙ্কের কোডটি লিখুন, অথবা নতুন কোড পাঠান। | Enter the six-digit code, or send a new code. |  |
-| `login.fixCode.email` | ইমেইলে পাওয়া ছয় অঙ্কের কোডটি লিখুন, অথবা নতুন কোড পাঠান। | Enter the six-digit code from the email, or send a new code. |  |
 | `login.title` | লগইন | Sign in |  |
-| `login.intro` | লগইন করতে একটি এককালীন কোড লাগবে। এই ডেমোতে SMS যায় না, কোডটি ডেমোর পরিচালকের কাছ থেকে নিন। | You need a one-time code to sign in. This demo sends no SMS: ask the person running the demo for the code. |  |
-| `login.intro.patient` | মোবাইল নম্বর ও পাসওয়ার্ড দিন। | Enter your mobile number and password. |  |
+| `login.intro` | মোবাইল নম্বর ও পাসওয়ার্ড দিন। | Enter your mobile number and password. |  |
 | `login.password` | পাসওয়ার্ড | Password |  |
 | `login.newPassword` | নতুন পাসওয়ার্ড | New password |  |
+| `login.reset` | নতুন পাসওয়ার্ড দিন | Set a new password |  |
 | `login.passwordHint` | কমপক্ষে ৮ অক্ষর। সহজে অনুমান করা যায় এমন কিছু দেবেন না। | At least 8 characters, and not easy to guess. |  |
-| `login.email` | ইমেইল (ঐচ্ছিক) | Email (optional) |  |
-| `login.emailHint` | পাসওয়ার্ড ভুলে গেলে এখানে কোড যাবে। না দিলে পাসওয়ার্ড ভুলে গেলে অ্যাকাউন্টে আর ঢোকা যাবে না। | If you forget your password, a code is sent here. Without an email, a forgotten password cannot be reset. |  |
+| `login.passwordKeep` | পাসওয়ার্ডটি লিখে নিরাপদ জায়গায় রাখুন। ভুলে গেলে এই অ্যাকাউন্টে আর ঢোকা যাবে না। | Write the password down and keep it safe. If you forget it, you can't get back into this account. |  |
 | `login.showPassword` | পাসওয়ার্ড দেখান | Show password |  |
 | `login.forgot` | পাসওয়ার্ড ভুলে গেছেন? | Forgot your password? |  |
-| `login.reset` | নতুন পাসওয়ার্ড দিন | Set a new password |  |
-| `login.resetIntro` | আপনার মোবাইল নম্বর দিন। এই নম্বরের অ্যাকাউন্টে ইমেইল দেওয়া থাকলে সেখানে একটি কোড যাবে। | Enter your mobile number. If its account has an email, a code is sent there. |  |
-| `login.resetDone` | পাসওয়ার্ড বদলে লগইন করুন | Save password and sign in |  |
-| `login.backToLogin` | লগইনে ফিরে যান | Back to sign in |  |
-| `login.whyCode` | এই নম্বরের অ্যাকাউন্টে ইমেইল থাকলে সেখানে কোড পাঠানো হয়েছে। স্প্যাম ফোল্ডারও দেখুন। | If this number's account has an email, a code was sent there. Check the spam folder too. |  |
+| `login.forgotStaff` | অ্যাডমিনকে বলুন। তিনি নতুন পাসওয়ার্ড বসিয়ে আপনাকে জানাবেন। ঢোকার পর “আমার অ্যাকাউন্ট” পাতায় সেটি বদলে নিন। | Ask an admin. They set a new password and tell it to you. Once you're in, change it on the “My account” page. |  |
+| `login.forgotPatient` | ভুলে যাওয়া পাসওয়ার্ড ফেরানোর উপায় নেই। আগে ব্যবহার করা কোনো ফোন বা ব্রাউজারে লগইন থাকতে পারে, সেখানে দেখুন। না থাকলে অন্য একটি মোবাইল নম্বর দিয়ে নতুন অ্যাকাউন্ট খুলুন; আগের রেকর্ড সেখানে আসবে না। | A forgotten password can't be recovered. Check any phone or browser you used before: you may still be signed in there. If not, open a new account with a different mobile number; your earlier record won't be in it. |  |
+| `login.mock` | ডেমো মোড: সব তথ্য কাল্পনিক। | Demo mode: all data is synthetic. |  |
 | `login.expired` | আপনার সেশন শেষ হয়ে গেছে। আবার লগইন করুন। | Your session has ended. Please sign in again. |  |
 | `login.phone` | মোবাইল নম্বর | Mobile number |  |
 | `login.phoneHint` | যেমন ০১৭০০০০০০০১ | For example 01700000001 |  |
-| `login.send` | কোড পাঠান | Send code |  |
-| `login.code` | এককালীন কোড | One-time code |  |
-| `login.codeHint` | ডেমোর পরিচালকের দেওয়া ছয় অঙ্কের কোড | The six-digit code from the person running the demo |  |
-| `login.codeHint.email` | ইমেইলে পাওয়া ছয় অঙ্কের কোড | The six-digit code from the email |  |
 | `login.verify` | লগইন করুন | Sign in |  |
-| `login.changePhone` | নম্বর বদলান | Change number |  |
-| `login.newHere` | আপনি নতুন। নিচের তথ্য দিন, তারপর নতুন কোড পাঠানো হবে। | You're new here. Fill in the details below, then a new code is sent. |  |
 | `login.name` | পুরো নাম | Full name |  |
 | `login.dob` | জন্ম তারিখ | Date of birth |  |
 | `login.sex` | লিঙ্গ | Sex |  |
 | `login.sex.F` | নারী | Female |  |
 | `login.sex.M` | পুরুষ | Male |  |
 | `login.sex.O` | অন্যান্য | Other |  |
-| `login.register` | তথ্য দিয়ে নতুন কোড পাঠান | Send a new code with these details |  |
-| `login.sentTo` | কোড পাঠানো হয়েছে এই নম্বরে: | Code sent to: |  |
-| `login.expiresIn` | কোডের মেয়াদ আছে আর {time} | The code works for {time} more |  |
-| `login.codeExpired` | কোডের মেয়াদ শেষ। নতুন কোড পাঠান। | The code has expired. Send a new one. |  |
-| `login.resend` | আবার কোড পাঠান | Send the code again |  |
-| `login.resendIn` | {time} পরে আবার কোড পাঠান | Send the code again in {time} |  |
-| `login.resent` | নতুন কোড পাঠানো হয়েছে। আগের কোড আর কাজ করবে না। | A new code was sent. The earlier code no longer works. |  |
 | `login.signup.patient` | রোগী অ্যাকাউন্ট খুলুন | Create patient account |  |
 | `login.signup.doctor` | ডাক্তার হিসেবে আবেদন করুন | Apply for doctor access |  |
 | `login.signup.verifier` | যাচাইকারী হিসেবে আবেদন করুন | Apply as a verifier |  |
 | `login.signupIntro.patient` | আপনার তথ্য, মোবাইল নম্বর ও একটি পাসওয়ার্ড দিন। কোনো কোড লাগবে না। | Enter your details, mobile number and a password. No code is needed. |  |
-| `login.signupIntro.doctor` | নাম ও মোবাইল নম্বর দিন। এরপর BMDC নম্বর জমা দেবেন। অ্যাডমিন অনুমোদন করলে রোগীর অনুমতি চাইতে পারবেন। | Enter your name and mobile number. You then submit your BMDC number. Once an admin approves it, you can ask patients for consent. |  |
-| `login.signupIntro.verifier` | নাম ও মোবাইল নম্বর দিন। অ্যাডমিন অনুমোদন করলে কাজ শুরু করতে পারবেন। | Enter your name and mobile number. You can start once an admin approves you. |  |
-| `login.steps` | ধাপ | Steps |  |
-| `login.step.phone` | মোবাইল নম্বর | Your number |  |
-| `login.step.codeNew` | ইমেইলের কোড | Code from the email |  |
-| `login.step.details` | আপনার তথ্য | Your details |  |
-| `login.step.code` | কোড যাচাই | Check the code |  |
+| `login.signupIntro.doctor` | নাম, মোবাইল নম্বর ও একটি পাসওয়ার্ড দিন। কোনো কোড লাগবে না। এরপর BMDC নম্বর জমা দেবেন। অ্যাডমিন অনুমোদন করলে রোগীর অনুমতি চাইতে পারবেন। | Enter your name, mobile number and a password. No code is needed. You then submit your BMDC number. Once an admin approves it, you can ask patients for consent. |  |
+| `login.signupIntro.verifier` | নাম, মোবাইল নম্বর ও একটি পাসওয়ার্ড দিন। কোনো কোড লাগবে না। অ্যাডমিন অনুমোদন করলে কাজ শুরু করতে পারবেন। | Enter your name, mobile number and a password. No code is needed. You can start once an admin approves you. |  |
 | `login.create` | অ্যাকাউন্ট খুলুন | Create account |  |
 | `login.sex.choose` | বেছে নিন | Choose |  |
 | `login.haveAccount` | অ্যাকাউন্ট আছে? | Already have an account? |  |
 | `login.noAccount` | নতুন এসেছেন? | New here? |  |
 | `login.otherPortal` | আপনি “{as}” হিসেবে লগইন করা আছেন। এই পাতাটি “{page}” অ্যাকাউন্টের জন্য। | You are signed in as “{as}”. This page is for “{page}” accounts. |  |
+| `login.signedIn` | আপনি এই ব্রাউজারে আগে থেকেই লগইন করা আছেন। অন্য কারও অ্যাকাউন্ট খুলতে চাইলে আগে লগআউট করুন। | You are already signed in on this browser. To open an account for someone else, sign out first. |  |
 | `login.goOwn` | আমার পাতায় যান | Go to my pages |  |
 | `login.otherNumber` | লগআউট করে অন্য নম্বর দিন | Sign out and use another number |  |
-| `login.help` | কোড পাচ্ছেন না? | Not getting the code? |  |
-| `login.help.wait` | এই ডেমোতে SMS বা ইমেইল যায় না। কোডটি ডেমোর পরিচালকের কাছ থেকে নিন। | This demo sends no SMS or email. Ask the person running the demo for the code. |  |
-| `login.help.number` | নম্বরটি ঠিক আছে কি না দেখুন। ভুল হলে “নম্বর বদলান” চাপুন। | Check the number. If it is wrong, press “Change number”. |  |
-| `login.help.newest` | কয়েকবার কোড চাইলে শুধু শেষ কোডটি কাজ করে। | If you asked for several codes, only the last one works. |  |
-| `login.help.secret` | লগইনের কোড কাউকে বলবেন না, SwasthyoID-এর কর্মী পরিচয় দিলেও না। | Never tell anyone your sign-in code, even someone who says they work for SwasthyoID. |  |
 | `login.portals` | অন্য লগইন: | Other sign-ins: |  |
-| `login.signedIn` | আপনি এই ব্রাউজারে আগে থেকেই লগইন করা আছেন। অন্য কারও অ্যাকাউন্ট খুলতে চাইলে আগে লগআউট করুন। | You are already signed in on this browser. To open an account for someone else, sign out first. |  |
 
 ## logout
 
@@ -329,15 +317,169 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `hs.dx` | রোগনির্ণয় | Diagnoses |  |
 | `hs.labs` | সাম্প্রতিক ল্যাবের ফল | Recent lab results |  |
 | `hs.vitals` | বাসায় মাপা সাম্প্রতিক রিডিং | Recent home readings |  |
+| `hs.symptoms` | উপসর্গের ডায়েরি থেকে সাম্প্রতিক লেখা | Recent entries from the symptom diary |  |
 | `hs.follow` | সামনের ফলো-আপ | Upcoming follow-ups |  |
 | `hs.none` | কোনো তথ্য রেকর্ড করা নেই | Not recorded yet |  |
-| `hs.allergy` | নথিতে লেখা এলার্জি | Allergies written in documents |  |
+| `hs.allergy` | এলার্জি | Allergies |  |
 | `hs.noAllergy` | কোনো এলার্জি রেকর্ড করা নেই। এর মানে এলার্জি নেই, তা নয়। | No allergy is recorded. That doesn't mean there is none. |  |
 | `hs.print` | ডাক্তারের জন্য ছাপান বা PDF করুন | Print or save as PDF for a doctor |  |
 | `hs.printWhy` | ডাক্তার দেখানোর সময় এই পাতাটি কাগজে নিয়ে যেতে পারেন। এতে আপনার নাম ও স্বাস্থ্যের তথ্য থাকে, তাই যত্নে রাখুন। | You can take this page on paper to a doctor's visit. It has your name and health information, so keep it safe. |  |
 | `hs.healthId` | হেলথ আইডি | Health ID |  |
 | `hs.dob` | জন্মতারিখ | Date of birth |  |
 | `hs.printed` | ছাপার তারিখ | Printed on |  |
+
+## vac
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `vac.title` | টিকার রেকর্ড | Vaccination record |  |
+| `vac.desc` | কোন টিকা কবে নিয়েছেন, লিখে রাখুন | Keep a note of which vaccines you had and when |  |
+| `vac.intro` | আপনি যে টিকাগুলো নিয়েছেন সেগুলো টিকা কার্ড দেখে এখানে লিখুন। এগুলো আপনার নিজের দেওয়া তথ্য হিসেবে দেখাবে। পরের টিকা কবে নেবেন, তা এখানে বলা হয় না; স্বাস্থ্যকর্মী বা ডাক্তারকে জিজ্ঞেস করুন। | Write down the vaccines you had, from your vaccination card. They always show as reported by you. This page doesn't say when the next one is due; ask a health worker or doctor. |  |
+| `vac.add` | টিকা যোগ করুন | Add a vaccination |  |
+| `vac.correct` | টিকার তথ্য সংশোধন করুন | Correct a vaccination |  |
+| `vac.correcting` | আগের লেখাটি সংশোধন করছেন। আগেরটি ইতিহাসে থেকে যাবে। | You're correcting an earlier entry. The earlier one stays in the history. |  |
+| `vac.correctOne` | সংশোধন করুন: {name} | Correct: {name} |  |
+| `vac.name` | টিকার নাম | Vaccine name |  |
+| `vac.nameHint` | কার্ডে যেভাবে লেখা আছে | As written on the card |  |
+| `vac.nameMissing` | টিকার নাম লিখুন। | Write the vaccine's name. |  |
+| `vac.date` | কবে নিয়েছেন | When you had it |  |
+| `vac.dateHint` | দিন/মাস/বছর। দিন মনে না থাকলে শুধু মাস/বছর, বা শুধু বছর। | day/month/year. If you don't remember the day, only month/year, or only the year. |  |
+| `vac.dateBad` | সঠিক তারিখ লিখুন, যেমন ১৭/০৮/২০২১, ০৮/২০২১ বা ২০২১। আজকের পরের তারিখ হবে না। | Enter a valid date, such as 17/08/2021, 08/2021 or 2021. It can't be after today. |  |
+| `vac.dose` | কোন ডোজ (থাকলে) | Which dose (if known) |  |
+| `vac.doseHint` | যেমন প্রথম ডোজ বা বুস্টার | For example first dose or booster |  |
+| `vac.place` | কোথায় নিয়েছেন (থাকলে) | Where you had it (if known) |  |
+| `vac.saved` | টিকার তথ্য রাখা হয়েছে। | Vaccination saved. |  |
+| `vac.list` | আপনার লেখা টিকা | Vaccinations you wrote down |  |
+| `vac.none` | কোনো টিকা লেখা নেই। এর মানে টিকা নেওয়া হয়নি, তা নয়। | No vaccination is written down. That doesn't mean you had none. |  |
+
+## sym
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `sym.title` | উপসর্গের ডায়েরি | Symptom diary |  |
+| `sym.desc` | কবে কেমন লাগছে, লিখে রাখুন | Keep a note of how you feel, day by day |  |
+| `sym.intro` | কবে কেমন লেগেছে নিজের কথায় লিখুন। পরে ডাক্তারকে ঠিকঠাক বলতে সুবিধা হবে। এগুলো আপনার নিজের কথা হিসেবে দেখাবে, এখানে রোগ বলা হয় না। | Write in your own words how you felt and when. It helps you tell a doctor later. Entries always show as reported by you, and nothing here names an illness. |  |
+| `sym.notWatched` | এই ডায়েরি কেউ সাথে সাথে পড়ে না। খুব খারাপ লাগলে অপেক্ষা করবেন না। | Nobody reads this diary as you write it. If you feel very unwell, don't wait. |  |
+| `sym.add` | ডায়েরিতে লিখুন | Write in the diary |  |
+| `sym.correct` | ডায়েরির লেখা সংশোধন করুন | Correct a diary entry |  |
+| `sym.what` | কী সমস্যা হচ্ছে | What is wrong |  |
+| `sym.whatHint` | যেমন মাথা ব্যথা, কখন হয়, কী করলে বাড়ে বা কমে | For example a headache, when it comes, what makes it better or worse |  |
+| `sym.whatMissing` | কী সমস্যা হচ্ছে লিখুন। | Write what is wrong. |  |
+| `sym.severity` | কতটা কষ্ট হচ্ছে (০ থেকে ১০) | How bad it is (0 to 10) |  |
+| `sym.severityHint` | ০ মানে কষ্ট নেই, ১০ মানে সবচেয়ে বেশি। আপনার নিজের আন্দাজ। | 0 means no trouble, 10 means the worst. Your own judgement. |  |
+| `sym.severityNone` | লিখব না | Leave out |  |
+| `sym.date` | কবে | When |  |
+| `sym.saved` | ডায়েরিতে লেখা হয়েছে। | Written in the diary. |  |
+| `sym.list` | আগের লেখা | Earlier entries |  |
+| `sym.none` | ডায়েরিতে এখনো কিছু লেখা নেই। | Nothing is written in the diary yet. |  |
+
+## own
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `own.title` | নিজের স্বাস্থ্যের তথ্য | What I know about my health |  |
+| `own.desc` | এলার্জি, পুরোনো রোগ, অপারেশন: কাগজ না থাকলেও লিখুন | Allergies, long-term illness, operations: even with no paper |  |
+| `own.intro` | যা আপনি জানেন কিন্তু কাগজ নেই, এখানে লিখে রাখুন। ডাক্তার দেখবেন যে এটি আপনার নিজের কথা, যাচাই করা নয়। | Write down what you know but have no paper for. The doctor sees that it is your own word and not verified. |  |
+| `own.notChecked` | এখানে লেখা এলার্জি বা ওষুধ অ্যাপের নিরাপত্তা যাচাইয়ে ধরা হয় না, জরুরি কার্ডেও যায় না। নতুন ওষুধ নেওয়ার আগে ডাক্তারকে মুখেও বলুন। | An allergy or medicine written here is not used in the app's safety check and is not on the emergency card. Tell the doctor yourself before you take a new medicine. |  |
+| `own.add` | তথ্য যোগ করুন | Add something |  |
+| `own.correct` | তথ্য সংশোধন করুন | Correct an entry |  |
+| `own.kind` | কী ধরনের তথ্য | What kind of information |  |
+| `own.kindMissing` | কী ধরনের তথ্য, বেছে নিন। | Choose what kind of information it is. |  |
+| `own.k.allergy` | এলার্জি | Allergy |  |
+| `own.k.condition` | দীর্ঘদিনের রোগ | Long-term illness |  |
+| `own.k.operation` | অপারেশন | Operation |  |
+| `own.k.medicine` | কাগজ ছাড়া খাওয়া ওষুধ | Medicine taken without a paper |  |
+| `own.k.family` | পরিবারে কারও রোগ | Illness in the family |  |
+| `own.what` | কী, লিখুন | What it is |  |
+| `own.whatHint` | যতটুকু জানেন ততটুকুই লিখুন। না জানলে আন্দাজ করবেন না। | Write only as much as you know. Don't guess. |  |
+| `own.whatMissing` | তথ্যটি লিখুন। | Write what it is. |  |
+| `own.sinceHint` | যেমন ছোটবেলা থেকে, ২০১৫ সাল। মনে না থাকলে খালি রাখুন। | For example since childhood, or 2015. Leave it empty if you don't remember. |  |
+| `own.told` | {date} তারিখে জানিয়েছেন | Told on {date} |  |
+| `own.dateIsTold` | এটি জানানোর তারিখ | This is the day it was told |  |
+| `own.toldAllergy` | আপনি নিজে জানিয়েছেন (যাচাই হয়নি) | Told by you (not verified) |  |
+| `own.saved` | তথ্য রাখা হয়েছে। | Saved. |  |
+| `own.list` | আপনার লেখা তথ্য | What you wrote down |  |
+| `own.none` | এখনো কিছু লেখা নেই। এর মানে কোনো রোগ বা এলার্জি নেই, তা নয়। | Nothing is written down yet. That doesn't mean you have no illness or allergy. |  |
+
+## ml
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `ml.title` | ওষুধ খাওয়ার হিসাব | Medicine record |  |
+| `ml.desc` | গত ৩০ দিনে কবে খেয়েছেন, কবে বাদ পড়েছে | When you took it and when you skipped it, over the last 30 days |  |
+| `ml.intro` | গত ৩০ দিনে রিমাইন্ডারে আপনি যা চেপেছেন, তার হিসাব। | What you tapped on your reminders over the last 30 days. |  |
+| `ml.none` | গত ৩০ দিনে কিছু লেখা নেই। রিমাইন্ডারে "খেয়েছি" বা "বাদ পড়েছে" চাপলে এখানে জমা হবে। | Nothing was noted in the last 30 days. When you tap Taken or Skipped on a reminder, it is counted here. |  |
+| `ml.times` | {n} বার | {n} times |  |
+| `ml.days` | {n} দিন | {n} days |  |
+| `ml.blank` | কিছু লেখা হয়নি | Nothing noted |  |
+| `ml.legend` | ✓ খেয়েছেন, ✕ বাদ পড়েছে। খালি ঘর মানে সেদিন কিছু লেখা হয়নি; খেয়েছেন কি না, জানা নেই। | ✓ taken, ✕ skipped. An empty box means nothing was noted that day; whether you took it is not known. |  |
+| `ml.skippedOn` | বাদ পড়েছে: {dates} | Skipped on: {dates} |  |
+
+## vn
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `vn.title` | ডাক্তারকে যা বলব | What I want to tell the doctor |  |
+| `vn.desc` | সমস্যা আর প্রশ্ন আগে থেকে লিখে রাখুন | Write down your problems and questions beforehand |  |
+| `vn.intro` | ডাক্তারের সামনে অনেক কথা মনে থাকে না। এখানে লিখে রাখুন। যে ডাক্তারকে আপনি টাইমলাইন দেখার অনুমতি দেবেন, তিনি এই লেখা দেখবেন। | It's easy to forget things in front of a doctor. Write them here. A doctor you allow to see your timeline will see this text. |  |
+| `vn.label` | কী বলবেন বা জিজ্ঞেস করবেন | What to tell or ask |  |
+| `vn.hint` | যেমন কী কষ্ট হচ্ছে, কবে থেকে, কী জানতে চান। জরুরি হলে লিখে অপেক্ষা করবেন না, ৯৯৯-এ ফোন করুন। | For example what is troubling you, since when, and what you want to know. In an emergency don't write and wait: call 999. |  |
+| `vn.count` | {max} অক্ষরের মধ্যে {n}। | {n} of {max} characters. |  |
+| `vn.written` | শেষ লেখা: {date} | Last written: {date} |  |
+| `vn.saved` | লেখাটি রাখা হয়েছে। | Your text is saved. |  |
+| `vn.cleared` | লেখাটি মুছে ফেলা হয়েছে। | Your text was removed. |  |
+| `vn.edit` | লেখাটি বদলান | Change the text |  |
+
+## tr
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `tr.title` | সময়ের সঙ্গে পরিবর্তন | Changes over time |  |
+| `tr.desc` | রক্তচাপ, শর্করা ও ল্যাবের ফলের গ্রাফ | Graphs of blood pressure, glucose and lab results |  |
+| `tr.intro` | রেকর্ডে যা লেখা আছে, গ্রাফে শুধু তা-ই। কোনো মান ভালো না খারাপ, তা এখানে বলা হয় না। | The graphs show only what is in the record. They don't say whether a value is good or bad. |  |
+| `tr.home` | বাসায় বা স্বাস্থ্যকর্মীর মাপা রিডিং | Readings taken at home or by a health worker |  |
+| `tr.labs` | নথি থেকে যাচাই করা ল্যাবের ফল | Lab results checked against documents |  |
+| `tr.none` | গ্রাফের জন্য একই ধরনের অন্তত দুটি মান লাগবে। | A graph needs at least two values of the same kind. |  |
+| `tr.latest` | সর্বশেষ | Latest |  |
+| `tr.noUnit` | একক লেখা নেই | no unit written |  |
+| `tr.chartLabel` | {name}: {n}টি মানের গ্রাফ। সব মান নিচের তালিকায় আছে। | {name}: graph of {n} values. Every value is in the table below. |  |
+| `tr.notNumbers` | {n}টি ফল সংখ্যায় লেখা নয়, তাই গ্রাফে নেই; তালিকায় আছে। | {n} results aren't written as numbers, so they are in the table but not the graph. |  |
+| `tr.table` | সব মান তালিকায় দেখুন | See every value in a table |  |
+| `tr.date` | তারিখ | Date |  |
+| `tr.value` | মান | Value |  |
+| `tr.source` | উৎস | Source |  |
+
+## rc
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `rc.title` | রেকর্ড যাচাই | Check my record |  |
+| `rc.desc` | একই নথি দুবার, বাদ পড়া একক বা অমিল খুঁজে দেখুন | Find repeated documents, missing units and differences |  |
+| `rc.intro` | রেকর্ডে কোথায় আবার চোখ বোলানো দরকার, তা এখানে দেখায়। এটি নিজে কিছু বদলায় না, রোগ বা চিকিৎসা নিয়েও কিছু বলে না। | This shows where your record needs another look. It changes nothing by itself and says nothing about illness or treatment. |  |
+| `rc.clean` | এই পরীক্ষাগুলোতে কিছু পাওয়া যায়নি। তবু গুরুত্বপূর্ণ তথ্য আসল নথির সঙ্গে মিলিয়ে নিন। | These checks found nothing. Still compare important information with the original document. |  |
+| `rc.found` | {n}টি জায়গা দেখে নেওয়া দরকার | {n} things to look at |  |
+| `rc.review` | নথি যাচাই বাকি | Documents waiting for your check |  |
+| `rc.review.what` | আপনি নিশ্চিত না করা পর্যন্ত এগুলোর তথ্য টাইমলাইনে যাবে না। | Their information won't reach the timeline until you confirm it. |  |
+| `rc.failed` | নথি পড়া যায়নি | Documents that couldn't be read |  |
+| `rc.failed.what` | খুলে তথ্য নিজে লিখুন, অথবা আবার পড়তে দিন। | Open them to type the information yourself or try reading again. |  |
+| `rc.sameFile` | একই ফাইল একাধিকবার | The same file more than once |  |
+| `rc.sameFile.what` | হুবহু একই ছবি বা ফাইল একাধিকবার দেওয়া হয়েছে। | Exactly the same picture or file was uploaded more than once. |  |
+| `rc.sameEntry` | একই তথ্য একাধিকবার | The same entry more than once |  |
+| `rc.sameEntry.what` | একই তারিখে হুবহু একই তথ্য আছে। একই নথি দুবার তোলা হয়ে থাকতে পারে। | The same date has exactly the same information. A document may have been added twice. |  |
+| `rc.differ` | একই দিনে একই পরীক্ষার আলাদা ফল | Different results for one test on the same day |  |
+| `rc.differ.what` | পরীক্ষাটি দুবার হয়ে থাকতে পারে, আবার লেখার ভুলও হতে পারে। আসল নথির সঙ্গে মিলিয়ে দেখুন। | The test may have been done twice, or one may be a mistake. Compare them with the original documents. |  |
+| `rc.noUnit` | ফলের একক লেখা নেই | Results with no unit |  |
+| `rc.noUnit.what` | একক ছাড়া সংখ্যার মানে বোঝা যায় না। আসল নথিতে আছে কি না দেখুন। | A number can't be understood without its unit. See if the original document has it. |  |
+| `rc.noDose` | ওষুধ খাওয়ার নিয়ম লেখা নেই | Medicines with no instructions |  |
+| `rc.noDose.what` | আসল নথিতে নিয়ম আছে কি না দেখুন। না থাকলে ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন। | See if the original document has them. If not, ask your doctor or pharmacist. |  |
+| `rc.shared` | একই উপাদান দুই নামে | One ingredient under two names |  |
+| `rc.shared.what` | আলাদা নামের দুটি ওষুধে একই উপাদান থাকতে পারে। খুঁজতে ওষুধের নামগুলো সরকারি তালিকা ও RxNorm-এ মেলানো হয়; আপনার নাম বা পরিচয় পাঠানো হয় না। | Two medicines with different names can contain the same ingredient. To look, the medicine names are compared with the government list and RxNorm; your name and identity are not sent. |  |
+| `rc.shared.look` | মিলিয়ে দেখুন | Compare them |  |
+| `rc.shared.ask` | নিচের ওষুধগুলোতে একই উপাদান আছে। একসঙ্গে খাচ্ছেন কি না দেখুন, আর ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন। নিজে থেকে কোনো ওষুধ বন্ধ করবেন না। | These medicines contain the same ingredient. See whether you take them together, and ask your doctor or pharmacist. Do not stop a medicine on your own. |  |
+| `rc.shared.none` | যে নামগুলো মেলানো গেছে, সেগুলোতে একই উপাদান পাওয়া যায়নি। এর মানে এই নয় যে ওষুধগুলো একসঙ্গে নিরাপদ। | The names that could be compared share no ingredient. This does not mean the medicines are safe together. |  |
+| `rc.shared.tooFew` | মেলানোর মতো অন্তত দুটি নাম তালিকায় পাওয়া যায়নি, তাই কিছু মেলানো হয়নি। | Fewer than two of the names were found in the list, so nothing was compared. |  |
+| `rc.shared.unknown` | এই নামগুলো তালিকায় মেলানো যায়নি, তাই দেখা হয়নি: | These names were not found in the list, so they were not compared: |  |
+| `rc.shared.newest` | শুধু সবচেয়ে নতুন {n}টি নাম মেলানো হয়েছে। | Only the newest {n} names were compared. |  |
 
 ## err
 
@@ -362,8 +504,27 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `err.image_undecodable` | এই ফাইলটি পড়া যাচ্ছে না, হয়তো নষ্ট। | This file can't be read; it may be damaged. |  |
 | `err.image_too_large` | এই ছবিতে অনেক বেশি পিক্সেল। | This image has too many pixels. |  |
 | `err.pdf_unreadable` | এই PDF খোলা যাচ্ছে না (ফাইলটি নষ্ট বা পাসওয়ার্ড দিয়ে বন্ধ থাকতে পারে)। | This PDF cannot be opened (it may be damaged or password-protected). |  |
+| `err.too_many_attempts` | অনেকবার ভুল কোড দেওয়া হয়েছে, তাই এই কোড আর কাজ করবে না। “আবার কোড পাঠান” চাপুন। | Too many wrong codes, so this code no longer works. Press “Send the code again”. |  |
+| `err.invalid_password` | নম্বর বা পাসওয়ার্ড ঠিক নয়। আবার দিন। | The number or the password isn't right. Try again. |  |
+| `err.weak_password` | এই পাসওয়ার্ড খুব ছোট বা সহজ। কমপক্ষে ৮ অক্ষরের অন্য একটি দিন, নিজের মোবাইল নম্বর নয়। | That password is too short or too easy. Choose another of at least 8 characters, not your mobile number. |  |
+| `err.too_many_passwords` | অনেকবার ভুল পাসওয়ার্ড দেওয়া হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন। | Too many wrong passwords. Try again in 15 minutes. |  |
+| `err.phone_registered` | এই নম্বরে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন, অথবা অন্য নম্বর দিন। | This number already has an account. Sign in, or use a different number. |  |
+| `err.invalid_dob` | জন্ম তারিখ ঠিক নেই। ১৯০০ সাল থেকে আজকের মধ্যে একটি তারিখ দিন। | That date of birth isn't right. Enter a date from 1900 to today. |  |
+| `err.slot_overlap` | এই সময়ের মধ্যে আপনার আগে থেকেই সময় খোলা আছে। | You already have times open in this period. |  |
+| `err.slot_in_past` | এই সময় পেরিয়ে গেছে। | This time has already passed. |  |
+| `err.slot_taken` | এই সময়টি আরেকজন নিয়ে ফেলেছেন। অন্য সময় বেছে নিন। | Someone else has taken this time. Please pick another. |  |
+| `err.slot_not_open` | এই সময়টি আর খালি নেই। অন্য সময় বেছে নিন। | This time is no longer open. Please pick another. |  |
+| `err.already_booked` | এই ডাক্তারের কাছে আপনার একটি অনুরোধ বা অ্যাপয়েন্টমেন্ট আগে থেকেই আছে। | You already have a request or an appointment with this doctor. |  |
+| `err.too_many_open` | একসাথে এর বেশি অনুরোধ রাখা যায় না। আগে একটি বাতিল করুন। | You have too many open requests. Cancel one first. |  |
+| `err.appointment_closed` | এই অ্যাপয়েন্টমেন্ট আর বদলানো যাবে না। পাতাটি আবার খুলে দেখুন। | This appointment can no longer be changed. Please reload the page. |  |
+| `err.ai_unavailable` | AI এখন উত্তর দিতে পারছে না। একটু পরে আবার চেষ্টা করুন। | The AI cannot answer now. Please try again a little later. |  |
+| `err.ai_limit_reached` | আজ AI-কে আর প্রশ্ন করা যাবে না। কাল আবার করা যাবে। | You can't ask the AI more questions today. Please try again tomorrow. |  |
+| `err.ai_chat_off` | AI বন্ধ আছে। | The AI is turned off. |  |
+| `err.unclear_left` | ওষুধ, তারিখ বা ডাক্তারের লেখায় এখনো অস্পষ্ট জায়গা আছে। কাগজ দেখে আগে ঠিক করুন। | A medicine, the date or the doctor is still unclear. Check the paper and settle it first. |  |
+| `err.invalid_text` | লেখাটি খুব বড়, বা ঠিকভাবে পাঠানো যায়নি। | The text is too long, or could not be sent. |  |
+| `err.duplicate_document` | এই একই ছবি আগেই রেকর্ডে আছে। আবার নিশ্চিত করলে একই তথ্য দুবার যেত, তাই নেওয়া হয়নি। | These same photos are already in the record. Confirming again would save everything twice, so it was not done. |  |
 | `err.not_active` | এই অনুমতি এখন আর চালু নেই। রোগীর কাছে আবার অনুমতি চান। | This permission is no longer active. Ask the patient again. |  |
-| `err.password_not_set` | এই অ্যাকাউন্টে এখনো পাসওয়ার্ড নেই। লগইন পাতার “পাসওয়ার্ড ভুলে গেছেন?” দিয়ে পাসওয়ার্ড বসান। | This account has no password yet. Set one with “Forgot your password?” on the sign-in page. |  |
+| `err.password_not_set` | এই অ্যাকাউন্টে পাসওয়ার্ড নেই, তাই এখানে কিছু বদলানো যাবে না। | This account has no password, so nothing can be changed here. |  |
 | `err.confirmation_required` | এই মানটি অস্বাভাবিক দেখাচ্ছে। নিশ্চিত করুন। | This value looks unusual. Confirm it. |  |
 | `err.invalid_reading` | মান ও একক আবার দেখুন। | Check the value and the unit. |  |
 | `err.reading_id_conflict` | এই রিডিংটি আগে অন্য মান দিয়ে সংরক্ষিত হয়েছে। পাতাটি আবার খুলুন। | This reading was already saved with different values. Reload the page. |  |
@@ -384,7 +545,7 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `err.invalid_categories` | অন্তত একটি অংশ বেছে নিন। | Choose at least one section. |  |
 | `err.not_found` | খুঁজে পাওয়া যায়নি, অথবা দেখার অনুমতি নেই। | Not found, or you're not allowed to see it. |  |
 | `err.unauthenticated` | আবার লগইন করুন। | Sign in again. |  |
-| `err.review_required` | নিশ্চিত করার আগে ঘরগুলো দেখে সংরক্ষণ করুন। | Check the fields and save them before you confirm. |  |
+| `err.review_required` | কাগজটি আবার পড়া হয়েছে বা লেখাটি এখনো মেলানো হয়নি। পাতাটি আবার খুলে লেখাটি মিলিয়ে দেখুন। | The paper was read again, or its text has not been checked yet. Open the page again and check the text. |  |
 | `err.date_required` | নথির তারিখ লিখুন। তারিখ ছাড়া নিশ্চিত করা যাবে না। | Enter the document's date. It can't be confirmed without one. |  |
 | `err.invalid_date` | তারিখটি ঠিক নেই। দিন/মাস/বছর আকারে লিখুন। | That date isn't valid. Write it as day/month/year. |  |
 | `err.unknown_field` | এই নথিতে এমন কোনো ঘর নেই। | This document has no such field. |  |
@@ -392,7 +553,6 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `err.invalid_fields` | তথ্যগুলো পড়া যায়নি। আবার চেষ্টা করুন। | The fields couldn't be read. Try again. |  |
 | `err.not_configured` | এই সুবিধা এখনো চালু করা হয়নি। পরে আবার চেষ্টা করুন। | This isn't switched on yet. Try again later. |  |
 | `err.invalid_request` | তথ্যগুলো আবার দেখুন। | Check the details and try again. |  |
-| `err.console_no_signup` | এই নম্বরে কোনো কনসোল অ্যাকাউন্ট নেই। কনসোল অ্যাকাউন্ট শুধু অ্যাডমিন খুলতে পারেন। | There's no console account for this number. Only an admin can create console accounts. |  |
 | `err.invalid_rule` | ধরন, তীব্রতা, সংজ্ঞা আর দুই ভাষার ব্যাখ্যা আবার দেখুন। | Check the type, severity, definition and both explanations. |  |
 | `err.invalid_rule_definition` | এই ধরনের নিয়মে নির্ধারিত সংজ্ঞা (schema), দরকারি key আর তীব্রতা দিন। | For this rule type, use its schema definition with the required keys, and set a severity. |  |
 | `err.query_required` | খোঁজার জন্য অন্তত একটি শব্দ লিখুন। | Type at least one word to search for. |  |
@@ -404,21 +564,12 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `err.source_required` | ফাইলটি কোথা থেকে এবং কোন শর্তে পাওয়া, তা লিখুন। | Say where the file came from and on what terms. |  |
 | `err.invalid_catalog` | এই ফাইলটি তালিকা হিসেবে ব্যবহার করা যাচ্ছে না। কলাম ও ফাইলের ধরন দেখুন। | This file can't be used as a catalog. Check its columns and format. |  |
 | `err.four_eyes` | নিজের লেখা খসড়া নিজে অনুমোদন করা যায় না। অন্য একজন রিভিউয়ারকে অনুমোদন করতে হবে। | You can't approve a draft you wrote. Another reviewer must approve it. |  |
-| `err.invalid_vital_threshold` | ভাইটাল সীমার নিয়মে vital_type (bp বা glucose) ও তার সঙ্গে মেলে এমন unit দিন। | A vital threshold rule needs vital_type (bp or glucose) and a unit that fits it. |  |
+| `err.invalid_vital_threshold` | ভাইটাল সীমার নিয়মে vital_type (bp বা glucose) ও তার সঙ্গে মেলে এমন unit দিন। | A vital threshold rule needs vital_type (bp, glucose, pulse or weight) and a unit that fits it. |  |
 | `err.invalid_role` | যাচাইকারী বা ক্লিনিক্যাল রিভিউয়ার বেছে নিন। | Choose verifier or clinical reviewer. |  |
 | `err.invalid_name` | নাম লিখুন। | Enter the name. |  |
 | `err.phone_exists` | এই নম্বরে আগে থেকেই একটি অ্যাকাউন্ট আছে। | This number already has an account. |  |
 | `err.version_conflict` | অন্য কেউ এই সীমা বদলেছেন। আবার লোড করে দেখুন। | Someone else changed these thresholds. Reload and check them. |  |
 | `err.invalid_threshold` | সার্ভার এই মান গ্রহণ করেনি। ক্ষেত্র ও মান আবার দেখুন। | The server did not accept these values. Check the fields and values. |  |
-| `err.too_many_attempts` | অনেকবার ভুল কোড দেওয়া হয়েছে, তাই এই কোড আর কাজ করবে না। “আবার কোড পাঠান” চাপুন। | Too many wrong codes, so this code no longer works. Press “Send the code again”. |  |
-| `err.invalid_password` | নম্বর বা পাসওয়ার্ড ঠিক নয়। আবার দিন, অথবা “পাসওয়ার্ড ভুলে গেছেন?” চাপুন। | The number or the password isn't right. Try again, or press “Forgot your password?”. |  |
-| `err.weak_password` | এই পাসওয়ার্ড খুব ছোট বা সহজ। কমপক্ষে ৮ অক্ষরের অন্য একটি দিন, নিজের মোবাইল নম্বর নয়। | That password is too short or too easy. Choose another of at least 8 characters, not your mobile number. |  |
-| `err.too_many_passwords` | অনেকবার ভুল পাসওয়ার্ড দেওয়া হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন, অথবা ইমেইলের কোড দিয়ে নতুন পাসওয়ার্ড বসান। | Too many wrong passwords. Try again in 15 minutes, or set a new password with a code by email. |  |
-| `err.phone_registered` | এই নম্বরে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন, অথবা পাসওয়ার্ড ভুলে গেলে নতুন বসান। | This number already has an account. Sign in, or set a new password if you forgot it. |  |
-| `err.email_unavailable` | এই সার্ভারে এখনো ইমেইল চালু হয়নি, তাই পাসওয়ার্ড বদলানো যাচ্ছে না। | Email is not set up on this server yet, so the password cannot be reset. |  |
-| `err.invalid_email` | ইমেইল ঠিকানাটি ঠিক নেই। যেমন name@example.com | That email address isn't right, for example name@example.com |  |
-| `err.code_delivery_unavailable` | SMS পাঠানোর ব্যবস্থা এখনো চালু হয়নি, তাই কোড পাঠানো যাচ্ছে না। | SMS is not switched on yet, so a code can't be sent. |  |
-| `err.invalid_dob` | জন্ম তারিখ ঠিক নেই। ১৯০০ সাল থেকে আজকের মধ্যে একটি তারিখ দিন। | That date of birth isn't right. Enter a date from 1900 to today. |  |
 
 ## home
 
@@ -437,10 +588,337 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `home.capture` | নতুন নথি তুলুন | Capture a new document |  |
 | `home.captureHint` | ছবি তুলুন বা ফাইল দিন | Take a photo or choose a file |  |
 | `home.compare` | ছবির সাথে মিলিয়ে দেখুন | Compare it with the photo |  |
-| `home.recent` | সাম্প্রতিক রেকর্ড | Latest in your record |  |
+| `home.recent` | আপনার টাইমলাইন | Your timeline |  |
 | `home.care` | প্রতিদিনের যত্ন | Everyday care |  |
-| `home.care.vitals` | প্রেশার ও সুগার | Pressure and sugar |  |
+| `home.care.vitals` | মাপ লিখুন | Add a reading |  |
+| `home.quick.share` | ডাক্তারকে দেখান | Share with a doctor |  |
+| `home.overview` | আপনার মাপগুলো | Your readings |  |
+| `home.before` | আগের বার: | Before that: |  |
+| `home.noReading` | এখনো কোনো মাপ লেখা হয়নি। | No reading yet. |  |
+| `home.addReading` | মাপ লিখুন | Add a reading |  |
+| `home.medicines` | আজকের ওষুধ | Medicines today |  |
+| `home.med.none` | প্রেসক্রিপশন তুলে মিলিয়ে নিলে এখান থেকে ওষুধের রিমাইন্ডার চালু করতে পারবেন। | Add a prescription and check it. You can then switch on medicine reminders here. |  |
+| `home.med.proposed` | {n}টি ওষুধের রিমাইন্ডার আপনার সম্মতির অপেক্ষায়। | Medicine reminders waiting for your OK: {n} |  |
+| `home.med.review` | দেখে চালু করুন | Review and switch on |  |
+| `home.med.how` | যেমন লেখা আছে: | As written: |  |
+| `home.med.setTime` | মনে করানোর সময় বসান | Set a reminder time |  |
+| `home.med.next` | পরের সময়: আজ {time} | Next: today at {time} |  |
+| `home.med.tomorrow` | পরের সময়: কাল {time} | Next: tomorrow at {time} |  |
+| `home.med.gone` | আজ {n}টি সময় পেরিয়েছে, কিছু লেখা হয়নি। | Times passed today with nothing noted: {n} |  |
+| `home.med.all` | সব রিমাইন্ডার | All reminders |  |
+| `home.visits` | সামনে ডাক্তার দেখানো | Upcoming doctor visits |  |
+| `home.visits.none` | মিলিয়ে নেওয়া প্রেসক্রিপশনে আবার দেখানোর তারিখ থাকলে এখানে আসবে। | When a checked prescription has a follow-up date, it shows here. |  |
+| `home.visits.noDoctor` | ডাক্তারের নাম লেখা নেই | No doctor's name written |  |
+| `home.visits.note` | তারিখটি প্রেসক্রিপশনে লেখা। এটি সিরিয়াল বা বুকিং নয়; ডাক্তারের চেম্বারে জেনে নিন। | This date is written on your prescription. It isn't a booking, so check with the doctor's chamber. |  |
+| `home.papers` | সাম্প্রতিক নথি | Recent documents |  |
+| `home.papers.none` | এখনো কোনো নথি নেই। প্রেসক্রিপশন বা রিপোর্টের ছবি তুললে এখানে থাকবে। | No documents yet. Photos of your prescriptions and reports will be kept here. |  |
+| `home.papers.added` | তোলা হয়েছে {date} | Added {date} |  |
+| `home.papers.show` | ছবি দেখুন | Show photo |  |
+| `home.papers.hide` | ছবি লুকান | Hide photo |  |
+| `home.papers.all` | সব নথি দেখুন | See all documents |  |
+| `home.timeline.all` | পুরো টাইমলাইন দেখুন | See the whole timeline |  |
+| `home.em` | জরুরি তথ্য | Emergency information |  |
+| `home.em.off` | রক্তের গ্রুপ ও জরুরি যোগাযোগ রাখা, আর কে কী দেখবে তা বাছাই করার ব্যবস্থা এখনো চালু হয়নি। | Keeping your blood group and emergency contacts, and choosing who sees them, isn't switched on yet. |  |
+| `home.em.unknown` | জানা নেই | Not known |  |
+| `home.em.shown` | জরুরি কার্ডে দেখা যাবে | Shown on the emergency card |  |
+| `home.em.hidden` | কেউ দেখবে না | Hidden |  |
+| `home.em.choose` | কী দেখা যাবে বাছুন | Choose what is shown |  |
+| `home.who.stop` | দেখা বন্ধ করুন বা বদলান | Stop or change access |  |
+| `home.who.all` | পুরো ইতিহাস দেখুন | See the full history |  |
 | `home.inbox` | নতুন বিজ্ঞপ্তি: {n} | New notifications: {n} |  |
+
+## vitals
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `vitals.pulse` | নাড়ির গতি | Heart rate |  |
+| `vitals.weight` | ওজন | Body weight |  |
+| `vitals.title` | হোম ভাইটালস | Home vitals |  |
+| `vitals.intro` | আপনি নিজে মাপা রিডিং এখানে লিখবেন। এগুলো সবসময় রোগীর নিজের দেওয়া তথ্য হিসেবে দেখাবে। এটি রোগনির্ণয় নয়। | Log readings you measured yourself. They always show as patient-reported. This isn't a diagnosis. |  |
+| `vitals.type` | কী মাপলেন | What did you measure |  |
+| `vitals.bp` | রক্তচাপ | Blood pressure |  |
+| `vitals.glucose` | রক্তে শর্করা | Blood glucose |  |
+| `vitals.systolic` | উপরের সংখ্যা (সিস্টোলিক) | Top number (systolic) |  |
+| `vitals.diastolic` | নিচের সংখ্যা (ডায়াস্টোলিক) | Bottom number (diastolic) |  |
+| `vitals.value` | মান | Value |  |
+| `vitals.unit` | একক | Unit |  |
+| `vitals.context` | কখন মেপেছেন | When you measured |  |
+| `vitals.ctx.home` | বাসায় | At home |  |
+| `vitals.ctx.resting` | বিশ্রামের পর | After resting |  |
+| `vitals.ctx.fasting` | খালি পেটে | Fasting |  |
+| `vitals.ctx.post_meal` | খাওয়ার পর | After a meal |  |
+| `vitals.ctx.random` | যেকোনো সময় | Any time |  |
+| `vitals.when` | তারিখ ও সময় | Date and time |  |
+| `vitals.save` | সংরক্ষণ করুন | Save |  |
+| `vitals.correcting` | আগের রিডিংটি সংশোধন করছেন। আগেরটি ইতিহাসে থেকে যাবে। | You're correcting an earlier reading. The earlier one stays in the history. |  |
+| `vitals.cancelCorrect` | সংশোধন বাদ দিন | Cancel correction |  |
+| `vitals.numbersOnly` | শুধু সংখ্যা লিখুন। | Enter numbers only. |  |
+| `vitals.confirmAsk` | এই মানটি অস্বাভাবিক দেখাচ্ছে। সংখ্যা ও একক আবার দেখুন। | This value looks unusual. Check the number and the unit again. |  |
+| `vitals.confirmYes` | হ্যাঁ, মানটি ঠিক আছে | Yes, the value is right |  |
+| `vitals.confirmFix` | ঠিক করি | Let me fix it |  |
+| `vitals.saved` | সংরক্ষিত হয়েছে। | Saved. |  |
+| `vitals.notEvaluated` | এই রিডিংটি কোনো অনুমোদিত সীমার সাথে মেলানো হয়নি। কোনো উপসর্গ থাকলে ডাক্তারকে জানান। | This reading wasn't checked against an approved range. Tell a doctor about any symptoms. |  |
+| `vitals.reason` | সংশোধনের কারণ | Reason for the correction |  |
+| `vitals.correctedBecause` | সংশোধনের কারণ: {reason} | Corrected because: {reason} |  |
+| `vitals.within` | রিডিংটি নির্ধারিত সীমার মধ্যে। কোনো উপসর্গ থাকলে ডাক্তারকে জানান। | The reading is within the configured range. Tell a doctor about any symptoms. |  |
+| `vitals.flagged` | রিডিংটি নির্ধারিত সীমার বাইরে। | The reading is outside the configured range. |  |
+| `vitals.critical` | জরুরি সতর্কতা | Urgent alert |  |
+| `vitals.history` | আপনার রিডিং | Your readings |  |
+| `vitals.none` | এখনো কোনো রিডিং নেই। | No readings yet. |  |
+| `vitals.correct` | সংশোধন করুন | Correct |  |
+| `vitals.older` | আগের সংস্করণ | Earlier versions |  |
+
+## apt
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `apt.desc` | ডাক্তারের খালি সময় দেখে অনুরোধ পাঠান | Pick a doctor's free time and send a request |  |
+| `apt.intro` | ডাক্তারের খালি সময় বেছে অনুরোধ পাঠান। ডাক্তার অনুমোদন দিলে তবেই অ্যাপয়েন্টমেন্ট পাকা হবে। | Pick a doctor's free time and send a request. It's booked only when the doctor approves it. |  |
+| `apt.mine` | আমার অ্যাপয়েন্টমেন্ট | My appointments |  |
+| `apt.none` | সামনে কোনো অ্যাপয়েন্টমেন্ট নেই। | You have no upcoming appointments. |  |
+| `apt.new` | নতুন অনুরোধ | New request |  |
+| `apt.noDoctors` | এখন কোনো ডাক্তারের খালি সময় নেই। পরে আবার দেখুন। | No doctor has a free time right now. Please check again later. |  |
+| `apt.picked` | আপনি বেছেছেন: {when} | You picked: {when} |  |
+| `apt.reason` | কেন দেখাতে চান (না লিখলেও চলবে) | Why you want to see the doctor (optional) |  |
+| `apt.reasonHint` | অল্প কথায় লিখুন। ডাক্তার এটি দেখবেন। | A few words are enough. The doctor will see this. |  |
+| `apt.shares` | পাঠালে {name} আপনার নাম, হেলথ আইডি, সময় আর এই লেখাটুকু দেখবেন। আপনার রেকর্ড দেখতে পাবেন না; তার জন্য আপনার আলাদা অনুমতি লাগবে। | If you send this, {name} sees your name, Health ID, the time and what you wrote here. They do not see your record: that needs a separate permission from you. |  |
+| `apt.send` | অনুরোধ পাঠান | Send request |  |
+| `apt.sent` | অনুরোধ পাঠানো হয়েছে। ডাক্তার উত্তর দিলে বিজ্ঞপ্তিতে জানবেন। | Request sent. You'll get a notice when the doctor answers. |  |
+| `apt.status.requested` | উত্তরের অপেক্ষায় | Waiting for an answer |  |
+| `apt.status.approved` | অনুমোদিত | Approved |  |
+| `apt.status.declined` | ডাক্তার রাখতে পারেননি | The doctor could not take it |  |
+| `apt.status.cancelled_by_patient` | আপনি বাতিল করেছেন | You cancelled it |  |
+| `apt.status.cancelled_by_doctor` | ডাক্তার বাতিল করেছেন | The doctor cancelled it |  |
+| `apt.status.lapsed` | সময় পেরিয়ে গেছে, উত্তর আসেনি | The time passed with no answer |  |
+| `apt.status.doctor_unavailable` | এই ডাক্তারকে এখন পাওয়া যাচ্ছে না | This doctor is not available now |  |
+| `apt.status.done` | সময় পার হয়েছে | The time has passed |  |
+| `apt.approvedNote` | ডাক্তার এই সময়টি আপনার জন্য রেখেছেন। | The doctor has kept this time for you. |  |
+| `apt.waitingNote` | এখনো পাকা হয়নি। ডাক্তারের উত্তরের অপেক্ষা করুন। | Not booked yet. Wait for the doctor's answer. |  |
+| `apt.event` | ডাক্তারের অ্যাপয়েন্টমেন্ট (SwasthyoID) | Doctor's appointment (SwasthyoID) |  |
+| `apt.cancel` | বাতিল করুন | Cancel appointment |  |
+| `apt.cancelAsk` | {name}-এর সাথে এই অ্যাপয়েন্টমেন্ট বাতিল করবেন? | Cancel this appointment with {name}? |  |
+| `apt.cancelYes` | হ্যাঁ, বাতিল করুন | Yes, cancel it |  |
+| `apt.cancelled` | অ্যাপয়েন্টমেন্ট বাতিল হয়েছে। | The appointment is cancelled. |  |
+| `apt.past` | আগের ও বাতিল হওয়া | Past and cancelled |  |
+| `apt.urgent` | জরুরি হলে অ্যাপয়েন্টমেন্টের জন্য অপেক্ষা করবেন না, ৯৯৯-এ ফোন করুন। | If it's urgent, don't wait for an appointment. Call 999. |  |
+
+## dapt
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `dapt.intro` | রোগী অনুরোধের সাথে যা পাঠিয়েছেন, এখানে শুধু তা-ই দেখা যায়। রেকর্ড দেখতে রোগীর আলাদা সম্মতি লাগবে। | This shows only what the patient sent with the request. To see the record you need a separate consent from the patient. |  |
+| `dapt.list` | অনুরোধ ও অনুমোদিত সময় | Requests and approved times |  |
+| `dapt.none` | কোনো অনুরোধ নেই। | No requests. |  |
+| `dapt.reason` | রোগী লিখেছেন | The patient wrote |  |
+| `dapt.noReason` | কিছু লেখেননি | Nothing |  |
+| `dapt.approve` | অনুমোদন দিন | Approve |  |
+| `dapt.decline` | রাখতে পারছি না | Decline |  |
+| `dapt.askRecord` | রেকর্ডের সম্মতি চান | Ask for the record |  |
+| `dapt.ask.decline` | {name}-এর অনুরোধ ফিরিয়ে দেবেন? | Decline {name}'s request? |  |
+| `dapt.ask.cancel` | {name}-এর অ্যাপয়েন্টমেন্ট বাতিল করবেন? | Cancel {name}'s appointment? |  |
+| `dapt.declineYes` | হ্যাঁ, ফিরিয়ে দিন | Yes, decline |  |
+| `dapt.told` | রোগী app-এর বিজ্ঞপ্তিতে জানতে পারবেন, আর সময়টি আবার খালি হবে। | The patient gets a notice in the app, and the time becomes free again. |  |
+| `dapt.done.approve` | অনুমোদন দেওয়া হয়েছে। রোগী বিজ্ঞপ্তিতে জানবেন। | Approved. The patient gets a notice. |  |
+| `dapt.done.decline` | অনুরোধ ফিরিয়ে দেওয়া হয়েছে। রোগী বিজ্ঞপ্তিতে জানবেন। | Declined. The patient gets a notice. |  |
+| `dapt.done.cancel` | বাতিল হয়েছে। রোগী বিজ্ঞপ্তিতে জানবেন। | Cancelled. The patient gets a notice. |  |
+| `dapt.slots` | আমার খালি সময় | My free times |  |
+| `dapt.date` | তারিখ | Date |  |
+| `dapt.start` | শুরু | From |  |
+| `dapt.end` | শেষ | To |  |
+| `dapt.minutes` | প্রতি রোগীর জন্য সময় | Time for each patient |  |
+| `dapt.nMinutes` | {n} মিনিট | {n} minutes |  |
+| `dapt.open` | সময় খুলুন | Open these times |  |
+| `dapt.opened` | {n}টি সময় খোলা হয়েছে। | Times opened: {n}. |  |
+| `dapt.noSlots` | কোনো সময় খোলা নেই। তাই রোগীরা আপনাকে তালিকায় দেখছেন না। | No times are open, so patients don't see you in the list. |  |
+| `dapt.taken` | নেওয়া | taken |  |
+| `dapt.remove` | {time}: এই সময় সরান | Remove this time: {time} |  |
+| `dapt.removed` | সময়টি সরানো হয়েছে। | The time is removed. |  |
+
+## inbox
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `inbox.aptApproved` | {name} আপনার অ্যাপয়েন্টমেন্ট অনুমোদন করেছেন: {when}। | {name} approved your appointment: {when}. |  |
+| `inbox.aptDeclined` | {name} এই সময়টি রাখতে পারেননি: {when}। অন্য সময় বেছে আবার অনুরোধ করতে পারেন। | {name} could not take this time: {when}. You can pick another time and ask again. |  |
+| `inbox.aptCancelled` | {name} আপনার অ্যাপয়েন্টমেন্ট বাতিল করেছেন: {when}। | {name} cancelled your appointment: {when}. |  |
+| `inbox.passwordChanged` | আপনার পাসওয়ার্ড বদলানো হয়েছে, আর অন্য সব ডিভাইস থেকে লগআউট হয়েছে। আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে। | Your password was changed and every other device was signed out. If this wasn't you, someone knows your password. |  |
+| `inbox.phoneChanged` | আপনার অ্যাকাউন্টের মোবাইল নম্বর বদলানো হয়েছে। এখন থেকে নতুন নম্বর দিয়ে লগইন করতে হবে। আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে: এখনই বদলান। | Your account's mobile number was changed. Sign in with the new number from now on. If this wasn't you, someone knows your password: change it now. |  |
+| `inbox.empty` | কোনো বিজ্ঞপ্তি নেই। | No notifications. |  |
+| `inbox.new` | নতুন | New |  |
+| `inbox.read` | পড়া হয়েছে | Mark as read |  |
+| `inbox.consent` | {name} আপনার রেকর্ড দেখতে চেয়েছেন ({what})। আপনি কোড না বললে বা QR-এ অনুমতি না দিলে কিছুই শেয়ার হবে না। | {name} asked to see your record ({what}). Nothing is shared unless you tell them the code or approve their QR. |  |
+| `inbox.caregiver` | {name} আপনার পরিচর্যাকারী হতে চান ({what})। | {name} asked to be your caregiver ({what}). |  |
+| `inbox.assist` | স্বাস্থ্যকর্মী {name} আপনাকে সাহায্য করার অনুমতি চেয়েছেন। আপনি কোড না বললে কিছুই খুলবে না। | Health worker {name} asked to help you. Nothing opens unless you tell them the code. |  |
+| `inbox.consentGranted` | আপনার অনুমতিতে {name} এখন আপনার রেকর্ড দেখতে পারেন ({what})। | With your permission, {name} can now see your record ({what}). |  |
+| `inbox.caregiverGranted` | আপনার অনুমতিতে {name} এখন আপনার পরিচর্যাকারী ({what})। | With your permission, {name} is now your caregiver ({what}). |  |
+| `inbox.newDevice` | নতুন ডিভাইস থেকে আপনার অ্যাকাউন্টে লগইন হয়েছে: {device}। আপনি না করে থাকলে “আরও” পাতায় গিয়ে ওই সেশন এখনই বন্ধ করুন। | Your account was signed in to on a new device: {device}. If this wasn't you, go to the More page and end that session now. |  |
+| `inbox.emergency` | জরুরি প্রবেশ: {name} {facility}-এ আপনার জরুরি কার্ড খুলেছেন। | Emergency access: {name} opened your emergency card at {facility}. |  |
+| `inbox.security` | নিরাপত্তা বিজ্ঞপ্তি। এটি বন্ধ করা যায় না। | Security notice. It can't be switched off. |  |
+| `inbox.answer` | সম্মতি পাতায় উত্তর দিন | Answer on the Consent page |  |
+| `inbox.history` | প্রবেশের ইতিহাস দেখুন | See access history |  |
+| `inbox.readings` | আপনার রিডিং দেখুন | See your readings |  |
+| `inbox.reminder` | {time}: আপনার ঠিক করা রিমাইন্ডারের সময় হয়েছে। | {time}: it's time for a reminder you set. |  |
+| `inbox.medicineLow` | আপনার গোনা একটি ওষুধ ফুরিয়ে আসছে। কোনটি, রিমাইন্ডারের পাতায় দেখুন। | A medicine you count is running low. See which one on the reminders page. |  |
+| `inbox.openReminders` | রিমাইন্ডার দেখুন | See reminders |  |
+
+## cat
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `cat.appointment` | অ্যাপয়েন্টমেন্টের অনুরোধ | Appointment request |  |
+| `cat.timeline` | টাইমলাইন | timeline |  |
+| `cat.documents` | নথি | documents |  |
+| `cat.safety` | নিরাপত্তা তথ্য | safety information |  |
+| `cat.upload_documents` | নথি আপলোড | upload documents |  |
+| `cat.view_documents` | নথি দেখা | view documents |  |
+| `cat.view_timeline` | টাইমলাইন দেখা | view timeline |  |
+| `cat.vitals` | মাপ লেখা | home readings |  |
+| `cat.triage` | লক্ষণ মিলিয়ে দেখা | symptom check |  |
+
+## consent
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `consent.booked` | আপনার নাম ও অনুরোধ দেখতে পারেন: {name}। রেকর্ড নয়। | Can see your name and request: {name}. Not your record. |  |
+| `consent.title` | আপনার রেকর্ড কে দেখতে পারেন | Who can see your record |  |
+| `consent.parts` | এই পাতার অংশ | Parts of this page |  |
+| `consent.tab.now` | এখন | Now |  |
+| `consent.tab.requests` | অনুরোধ | Requests |  |
+| `consent.tab.past` | আগের ও সেটিং | Past and settings |  |
+| `consent.nobody` | এখন কাউকে অনুমতি দেওয়া নেই। | You have not given anyone permission right now. |  |
+| `consent.can` | আপনি এগুলোর অনুমতি দিয়েছেন: | You allowed: |  |
+| `consent.left` | সময় বাকি | Time left |  |
+| `consent.phoneTail` | ফোন …{tail} | Phone …{tail} |  |
+| `consent.doctors` | ডাক্তার যারা আপনার রেকর্ড দেখতে পারেন | Doctors who can see your record |  |
+| `consent.noDoctors` | এখন কোনো ডাক্তারের প্রবেশাধিকার নেই। | No doctor has access right now. |  |
+| `consent.expires` | শেষ হবে: {date} | Ends: {date} |  |
+| `consent.sees` | দেখতে পারেন: {what} | Can see: {what} |  |
+| `consent.revoke` | প্রবেশ বন্ধ করুন | Stop access |  |
+| `consent.revokeHint` | চাপলে আগে একবার জিজ্ঞেস করা হবে। | You will be asked once more first. |  |
+| `consent.revokeAsk` | {name}-এর প্রবেশ এখনই বন্ধ করবেন? পরের অনুরোধ থেকেই আটকে যাবে। | Stop {name}'s access now? Their next request is refused. |  |
+| `consent.revokeYes` | হ্যাঁ, বন্ধ করুন | Yes, stop it |  |
+| `consent.revoked` | প্রবেশ বন্ধ হয়েছে। | Access stopped. |  |
+| `consent.pending` | অপেক্ষায় থাকা অনুরোধ | Waiting requests |  |
+| `consent.noPending` | কোনো অনুরোধ অপেক্ষায় নেই। | No requests are waiting. |  |
+| `consent.pendingDoctor` | {name} আপনার রেকর্ড দেখতে চান। রাজি থাকলে কোডটি শুধু তাঁকেই বলুন। রাজি না থাকলে কোড বলবেন না। | {name} wants to see your record. If you agree, tell only them the code. If you don't, don't share it. |  |
+| `consent.pendingDoctorQr` | {name} QR দিয়ে আপনার রেকর্ড দেখতে চেয়েছেন। রাজি থাকলে ডাক্তার সামনে থাকা অবস্থায় তাঁর QR স্ক্যান করুন বা কোডটি ওপরে লিখে অনুমতি দিন। রাজি না থাকলে কিছু করবেন না। | {name} asked by QR to see your record. If you agree, scan their QR or type their code above while they're with you. If you don't, do nothing. |  |
+| `consent.pendingAssist` | স্বাস্থ্যকর্মী {name} আপনাকে সাহায্য করতে চান: কাগজ তোলা, মাপ লেখা ও লক্ষণ মিলিয়ে দেখা। তিনি সামনে থাকলে এবং আপনি রাজি থাকলে কোডটি তাঁকে বলুন। রাজি না থাকলে কোড বলবেন না। | Health worker {name} wants to help you: upload papers, record readings and check symptoms. If they are with you and you agree, tell them the code. If you don't, don't share it. |  |
+| `consent.code` | আপনার কোড | Your code |  |
+| `consent.codeGone` | এই অনুরোধের কোড আর কাজ করবে না। দরকার হলে তাঁকে আবার অনুরোধ পাঠাতে বলুন। | The code for this request no longer works. If it's still needed, ask them to send the request again. |  |
+| `consent.codeOr` | অথবা সামনে থাকলে কোডটি তাঁকে বলুন। | Or, if they are with you, tell them the code. |  |
+| `consent.caregivers` | পরিচর্যাকারী | Caregivers |  |
+| `consent.caregiverAsk` | {name} (ফোন …{tail}) {days} দিনের জন্য অনুমতি চান: {what} | {name} (phone …{tail}) asks for {days} days: {what} |  |
+| `consent.approve` | অনুমতি দিন | Allow |  |
+| `consent.decline` | রাজি নই | Decline |  |
+| `consent.past` | আগের সম্মতি | Earlier consents |  |
+| `consent.status.expired` | মেয়াদ শেষ | Expired |  |
+| `consent.status.revoked` | বন্ধ করা হয়েছে | Stopped |  |
+| `consent.status.declined` | অস্বীকার করা হয়েছে | Declined |  |
+| `consent.status.suspended` | স্থগিত | Suspended |  |
+| `consent.status.active` | সক্রিয় | Active |  |
+| `consent.status.pending` | অপেক্ষায় | Waiting |  |
+
+## ask
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `ask.introAi` | নিজের ভাষায় প্রশ্ন করুন। AI আপনার রেকর্ডের কোন লেখাটি মেলে তা খুঁজে দেয়। তারিখ, ওষুধ ও মাপ বসানো হয় সরাসরি আপনার রেকর্ড থেকে। | Ask in your own words. The AI finds which entries in your record match. Dates, medicines and readings are filled in straight from your record. |  |
+| `ask.ai` | AI দিয়ে প্রশ্ন বুঝতে দিন | Let AI understand my questions |  |
+| `ask.aiNote` | চালু করলে আপনার প্রশ্ন আর রেকর্ডের তথ্য (তারিখ, ওষুধ ও মাত্রা, পরীক্ষার ফল, মাপ, অ্যালার্জি, টিকা) একটি ক্লাউড AI সেবায় যাবে। আপনার নাম, ফোন, হেলথ আইডি, ডাক্তার বা হাসপাতালের নাম যাবে না। প্রশ্নের মধ্যেও এসব লিখবেন না। ফ্রি AI সেবা এই লেখা রেখে দিতে পারে, তাই এখন শুধু কাল্পনিক তথ্যে ব্যবহার করুন। যেকোনো সময় বন্ধ করতে পারেন। | If you turn this on, your question and the facts in your record (dates, medicines and doses, test results, readings, allergies, vaccines) go to a cloud AI service. Your name, phone, Health ID and the names of doctors and hospitals are not sent. Don't write them in your question either. A free AI service may keep this text, so for now use it with made-up data only. You can turn it off at any time. |  |
+| `ask.wait` | উত্তর খুঁজছি। এক মিনিট পর্যন্ত লাগতে পারে। | Looking for the answer. This can take up to a minute. |  |
+| `ask.by` | বাক্যটি AI সাজিয়েছে, তথ্যগুলো আপনার রেকর্ডের। নিচের লেখার সাথে মিলিয়ে নিন। | AI put the sentence together; the facts are from your record. Check them against the entries below. |  |
+| `ask.noWords` | আপনার প্রশ্নের সাথে মেলে রেকর্ডের এই লেখাগুলো: | These entries in your record match your question: |  |
+| `ask.advice` | এর উত্তর রেকর্ডে লেখা থাকে না। কী করা উচিত বা এর মানে কী, তা AI বলে না। ডাক্তারকে জিজ্ঞেস করুন। | Your record does not say this. The AI does not tell you what to do or what something means. Please ask a doctor. |  |
+| `ask.byWords` | AI এখন উত্তর দেয়নি, তাই শব্দ মিলিয়ে খোঁজা হয়েছে। | The AI gave no answer this time, so we searched by words instead. |  |
+| `ask.leftOut` | সবচেয়ে পুরোনো {n}টি লেখা AI-কে দেখানো হয়নি। | The AI was not shown your {n} oldest entries. |  |
+| `ask.title` | রেকর্ড থেকে জানুন | Ask your record |  |
+| `ask.desc` | প্রশ্ন লিখুন, আপনার রেকর্ডে যা লেখা আছে তা দেখুন | Type a question and see what your record says |  |
+| `ask.intro` | উত্তর আসে শুধু আপনার মিলিয়ে নেওয়া রেকর্ড থেকে, যেমন লেখা আছে ঠিক তেমন। কোনো AI এখানে ব্যাখ্যা বা পরামর্শ দেয় না। | Answers come only from your checked record, exactly as written. No AI explains or advises here. |  |
+| `ask.label` | কী জানতে চান? | What do you want to know? |  |
+| `ask.go` | খুঁজুন | Find |  |
+| `ask.examples` | যেমন: | For example: |  |
+| `ask.ex.bp` | আমার শেষ প্রেশার কত ছিল? | What was my last blood pressure? |  |
+| `ask.ex.meds` | আমাকে কী কী ওষুধ দেওয়া হয়েছে? | What medicines was I given? |  |
+| `ask.ex.allergy` | আমার কোনো অ্যালার্জি লেখা আছে? | Do I have an allergy on record? |  |
+| `ask.found` | আপনার রেকর্ডে যা লেখা আছে | What your record says |  |
+| `ask.count` | মিলেছে: {n}, নতুনটি আগে | Found: {n}, newest first |  |
+| `ask.nothing` | রেকর্ডে এ বিষয়ে কিছু পাওয়া যায়নি। তার মানে এই নয় যে বিষয়টি নেই; হয়তো কাগজটি এখনো তোলা হয়নি। | Nothing about this was found in your record. That doesn't mean there is nothing: the paper may not have been added yet. |  |
+| `ask.more` | বাকিগুলো টাইমলাইনে দেখুন | See the rest on the timeline |  |
+| `ask.unread` | এখনো মিলিয়ে নেওয়া হয়নি এমন নথি: {n}। সেগুলোর তথ্য এই উত্তরে নেই। | Documents not checked yet: {n}. They aren't part of this answer. |  |
+| `ask.consult` | এর মানে কী বা কী করা উচিত, তা ডাক্তারকে জিজ্ঞেস করুন। | Ask a doctor what this means or what to do. |  |
+
+## history
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `history.told` | প্রশ্ন ও তথ্য পাঠানো হয়েছে | Question and facts sent |  |
+| `history.title` | কে কখন আপনার তথ্য দেখেছেন | Who saw your information, and when |  |
+| `history.empty` | এখনো কেউ দেখেননি। | Nobody has looked yet. |  |
+| `history.allow` | অনুমতি পেয়েছেন | Allowed |  |
+| `history.deny` | আটকানো হয়েছে | Blocked |  |
+| `history.asked` | অনুমতি চেয়েছেন | Asked for access |  |
+| `history.ended` | প্রবেশ শেষ হয়েছে | Access ended |  |
+| `history.sent` | ছবি পাঠানো হয়েছে | Photos sent |  |
+| `history.cloudAi` | ক্লাউড AI | Cloud AI |  |
+| `history.someone` | অজানা ব্যবহারকারী | Unknown user |  |
+| `history.part.summary` | সারাংশ | Summary |  |
+| `history.part.timeline` | টাইমলাইন | Timeline |  |
+| `history.part.search` | খোঁজ | Search |  |
+| `history.part.safety` | নিরাপত্তা সতর্কতা | Safety alerts |  |
+| `history.part.thresholds` | ভাইটালের সীমা | Vital thresholds |  |
+| `history.part.documents` | নথি | Documents |  |
+| `history.times` | {n} বার | {n} times |  |
+
+## say
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `say.start` | মুখে বলুন | Speak |  |
+| `say.stop` | থামুন | Stop |  |
+| `say.listening` | শুনছি, বলুন। | Listening. Please speak. |  |
+| `say.ask` | মুখে বলে লিখবেন? | Write by speaking? |  |
+| `say.where` | আপনার কথা লেখায় বদলাতে ব্রাউজার সেটি তার নির্মাতার (যেমন Google) সেবায় পাঠাতে পারে। SwasthyoID কোনো শব্দ রাখে না। নাম, ফোন নম্বর বা গোপন কিছু বলবেন না। | To turn your speech into text, your browser may send it to its maker's service (Google, for example). SwasthyoID keeps no sound. Don't say names, phone numbers or anything secret. |  |
+| `say.yes` | ঠিক আছে, বলব | OK, I'll speak |  |
+| `say.check` | লেখাটি দেখে নিন, ভুল থাকলে ঠিক করুন। | Check the text and fix any mistakes. |  |
+| `say.blocked` | মাইক্রোফোন বন্ধ আছে। ব্রাউজারের সেটিংসে অনুমতি দিন, অথবা হাতে লিখুন। | The microphone is blocked. Allow it in your browser's settings, or type instead. |  |
+| `say.failed` | কথা বোঝা যায়নি। আবার বলুন, অথবা হাতে লিখুন। | We couldn't make out the words. Try again, or type instead. |  |
+
+## listen
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `listen.start` | এই পাতা শুনুন | Listen to this page |  |
+| `listen.stop` | পড়া থামান | Stop reading |  |
+| `listen.none` | এই ফোনে বাংলা পড়ার কণ্ঠ নেই। ফোনের সেটিংসে “Text-to-speech” খুঁজে বাংলা কণ্ঠ যোগ করলে শোনা যাবে। | This phone has no English voice. Look for "Text-to-speech" in the phone's settings and add one. |  |
+
+## off
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `off.title` | ইন্টারনেট ছাড়া দেখা | View without internet |  |
+| `off.intro` | ইন্টারনেট না থাকলেও এই ফোনে আপনার রেকর্ড, চালু রিমাইন্ডার আর সামনের অ্যাপয়েন্টমেন্ট পড়তে পারবেন। খুলতে লাগবে একটি PIN। নথির ছবি এতে থাকে না। | Read your record, active reminders and upcoming appointments on this phone with no internet. You open it with a PIN. Photos of documents are not included. |  |
+| `off.warn` | শুধু নিজের ফোনে চালু করুন, আর ফোনে লক রাখুন। কপিটি এই ফোনেই তালাবদ্ধ করে রাখা হয়। আপনি লগআউট করলে বা কেউ বারবার ভুল PIN দিলে সেটি মুছে যায়। PIN ভুলে গেলে কপিটি মুছে নতুন করে চালু করুন। | Turn this on only on your own phone, and keep the phone locked. The copy is kept locked on this phone. It is deleted when you sign out, or after too many wrong PINs. If you forget the PIN, delete the copy and turn it on again. |  |
+| `off.pin` | PIN | PIN |  |
+| `off.again` | PIN আবার লিখুন | Type the PIN again |  |
+| `off.weak` | অন্তত {n} অক্ষরের PIN দিন। একই অঙ্ক বারবার বা পরপর অঙ্ক দেবেন না। | Use at least {n} characters. Don't repeat one digit or use digits in a row. |  |
+| `off.differ` | দুইবারের PIN মেলেনি। | The two PINs are not the same. |  |
+| `off.full` | এই ব্রাউজারে কপি রাখা গেল না। ফোনে জায়গা আছে কি না দেখুন, আর প্রাইভেট ট্যাব হলে সাধারণ ট্যাবে খুলুন। | This browser could not keep the copy. Check that the phone has space, and use a normal tab if this is a private one. |  |
+| `off.turnOn` | চালু করুন | Turn on |  |
+| `off.on` | চালু আছে। শেষ হালনাগাদ: {at} | On. Last updated: {at} |  |
+| `off.open` | নিজের কপি খুলুন | Open my copy |  |
+| `off.delete` | কপি মুছুন | Delete the copy |  |
+| `off.deleteAsk` | এই ফোনের কপি মুছবেন? | Delete the copy on this phone? |  |
+| `off.deleteBody` | আপনার আসল রেকর্ড থাকবে, শুধু এই ফোনের কপিটি মুছে যাবে। | Your record stays. Only the copy on this phone is deleted. |  |
+| `off.gone` | ইন্টারনেট নেই। | No internet. |  |
+| `off.asOf` | এটি {at} সময়ের কপি। এর পরে রেকর্ডে কিছু যোগ বা বদল হয়ে থাকলে এখানে নেই। | This copy is from {at}. Anything added or changed later is not here. |  |
+| `off.wrong` | PIN মেলেনি। আর {n} বার চেষ্টা করা যাবে, তারপর কপিটি মুছে যাবে। | Wrong PIN. {n} tries left before the copy is deleted. |  |
+| `off.deleted` | কপিটি মুছে গেছে। আপনার আসল রেকর্ড ঠিক আছে। ইন্টারনেট এলে লগ ইন করে আবার চালু করুন। | The copy was deleted. Your record itself is safe. Sign in when you have internet and turn it on again. |  |
+| `off.none` | এই ফোনে কোনো কপি নেই। ইন্টারনেট এলে লগ ইন করে “আরও” পাতা থেকে চালু করুন। | There is no copy on this phone. Sign in when you have internet and turn it on from the "More" page. |  |
+| `off.show` | খুলুন | Open |  |
+| `off.close` | কপি বন্ধ করুন | Close the copy |  |
+| `off.empty` | কিছু নেই। | Nothing here. |  |
+| `off.back` | ইন্টারনেট থাকলে অ্যাপে যান | Go to the app (needs internet) |  |
+| `off.link` | ইন্টারনেট ছাড়া নিজের কপি দেখুন | View my copy without internet |  |
 
 ## doc
 
@@ -480,6 +958,12 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `capture.anywayNote` | তবুও আপলোড করলে নথিটি পড়ার চেষ্টা হবে; ভুল পড়লে আপনি যাচাইয়ের সময় ঠিক করবেন। | If you upload anyway, it's still read; you fix any mistakes when you check it. |  |
 | `capture.yourDocs` | আপনার নথি | Your documents |  |
 | `capture.noDocs` | এখনো কোনো নথি নেই। প্রথম প্রেসক্রিপশনটি তুলুন। | No documents yet. Capture your first prescription. |  |
+| `capture.samples` | নিজের কাগজ হাতে নেই? বানানো নমুনা দিয়ে দেখুন | No paper at hand? Try a made-up sample |  |
+| `capture.samplesNote` | এই চারটি কাগজ বানানো; ডাক্তার, ওষুধ, নাম সব কাল্পনিক। একটি বেছে আপলোড করলে সেটি তখনই পড়া হবে, আগে থেকে রাখা উত্তর দেখানো হয় না। দেখা শেষে “বাতিল” করলে আপনার টাইমলাইনে কিছু যোগ হবে না। | These four papers are made up: the doctors, medicines and names are invented. Pick one and upload it, and it is read right then; no stored answer is shown. Reject it when you're done and nothing is added to your timeline. |  |
+| `capture.sample.bangla-printed` | ছাপা বাংলা | Printed Bangla |  |
+| `capture.sample.mixed-handwriting` | হাতের লেখার মতো, বাংলা-ইংরেজি মেশানো | Handwriting style, Bangla and English |  |
+| `capture.sample.english-handwriting` | হাতের লেখার মতো, ইংরেজি | Handwriting style, English |  |
+| `capture.sample.tilted-photo` | বাঁকা করে তোলা ছবি | A tilted photo |  |
 | `capture.sent` | নথি পাঠানো হয়েছে। | The document was sent. |  |
 
 ## q
@@ -498,36 +982,128 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 |---|---|---|---|
 | `docpage.uploaded` | নথিটি পড়ার অপেক্ষায় আছে। এই পাতা নিজে থেকে আপডেট হবে। চাইলে নিজে তথ্যগুলো লিখে দিতে পারেন। | Waiting to be read. This page updates by itself. You can also enter the details yourself. |  |
 | `docpage.extracting` | নথিটি পড়া হচ্ছে। এই পাতা নিজে থেকে আপডেট হবে। | The document is being read. This page updates by itself. |  |
-| `docpage.failed` | নথিটি পড়া যায়নি। আবার চেষ্টা করুন, অথবা নিজে লিখে দিন। | The document couldn't be read. Try again, or enter it yourself. |  |
+| `docpage.failed` | কাগজটি পড়া যায়নি। আবার চেষ্টা করুন, অথবা নিজে লিখে দিন। | The paper couldn't be read. Try again, or type it yourself. |  |
 | `docpage.verified` | এই নথি যাচাই হয়েছে এবং আপনার টাইমলাইনে আছে। | This document is verified and on your timeline. |  |
 | `docpage.rejected` | এই নথি বাতিল করা হয়েছে। এটি টাইমলাইনে নেই। | This document was rejected. It isn't on your timeline. |  |
 | `docpage.refresh` | আবার দেখুন | Check again |  |
 | `docpage.manual` | নিজে লিখে দিন | Enter it yourself |  |
 | `docpage.retry` | আবার পড়ার চেষ্টা করুন | Try reading again |  |
+| `docpage.nothingRead` | ছবি থেকে কোনো লেখা পড়া যায়নি। আলো দিয়ে সোজা করে আবার ছবি তুলুন, আবার পড়ান, অথবা নিচে নিজে লিখুন। | Nothing could be read from the photo. Take it again straight and in good light, read it again, or type it below. |  |
+| `docpage.duplicate` | এই একই ছবি আগে একবার মিলিয়ে রেকর্ডে রাখা হয়েছে। তাই এটি আবার নিশ্চিত করা যাবে না; নিচে "নথিটি বাতিল করুন" চাপুন। | These same photos were already checked and saved in the record, so this copy can't be confirmed again. Press "Reject this document" below. |  |
+| `docpage.duplicateLink` | আগেরটি দেখুন | See the earlier one |  |
 
 ## verify
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
-| `verify.title` | ছবির সাথে মিলিয়ে দেখুন | Check against the photo |  |
-| `verify.intro` | প্রতিটি ঘর পাশের ছবির সাথে মিলিয়ে দেখুন, দরকার হলে ঠিক করুন। হলুদ চিহ্ন দেওয়া ঘরে পড়ার নিশ্চয়তা কম। | Compare every box with the photo beside it and fix anything wrong. Boxes marked in yellow were read with low confidence. |  |
 | `verify.image` | নথির ছবি | Document photo |  |
-| `verify.byAi` | AI পড়েছে: কাগজের সঙ্গে মিলিয়ে দেখুন | Read by AI: check it against the paper |  |
-| `verify.unreadable` | এই ছবি থেকে কোনো লেখা পড়া যায়নি। হাতে লেখা প্রেসক্রিপশন এখন পড়া যায় না; ছবি দেখে নিচের ঘরগুলো নিজে লিখে দিন। | Nothing could be read from this photo. Handwritten prescriptions cannot be read yet; look at the photo and fill in the fields below yourself. |  |
 | `verify.imageAlt` | পাতা {n}-এর ছবি | Photo of page {n} |  |
-| `verify.low` | নিশ্চয়তা কম ({value}) · ছবির সাথে মিলিয়ে দেখুন | Low confidence ({value}) · compare with the photo |  |
-| `verify.unread` | ঠিকভাবে পড়া যায়নি · নিজে লিখুন | Couldn't be read properly · type it in |  |
-| `verify.medicine` | ওষুধ {n} | Medicine {n} |  |
-| `verify.addMedicine` | আরেকটি ওষুধ যোগ করুন | Add another medicine |  |
-| `verify.removeMedicine` | ওষুধ {n} সরান | Remove medicine {n} |  |
 | `verify.nameMismatch` | নথিতে ছাপা নামটি আপনার নিবন্ধিত নামের সাথে মেলেনি। নথিটি আপনার কি না দেখে নিন। | The name printed on the document doesn't match your registered name. Make sure it's yours. |  |
-| `verify.confirm` | সব ঠিক আছে, নিশ্চিত করুন | All correct, confirm |  |
 | `verify.reject` | নথিটি বাতিল করুন | Reject this document |  |
 | `verify.rejectAsk` | এই নথি বাতিল করবেন? এটি আপনার টাইমলাইনে যাবে না। | Reject this document? It won't go on your timeline. |  |
 | `verify.rejectYes` | হ্যাঁ, বাতিল করুন | Yes, reject it |  |
 | `verify.done` | নিশ্চিত হয়েছে। তথ্যগুলো এখন আপনার টাইমলাইনে। | Confirmed. The details are now on your timeline. |  |
 | `verify.toTimeline` | টাইমলাইন দেখুন | View timeline |  |
 | `verify.doneForPatient` | নিশ্চিত হয়েছে। তথ্যগুলো এখন রোগীর টাইমলাইনে আছে। | Confirmed. The details are now on the patient's timeline. |  |
+
+## reading
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `reading.title` | কাগজের লেখা | What the paper says |  |
+| `reading.steps` | পড়ার অবস্থা | Processing status |  |
+| `reading.step.uploading` | আপলোড | Uploading |  |
+| `reading.step.processing` | প্রস্তুত করা | Processing |  |
+| `reading.step.extracting` | লেখা পড়া | Extracting |  |
+| `reading.step.completed` | পড়া শেষ | Completed |  |
+| `reading.step.failed` | পড়া যায়নি | Failed |  |
+| `reading.step.done` | (হয়েছে) | (done) |  |
+| `reading.step.now` | (চলছে) | (in progress) |  |
+| `reading.step.next` | (বাকি) | (to come) |  |
+| `reading.views` | কোনটি দেখবেন | Which view |  |
+| `reading.view.full` | পুরো লেখা | Complete extraction |  |
+| `reading.view.short` | সহজ সারাংশ | Simplified summary |  |
+| `reading.textHint` | ছবির সাথে মিলিয়ে দেখুন। ভুল থাকলে এখানেই ঠিক করুন। [অস্পষ্ট] মানে লেখাটি নিশ্চিত হয়ে পড়া যায়নি। | Compare it with the photo and correct it right here. [Unclear] means the writing could not be read for certain. |  |
+| `reading.typeHint` | কাগজ দেখে এখানে লিখুন, প্রতিটি কথা আলাদা লাইনে। যেমন: তারিখ: ১২/১১/২০২৬, পরের লাইনে ওষুধের নাম ও নিয়ম (১+০+১, ৭ দিন)। | Type what the paper says, one thing on each line. For example: Date: 12/11/2026, then on the next line a medicine and how to take it (1+0+1, 7 days). |  |
+| `reading.leftSave` | ইতিহাসে রাখার আগে {n}টি জায়গা ঠিক করুন | Settle these before saving: {n} |  |
+| `reading.leftHint` | কাগজে যা লেখা আছে সেটি বেছে নিন। ভুল থাকলে “ঠিক করুন” চেপে ঠিক লেখাটি লিখুন। | Choose what the paper says. If something is wrong, press “Correct it” and write what is right. |  |
+| `reading.sure` | কাগজে এটাই লেখা | The paper says this |  |
+| `reading.fix` | ঠিক করুন | Correct it |  |
+| `reading.fixLabel` | কাগজে যা লেখা আছে | What the paper says |  |
+| `reading.fixHint` | দিনে কতবার আর কতদিন একসাথে লেখা যায়, যেমন: ১+০+১ ৭ দিন | How often and for how long can go together, for example: 1+0+1 7 days |  |
+| `reading.fixDone` | এটাই ঠিক | This is right |  |
+| `reading.removeLine` | মুছে দিন | Remove |  |
+| `reading.show` | ছবিতে দেখুন | See it on the photo |  |
+| `reading.noOwner` | এটি কোন ওষুধের, তা বোঝা যাচ্ছে না। উপরের লেখায় ওষুধের নামের ঠিক নিচে রাখুন। | It isn't clear which medicine this belongs to. Put it right under its medicine in the text above. |  |
+| `reading.addDate` | তারিখ লিখুন | Write the date |  |
+| `reading.copy` | লেখা কপি করুন | Copy text |  |
+| `reading.clear` | সব মুছুন | Clear |  |
+| `reading.restore` | আগের লেখা ফেরত আনুন | Bring back the text |  |
+| `reading.save` | ইতিহাসে রাখুন | Save to patient history |  |
+| `reading.againAsk` | কাগজটি আবার পড়াবেন? কয়েক মিনিট লাগতে পারে, আর এখানে যা বদলেছেন তা থাকবে না। | Read the paper again? It can take a few minutes, and your changes here will be lost. |  |
+| `reading.againYes` | হ্যাঁ, আবার পড়ান | Yes, read it again |  |
+| `reading.history` | ইতিহাসে যা যাবে | What goes into the history |  |
+| `reading.historyHint` | শুধু এগুলো ইতিহাসে যাবে। প্রতিটি কাগজের সাথে মিলিয়ে টিক দিন। | Only these go into the history. Match each one with the paper and tick it. |  |
+| `reading.historyNone` | এই ধরনের নথি থেকে ইতিহাসে আলাদা কোনো তথ্য যায় না। ছবি ও লেখা একসাথে রাখা থাকবে। | Nothing from this kind of document goes into the history on its own. The photo and the text are kept together. |  |
+| `reading.noMedicine` | এই লেখায় কোনো ওষুধ পাওয়া যায়নি। কাগজে ওষুধ থাকলে ফিরে গিয়ে লিখুন। | No medicine was found in this text. If the paper has one, go back and write it. |  |
+| `reading.medicine` | ওষুধ | Medicine |  |
+| `reading.matched` | কাগজের সাথে মিলেছে | Matches the paper |  |
+| `reading.ticksLeft` | আরও {n}টি মেলানো বাকি | {n} left to match |  |
+| `reading.back` | লেখায় ফিরুন | Back to the text |  |
+| `reading.keep` | মিলেছে, রাখুন | They match, save |  |
+| `reading.keepOther` | লেখাটি রাখুন | Keep the text |  |
+| `reading.summary` | সহজ সারাংশ (যাচাই করা হয়নি) | Short summary (not checked) |  |
+| `reading.summaryMeta` | AI-তৈরি। এই পাতায় এইমাত্র যা বদলেছেন তা এতে নেই। এটি রোগনির্ণয় বা পরামর্শ নয়। | AI-generated. Changes you just made on this page are not in it. Not a medical diagnosis or advice. |  |
+| `reading.text` | কাগজ থেকে পড়া তথ্য | Information read from the paper |  |
+| `reading.left` | {n}টি জায়গা অস্পষ্ট | Unclear places: {n} |  |
+| `reading.medicines` | ওষুধ ({n}টি) | Medicines ({n}) |  |
+| `reading.unclear` | অস্পষ্ট জায়গা | Unclear places |  |
+| `reading.unread` | পড়া যায়নি: {n}টি লেখা | Could not be read: {n} |  |
+| `reading.unreadHint` | এগুলো আপনার লেখায় বা ইতিহাসে যাবে না। দরকারি কিছু থাকলে লেখায় এনে ঠিক করে নিন। | These are not in your text and will not go into the history. If one matters, take it into the text and correct it. |  |
+| `reading.unreadAdd` | লেখায় আনুন | Take into the text |  |
+| `reading.notes` | অন্যান্য তথ্য | Additional Notes |  |
+| `reading.near.ask` | কাছাকাছি নাম দেখুন | See names like this |  |
+| `reading.near.title` | কাগজের নামটি কি এগুলোর একটি? | Is the name on the paper one of these? |  |
+| `reading.near.hint` | নাম কাছাকাছি হলেও ওষুধ আলাদা হতে পারে। কাগজ বা ওষুধের প্যাকেটের সাথে হুবহু মিললে তবেই বাছুন। নিশ্চিত না হলে ডাক্তার বা ফার্মেসিতে জিজ্ঞেস করুন। | Names that look alike can be different medicines. Choose one only if it matches the paper or the packet exactly. If you are not sure, ask your doctor or a pharmacy. |  |
+| `reading.near.none` | সরকারি তালিকা থেকে মেলানো গেল না। ওষুধের প্যাকেট দেখে উপরের লেখায় নামটি ঠিক করুন, বা ডাক্তার কিংবা ফার্মেসিতে জিজ্ঞেস করুন। | No match from the national list. Correct the name in the text above from the medicine's packet, or ask your doctor or a pharmacy. |  |
+| `reading.near.no` | কোনোটিই না | None of these |  |
+| `reading.near.form` | কাগজে লেখা ধরনের সাথে মেলে না | Not the form written on the paper |  |
+| `reading.near.strength` | কাগজে লেখা শক্তির সাথে মেলে না | Not the strength written on the paper |  |
+| `reading.cat.date` | তারিখ | Date |  |
+| `reading.notApproval` | নিশ্চিত করা মানে আপনি মিলিয়ে দেখেছেন যে কাগজের লেখা ঠিকভাবে পড়া হয়েছে। এটি ডাক্তারের অনুমোদন নয়। | Confirming means you checked that the paper was read correctly. It is not a doctor's approval. |  |
+| `reading.v.tools` | ছবি দেখার নিয়ন্ত্রণ | Photo controls |  |
+| `reading.v.page` | পাতা {n}/{total} | Page {n} of {total} |  |
+| `reading.v.prev` | আগের পাতা | Previous page |  |
+| `reading.v.next` | পরের পাতা | Next page |  |
+| `reading.v.zoomIn` | ছবি বড় করুন | Zoom in |  |
+| `reading.v.zoomOut` | ছবি ছোট করুন | Zoom out |  |
+| `reading.v.rotate` | ছবি ঘোরান | Rotate the photo |  |
+| `reading.v.show` | ছবি দেখান | Show the photo |  |
+| `reading.v.hide` | ছবি লুকান | Hide the photo |  |
+| `reading.v.highlight` | চিহ্নিত পাতা: {name} | Marked page: {name} |  |
+| `reading.off` | আমাদের server হাতের লেখা সব সময় পড়তে পারে না। আপনি অনুমতি দিলে বাইরের একটি AI-ও ছবিটি পড়বে। | Our own server can't always read handwriting. If you allow it, an outside AI also reads the photo. |  |
+| `reading.offLink` | চালু করতে যান | Go to the consent page |  |
+| `reading.failed` | বাইরের AI এই কাগজটি পড়তে পারেনি। আরও স্পষ্ট ছবি তুলে দেখুন, অথবা নিজে লিখুন। | The outside AI couldn't read this paper. Try a clearer photo, or type it yourself. |  |
+| `reading.again` | আবার পড়ান | Reprocess |  |
+| `reading.unavailable` | বাইরের AI দিয়ে পড়ানো এখন চালু নেই। আরও স্পষ্ট ছবি তুলে দেখুন, অথবা নিজে লিখুন। | Reading with an outside AI isn't set up now. Try a clearer photo, or type it yourself. |  |
+| `reading.verifiedTitle` | আপনার মিলিয়ে দেখা তথ্য | What you checked |  |
+| `reading.verifiedNote` | আপনি এই তথ্যগুলো কাগজের সাথে মিলিয়ে দেখেছেন। এটি ডাক্তারের অনুমোদন নয়। | You checked these items against the paper. This is not a doctor's approval. |  |
+| `reading.manyDates` | {n}টি তারিখ আছে। কাগজটি যেদিন লেখা হয়েছে শুধু সেই “তারিখ:” লাইনটি রাখুন, বাকিগুলো মুছুন। | There are {n} dates. Keep only the “Date:” line with the day the paper was written, and delete the others. |  |
+| `reading.noDate` | কাগজের তারিখ পাওয়া যায়নি। তারিখ ছাড়া ইতিহাসে রাখা যায় না। | No date was found. The paper can't go into the history without its date. |  |
+| `reading.by.own` | আমাদের নিজের সার্ভার কাগজটি পড়েছে। ছবি বাইরে কোথাও পাঠানো হয়নি। | Our own server read the paper. The photo was not sent anywhere else. |  |
+| `reading.by.cloud` | বাইরের একটি AI কাগজটি পড়েছে। | An outside AI read the paper. |  |
+| `reading.by.agree` | দুই পাঠক আলাদাভাবে কাগজটি পড়েছে। ওষুধের লেখায় অমিল পাওয়া যায়নি। তবু মিলিয়ে দেখুন: দুই পাঠক একই ভুল করতে পারে। | Two readers read the paper separately and found no difference in the medicines. Still check: both can make the same mistake. |  |
+| `reading.by.differ` | দুই পাঠক আলাদাভাবে কাগজটি পড়েছে। ওষুধের লেখায় {n}টি অমিল আছে। কাগজ দেখে ঠিকটি বেছে নিন। | Two readers read the paper separately. They differ in {n} places in the medicines. Look at the paper and pick the right one. |  |
+| `reading.by.failed` | দ্বিতীয় পাঠক (বাইরের AI) পড়তে পারেনি: {why}। নিচের পড়াটি শুধু আমাদের নিজের সার্ভারের। | The second reader (an outside AI) could not read it: {why}. What you see is only our own server's reading. |  |
+| `reading.why.limit` | এখনকার মতো তার সীমা শেষ | its limit is used up for now |  |
+| `reading.why.refused` | সেবাটি আমাদের অনুরোধ নেয়নি | the service refused our request |  |
+| `reading.why.slow` | সময়মতো উত্তর আসেনি | it did not answer in time |  |
+| `reading.why.other` | ব্যবহার করার মতো উত্তর আসেনি | it gave no usable answer |  |
+| `reading.lines` | কাগজ থেকে পড়া হুবহু লেখা ({n} লাইন) | The text as read from the paper ({n} lines) |  |
+| `reading.linesNote` | শতাংশটি শুধু অক্ষর চেনার নিশ্চয়তা। তথ্যটি ঠিক কি না, তা এতে বোঝা যায় না। | The percentage is only how sure the reader is of the letters. It does not say whether the information is right. |  |
+| `reading.linesSure` | অক্ষর চেনার নিশ্চয়তা {n}% | {n}% sure of the letters |  |
+| `reading.linesUnknown` | নিশ্চয়তা জানা নেই | certainty not known |  |
+| `reading.credit` | লেখা পড়ার মডেল: | Text read with: |  |
 
 ## f
 
@@ -547,6 +1123,7 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `f.admission_date` | ভর্তির তারিখ | Admission date |  |
 | `f.discharge_date` | ছাড়ার তারিখ | Discharge date |  |
 | `f.name_as_written` | ওষুধের নাম (যেমন লেখা আছে) | Medicine name (as written) |  |
+| `f.dose_label` | ডোজ | Dose |  |
 | `f.strength` | শক্তি | Strength |  |
 | `f.form` | ধরন | Form |  |
 | `f.dose_instruction` | খাওয়ার নিয়ম | How to take it |  |
@@ -557,7 +1134,8 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `f.reference_range` | স্বাভাবিক সীমা | Reference range |  |
 | `f.dateHint` | দিন/মাস/বছর | day/month/year |  |
 | `f.reading` | রিডিং | Reading |  |
-| `f.dose_label` | ডোজ | Dose |  |
+| `f.severity` | কষ্ট | How bad |  |
+| `f.since_text` | কবে থেকে | Since when |  |
 
 ## tl
 
@@ -597,6 +1175,9 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `tl.follow_up` | ফলো-আপ | Follow-up |  |
 | `tl.admission` | হাসপাতালে ভর্তি | Admission |  |
 | `tl.discharge` | হাসপাতাল থেকে ছাড়া | Discharge |  |
+| `tl.vaccination` | টিকা | Vaccination |  |
+| `tl.symptom` | উপসর্গ | Symptom |  |
+| `tl.own_history` | নিজের স্বাস্থ্যের তথ্য | What I know about my health |  |
 | `tl.search` | টাইমলাইনে খুঁজুন | Search the timeline |  |
 | `tl.searchHint` | ওষুধ, রিপোর্ট, হাসপাতাল বা তারিখ খুঁজুন… | Medicine, report, hospital or date… |  |
 | `tl.sort` | সাজান | Sort |  |
@@ -608,65 +1189,15 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `tl.sourceUnavailable` | মূল নথি পাওয়া যাচ্ছে না | Source document not available |  |
 | `tl.eventId` | ইভেন্ট | Event |  |
 | `tl.docId` | নথি | Document |  |
-| `tl.vaccination` | টিকা | Vaccination |  |
 
 ## prov
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
-| `prov.patient_reported` | রোগীর নিজের দেওয়া · যাচাই হয়নি | Patient-reported · not verified |  |
-| `prov.chw_measured` | স্বাস্থ্যকর্মী মেপেছেন · যাচাই হয়নি | Measured by a health worker · not verified |  |
 | `prov.staff` | যাচাইকারী মিলিয়েছেন | Checked by a verifier |  |
 | `prov.patient` | রোগী নিজে মিলিয়েছেন | Checked by the patient |  |
-
-## consent
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `consent.title` | আপনার রেকর্ড কে দেখতে পারেন | Who can see your record |  |
-| `consent.parts` | এই পাতার অংশ | Parts of this page |  |
-| `consent.tab.now` | এখন | Now |  |
-| `consent.tab.requests` | অনুরোধ | Requests |  |
-| `consent.tab.past` | আগের ও সেটিং | Past and settings |  |
-| `consent.nobody` | এখন কাউকে অনুমতি দেওয়া নেই। | You have not given anyone permission right now. |  |
-| `consent.can` | আপনি এগুলোর অনুমতি দিয়েছেন: | You allowed: |  |
-| `consent.left` | সময় বাকি | Time left |  |
-| `consent.phoneTail` | ফোন …{tail} | Phone …{tail} |  |
-| `consent.doctors` | ডাক্তার যারা আপনার রেকর্ড দেখতে পারেন | Doctors who can see your record |  |
-| `consent.noDoctors` | এখন কোনো ডাক্তারের প্রবেশাধিকার নেই। | No doctor has access right now. |  |
-| `consent.expires` | শেষ হবে: {date} | Ends: {date} |  |
-| `consent.sees` | দেখতে পারেন: {what} | Can see: {what} |  |
-| `consent.revoke` | প্রবেশ বন্ধ করুন | Stop access |  |
-| `consent.revokeHint` | চাপলে আগে একবার জিজ্ঞেস করা হবে। | You will be asked once more first. |  |
-| `consent.revokeAsk` | {name}-এর প্রবেশ এখনই বন্ধ করবেন? পরের অনুরোধ থেকেই আটকে যাবে। | Stop {name}'s access now? Their next request is refused. |  |
-| `consent.revokeYes` | হ্যাঁ, বন্ধ করুন | Yes, stop it |  |
-| `consent.revoked` | প্রবেশ বন্ধ হয়েছে। | Access stopped. |  |
-| `consent.pending` | অপেক্ষায় থাকা অনুরোধ | Waiting requests |  |
-| `consent.noPending` | কোনো অনুরোধ অপেক্ষায় নেই। | No requests are waiting. |  |
-| `consent.pendingDoctor` | {name} আপনার রেকর্ড দেখতে চান। রাজি থাকলে SMS-এ পাওয়া কোডটি শুধু তাঁকেই বলুন। রাজি না থাকলে কোড বলবেন না। | {name} wants to see your record. If you agree, tell only them the code from the SMS. If you don't, don't share the code. |  |
-| `consent.pendingDoctorQr` | {name} QR দিয়ে আপনার রেকর্ড দেখতে চেয়েছেন। রাজি থাকলে ডাক্তার সামনে থাকা অবস্থায় তাঁর QR স্ক্যান করুন বা কোডটি ওপরে লিখে অনুমতি দিন। রাজি না থাকলে কিছু করবেন না। | {name} asked by QR to see your record. If you agree, scan their QR or type their code above while they're with you. If you don't, do nothing. |  |
-| `consent.caregivers` | পরিচর্যাকারী | Caregivers |  |
-| `consent.caregiverAsk` | {name} (ফোন …{tail}) {days} দিনের জন্য অনুমতি চান: {what} | {name} (phone …{tail}) asks for {days} days: {what} |  |
-| `consent.approve` | অনুমতি দিন | Allow |  |
-| `consent.decline` | রাজি নই | Decline |  |
-| `consent.past` | আগের সম্মতি | Earlier consents |  |
-| `consent.status.expired` | মেয়াদ শেষ | Expired |  |
-| `consent.status.revoked` | বন্ধ করা হয়েছে | Stopped |  |
-| `consent.status.declined` | অস্বীকার করা হয়েছে | Declined |  |
-| `consent.status.suspended` | স্থগিত | Suspended |  |
-| `consent.status.active` | সক্রিয় | Active |  |
-| `consent.status.pending` | অপেক্ষায় | Waiting |  |
-
-## cat
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `cat.timeline` | টাইমলাইন | timeline |  |
-| `cat.documents` | নথি | documents |  |
-| `cat.safety` | নিরাপত্তা তথ্য | safety information |  |
-| `cat.upload_documents` | নথি আপলোড | upload documents |  |
-| `cat.view_documents` | নথি দেখা | view documents |  |
-| `cat.view_timeline` | টাইমলাইন দেখা | view timeline |  |
+| `prov.patient_reported` | রোগীর নিজের দেওয়া · যাচাই হয়নি | Patient-reported · not verified |  |
+| `prov.chw_measured` | স্বাস্থ্যকর্মী মেপেছেন · যাচাই হয়নি | Measured by a health worker · not verified |  |
 
 ## cloud
 
@@ -675,27 +1206,6 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `cloud.title` | ক্লাউড AI দিয়ে ছবি পড়া | Read photos with cloud AI |  |
 | `cloud.note` | চালু করলে, OCR যে নথির লেখা ঠিকমতো পড়তে পারেনি (যেমন হাতে লেখা বা বাংলা), শুধু সেই নথির ছবি একটি ক্লাউড AI সেবায় (OpenRouter, Groq বা Google Gemini) পাঠানো হবে। ফ্রি সেবায় সেই কোম্পানি পাঠানো তথ্য রাখতে বা নিজেদের সেবা উন্নত করতে ব্যবহার করতে পারে। AI যা পড়ে, আপনি মিলিয়ে নিশ্চিত না করা পর্যন্ত তা রেকর্ডে যায় না। যেকোনো সময় বন্ধ করতে পারেন। | When this is on, a document whose writing the OCR could not read well (handwriting or Bangla, for example) has its photos sent to a cloud AI service (OpenRouter, Groq or Google Gemini). On a free service that company may keep what is sent or use it to improve its products. Nothing the AI reads goes into your record until you check and confirm it. You can turn this off at any time. |  |
 | `cloud.off` | এই সার্ভারে ক্লাউড AI চালু নেই। আপনার ছবি বাইরের কোনো AI সেবায় পাঠানো হয় না। | Cloud AI is not set up on this server. Your photos are never sent to an outside AI service. |  |
-
-## history
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `history.title` | কে কখন আপনার তথ্য দেখেছেন | Who saw your information, and when |  |
-| `history.empty` | এখনো কেউ দেখেননি। | Nobody has looked yet. |  |
-| `history.allow` | অনুমতি পেয়েছেন | Allowed |  |
-| `history.deny` | আটকানো হয়েছে | Blocked |  |
-| `history.asked` | অনুমতি চেয়েছেন | Asked for access |  |
-| `history.ended` | প্রবেশ শেষ হয়েছে | Access ended |  |
-| `history.sent` | ছবি পাঠানো হয়েছে | Photos sent |  |
-| `history.cloudAi` | ক্লাউড AI | Cloud AI |  |
-| `history.someone` | অজানা ব্যবহারকারী | Unknown user |  |
-| `history.part.summary` | সারাংশ | Summary |  |
-| `history.part.timeline` | টাইমলাইন | Timeline |  |
-| `history.part.search` | খোঁজ | Search |  |
-| `history.part.safety` | নিরাপত্তা সতর্কতা | Safety alerts |  |
-| `history.part.thresholds` | ভাইটালের সীমা | Vital thresholds |  |
-| `history.part.documents` | নথি | Documents |  |
-| `history.times` | {n} বার | {n} times |  |
 
 ## me
 
@@ -720,50 +1230,52 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `records.desc` | আপনার তোলা সব নথি ও তাদের অবস্থা | Every document you uploaded and where it stands |  |
 | `records.explain` | শুধু যাচাই হওয়া নথি টাইমলাইনে যায়। প্রতিটি নথির পাশে তার অবস্থা লেখা আছে। | Only verified documents reach the timeline. Each document shows its status. |  |
 
+## account
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `account.title` | পাসওয়ার্ড ও মোবাইল নম্বর | Password and mobile number |  |
+| `account.desc` | পাসওয়ার্ড বা মোবাইল নম্বর বদলান | Change your password or mobile number |  |
+| `account.intro` | প্রতিটির জন্যই এখনকার পাসওয়ার্ড আবার দিতে হবে। | Each needs your current password again. |  |
+| `account.password` | পাসওয়ার্ড বদলান | Change password |  |
+| `account.current` | এখনকার পাসওয়ার্ড | Current password |  |
+| `account.signsOut` | পাসওয়ার্ড বদলালে অন্য সব ডিভাইস থেকে লগআউট হবে; এই ডিভাইসে লগইন থাকবে। | Changing the password signs out every other device; this one stays signed in. |  |
+| `account.savePassword` | নতুন পাসওয়ার্ড রাখুন | Save new password |  |
+| `account.passwordDone` | পাসওয়ার্ড বদলানো হয়েছে। অন্য সব ডিভাইস থেকে লগআউট হয়েছে। | Password changed. Every other device was signed out. |  |
+| `account.wrongCurrent` | এখনকার পাসওয়ার্ড ঠিক নয়। | The current password isn't right. |  |
+| `account.phone` | মোবাইল নম্বর | Mobile number |  |
+| `account.phoneNow` | এখনকার নম্বরের শেষ চার অঙ্ক: {tail} | Last four digits of the current number: {tail} |  |
+| `account.newPhone` | নতুন মোবাইল নম্বর | New mobile number |  |
+| `account.phoneHint` | এরপর এই নম্বর দিয়ে লগইন করবেন। নম্বরটি আরেকবার মিলিয়ে দেখুন। | You will sign in with this number. Check it once more. |  |
+| `account.savePhone` | নতুন নম্বর রাখুন | Save new number |  |
+| `account.phoneDone` | মোবাইল নম্বর বদলানো হয়েছে। এখন থেকে নতুন নম্বর দিয়ে লগইন করুন। | Mobile number changed. Sign in with the new number from now on. |  |
+
 ## reviewer
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
 | `reviewer.pending` | এই লেখা এখনো ক্লিনিক্যাল রিভিউয়ারের অনুমোদনের অপেক্ষায়। | This text is still waiting for the clinical reviewer's approval. |  |
 
-## vitals
+## notFound
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
-| `vitals.title` | হোম ভাইটালস | Home vitals |  |
-| `vitals.intro` | আপনি নিজে মাপা রিডিং এখানে লিখবেন। এগুলো সবসময় রোগীর নিজের দেওয়া তথ্য হিসেবে দেখাবে। এটি রোগনির্ণয় নয়। | Log readings you measured yourself. They always show as patient-reported. This isn't a diagnosis. |  |
-| `vitals.type` | কী মাপলেন | What did you measure |  |
-| `vitals.bp` | রক্তচাপ | Blood pressure |  |
-| `vitals.glucose` | রক্তে শর্করা | Blood glucose |  |
-| `vitals.systolic` | উপরের সংখ্যা (সিস্টোলিক) | Top number (systolic) |  |
-| `vitals.diastolic` | নিচের সংখ্যা (ডায়াস্টোলিক) | Bottom number (diastolic) |  |
-| `vitals.value` | মান | Value |  |
-| `vitals.unit` | একক | Unit |  |
-| `vitals.context` | কখন মেপেছেন | When you measured |  |
-| `vitals.ctx.home` | বাসায় | At home |  |
-| `vitals.ctx.resting` | বিশ্রামের পর | After resting |  |
-| `vitals.ctx.fasting` | খালি পেটে | Fasting |  |
-| `vitals.ctx.post_meal` | খাওয়ার পর | After a meal |  |
-| `vitals.ctx.random` | যেকোনো সময় | Any time |  |
-| `vitals.when` | তারিখ ও সময় | Date and time |  |
-| `vitals.save` | সংরক্ষণ করুন | Save |  |
-| `vitals.correcting` | আগের রিডিংটি সংশোধন করছেন। আগেরটি ইতিহাসে থেকে যাবে। | You're correcting an earlier reading. The earlier one stays in the history. |  |
-| `vitals.cancelCorrect` | সংশোধন বাদ দিন | Cancel correction |  |
-| `vitals.numbersOnly` | শুধু সংখ্যা লিখুন। | Enter numbers only. |  |
-| `vitals.confirmAsk` | এই মানটি অস্বাভাবিক দেখাচ্ছে। সংখ্যা ও একক আবার দেখুন। | This value looks unusual. Check the number and the unit again. |  |
-| `vitals.confirmYes` | হ্যাঁ, মানটি ঠিক আছে | Yes, the value is right |  |
-| `vitals.confirmFix` | ঠিক করি | Let me fix it |  |
-| `vitals.saved` | সংরক্ষিত হয়েছে। | Saved. |  |
-| `vitals.notEvaluated` | এই রিডিংটি কোনো অনুমোদিত সীমার সাথে মেলানো হয়নি। কোনো উপসর্গ থাকলে ডাক্তারকে জানান। | This reading wasn't checked against an approved range. Tell a doctor about any symptoms. |  |
-| `vitals.reason` | সংশোধনের কারণ | Reason for the correction |  |
-| `vitals.correctedBecause` | সংশোধনের কারণ: {reason} | Corrected because: {reason} |  |
-| `vitals.within` | রিডিংটি নির্ধারিত সীমার মধ্যে। কোনো উপসর্গ থাকলে ডাক্তারকে জানান। | The reading is within the configured range. Tell a doctor about any symptoms. |  |
-| `vitals.flagged` | রিডিংটি নির্ধারিত সীমার বাইরে। | The reading is outside the configured range. |  |
-| `vitals.critical` | জরুরি সতর্কতা | Urgent alert |  |
-| `vitals.history` | আপনার রিডিং | Your readings |  |
-| `vitals.none` | এখনো কোনো রিডিং নেই। | No readings yet. |  |
-| `vitals.correct` | সংশোধন করুন | Correct |  |
-| `vitals.older` | আগের সংস্করণ | Earlier versions |  |
+| `notFound.title` | পাতাটি পাওয়া যায়নি | Page not found |  |
+| `notFound.body` | ঠিকানাটি ভুল হতে পারে, অথবা পাতাটি আর নেই। | The address may be wrong, or the page is no longer here. |  |
+
+## crash
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `crash.title` | পাতাটি খোলা গেল না | This page could not be opened |  |
+| `crash.body` | আমাদের দিকে একটি সমস্যা হয়েছে। পাতাটি আবার খুলে দেখুন। | Something went wrong on our side. Try opening the page again. |  |
+| `crash.reload` | পাতাটি আবার খুলুন | Reload the page |  |
+
+## problem
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `problem.home` | প্রথম পাতায় যান | Go to the first page |  |
 
 ## triage
 
@@ -778,6 +1290,84 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `triage.demo` | ডেমো: জরুরি পথ দেখতে লিখুন {flag} | Demo: to see the emergency route, type {flag} |  |
 | `triage.unavailable` | লক্ষণ এখন যাচাই করা যায়নি। নিরাপদ থাকতে জরুরি পথ দেখানো হচ্ছে; দেরি না করে স্বাস্থ্যকর্মী বা ডাক্তারের কাছে যান। | The symptoms could not be checked just now. To be safe, the emergency route is shown; see a health worker or doctor without delay. |  |
 
+## pc
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `pc.title` | প্রাথমিক স্বাস্থ্যসেবা | Primary health care |  |
+| `pc.desc` | লক্ষণ যাচাই, ভাইটালস, রিমাইন্ডার ও জরুরি কার্ড এক জায়গায় | Symptom check, vitals, reminders and the emergency card in one place |  |
+| `pc.intro` | প্রতিদিনের স্বাস্থ্যের যত্ন এক জায়গায়। এটি নির্দেশনা, রোগনির্ণয় নয়। | Everyday care for your health, in one place. This is guidance, not a diagnosis. |  |
+| `pc.clinic.title` | কমিউনিটি ক্লিনিকে | At a community clinic |  |
+| `pc.clinic` | স্বাস্থ্যকর্মী আপনার Health ID নেবেন, আর আপনার অ্যাপে আসা কোডটি আপনি তাঁকে বলবেন। তখন অল্প সময়ের জন্য তিনি আপনার রক্তচাপ বা শর্করা লিখতে, আপনার সাথে লক্ষণ যাচাই করতে আর কাগজ তুলে দিতে পারবেন। আপনার আগের রেকর্ড তিনি দেখতে পারবেন না, আর প্রতিটি কাজ আপনার access history-তে থাকবে। | The health worker takes your Health ID, and you tell them the code shown in your app. For a short time they can then record your blood pressure or glucose, check your symptoms with you and upload your papers. They cannot see your earlier records, and every step shows in your access history. |  |
+
+## med
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `med.title` | ওষুধ চিনুন | Know your medicine |  |
+| `med.desc` | ওষুধের উপাদান ও সাধারণ ব্যবহার জানুন | See what a medicine contains and what it is generally used for |  |
+| `med.warning` | এটি সাধারণ তথ্য, পরামর্শ নয়। ডাক্তারকে না জিজ্ঞেস করে কোনো ওষুধ শুরু, বন্ধ বা বদল করবেন না। মাত্রার জন্য আপনার প্রেসক্রিপশন দেখুন। | This is general information, not advice. Do not start, stop or change a medicine without asking your doctor. For the dose, see your prescription. |  |
+| `med.label` | ওষুধের নাম (ইংরেজিতে) | Medicine name (in English) |  |
+| `med.hint` | প্যাকেটে যেভাবে ইংরেজিতে লেখা আছে, সেভাবে লিখুন। কমপক্ষে ৩টি অক্ষর। | Write it as printed in English on the pack. At least 3 letters. |  |
+| `med.search` | খুঁজুন | Search |  |
+| `med.results` | মিলে যাওয়া ওষুধ | Matching medicines |  |
+| `med.pick` | নাম, শক্তি ও ধরন আপনার প্যাকেটের সঙ্গে মিলিয়ে নিন। কাছাকাছি নামের ওষুধ আলাদা হতে পারে। | Check the name, strength and form against your pack. Medicines with similar names can be different. |  |
+| `med.none` | এই নামে নিবন্ধিত কোনো ওষুধ পাওয়া যায়নি। প্যাকেট দেখে ইংরেজি বানানটি মিলিয়ে নিন। | No registered medicine was found with this name. Check the English spelling on the pack. |  |
+| `med.more` | আরও ওষুধ মিলেছে। পুরো নামটি লিখলে তালিকা ছোট হবে। | More medicines match. Write the full name for a shorter list. |  |
+| `med.ingredient` | উপাদান | Contains |  |
+| `med.company` | কোম্পানি | Company |  |
+| `med.use` | কেন ব্যবহার হয় | What it is used for |  |
+| `med.same` | একই উপাদানের আরও ওষুধ | More medicines with this ingredient |  |
+| `med.english` | বর্ণনাটি ইংরেজিতে; মূল উৎসে বাংলা নেই। | The description is in English; the source has no Bangla. |  |
+| `med.alsoCalled` | উৎসে নাম: {name} | Name at the source: {name} |  |
+| `med.noInfo` | এই উপাদানের বর্ণনা উৎসে পাওয়া যায়নি। ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন। | The source has no description for this ingredient. Ask your doctor or pharmacist. |  |
+| `med.read` | MedlinePlus-এ বিস্তারিত পড়ুন (ইংরেজি) | Read more on MedlinePlus (English) |  |
+| `med.source` | ওষুধের তালিকা: ঔষধ প্রশাসন অধিদপ্তর (DGDA), DGHS-এর সার্ভার থেকে। বর্ণনা: MedlinePlus, National Library of Medicine। অ্যান্টিবায়োটিক চিহ্ন: RxNorm ও WHO-এর ATC শ্রেণি; চিহ্ন না থাকলেও ওষুধটি অ্যান্টিবায়োটিক হতে পারে। এসব প্রতিষ্ঠান SwasthyoID অনুমোদন করেনি। | Medicine list: Directorate General of Drug Administration (DGDA), from the DGHS server. Descriptions: MedlinePlus, National Library of Medicine. Antibiotic mark: RxNorm and WHO's ATC classes; a medicine without the mark may still be an antibiotic. None of them endorses SwasthyoID. |  |
+| `med.what` | এই ওষুধটি কী? | What is this medicine? |  |
+| `med.brands` | একই উপাদান ও মাত্রার অন্য ব্র্যান্ড | Other brands with the same content |  |
+| `med.brands.ask` | এগুলোতে একই উপাদান, মাত্রা ও ধরন নিবন্ধিত আছে। ব্র্যান্ড বদলানোর আগে ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন। | These are registered with the same ingredient, strength and form. Ask your doctor or pharmacist before you change brand. |  |
+| `med.brands.none` | একই উপাদান, মাত্রা ও ধরনের অন্য কোনো ব্র্যান্ড এই তালিকায় পাওয়া যায়নি। | No other brand with the same ingredient, strength and form was found in this list. |  |
+| `med.brands.more` | সব ব্র্যান্ড এখানে দেখানো হয়নি। | Not every brand is shown here. |  |
+| `med.antibiotic` | এটি অ্যান্টিবায়োটিক। | This is an antibiotic. |  |
+| `med.antibiotic.what` | নিবন্ধিত ডাক্তারের প্রেসক্রিপশন ছাড়া অ্যান্টিবায়োটিক খাবেন না। | Do not take antibiotics without a registered doctor's prescription. |  |
+
+## lt
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `lt.title` | ল্যাব টেস্ট চিনুন | Know your lab test |  |
+| `lt.desc` | রিপোর্টের পরীক্ষাটি কী ও কেন করা হয়, জানুন | See what a test on your report is and why it is done |  |
+| `lt.warning` | এটি সাধারণ তথ্য। আপনার ফল ভালো না খারাপ, তা এখানে বলা হয় না; ফলের মানে ডাক্তারের কাছে জেনে নিন। | This is general information. It does not say whether your result is good or bad; ask your doctor what a result means. |  |
+| `lt.label` | পরীক্ষার নাম লিখুন | Name of the test |  |
+| `lt.what` | এই পরীক্ষাটি কী? | What is this test? |  |
+| `lt.none` | এই নামে কোনো পরীক্ষা তালিকায় নেই। রিপোর্টের ইংরেজি নামটি বা তার একটি অংশ লিখে দেখুন। | No test with this name is in the list. Try the English name on the report, or a part of it. |  |
+| `lt.noInfo` | এই পরীক্ষার বর্ণনা উৎসে পাওয়া যায়নি। ডাক্তারকে জিজ্ঞেস করুন। | The source has no description for this test. Ask your doctor. |  |
+| `lt.source` | বর্ণনা: MedlinePlus, National Library of Medicine। পরীক্ষার কোড: LOINC, © Regenstrief Institute, Inc. (loinc.org/license)। | Descriptions: MedlinePlus, National Library of Medicine. Test codes: LOINC, © Regenstrief Institute, Inc. (loinc.org/license). |  |
+
+## vf
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `vf.vitals` | ভাইটালস লিখুন | Record vitals |  |
+| `vf.vitalsIntro` | রোগীর সামনে আপনি যা মেপেছেন তা লিখুন। এটি "স্বাস্থ্যকর্মী মেপেছেন" হিসেবে জমা হবে, যাচাই করা রেকর্ড হিসেবে নয়। রোগীর আগের রিডিং আপনি দেখতে পারবেন না। | Record what you measured with the patient present. It is saved as "measured by a health worker", not as a verified record. You cannot see the patient's earlier readings. |  |
+| `vf.triage` | লক্ষণ যাচাই | Symptom check |  |
+| `vf.triageIntro` | রোগীর সাথে বসে প্রশ্নগুলো পড়ে শোনান, উত্তর রোগীর কাছ থেকে নিন। | Sit with the patient, read the questions out and take the answers from the patient. |  |
+| `vf.title` | রোগীর উপস্থিতিতে কাজ শুরু | Start with the patient present |  |
+| `vf.intro` | রোগী সামনে আছেন এবং রাজি আছেন, তা নিশ্চিত হতে রোগীর নিজের অ্যাপে একটি কোড আসবে। রোগী কোডটি আপনাকে বলবেন। কোড ছাড়া কোনো নথি খোলা যায় না। | A code shows in the patient's own app, to show the patient is here and agrees. The patient reads it out to you. Without the code, no document opens. |  |
+| `vf.sendCode` | রোগীর অ্যাপে কোড দেখান | Show a code in the patient's app |  |
+| `vf.codeNote` | রোগীর অ্যাপের সম্মতি পাতায় একটি এককালীন কোড এসেছে। রোগীকে নিজের অ্যাপ খুলে কোডটি পড়ে শোনাতে বলুন। রোগী রাজি না থাকলে এখানেই থামুন। | A one-time code is on the Consent page of the patient's app. Ask the patient to open their app and read it out. If the patient doesn't agree, stop here. |  |
+| `vf.confirm` | কোড দিয়ে শুরু করুন | Start with the code |  |
+| `vf.session` | চলমান সেশন | Current session |  |
+| `vf.present` | রোগীর কোড দিয়ে শুরু | Started with the patient's code |  |
+| `vf.left` | সেশন শেষ হতে বাকি {time} | Session ends in {time} |  |
+| `vf.ended` | সেশন শেষ। আবার কাজ করতে রোগীর নতুন কোড লাগবে। | The session has ended. A new code from the patient is needed. |  |
+| `vf.end` | সেশন শেষ করুন | End session |  |
+| `vf.start` | নতুন সেশন শুরু করুন | Start a new session |  |
+| `vf.noSession` | আগে রোগীর কোড দিয়ে একটি সেশন শুরু করুন। | First start a session with the patient's code. |  |
+| `vf.timePending` | সেশনের সময়সীমা এখনো চূড়ান্ত নয় (রিভিউয়ার-অনুমোদন বাকি)। | The session time limit isn't final yet (REVIEWER-PENDING). |  |
+| `vf.toCheck` | যাচাই বাকি নথি | Documents to check |  |
+| `vf.notVerified` | আপনার অ্যাকাউন্ট এখনো অনুমোদিত হয়নি। অনুমোদনের আগে রোগীর সেশন শুরু করা যাবে না। | Your account isn't approved yet. You can't start a patient session until it is. |  |
+
 ## firstAid
 
 | Key | Bangla | English (source meaning) | Review |
@@ -791,7 +1381,12 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 |---|---|---|---|
 | `rem.title` | রিমাইন্ডার | Reminders |  |
 | `rem.intro` | রিমাইন্ডার শুধু প্রেসক্রিপশনে যা লেখা আছে তা মনে করিয়ে দেয়, কোনো ডোজের পরামর্শ দেয় না। আপনি চালু না করলে কোনো রিমাইন্ডার চলে না। | Reminders only repeat what the prescription says and never suggest a dose. Nothing runs until you switch it on. |  |
-| `rem.notSent` | এই অ্যাপ এখনো রিমাইন্ডারের SMS বা নোটিফিকেশন পাঠায় না। এখানে শুধু তালিকা দেখতে ও লিখে রাখতে পারবেন। | This app doesn't send SMS or notifications for reminders yet. For now you can only see the list and log here. |  |
+| `rem.notSent` | সময় হলে অ্যাপের বিজ্ঞপ্তি পাতায় লেখা আসে। অ্যাপ বন্ধ থাকলেও ফোনে মনে করাতে সময়গুলো ফোনের ক্যালেন্ডারে যোগ করুন। | At the time you pick, a notice appears in the app's inbox. To be reminded when the app is closed, add the times to your phone's calendar. |  |
+| `rem.pickTime` | কয়টায় মনে করাব? ডাক্তার যেভাবে বলেছেন, সেভাবে সময় দিন | What time should we remind you? Follow what your doctor told you |  |
+| `rem.addTime` | সময় যোগ করুন | Add time |  |
+| `rem.removeTime` | {time} বাদ দিন | Remove {time} |  |
+| `rem.event` | SwasthyoID রিমাইন্ডার | SwasthyoID reminder |  |
+| `rem.calHint` | ফাইলটি খুললে প্রতিদিন এই সময়ে ফোন মনে করাবে। এতে ওষুধের নাম থাকে না। সময় বদলালে বা ওষুধ শেষ হলে ক্যালেন্ডার থেকে নিজে মুছে দিন। | Open the file and your phone will remind you at these times every day. It doesn't name the medicine. If you change the times or finish the medicine, delete it from your calendar yourself. |  |
 | `rem.proposed` | প্রস্তাবিত (আপনার সম্মতি দরকার) | Suggested (needs your OK) |  |
 | `rem.active` | চালু | On |  |
 | `rem.paused` | বিরতিতে | Paused |  |
@@ -812,6 +1407,30 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `rem.skipped` | বাদ পড়েছে | Skipped |  |
 | `rem.snoozed` | পরে মনে করান | Remind me later |  |
 | `rem.last` | শেষ: {action}, {when} | Last: {action}, {when} |  |
+
+## stk
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `stk.start` | কয়টা ওষুধ আছে, গুনে রাখুন | Count how many are left |  |
+| `stk.what` | ওষুধের পাতা দেখে নিজে লিখুন। "খেয়েছি" চাপলে নিজে থেকে কমবে। সিরাপ হলে চামচ, ইনহেলার হলে চাপের হিসাব লিখতে পারেন। | Look at the pack and type the numbers yourself. Tapping Taken lowers the count. For a syrup you can count spoons, for an inhaler puffs. |  |
+| `stk.left` | এখন কয়টা আছে | How many you have now |  |
+| `stk.each` | একবারে কয়টা খান | How many you take each time |  |
+| `stk.warnAt` | আর কয়টা থাকলে জানাব | Tell me when this many are left |  |
+| `stk.bad` | তিনটি ঘরেই সংখ্যা লিখুন, যেমন ৩০, ১ আর ৫। একবারে কয়টা খান, তা শূন্য হবে না। | Type a number in all three boxes, such as 30, 1 and 5. How many you take each time can't be zero. |  |
+| `stk.now` | আপনার হিসাবে আর {n}টি আছে। | By your count, {n} left. |  |
+| `stk.low` | ফুরিয়ে আসছে, কিনে রাখার কথা ভাবুন। | Running low; think about buying more. |  |
+| `stk.change` | হিসাব বদলান | Change the count |  |
+| `stk.stop` | আর গুনব না | Stop counting |  |
+
+## cal
+
+| Key | Bangla | English (source meaning) | Review |
+|---|---|---|---|
+| `cal.add` | ফোনের ক্যালেন্ডারে যোগ করুন | Add to my phone's calendar |  |
+| `cal.addDate` | {date} তারিখের ফলো-আপ ফোনের ক্যালেন্ডারে যোগ করুন | Add to my phone's calendar: follow-up on {date} |  |
+| `cal.hint` | ফাইলটি খুললে ক্যালেন্ডারে যোগ হবে। কখন মনে করাবে, তা ক্যালেন্ডারে দেখে নিন। এতে শুধু তারিখ থাকে, রোগ বা ওষুধের কথা থাকে না। | Open the file to add it, then check in your calendar when it will alert you. It holds only the date, nothing about illness or medicines. |  |
+| `cal.event` | ফলো-আপের দিন (SwasthyoID) | Follow-up day (SwasthyoID) |  |
 
 ## profile
 
@@ -861,12 +1480,12 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `req.send` | সম্মতির অনুরোধ পাঠান | Send consent request |  |
 | `req.notVerified` | যাচাই না হওয়া পর্যন্ত অনুরোধ পাঠানো যাবে না। | Requests can't be sent until you're verified. |  |
 | `req.codeTitle` | রোগীর কাছ থেকে কোড নিন | Get the code from the patient |  |
-| `req.codeNote` | রোগীর ফোনে একটি এককালীন কোড গেছে। রোগী রাজি থাকলে কোডটি আপনাকে বলবেন। | A one-time code was sent to the patient's phone. If they agree, they'll tell you the code. |  |
+| `req.codeNote` | রোগীর অ্যাপের সম্মতি পাতায় একটি এককালীন কোড এসেছে। রোগী রাজি থাকলে কোডটি আপনাকে বলবেন। | A one-time code is on the Consent page of the patient's app. If they agree, they'll tell you the code. |  |
 | `req.code` | রোগীর বলা কোড | Code from the patient |  |
 | `req.confirm` | কোড দিয়ে নিশ্চিত করুন | Confirm with the code |  |
 | `req.cancel` | বাদ দিন | Cancel |  |
 | `req.method` | রোগী কীভাবে নিশ্চিত করবেন | How the patient confirms |  |
-| `req.method.otp` | SMS-এ যাওয়া কোড, রোগী আপনাকে বলবেন | Code by SMS, read out to you |  |
+| `req.method.otp` | রোগীর অ্যাপে আসা কোড, রোগী আপনাকে বলবেন | Code in the patient's app, read out to you |  |
 | `req.method.qr` | এই পর্দায় QR, রোগী নিজের অ্যাপে অনুমতি দেবেন | QR on this screen, approved in the patient's own app |  |
 
 ## open
@@ -919,11 +1538,14 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `sum.fallback` | AI সারাংশ যাচাইয়ে টেকেনি, তাই টেমপ্লেট সারাংশ দেখানো হচ্ছে। | An AI summary didn't pass the check, so the template summary is shown. |  |
 | `sum.truncated` | আরও {n}টি দেখানো হয়নি। টাইমলাইনে দেখুন। | {n} more not shown. See the timeline. |  |
 | `sum.reported` | রোগীর নিজের দেওয়া, যাচাই হয়নি | Reported by patient, not verified |  |
-| `sum.reportedNote` | এগুলো রোগীর নিজের মাপা বা লেখা। যাচাই করা তথ্য হিসেবে ব্যবহার করবেন না। | The patient measured or wrote these. Don't treat them as verified data. |  |
-| `sum.cite` | উৎস ঘটনা {n} | Source event {n} |  |
-| `sum.flow` | সাম্প্রতিক তারিখ | Latest dates |  |
+| `sum.reportedNote` | এগুলো রোগীর নিজের মাপা বা লেখা। যাচাই করা তথ্য হিসেবে ব্যবহার করবেন না। এলার্জি, পুরোনো রোগ বা অপারেশনের পাশের তারিখটি রোগী যেদিন জানিয়েছেন সেদিনের। | The patient measured or wrote these. Don't treat them as verified data. The date beside an allergy, illness or operation is the day the patient told of it. |  |
+| `sum.toldAllergy` | রোগী নিজে বলেছেন। যাচাই হয়নি, আর ওষুধের স্বয়ংক্রিয় যাচাইয়ে ধরা হয়নি: | Told by the patient. Not verified, and not used in the automatic medicine check: |  |
+| `sum.new` | আপনি আগেরবার দেখার পর নতুন ({date}) | New since you last looked ({date}) |  |
+| `sum.newNone` | এর পরে রেকর্ডে কিছু যোগ হয়নি। | Nothing was added to the record after that. |  |
 | `sum.note` | রোগী যা বলতে চান | What the patient wants to say |  |
 | `sum.noteWhat` | রোগীর নিজের কথা, {date} তারিখে লেখা। যাচাই করা তথ্য নয়। | The patient's own words, written on {date}. Not verified. |  |
+| `sum.cite` | উৎস ঘটনা {n} | Source event {n} |  |
+| `sum.flow` | সাম্প্রতিক তারিখ | Latest dates |  |
 
 ## chk
 
@@ -948,6 +1570,7 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `chk.check.allergy_class` | ওষুধের শ্রেণি অনুযায়ী অ্যালার্জি | allergy by drug class |  |
 | `chk.check.duplicate_class` | একই শ্রেণির ওষুধ দুবার | the same drug class twice |  |
 | `chk.check.class_lookback` | একই শ্রেণির সাম্প্রতিক কোর্স | a recent course of the same class |  |
+| `chk.check.patient_reported_allergy` | রোগীর নিজের বলা অ্যালার্জি (যাচাই হয়নি) | allergies the patient told of (not verified) |  |
 
 ## srch
 
@@ -1037,7 +1660,7 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `care.daysHint` | এক থেকে নব্বই দিন। সাধারণত ত্রিশ দিন। | 1 to 90 days; usually 30. |  |
 | `care.never` | পরিচর্যাকারী কখনো নথি যাচাই, সম্মতি দেওয়া বা বন্ধ করা, অথবা রোগীর প্রবেশ ইতিহাস দেখতে পারেন না। | A caregiver can never verify documents, grant or stop consent, or see the patient's access history. |  |
 | `care.send` | অনুরোধ পাঠান | Send request |  |
-| `care.sent` | অনুরোধ পাঠানো হয়েছে ({id})। রোগী অ্যাপে অনুমতি দিতে পারেন, অথবা তাঁর নিজের ফোনে আসা কোডটি আপনাকে বলতে পারেন। | Request sent ({id}). The patient can approve it in their app, or read you the code sent to their own phone. |  |
+| `care.sent` | অনুরোধ পাঠানো হয়েছে ({id})। রোগী নিজের অ্যাপে অনুমতি দিতে পারেন, অথবা সেখানে দেখানো কোডটি আপনাকে বলতে পারেন। | Request sent ({id}). The patient can approve it in their app, or read you the code shown there. |  |
 | `care.confirm` | কোড দিয়ে নিশ্চিত করুন | Confirm with the code |  |
 | `care.actingFor` | আপনি {name}-এর হয়ে কাজ করছেন | You are acting for {name} |  |
 | `care.back` | আমার তালিকায় ফিরুন | Back to my list |  |
@@ -1046,30 +1669,6 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `care.documents` | নথি | Documents |  |
 | `care.allDocs` | সব নথি | All documents |  |
 | `care.upload` | এঁর নথি আপলোড | Upload for them |  |
-
-## vf
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `vf.title` | রোগীর উপস্থিতিতে কাজ শুরু | Start with the patient present |  |
-| `vf.intro` | রোগী সামনে আছেন এবং রাজি আছেন, তা নিশ্চিত হতে রোগীর নিজের ফোনে একটি কোড যাবে। রোগী কোডটি আপনাকে বলবেন। কোড ছাড়া কোনো নথি খোলা যায় না। | A code goes to the patient's own phone, to show the patient is here and agrees. The patient reads it out to you. Without the code, no document opens. |  |
-| `vf.sendCode` | রোগীর ফোনে কোড পাঠান | Send a code to the patient's phone |  |
-| `vf.codeNote` | রোগীর ফোনে একটি এককালীন কোড গেছে। রোগীকে কোডটি পড়ে শোনাতে বলুন। রোগী রাজি না থাকলে এখানেই থামুন। | A one-time code was sent to the patient's phone. Ask the patient to read it out. If the patient doesn't agree, stop here. |  |
-| `vf.confirm` | কোড দিয়ে শুরু করুন | Start with the code |  |
-| `vf.session` | চলমান সেশন | Current session |  |
-| `vf.present` | রোগীর কোড দিয়ে শুরু | Started with the patient's code |  |
-| `vf.left` | সেশন শেষ হতে বাকি {time} | Session ends in {time} |  |
-| `vf.ended` | সেশন শেষ। আবার কাজ করতে রোগীর নতুন কোড লাগবে। | The session has ended. A new code from the patient is needed. |  |
-| `vf.end` | সেশন শেষ করুন | End session |  |
-| `vf.start` | নতুন সেশন শুরু করুন | Start a new session |  |
-| `vf.noSession` | আগে রোগীর কোড দিয়ে একটি সেশন শুরু করুন। | First start a session with the patient's code. |  |
-| `vf.timePending` | সেশনের সময়সীমা এখনো চূড়ান্ত নয় (রিভিউয়ার-অনুমোদন বাকি)। | The session time limit isn't final yet (REVIEWER-PENDING). |  |
-| `vf.toCheck` | যাচাই বাকি নথি | Documents to check |  |
-| `vf.notVerified` | আপনার অ্যাকাউন্ট এখনো অনুমোদিত হয়নি। অনুমোদনের আগে রোগীর সেশন শুরু করা যাবে না। | Your account isn't approved yet. You can't start a patient session until it is. |  |
-| `vf.vitals` | ভাইটালস লিখুন | Record vitals |  |
-| `vf.vitalsIntro` | রোগীর সামনে আপনি যা মেপেছেন তা লিখুন। এটি "স্বাস্থ্যকর্মী মেপেছেন" হিসেবে জমা হবে, যাচাই করা রেকর্ড হিসেবে নয়। রোগীর আগের রিডিং আপনি দেখতে পারবেন না। | Record what you measured with the patient present. It is saved as "measured by a health worker", not as a verified record. You cannot see the patient's earlier readings. |  |
-| `vf.triage` | লক্ষণ যাচাই | Symptom check |  |
-| `vf.triageIntro` | রোগীর সাথে বসে প্রশ্নগুলো পড়ে শোনান, উত্তর রোগীর কাছ থেকে নিন। | Sit with the patient, read the questions out and take the answers from the patient. |  |
 
 ## rule
 
@@ -1199,6 +1798,7 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `audit.apply` | দেখান | Show |  |
 | `audit.none` | কোনো এন্ট্রি মেলেনি। | No entries match. |  |
 | `audit.caption` | অডিট এন্ট্রি, নতুনটি আগে | Audit entries, newest first |  |
+| `audit.csv` | এই তালিকা CSV ফাইলে নামান | Download this list as a CSV file |  |
 | `audit.at` | সময় | Time |  |
 | `audit.actor` | কে | Who |  |
 | `audit.purpose` | উদ্দেশ্য | Purpose |  |
@@ -1210,7 +1810,6 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `audit.colAction` | কাজ | Action |  |
 | `audit.allow` | অনুমোদিত | Allowed |  |
 | `audit.deny` | প্রত্যাখ্যাত | Denied |  |
-| `audit.csv` | এই তালিকা CSV ফাইলে নামান | Download this list as a CSV file |  |
 
 ## staff
 
@@ -1222,7 +1821,9 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `staff.approveAsk` | {name} ({role})-এর অ্যাকাউন্ট অনুমোদন দেবেন? | Approve the account of {name} ({role})? |  |
 | `staff.approved` | {name}-এর অ্যাকাউন্ট অনুমোদিত। | {name}'s account is approved. |  |
 | `staff.addTitle` | নতুন কর্মী অ্যাকাউন্ট | New staff account |  |
-| `staff.phoneHint` | এই নম্বরে এককালীন কোড দিয়ে লগইন হবে | They sign in with a one-time code sent to this number |  |
+| `staff.phoneHint` | এই নম্বর আর নিচের পাসওয়ার্ড দিয়ে লগইন হবে | They sign in with this number and the password below |  |
+| `staff.passwordHint` | কমপক্ষে ৮ অক্ষর। পাসওয়ার্ডটি তাঁকে জানিয়ে দিন, আর ঢোকার পর বদলে নিতে বলুন। | At least 8 characters. Tell it to them, and ask them to change it after signing in. |  |
+| `staff.passwordSet` | {name}-এর নতুন পাসওয়ার্ড বসানো হয়েছে। তাঁর সব ডিভাইস থেকে লগআউট হয়েছে। | {name} has a new password, and was signed out on every device. |  |
 | `staff.add` | অ্যাকাউন্ট খুলুন | Create account |  |
 | `staff.added` | {name}-এর অ্যাকাউন্ট খোলা হয়েছে। তিনি এখন লগইন করতে পারবেন। | {name}'s account is created. They can sign in now. |  |
 | `staff.active` | সক্রিয় কর্মী | Active staff |  |
@@ -1262,6 +1863,22 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `met.due_over_15_minutes` | পনেরো মিনিটের বেশি অপেক্ষায় | Waiting over 15 minutes |  |
 | `met.attempts_open_runs` | চলমান চেষ্টা | Attempts in open runs |  |
 | `met.ocr_executions_total` | মোট OCR চালানো | OCR runs in total |  |
+| `met.ai` | বাইরের AI সেবা | Outside AI services |  |
+| `met.aiNote` | যে ক্রমে ডাকা হয় সেই ক্রমে। অবস্থা দেখানো হয় শেষ আসল ডাকের ফল থেকে, key বসানো থাকা থেকে নয়। বিনামূল্যের সীমা কত বাকি, সেবাগুলো তা একভাবে জানায় না। | In the order they are asked. The state comes from the last real call, not from having a key. The services do not tell in one common way how much of the free limit is left. |  |
+| `met.ai.no_key` | key নেই | No key |  |
+| `met.ai.untested` | key আছে, এখনো পরীক্ষা হয়নি | Key set, not tested yet |  |
+| `met.ai.working` | শেষ ডাকে কাজ করেছে | Worked on the last call |  |
+| `met.ai.rate_limited` | সীমা শেষ, পরে আবার | Limit reached, later again |  |
+| `met.ai.refused` | সেবাটি ফিরিয়ে দিয়েছে | Refused by the service |  |
+| `met.ai.failing` | শেষ ডাকে কাজ করেনি | Failed on the last call |  |
+| `met.ai.model` | মডেল | Model |  |
+| `met.ai.lastSuccess` | শেষ সফল পড়া | Last successful reading |  |
+| `met.ai.never` | একবারও না | Never |  |
+| `met.ai.lastError` | শেষ ত্রুটি | Last error |  |
+| `met.ai.calls` | গত ২৪ ঘণ্টার ডাক | Calls in the last 24 hours |  |
+| `met.ai.callsOf` | {n}টি, ব্যর্থ {failed}টি | {n}, {failed} failed |  |
+| `met.ai.time` | গড় সময় | Average time |  |
+| `met.ai.seconds` | {n} সেকেন্ড | {n} seconds |  |
 
 ## qr
 
@@ -1293,27 +1910,6 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `pqr.codeHint` | QR স্ক্যান করতে না পারলে কোডটি এখানে লিখুন। | Type it here if you can't scan the QR. |  |
 | `pqr.open` | অনুরোধ খুলুন | Open request |  |
 
-## inbox
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `inbox.empty` | কোনো বিজ্ঞপ্তি নেই। | No notifications. |  |
-| `inbox.new` | নতুন | New |  |
-| `inbox.read` | পড়া হয়েছে | Mark as read |  |
-| `inbox.consent` | {name} আপনার রেকর্ড দেখতে চেয়েছেন ({what})। আপনি কোড না বললে বা QR-এ অনুমতি না দিলে কিছুই শেয়ার হবে না। | {name} asked to see your record ({what}). Nothing is shared unless you tell them the code or approve their QR. |  |
-| `inbox.caregiver` | {name} আপনার পরিচর্যাকারী হতে চান ({what})। | {name} asked to be your caregiver ({what}). |  |
-| `inbox.consentGranted` | আপনার অনুমতিতে {name} এখন আপনার রেকর্ড দেখতে পারেন ({what})। | With your permission, {name} can now see your record ({what}). |  |
-| `inbox.caregiverGranted` | আপনার অনুমতিতে {name} এখন আপনার পরিচর্যাকারী ({what})। | With your permission, {name} is now your caregiver ({what}). |  |
-| `inbox.newDevice` | নতুন ডিভাইস থেকে আপনার অ্যাকাউন্টে লগইন হয়েছে: {device}। আপনি না করে থাকলে “আরও” পাতায় গিয়ে ওই সেশন এখনই বন্ধ করুন। | Your account was signed in to on a new device: {device}. If this wasn't you, go to the More page and end that session now. |  |
-| `inbox.emergency` | জরুরি প্রবেশ: {name} {facility}-এ আপনার জরুরি কার্ড খুলেছেন। | Emergency access: {name} opened your emergency card at {facility}. |  |
-| `inbox.security` | নিরাপত্তা বিজ্ঞপ্তি। এটি বন্ধ করা যায় না। | Security notice. It can't be switched off. |  |
-| `inbox.answer` | সম্মতি পাতায় উত্তর দিন | Answer on the Consent page |  |
-| `inbox.history` | প্রবেশের ইতিহাস দেখুন | See access history |  |
-| `inbox.readings` | আপনার রিডিং দেখুন | See your readings |  |
-| `inbox.phoneChanged` | আপনার অ্যাকাউন্টের মোবাইল নম্বর বদলানো হয়েছে। এখন থেকে নতুন নম্বর দিয়ে লগইন করতে হবে। আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে: এখনই বদলান। | Your account's mobile number was changed. Sign in with the new number from now on. If this wasn't you, someone knows your password: change it now. |  |
-| `inbox.passwordChanged` | আপনার পাসওয়ার্ড বদলানো হয়েছে, আর অন্য সব ডিভাইস থেকে লগআউট হয়েছে। আপনি না করে থাকলে এখনই “পাসওয়ার্ড ভুলে গেছেন?” দিয়ে নতুন পাসওয়ার্ড দিন। | Your password was changed and every other device was signed out. If this wasn't you, set a new one now with “Forgot your password?”. |  |
-| `inbox.emailChanged` | আপনার অ্যাকাউন্টের ইমেইল বদলানো হয়েছে। আপনি না করে থাকলে আপনার পাসওয়ার্ড অন্য কেউ জানে: এখনই পাসওয়ার্ড বদলান। | Your account's email was changed. If this wasn't you, someone knows your password: change it now. |  |
-
 ## th
 
 | Key | Bangla | English (source meaning) | Review |
@@ -1331,274 +1927,3 @@ Generated from `web/src/i18n/strings.ts` (1193 strings). Do not edit the strings
 | `th.saved` | সংরক্ষিত হয়েছে, সংস্করণ {v}। | Saved as version {v}. |  |
 | `th.reload` | আবার লোড করুন | Reload |  |
 | `th.noRules` | এখনো কোনো অনুমোদিত সীমার নিয়ম নেই। ক্লিনিক্যাল রিভিউয়ার নিয়ম অনুমোদন করলে এখানে ঘর দেখা যাবে। | No approved threshold rules yet. Fields appear here once the clinical reviewer approves a rule. |  |
-
-## vac
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `vac.title` | টিকার রেকর্ড | Vaccination record |  |
-| `vac.desc` | কোন টিকা কবে নিয়েছেন, লিখে রাখুন | Keep a note of which vaccines you had and when |  |
-| `vac.intro` | আপনি যে টিকাগুলো নিয়েছেন সেগুলো টিকা কার্ড দেখে এখানে লিখুন। এগুলো আপনার নিজের দেওয়া তথ্য হিসেবে দেখাবে। পরের টিকা কবে নেবেন, তা এখানে বলা হয় না; স্বাস্থ্যকর্মী বা ডাক্তারকে জিজ্ঞেস করুন। | Write down the vaccines you had, from your vaccination card. They always show as reported by you. This page doesn't say when the next one is due; ask a health worker or doctor. |  |
-| `vac.add` | টিকা যোগ করুন | Add a vaccination |  |
-| `vac.correct` | টিকার তথ্য সংশোধন করুন | Correct a vaccination |  |
-| `vac.correcting` | আগের লেখাটি সংশোধন করছেন। আগেরটি ইতিহাসে থেকে যাবে। | You're correcting an earlier entry. The earlier one stays in the history. |  |
-| `vac.correctOne` | সংশোধন করুন: {name} | Correct: {name} |  |
-| `vac.name` | টিকার নাম | Vaccine name |  |
-| `vac.nameHint` | কার্ডে যেভাবে লেখা আছে | As written on the card |  |
-| `vac.nameMissing` | টিকার নাম লিখুন। | Write the vaccine's name. |  |
-| `vac.date` | কবে নিয়েছেন | When you had it |  |
-| `vac.dateHint` | দিন/মাস/বছর। দিন মনে না থাকলে শুধু মাস/বছর, বা শুধু বছর। | day/month/year. If you don't remember the day, only month/year, or only the year. |  |
-| `vac.dateBad` | সঠিক তারিখ লিখুন, যেমন ১৭/০৮/২০২১, ০৮/২০২১ বা ২০২১। আজকের পরের তারিখ হবে না। | Enter a valid date, such as 17/08/2021, 08/2021 or 2021. It can't be after today. |  |
-| `vac.dose` | কোন ডোজ (থাকলে) | Which dose (if known) |  |
-| `vac.doseHint` | যেমন প্রথম ডোজ বা বুস্টার | For example first dose or booster |  |
-| `vac.place` | কোথায় নিয়েছেন (থাকলে) | Where you had it (if known) |  |
-| `vac.saved` | টিকার তথ্য রাখা হয়েছে। | Vaccination saved. |  |
-| `vac.list` | আপনার লেখা টিকা | Vaccinations you wrote down |  |
-| `vac.none` | কোনো টিকা লেখা নেই। এর মানে টিকা নেওয়া হয়নি, তা নয়। | No vaccination is written down. That doesn't mean you had none. |  |
-
-## vn
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `vn.title` | ডাক্তারকে যা বলব | What I want to tell the doctor |  |
-| `vn.desc` | সমস্যা আর প্রশ্ন আগে থেকে লিখে রাখুন | Write down your problems and questions beforehand |  |
-| `vn.intro` | ডাক্তারের সামনে অনেক কথা মনে থাকে না। এখানে লিখে রাখুন। যে ডাক্তারকে আপনি টাইমলাইন দেখার অনুমতি দেবেন, তিনি এই লেখা দেখবেন। | It's easy to forget things in front of a doctor. Write them here. A doctor you allow to see your timeline will see this text. |  |
-| `vn.label` | কী বলবেন বা জিজ্ঞেস করবেন | What to tell or ask |  |
-| `vn.hint` | যেমন কী কষ্ট হচ্ছে, কবে থেকে, কী জানতে চান। জরুরি হলে লিখে অপেক্ষা করবেন না, ৯৯৯-এ ফোন করুন। | For example what is troubling you, since when, and what you want to know. In an emergency don't write and wait: call 999. |  |
-| `vn.count` | {max} অক্ষরের মধ্যে {n}। | {n} of {max} characters. |  |
-| `vn.written` | শেষ লেখা: {date} | Last written: {date} |  |
-| `vn.saved` | লেখাটি রাখা হয়েছে। | Your text is saved. |  |
-| `vn.cleared` | লেখাটি মুছে ফেলা হয়েছে। | Your text was removed. |  |
-| `vn.edit` | লেখাটি বদলান | Change the text |  |
-
-## account
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `account.title` | পাসওয়ার্ড, মোবাইল নম্বর ও ইমেইল | Password, mobile number and email |  |
-| `account.desc` | পাসওয়ার্ড বা মোবাইল নম্বর বদলান, ইমেইল যোগ করুন বা বদলান | Change your password or mobile number, add or change your email |  |
-| `account.intro` | প্রতিটির জন্যই এখনকার পাসওয়ার্ড আবার দিতে হবে। | Each needs your current password again. |  |
-| `account.password` | পাসওয়ার্ড বদলান | Change password |  |
-| `account.current` | এখনকার পাসওয়ার্ড | Current password |  |
-| `account.signsOut` | পাসওয়ার্ড বদলালে অন্য সব ডিভাইস থেকে লগআউট হবে; এই ডিভাইসে লগইন থাকবে। | Changing the password signs out every other device; this one stays signed in. |  |
-| `account.savePassword` | নতুন পাসওয়ার্ড রাখুন | Save new password |  |
-| `account.passwordDone` | পাসওয়ার্ড বদলানো হয়েছে। অন্য সব ডিভাইস থেকে লগআউট হয়েছে। | Password changed. Every other device was signed out. |  |
-| `account.wrongCurrent` | এখনকার পাসওয়ার্ড ঠিক নয়। | The current password isn't right. |  |
-| `account.email` | ইমেইল | Email |  |
-| `account.emailNow` | এখনকার ইমেইল: | Current email: |  |
-| `account.noEmail` | কোনো ইমেইল নেই। ইমেইল না থাকলে পাসওয়ার্ড ভুলে গেলে অ্যাকাউন্টে আর ঢোকা যাবে না। | No email. Without one, a forgotten password means you can't get back into the account. |  |
-| `account.pending` | {email} ঠিকানাটি এখনো যাচাই হয়নি। সেখানে পাঠানো কোড দেওয়ার আগ পর্যন্ত আগের ইমেইলই চালু থাকবে। | {email} is not confirmed yet. Your old email stays in use until you enter the code sent there. |  |
-| `account.newEmail` | নতুন ইমেইল | New email |  |
-| `account.sendCode` | কোড পাঠান | Send code |  |
-| `account.codeSent` | {email} ঠিকানায় একটি কোড পাঠানো হয়েছে। স্প্যাম ফোল্ডারও দেখুন। | A code was sent to {email}. Check the spam folder too. |  |
-| `account.codeHint` | নতুন ইমেইলে পাওয়া ছয় অঙ্কের কোড | The six-digit code from the new email |  |
-| `account.confirm` | ইমেইল নিশ্চিত করুন | Confirm email |  |
-| `account.otherEmail` | অন্য ইমেইল দিন | Use a different email |  |
-| `account.emailDone` | ইমেইল বদলানো হয়েছে। আগের ঠিকানায় একটি জানানো ইমেইল যাবে। | Email changed. A notice goes to your old address. |  |
-| `account.phone` | মোবাইল নম্বর | Mobile number |  |
-| `account.phoneNow` | এখনকার নম্বরের শেষ চার অঙ্ক: {tail} | Last four digits of the current number: {tail} |  |
-| `account.newPhone` | নতুন মোবাইল নম্বর | New mobile number |  |
-| `account.phoneHint` | এরপর এই নম্বর দিয়ে লগইন করবেন। নম্বরে কোনো কোড যায় না, তাই আরেকবার মিলিয়ে দেখুন। | You will sign in with this number. No code is sent to it, so check it once more. |  |
-| `account.savePhone` | নতুন নম্বর রাখুন | Save new number |  |
-| `account.phoneDone` | মোবাইল নম্বর বদলানো হয়েছে। এখন থেকে নতুন নম্বর দিয়ে লগইন করুন। | Mobile number changed. Sign in with the new number from now on. |  |
-
-## idle
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `idle.title` | আপনি কি এখনো আছেন? | Are you still there? |  |
-| `idle.body` | কিছুক্ষণ ধরে এখানে কোনো কাজ হয়নি। আপনার তথ্যের নিরাপত্তায় এক মিনিটের মধ্যে লগআউট হয়ে যাবে। | Nothing has happened here for a while. To keep your information safe, you will be signed out within a minute. |  |
-| `idle.stay` | লগইন রাখুন | Stay signed in |  |
-
-## tr
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `tr.title` | সময়ের সঙ্গে পরিবর্তন | Changes over time |  |
-| `tr.desc` | রক্তচাপ, শর্করা ও ল্যাবের ফলের গ্রাফ | Graphs of blood pressure, glucose and lab results |  |
-| `tr.intro` | রেকর্ডে যা লেখা আছে, গ্রাফে শুধু তা-ই। কোনো মান ভালো না খারাপ, তা এখানে বলা হয় না। | The graphs show only what is in the record. They don't say whether a value is good or bad. |  |
-| `tr.home` | বাসায় বা স্বাস্থ্যকর্মীর মাপা রিডিং | Readings taken at home or by a health worker |  |
-| `tr.labs` | নথি থেকে যাচাই করা ল্যাবের ফল | Lab results checked against documents |  |
-| `tr.none` | গ্রাফের জন্য একই ধরনের অন্তত দুটি মান লাগবে। | A graph needs at least two values of the same kind. |  |
-| `tr.latest` | সর্বশেষ | Latest |  |
-| `tr.noUnit` | একক লেখা নেই | no unit written |  |
-| `tr.chartLabel` | {name}: {n}টি মানের গ্রাফ। সব মান নিচের তালিকায় আছে। | {name}: graph of {n} values. Every value is in the table below. |  |
-| `tr.notNumbers` | {n}টি ফল সংখ্যায় লেখা নয়, তাই গ্রাফে নেই; তালিকায় আছে। | {n} results aren't written as numbers, so they are in the table but not the graph. |  |
-| `tr.table` | সব মান তালিকায় দেখুন | See every value in a table |  |
-| `tr.date` | তারিখ | Date |  |
-| `tr.value` | মান | Value |  |
-| `tr.source` | উৎস | Source |  |
-
-## rc
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `rc.title` | রেকর্ড যাচাই | Check my record |  |
-| `rc.desc` | একই নথি দুবার, বাদ পড়া একক বা অমিল খুঁজে দেখুন | Find repeated documents, missing units and differences |  |
-| `rc.intro` | রেকর্ডে কোথায় আবার চোখ বোলানো দরকার, তা এখানে দেখায়। এটি নিজে কিছু বদলায় না, রোগ বা চিকিৎসা নিয়েও কিছু বলে না। | This shows where your record needs another look. It changes nothing by itself and says nothing about illness or treatment. |  |
-| `rc.clean` | এই পরীক্ষাগুলোতে কিছু পাওয়া যায়নি। তবু গুরুত্বপূর্ণ তথ্য আসল নথির সঙ্গে মিলিয়ে নিন। | These checks found nothing. Still compare important information with the original document. |  |
-| `rc.found` | {n}টি জায়গা দেখে নেওয়া দরকার | {n} things to look at |  |
-| `rc.review` | নথি যাচাই বাকি | Documents waiting for your check |  |
-| `rc.review.what` | আপনি নিশ্চিত না করা পর্যন্ত এগুলোর তথ্য টাইমলাইনে যাবে না। | Their information won't reach the timeline until you confirm it. |  |
-| `rc.failed` | নথি পড়া যায়নি | Documents that couldn't be read |  |
-| `rc.failed.what` | খুলে তথ্য নিজে লিখুন, অথবা আবার পড়তে দিন। | Open them to type the information yourself or try reading again. |  |
-| `rc.sameFile` | একই ফাইল একাধিকবার | The same file more than once |  |
-| `rc.sameFile.what` | হুবহু একই ছবি বা ফাইল একাধিকবার দেওয়া হয়েছে। | Exactly the same picture or file was uploaded more than once. |  |
-| `rc.sameEntry` | একই তথ্য একাধিকবার | The same entry more than once |  |
-| `rc.sameEntry.what` | একই তারিখে হুবহু একই তথ্য আছে। একই নথি দুবার তোলা হয়ে থাকতে পারে। | The same date has exactly the same information. A document may have been added twice. |  |
-| `rc.differ` | একই দিনে একই পরীক্ষার আলাদা ফল | Different results for one test on the same day |  |
-| `rc.differ.what` | পরীক্ষাটি দুবার হয়ে থাকতে পারে, আবার লেখার ভুলও হতে পারে। আসল নথির সঙ্গে মিলিয়ে দেখুন। | The test may have been done twice, or one may be a mistake. Compare them with the original documents. |  |
-| `rc.noUnit` | ফলের একক লেখা নেই | Results with no unit |  |
-| `rc.noUnit.what` | একক ছাড়া সংখ্যার মানে বোঝা যায় না। আসল নথিতে আছে কি না দেখুন। | A number can't be understood without its unit. See if the original document has it. |  |
-| `rc.noDose` | ওষুধ খাওয়ার নিয়ম লেখা নেই | Medicines with no instructions |  |
-| `rc.noDose.what` | আসল নথিতে নিয়ম আছে কি না দেখুন। না থাকলে ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন। | See if the original document has them. If not, ask your doctor or pharmacist. |  |
-
-## reading
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `reading.title` | AI-এর পড়া মিলিয়ে দেখুন | Check the AI's reading |  |
-| `reading.intro` | AI পুরো কাগজটি পড়ে নিচের তথ্যগুলো পেয়েছে। প্রতিটি তথ্য ছবির সাথে মিলিয়ে দেখুন; দরকার হলে ঠিক করুন, মুছুন বা নতুন যোগ করুন। আপনি নিশ্চিত না করা পর্যন্ত কিছুই রেকর্ডে যাবে না। | The AI read the whole paper and found the items below. Check each one against the photo; fix, delete or add as needed. Nothing goes into your record until you confirm. |  |
-| `reading.summary` | AI-এর সারাংশ (যাচাই করা হয়নি) | AI summary (not checked) |  |
-| `reading.summaryMeta` | AI-তৈরি · সংস্করণ {v} · এটি রোগনির্ণয় বা পরামর্শ নয় · ছবির সাথে মিলিয়ে নিন | AI-generated · Version {v} · Not a medical diagnosis or advice · Check it against the photo |  |
-| `reading.empty` | AI কাগজে কোনো তথ্য খুঁজে পায়নি। নিচে নিজে যোগ করুন। | The AI found nothing on the paper. Add the items yourself below. |  |
-| `reading.label` | নাম | Name |  |
-| `reading.text` | কাগজে যা লেখা | As written on the paper |  |
-| `reading.status` | অবস্থা | Status |  |
-| `reading.statusOf` | {name}: অবস্থা | {name}: status |  |
-| `reading.dateNote` | তারিখ দিন/মাস/বছর আকারে লিখুন; নিশ্চিত করতে নথির তারিখ লাগবে। | Write the date as day/month/year; confirming needs the document's date. |  |
-| `reading.page` | পাতা {n}-এ দেখুন | See page {n} |  |
-| `reading.checked` | ছবির সাথে মিলিয়ে দেখেছি | I checked this against the photo |  |
-| `reading.numberSame` | কাগজে এটাই লেখা | Same on the paper |  |
-| `reading.numbersLeft` | আগে প্রতিটি সংখ্যা কাগজের সাথে মেলান: {n}টি বাকি | First match each number with the paper: {n} left |  |
-| `reading.remove` | এই তথ্য মুছুন | Delete this item |  |
-| `reading.addKind` | কী ধরনের তথ্য | Kind of item |  |
-| `reading.add` | নতুন তথ্য যোগ করুন | Add an item |  |
-| `reading.left` | আরও {n}টি তথ্য মিলিয়ে দেখা বাকি | {n} items still to check |  |
-| `reading.cat.date` | তারিখ | Date |  |
-| `reading.cat.doctor` | ডাক্তার | Doctor |  |
-| `reading.cat.facility` | হাসপাতাল বা ক্লিনিক | Hospital or clinic |  |
-| `reading.cat.patient` | রোগী | Patient |  |
-| `reading.cat.symptom` | উপসর্গ | Symptoms |  |
-| `reading.cat.diagnosis` | রোগনির্ণয় | Diagnosis |  |
-| `reading.cat.medication` | ওষুধ | Medicines |  |
-| `reading.cat.investigation` | পরীক্ষা | Tests |  |
-| `reading.cat.advice` | পরামর্শ | Advice |  |
-| `reading.cat.follow_up` | আবার দেখানো | Follow-up |  |
-| `reading.cat.allergy` | অ্যালার্জি | Allergy |  |
-| `reading.cat.other` | অন্যান্য | Other |  |
-| `reading.st.present` | লেখা আছে | Written |  |
-| `reading.st.illegible` | পড়া যায় না | Can't be read |  |
-| `reading.st.ambiguous` | অস্পষ্ট | Unclear |  |
-| `reading.st.conflicting` | পরস্পরবিরোধী | Conflicting |  |
-| `reading.st.not_mentioned` | উল্লেখ নেই | Not mentioned |  |
-| `reading.st.not_applicable` | প্রযোজ্য নয় | Not applicable |  |
-| `reading.attr.dose` | ডোজ | Dose |  |
-| `reading.attr.quantity` | মোট পরিমাণ (ডোজ নয়) | Total quantity (not the dose) |  |
-| `reading.attr.frequency` | দিনে কতবার | How often |  |
-| `reading.attr.duration` | কতদিন | How long |  |
-| `reading.attr.route` | কীভাবে নেবেন | How to take it |  |
-| `reading.attr.timing` | কখন | When |  |
-| `reading.attr.food_instruction` | খাবারের সাথে | With food |  |
-| `reading.attr.special_instruction` | বিশেষ নির্দেশ | Special instruction |  |
-| `reading.header` | AI-এর পড়া, যাচাই বাকি | from the AI's reading, not checked yet |  |
-| `reading.b.checked` | আপনি মিলিয়ে দেখেছেন | Checked by you |  |
-| `reading.b.review` | যাচাই বাকি | Needs review |  |
-| `reading.b.unclear` | অস্পষ্ট · ভালো করে দেখুন | Unclear · look closely |  |
-| `reading.edit` | সম্পাদনা | Edit |  |
-| `reading.done` | সম্পাদনা শেষ | Done editing |  |
-| `reading.undo` | আগের অবস্থায় ফেরান | Undo |  |
-| `reading.aiRead` | AI পড়েছিল: {text} | The AI read: {text} |  |
-| `reading.aiAdded` | আপনি যোগ করেছেন | Added by you |  |
-| `reading.notApproval` | নিশ্চিত করা মানে আপনি মিলিয়ে দেখেছেন যে কাগজের লেখা ঠিকভাবে পড়া হয়েছে। এটি ডাক্তারের অনুমোদন নয়। | Confirming means you checked that the paper was read correctly. It is not a doctor's approval. |  |
-| `reading.f.label` | কোন তথ্য দেখাবেন | Which items to show |  |
-| `reading.f.all` | সব | All |  |
-| `reading.f.medication` | ওষুধ | Medicines |  |
-| `reading.f.review` | যাচাই দরকার | Needs review |  |
-| `reading.search` | তথ্য খুঁজুন | Search the items |  |
-| `reading.noMatch` | এই বাছাইয়ে কোনো তথ্য নেই। | No items match. |  |
-| `reading.v.tools` | ছবি দেখার নিয়ন্ত্রণ | Photo controls |  |
-| `reading.v.page` | পাতা {n}/{total} | Page {n} of {total} |  |
-| `reading.v.prev` | আগের পাতা | Previous page |  |
-| `reading.v.next` | পরের পাতা | Next page |  |
-| `reading.v.zoomIn` | ছবি বড় করুন | Zoom in |  |
-| `reading.v.zoomOut` | ছবি ছোট করুন | Zoom out |  |
-| `reading.v.rotate` | ছবি ঘোরান | Rotate the photo |  |
-| `reading.v.show` | ছবি দেখান | Show the photo |  |
-| `reading.v.hide` | ছবি লুকান | Hide the photo |  |
-| `reading.v.highlight` | চিহ্নিত পাতা: {name} | Marked page: {name} |  |
-| `reading.off` | AI দিয়ে পড়ানো বন্ধ আছে, consent page-এ চালু করুন। ততক্ষণ নিচের ঘরগুলো ছবি দেখে নিজে মিলিয়ে নিন। | AI reading is off. Turn it on on the consent page. Until then, check the fields below against the photo yourself. |  |
-| `reading.offLink` | চালু করতে যান | Go to the consent page |  |
-| `reading.failed` | AI এই নথিটি পড়েনি বা পড়তে পারেনি। নিচের ঘরগুলো ছবি দেখে নিজে মিলিয়ে নিন। | The AI did not or could not read this document. Check the fields below against the photo yourself. |  |
-| `reading.again` | AI দিয়ে আবার পড়ান | Read again with AI |  |
-| `reading.againNote` | এতে কয়েক মিনিট লাগতে পারে। নিচে কিছু লিখে থাকলে তা মুছে যাবে। | This can take a few minutes. Anything you typed below will be lost. |  |
-| `reading.unavailable` | AI দিয়ে পড়ানো এখন চালু নেই। নিচের ঘরগুলো ছবি দেখে নিজে মিলিয়ে নিন। | AI reading is not available right now. Check the fields below against the photo yourself. |  |
-| `reading.verifiedTitle` | আপনার মিলিয়ে দেখা তথ্য | What you checked |  |
-| `reading.verifiedNote` | আপনি এই তথ্যগুলো কাগজের সাথে মিলিয়ে দেখেছেন। এটি ডাক্তারের অনুমোদন নয়। | You checked these items against the paper. This is not a doctor's approval. |  |
-| `reading.manyDates` | {n}টি তারিখ পাওয়া গেছে। নথিটি যেদিন লেখা হয়েছে শুধু সেই তারিখটি রাখুন, বাকিগুলো মুছুন। একটি তারিখ না থাকা পর্যন্ত নিশ্চিত করা যাবে না। | {n} dates were found. Keep only the date the document was written and delete the others. You can confirm once one date is left. |  |
-| `reading.noDate` | নথির তারিখ পাওয়া যায়নি। "তারিখ" ধরনের নতুন তথ্য যোগ করে তারিখটি দিন/মাস/বছর আকারে লিখুন। | No document date was found. Add an item of the kind "Date" and write it as day/month/year. |  |
-
-## notFound
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `notFound.title` | পাতাটি পাওয়া যায়নি | Page not found |  |
-| `notFound.body` | ঠিকানাটি ভুল হতে পারে, অথবা পাতাটি আর নেই। | The address may be wrong, or the page is no longer here. |  |
-
-## crash
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `crash.title` | পাতাটি খোলা গেল না | This page could not be opened |  |
-| `crash.body` | আমাদের দিকে একটি সমস্যা হয়েছে। পাতাটি আবার খুলে দেখুন। | Something went wrong on our side. Try opening the page again. |  |
-| `crash.reload` | পাতাটি আবার খুলুন | Reload the page |  |
-
-## problem
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `problem.home` | প্রথম পাতায় যান | Go to the first page |  |
-
-## pc
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `pc.title` | প্রাথমিক স্বাস্থ্যসেবা | Primary health care |  |
-| `pc.desc` | লক্ষণ যাচাই, ভাইটালস, রিমাইন্ডার ও জরুরি কার্ড এক জায়গায় | Symptom check, vitals, reminders and the emergency card in one place |  |
-| `pc.intro` | প্রতিদিনের স্বাস্থ্যের যত্ন এক জায়গায়। এটি নির্দেশনা, রোগনির্ণয় নয়। | Everyday care for your health, in one place. This is guidance, not a diagnosis. |  |
-| `pc.clinic.title` | কমিউনিটি ক্লিনিকে | At a community clinic |  |
-| `pc.clinic` | স্বাস্থ্যকর্মী আপনার Health ID নেবেন, আর আপনার ফোনে আসা কোডটি আপনি তাঁকে বলবেন। তখন অল্প সময়ের জন্য তিনি আপনার রক্তচাপ বা শর্করা লিখতে, আপনার সাথে লক্ষণ যাচাই করতে আর কাগজ তুলে দিতে পারবেন। আপনার আগের রেকর্ড তিনি দেখতে পারবেন না, আর প্রতিটি কাজ আপনার access history-তে থাকবে। | The health worker takes your Health ID, and you tell them the code sent to your phone. For a short time they can then record your blood pressure or glucose, check your symptoms with you and upload your papers. They cannot see your earlier records, and every step shows in your access history. |  |
-
-## med
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `med.title` | ওষুধ চিনুন | Know your medicine |  |
-| `med.desc` | ওষুধের উপাদান ও সাধারণ ব্যবহার জানুন | See what a medicine contains and what it is generally used for |  |
-| `med.warning` | এটি সাধারণ তথ্য, পরামর্শ নয়। ডাক্তারকে না জিজ্ঞেস করে কোনো ওষুধ শুরু, বন্ধ বা বদল করবেন না। মাত্রার জন্য আপনার প্রেসক্রিপশন দেখুন। | This is general information, not advice. Do not start, stop or change a medicine without asking your doctor. For the dose, see your prescription. |  |
-| `med.label` | ওষুধের নাম (ইংরেজিতে) | Medicine name (in English) |  |
-| `med.hint` | প্যাকেটে যেভাবে ইংরেজিতে লেখা আছে, সেভাবে লিখুন। কমপক্ষে ৩টি অক্ষর। | Write it as printed in English on the pack. At least 3 letters. |  |
-| `med.search` | খুঁজুন | Search |  |
-| `med.results` | মিলে যাওয়া ওষুধ | Matching medicines |  |
-| `med.pick` | নাম, শক্তি ও ধরন আপনার প্যাকেটের সঙ্গে মিলিয়ে নিন। কাছাকাছি নামের ওষুধ আলাদা হতে পারে। | Check the name, strength and form against your pack. Medicines with similar names can be different. |  |
-| `med.none` | এই নামে নিবন্ধিত কোনো ওষুধ পাওয়া যায়নি। প্যাকেট দেখে ইংরেজি বানানটি মিলিয়ে নিন। | No registered medicine was found with this name. Check the English spelling on the pack. |  |
-| `med.more` | আরও ওষুধ মিলেছে। পুরো নামটি লিখলে তালিকা ছোট হবে। | More medicines match. Write the full name for a shorter list. |  |
-| `med.ingredient` | উপাদান | Contains |  |
-| `med.company` | কোম্পানি | Company |  |
-| `med.use` | কেন ব্যবহার হয় | What it is used for |  |
-| `med.same` | একই উপাদানের আরও ওষুধ | More medicines with this ingredient |  |
-| `med.english` | বর্ণনাটি ইংরেজিতে; মূল উৎসে বাংলা নেই। | The description is in English; the source has no Bangla. |  |
-| `med.alsoCalled` | উৎসে নাম: {name} | Name at the source: {name} |  |
-| `med.noInfo` | এই উপাদানের বর্ণনা উৎসে পাওয়া যায়নি। ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন। | The source has no description for this ingredient. Ask your doctor or pharmacist. |  |
-| `med.read` | MedlinePlus-এ বিস্তারিত পড়ুন (ইংরেজি) | Read more on MedlinePlus (English) |  |
-| `med.source` | ওষুধের তালিকা: ঔষধ প্রশাসন অধিদপ্তর (DGDA), DGHS-এর সার্ভার থেকে। বর্ণনা: MedlinePlus, National Library of Medicine। | Medicine list: Directorate General of Drug Administration (DGDA), from the DGHS server. Descriptions: MedlinePlus, National Library of Medicine. |  |
-| `med.what` | এই ওষুধটি কী? | What is this medicine? |  |
-
-## cal
-
-| Key | Bangla | English (source meaning) | Review |
-|---|---|---|---|
-| `cal.add` | ফোনের ক্যালেন্ডারে যোগ করুন | Add to my phone's calendar |  |
-| `cal.addDate` | {date} তারিখের ফলো-আপ ফোনের ক্যালেন্ডারে যোগ করুন | Add to my phone's calendar: follow-up on {date} |  |
-| `cal.hint` | ফাইলটি খুললে ক্যালেন্ডারে যোগ হবে। কখন মনে করাবে, তা ক্যালেন্ডারে দেখে নিন। এতে শুধু তারিখ থাকে, রোগ বা ওষুধের কথা থাকে না। | Open the file to add it, then check in your calendar when it will alert you. It holds only the date, nothing about illness or medicines. |  |
-| `cal.event` | ফলো-আপের দিন (SwasthyoID) | Follow-up day (SwasthyoID) |  |
