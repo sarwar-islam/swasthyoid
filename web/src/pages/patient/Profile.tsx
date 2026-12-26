@@ -3,10 +3,10 @@ import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import type { DocType, DocumentView, Me, PatientProfile } from "../../api/types";
 import { CopyButton, ErrorNote, Loading, StatusChip } from "../../components/ui";
-import { formatDate, useI18n } from "../../i18n/i18n";
+import { formatDate, isoFromDayFirst, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
-import { DOB_MIN, dobMax, isoFromDayFirst } from "./Login";
+import { DOB_MIN, dobMax } from "./Login";
 
 /** UX-1: the patient's own details. The phone shows only its last four digits. Name, date of birth, sex and language can be
  * edited; the Health ID and the phone cannot. */

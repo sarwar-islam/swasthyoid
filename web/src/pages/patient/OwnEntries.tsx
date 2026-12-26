@@ -3,19 +3,16 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { EventType, TimelineEvent, VaccinationEntry } from "../../api/types";
 import { ErrorNote, Loading, ProvenanceBadge, Section } from "../../components/ui";
-import { formatEventDate, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
+import { formatEventDate, formatNumber, localDigits, partFromDayFirst, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
-import { DOB_MIN, dobMax, isoFromDayFirst } from "./Login";
+import { DOB_MIN, dobMax } from "./Login";
 import { byDate, currentOf, HISTORY_KINDS, kindKey } from "./Timeline";
 
 /** "17/08/2021", "08/2021" or "2021": as much of the date as the card or the memory gives. null: not a date from 1900 to today. */
 export function readDate(text: string): Pick<VaccinationEntry, "date" | "date_precision"> | null {
-  const typed = toAsciiDigits(text.trim());
-  const missing = ["", "01/", "01/01/"][[/^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/, /^\d{1,2}[/.-]\d{4}$/, /^\d{4}$/].findIndex((shape) => shape.test(typed))];
-  const date = missing === undefined ? null : isoFromDayFirst(missing + typed);
-  if (!date || date < DOB_MIN || date > dobMax()) return null;
-  return { date, date_precision: missing === "" ? "day" : missing === "01/" ? "month" : "year" };
+  const read = partFromDayFirst(text);
+  return read && read.date >= DOB_MIN && read.date <= dobMax() ? read : null;
 }
 const typedDate = (e: Pick<TimelineEvent, "date" | "date_precision">) => e.date.split("-").slice(0, { day: 3, month: 2, year: 1 }[e.date_precision]).reverse().join("/");
 

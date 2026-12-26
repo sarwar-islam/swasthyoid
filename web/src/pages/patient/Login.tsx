@@ -8,7 +8,7 @@ import { LanguageToggle, ThemeSelect } from "../../components/Controls";
 import { BoatMark } from "../../components/River";
 import { SkipLink } from "../../shells/Shells";
 import { ErrorNote } from "../../components/ui";
-import { toAsciiDigits, useI18n } from "../../i18n/i18n";
+import { isoFromDayFirst, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { OFFLINE_PATH } from "../../offline";
 import { accountOf, homeOf, portalOf, useSession } from "../../session";
@@ -28,14 +28,6 @@ const PORTALS: Portal[] = ["patient", "doctor", "verifier", "console"];
 
 // the same bounds as the server (api/m1.py): a typing check, from 1900 to today in Bangladesh (UTC+6)
 export const DOB_MIN = "1900-01-01";
-// audit M-05: typed day/month/year (Bangla or English digits), so the order never depends on the browser's locale
-export function isoFromDayFirst(text: string): string | null {
-  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(toAsciiDigits(text.trim()));
-  if (!m) return null;
-  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  const d = new Date(`${iso}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) ? iso : null; // 31/02 is not a date
-}
 export const dobMax = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
 
 /** M1 sign-in, the same for every account (owner decisions 2026-12-15 and 2026-12-25): sign up with your details, number and a

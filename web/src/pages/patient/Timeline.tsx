@@ -7,7 +7,7 @@ import { Link, useLocation } from "react-router";
 import type { DocType, DocumentView, EventType, HistoryKind, TimelineEvent } from "../../api/types";
 import { BoatMark, Water } from "../../components/River";
 import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge, type Mark } from "../../components/ui";
-import { formatDate, formatEventDate, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
+import { formatDate, formatEventDate, formatNumber, localDigits, partFromDayFirst, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import { bn, type Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 
@@ -26,6 +26,9 @@ export const HISTORY_KINDS: HistoryKind[] = ["allergy", "condition", "operation"
 export const kindKey = (e: Pick<TimelineEvent, "event_type" | "payload">) =>
   (HISTORY_KINDS.includes(e.payload.history_kind as HistoryKind) ? `own.k.${e.payload.history_kind}` : `tl.${e.event_type}`) as Key;
 const DOC_AS: Partial<Record<DocType, EventType>> = { prescription: "prescription", lab_report: "lab_result", discharge_summary: "discharge" };
+/** The part of a date that is known: "2026-11-08", "2026-11" or "2026". */
+const known = (d: Pick<TimelineEvent, "date" | "date_precision">) => d.date.slice(0, { day: 10, month: 7, year: 4 }[d.date_precision]);
+const ENDS = ["from", "to"] as const;
 const FIRST = 4; // the patient's page opens with the newest months that hold at least this many entries
 
 /** The heading an item goes under: its month, or only its year when no more is known. */
@@ -177,6 +180,8 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
   const [type, setType] = useState<"all" | EventType>("all");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const [range, setRange] = useState({ from: "", to: "" });
+  const [typing, setTyping] = useState<string | null>(null); // no complaint about a date while it is being typed
   const [more, setMore] = useState(!own && !title);
   const [extra, setExtra] = useState(0);
   const { hash } = useLocation();
@@ -204,18 +209,21 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
     return words.every((w) => (/^\d+$/.test(w) ? new RegExp(`(^|\\D)${w}`).test(text) : text.includes(w))
       || (w.length >= 4 && ids.some((id) => id.startsWith(w))));
   };
-  const entries = current.filter((e) => (filter === "all" || markOf(e) === filter) && (type === "all" || e.event_type === type)
+  const [from, to] = ENDS.map((k) => partFromDayFirst(range[k])).map((d) => d && known(d));
+  // compared as far as both dates are known, so an entry known only to its month is in when a part of that month is
+  const inRange = (day: string) => (!from || day.slice(0, from.length) >= from.slice(0, day.length)) && (!to || day.slice(0, to.length) <= to.slice(0, day.length));
+  const entries = current.filter((e) => inRange(known(e)) && (filter === "all" || markOf(e) === filter) && (type === "all" || e.event_type === type)
     && found([t(`tl.${e.event_type}` as Key), ...Object.values(e.payload)], e.date, [e.event_id, e.source_document_id ?? ""], e.date_precision));
   const waiting = (docs.data ?? []).filter((d) => d.status !== "verified" && d.status !== "rejected")
     .map((doc) => ({ doc, event_id: doc.id, date: dhakaDay(doc.created_at), recorded_at: doc.created_at }));
-  const items: Item[] = [...entries, ...waiting.filter(({ doc, date }) => filter === "all" && (type === "all" || DOC_AS[doc.doc_type] === type)
+  const items: Item[] = [...entries, ...waiting.filter(({ doc, date }) => inRange(date) && filter === "all" && (type === "all" || DOC_AS[doc.doc_type] === type)
     && found([t(`doc.${doc.doc_type}`), t("tl.badgeWaiting")], date, [doc.id]))];
   items.sort((a, b) => (sort === "newest" ? byDate(b, a) : byDate(a, b)));
   const months = [...new Set(items.map(groupOf))];
   const inMonth = (m: string) => items.filter((e) => groupOf(e) === m);
   // looking for something, or arriving at one event: nothing stays folded away
   let open = months.length;
-  if (own && !hash && !words.length && filter === "all" && type === "all") {
+  if (own && !hash && !words.length && filter === "all" && type === "all" && !from && !to) {
     for (let n = 0, i = (open = 0); i < months.length && n < FIRST; i++, open++) n += inMonth(months[i]).length;
     open = Math.min(open + extra, months.length);
   }
@@ -225,8 +233,9 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
     document.getElementById(`m-${next}`)?.focus();
   };
   const said = { all: "tl.all", staff: "prov.staff", patient: "prov.patient", patient_reported: "tl.reported" } as const;
-  const inUse = [type !== "all" && t(`tl.${type}` as Key), filter !== "all" && t(said[filter])].filter(Boolean);
-  const clear = <button type="button" className="btn-link" onClick={() => { setFilter("all"); setType("all"); setSearch(""); }}>{t("tl.clearFilters")}</button>;
+  const inUse = [type !== "all" && t(`tl.${type}` as Key), filter !== "all" && t(said[filter]),
+    from && `${t("tl.from")} ${range.from.trim()}`, to && `${t("tl.to")} ${range.to.trim()}`].filter(Boolean);
+  const clear = <button type="button" className="btn-link" onClick={() => { setFilter("all"); setType("all"); setSearch(""); setRange({ from: "", to: "" }); }}>{t("tl.clearFilters")}</button>;
   const typeChip = (f: "all" | EventType) => {
     const Icon = f === "all" ? LayoutGrid : LOOK[f];
     return (
@@ -262,6 +271,20 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
               </label>
             ))}
           </fieldset>
+          <div className="tl-range">
+            {ENDS.map((k) => {
+              const bad = !!range[k].trim() && typing !== k && !partFromDayFirst(range[k]);
+              return (
+                <div key={k} className="field">
+                  <label htmlFor={`tl-${k}`}>{t(`tl.${k}`)}</label>
+                  <input id={`tl-${k}`} value={range[k]} maxLength={10} autoComplete="off" aria-invalid={bad} aria-describedby={bad ? `tl-${k}-bad` : "tl-range-hint"}
+                    onFocus={() => setTyping(k)} onBlur={() => setTyping(null)} onChange={(e) => setRange({ ...range, [k]: e.target.value })} />
+                  {bad && <p id={`tl-${k}-bad`} className="error-note" role="alert">{t("tl.dateBad")}</p>}
+                </div>
+              );
+            })}
+            <span id="tl-range-hint" className="hint">{t("tl.rangeHint")}</span>
+          </div>
           <div className="field">
             <label htmlFor="tl-sort">{t("tl.sort")}</label>
             <select id="tl-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>

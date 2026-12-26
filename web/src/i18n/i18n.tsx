@@ -36,6 +36,22 @@ export function formatEventDate(e: { date: string; date_precision: "day" | "mont
     ...(e.date_precision === "month" ? { month: "long" } : {}) }).format(new Date(e.date));
 }
 
+// audit M-05: typed day/month/year (Bangla or English digits), so the order never depends on the browser's locale
+export function isoFromDayFirst(text: string): string | null {
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(toAsciiDigits(text.trim()));
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) ? iso : null; // 31/02 is not a date
+}
+/** As much of a date as is known: "17/08/2021", "08/2021" or "2021", with the first day of what is left out. */
+export function partFromDayFirst(text: string): { date: string; date_precision: "day" | "month" | "year" } | null {
+  const typed = toAsciiDigits(text.trim());
+  const missing = ["", "01/", "01/01/"][[/^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/, /^\d{1,2}[/.-]\d{4}$/, /^\d{4}$/].findIndex((shape) => shape.test(typed))];
+  const date = missing === undefined ? null : isoFromDayFirst(missing + typed);
+  return date ? { date, date_precision: missing === "" ? "day" : missing === "01/" ? "month" : "year" } : null;
+}
+
 /** Date and time to the minute (audit and metrics), in the local digits. */
 export function formatDateTime(iso: string, lang: Lang): string {
   return localDigits(new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric",

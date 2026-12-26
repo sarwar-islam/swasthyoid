@@ -93,6 +93,43 @@ describe("UX-1 timeline", () => {
     expect(months()).toEqual([...newestMonths].reverse());
   });
 
+  it("shows only the entries of the dates typed, says so, and never takes a date it cannot read for a filter", async () => {
+    const real = mockTransport();
+    const at = (event_id: string, date: string, date_precision = "day") => ({ event_id, event_type: "allergy", date, date_precision,
+      verification_status: "document_verified", source_document_id: null, recorded_at: "2026-12-01T00:00:00Z", version: 1, supersedes: null, payload: { allergy_text: "SYNTH" } });
+    const transport: typeof real = async (r) => (r.path.endsWith("/timeline") ? { status: 200, body: [
+      at("later", "2027-01-05"), at("nov", "2026-11-08"), at("some-nov", "2026-11-01", "month"), at("oct", "2026-10-31"), at("some-2026", "2026-01-01", "year"), at("old", "2021-03-02")] }
+      : r.path.endsWith("/documents") ? { status: 200, body: [] } : real(r));
+    const { container } = renderApp("/patient/timeline", { lang: "en", signedIn: true, transport });
+    await screen.findAllByRole("article");
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    const between = (from: string, to: string) => {
+      fireEvent.change(screen.getByLabelText("From"), { target: { value: from } });
+      fireEvent.change(screen.getByLabelText("Up to"), { target: { value: to } });
+      return screen.queryAllByRole("article").map((a) => a.id.slice(6)).sort();
+    };
+    const unfiltered = between("", ""); // the oldest months are folded, as always
+    expect(unfiltered).toEqual(["later", "nov", "oct", "some-nov"]);
+    expect(between("08/11/2026", "08/11/2026")).toEqual(["nov", "some-2026", "some-nov"]); // known only to the month or year: it may be that day
+    expect(between("১১/২০২৬", "")).toEqual(["later", "nov", "some-2026", "some-nov"]); // a date to come counts too
+    expect(between("", "10/2026")).toEqual(["oct", "old", "some-2026"]);
+    expect(between("2026", "2026")).toEqual(["nov", "oct", "some-2026", "some-nov"]);
+    expect(between("2027", "2021")).toEqual([]);
+    expect(between("31/02/2026", "")).toEqual(unfiltered);
+    expect(screen.getByRole("alert").textContent).toBe("This date could not be read, so it is not used.");
+    expect(await axeViolations(container)).toEqual([]);
+    fireEvent.focus(screen.getByLabelText("From")); // still typing: no complaint yet
+    expect(screen.queryByRole("alert")).toBeNull();
+    // with the filters closed again, the page still says that it shows only a part
+    between("2021", "2021");
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(screen.getByText("From 2021 · Up to 2021", { selector: "p strong" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show everything" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(between("", "")).toContain("nov");
+    expect((screen.getByLabelText("From") as HTMLInputElement).value).toBe("");
+  }, 15_000);
+
   it("shows a hospital stay as an admission and a discharge, each with its own filter", async () => {
     renderApp("/patient/timeline", { lang: "en", signedIn: true });
     await screen.findAllByRole("article");

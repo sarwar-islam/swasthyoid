@@ -317,7 +317,7 @@ describe("into the history", () => {
     fireEvent.change(await box(), { target: { value: `${CLEAN}\nAllergy: SYNTH-ALLERGEN` } });
     press("Save to patient history");
     const heading = await screen.findByRole("heading", { name: "What goes into the history" });
-    expect(document.activeElement).toBe(heading);
+    await waitFor(() => expect(document.activeElement).toBe(heading)); // an effect moves it, a moment after the heading is there
     expect(sent(seen)).toEqual([`${CLEAN}\nAllergy: SYNTH-ALLERGEN`]);
     expect(confirmed(seen)).toBe(false); // saving the check is not saving to the history
     const panel = within(heading.closest("section")!);
