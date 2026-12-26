@@ -23,7 +23,7 @@ from swasthyoid.api.deps import (
 )
 from swasthyoid.appointments import service as appointments
 from swasthyoid.capture import cloud_ai, documents, imaging, storage
-from swasthyoid.core import audit, consent_authz, events_provenance, notification
+from swasthyoid.core import audit, consent_authz, events_provenance, notification, push
 from swasthyoid.identity import accounts, otp, passwords, second_factor, sessions
 from swasthyoid.reminders import service as reminders
 from swasthyoid.vitals import readings
@@ -400,6 +400,7 @@ def refresh(body: RefreshBody, request: Request, response: Response, conn=Depend
 def logout(request: Request, conn=Depends(get_conn), a: Actor = Depends(password_only)):
     """End this device's session now: its refresh tokens are revoked and its access token stops working (W2)."""
     sessions.revoke_device(conn, a.id, a.device_id)
+    push.forget(conn, a.id, device_id=a.device_id)
     audit.append(conn, action="auth.logout", result="allow", actor_id=a.id, actor_role=a.role, device_id=a.device_id,
                  **client_info(request))
     response = Response(status_code=204)
@@ -411,6 +412,7 @@ def logout(request: Request, conn=Depends(get_conn), a: Actor = Depends(password
 def logout_all(request: Request, conn=Depends(get_conn), a: Actor = Depends(actor)):
     """End every session of this account on every device (a lost phone)."""
     sessions.revoke_all(conn, a.id)
+    push.forget(conn, a.id)
     audit.append(conn, action="auth.logout_all", result="allow", actor_id=a.id, actor_role=a.role, device_id=a.device_id,
                  **client_info(request))
     response = Response(status_code=204)

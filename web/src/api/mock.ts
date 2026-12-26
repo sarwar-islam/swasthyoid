@@ -2,7 +2,7 @@ import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, Appointment, AuditEntry, DeletionDue, DeletionTerms, SecondFactorState, TotpSecret, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
   ChangePasswordBody, ChangePhoneBody, EmergencyReview, EmergencySession, EventType, ExtractedField, ExtractionResponse, FieldRow, HistoryKind, Me, Medicine, MedicineInfo, MedicineSearch, LabTest, LabTestInfo, SameMedicines, SharedIngredients, SimilarMedicine, NotificationKind, PasswordLoginBody, PatientProfile, PatientNotification, SignUpBody, VisitNote,
-  QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, ReportedAllergies, SafetyCheck, SearchHit, Severity, StaffMe,
+  PushView, QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, ReportedAllergies, SafetyCheck, SearchHit, Severity, StaffMe,
   Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
   WorkerMetrics,
@@ -231,11 +231,11 @@ function createState() {
   const vitals: VitalReading[] = [v1, reading("v-2", "e-bp-2", "bp", "130/85", "mmHg", "home", 119, v1, "SYNTH typed the wrong number"),
     reading("v-3", "e-v-3", "glucose", "6.1", "mmol/L", "fasting", 30)];
   const reminders: Reminder[] = [
-    { id: "r-proposed", kind: "medicine", status: "proposed", as_written: "SYNTH-DRUG-003 · 1+0+1 (as written)", times: [],
+    { id: "r-proposed", kind: "medicine", status: "proposed", as_written: "SYNTH-DRUG-003 · 1+0+1 (as written)", times: [], push: true,
       source_event_id: "e-med", stock: null, log: [] },
-    { id: "r-active", kind: "medicine", status: "active", as_written: "SYNTH-DRUG-001 · 0+0+1 (as written)", times: ["21:00"],
+    { id: "r-active", kind: "medicine", status: "active", as_written: "SYNTH-DRUG-001 · 0+0+1 (as written)", times: ["21:00"], push: true,
       source_event_id: "e-med", stock: null, log: [{ action: "taken", at: iso(-20) }] },
-    { id: "r-follow", kind: "follow_up", status: "paused", as_written: iso(24 * 14).slice(0, 10), times: [],
+    { id: "r-follow", kind: "follow_up", status: "paused", as_written: iso(24 * 14).slice(0, 10), times: [], push: true,
       source_event_id: "e-rx", stock: null, log: [] },
   ];
   const emergency: EmergencyProfile = { enabled: false, fields: [], contacts: [],
@@ -283,7 +283,8 @@ function createState() {
     capability_suspended: false });
 
   return { me, consents, history, documents, extractions, timeline, phones: new Set([MOCK_PHONE]), passwords: new Map([[MOCK_PHONE, MOCK_PASSWORD]]), account: MOCK_PHONE /* the number signed in last */, reviews: {} as Record<string, ReviewResponse["fields"]>, texts: {} as Record<string, { bn: string; en: string }>,
-           visitNote: { text: "", written_at: null } as VisitNote, reads: [] as Array<{ doctor: string; patient: string; consent: string; at: string }>, slots, appointments, vitals, reminders, emergency, triage: {} as Record<string, number>, records, histories, patientOf, codes,
+           visitNote: { text: "", written_at: null } as VisitNote, reads: [] as Array<{ doctor: string; patient: string; consent: string; at: string }>, slots, appointments, vitals, reminders, emergency,
+           push: { public_key: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", enabled: false, show_names: false, quiet_from: null, quiet_to: null, devices: [] } as PushView, triage: {} as Record<string, number>, records, histories, patientOf, codes,
            // P6: what each reading id was saved with (its fingerprint) and its evaluation, for idempotent retries
            vitalSaved: Object.fromEntries(vitals.map((v) => [v.id, { fingerprint: "", evaluation: notEvaluated("no_applicable_threshold") }])) as
              Record<string, { fingerprint: string; evaluation: VitalEvaluation }>,
@@ -1656,7 +1657,11 @@ export function mockTransport(): Transport {
       if (!authed(r)) return unauthenticated;
       const rem = s.reminders.find((x) => x.id === p.id);
       if (!rem) return error(404, "not_found", "No reminder with this id.");
-      const { status: next, times, stock } = r.body as { status?: string; times?: string[]; stock?: Reminder["stock"] };
+      const { status: next, times, stock, push } = r.body as { status?: string; times?: string[]; stock?: Reminder["stock"]; push?: boolean };
+      if (push !== undefined) {
+        rem.push = push;
+        return ok(rem);
+      }
       if (stock !== undefined) {
         if (rem.status !== "active" || rem.kind !== "medicine") return error(409, "not_allowed_state", "The reminder is not in a state that allows this.");
         if (stock && (![stock.left, stock.each, stock.warn_at].every((n) => typeof n === "number" && n >= 0 && n <= 9999) || !stock.each)) {
@@ -1676,6 +1681,42 @@ export function mockTransport(): Transport {
       rem.status = next as Reminder["status"];
       return ok(rem);
     }],
+    // no push service behind the mock: a device can be turned on and off, and nothing is sent
+    ["GET", "/push", (r) => (authed(r) ? ok(s.push) : unauthenticated)],
+    ["PUT", "/push/settings", (r) => {
+      if (!authed(r)) return unauthenticated;
+      const { enabled, show_names, quiet_from, quiet_to, accept_muted } = r.body as PushView & { accept_muted?: boolean };
+      const muted = [...new Set(s.reminders.filter((x) => x.status === "active" && x.push).flatMap((x) => x.times))].sort()
+        .filter((x) => quiet_from && quiet_to && (quiet_from < quiet_to ? quiet_from <= x && x < quiet_to : x >= quiet_from || x < quiet_to));
+      if (muted.length && !accept_muted && (quiet_from !== s.push.quiet_from || quiet_to !== s.push.quiet_to)) {
+        return error(409, "would_mute", "These dose times fall in the quiet hours. Send accept_muted to go on.", { times: muted });
+      }
+      s.push = { ...s.push, enabled, show_names, quiet_from, quiet_to };
+      return ok(s.push);
+    }],
+    ["POST", "/push/subscriptions", (r) => {
+      if (!authed(r)) return unauthenticated;
+      s.push = { ...s.push, devices: [{ id: "push-1", label: "Chrome · Android", current: true, created_at: new Date().toISOString(),
+                                        last_tried_at: null, last_success_at: null, last_result: null }, ...s.push.devices.filter((d) => !d.current)] };
+      return { status: 201, body: s.push };
+    }],
+    ["DELETE", "/push/subscriptions/{id}", (r, p) => {
+      if (!authed(r)) return unauthenticated;
+      if (!s.push.devices.some((d) => d.id === p.id)) return error(404, "not_found", "No such device.");
+      s.push = { ...s.push, devices: s.push.devices.filter((d) => d.id !== p.id) };
+      return { status: 204, body: null };
+    }],
+    ["POST", "/push/test", (r) => {
+      if (!authed(r)) return unauthenticated;
+      if (!s.push.devices.some((d) => d.current)) return error(409, "no_test", "This device is not turned on, or was tested a moment ago.");
+      const now = new Date().toISOString();
+      s.push = { ...s.push, devices: s.push.devices.map((d) => (d.current ? { ...d, last_tried_at: now, last_success_at: now, last_result: "sent" } : d)) };
+      return ok({ result: "sent" });
+    }],
+    // the service worker and a scheduler call these three, never the page
+    ["POST", "/push/answer", () => error(404, "not_found", "This notice can no longer be answered here. Open the app.")],
+    ["POST", "/push/renew", () => error(404, "not_found", "No such device.")],
+    ["POST", "/internal/dispatch", () => error(404, "not_found", "Not found.")],
     ["POST", "/reminders/{id}/log", (r, p) => {
       if (!authed(r)) return unauthenticated;
       const rem = s.reminders.find((x) => x.id === p.id);

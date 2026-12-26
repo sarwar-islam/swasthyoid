@@ -1,7 +1,7 @@
 """M8 reminders routes (P8; FRD section 7): the patient's own reminders only.
 
 GET /reminders (also proposes from verified events), PATCH /reminders/{id} with a status, with the
-patient's own clock times or with their own count of the medicine, POST /reminders/{id}/log. Another patient's id is
+patient's own clock times, with their own count of the medicine or with whether it may come to the phone's screen (push), POST /reminders/{id}/log. Another patient's id is
 simply not found.
 """
 from typing import Any
@@ -16,6 +16,7 @@ patient_only = require("patient")
 _TEXT = {"not_allowed_state": "The reminder is not in a state that allows this.",
          "invalid_times": "Send up to 6 times as HH:MM.",
          "invalid_stock": "Send left, each and warn_at as numbers from 0 to 9999, with each above 0; or null to stop counting.",
+         "invalid_push": "Send push as true or false.",
          "invalid_action": "Use taken, skipped or snoozed.",
          "invalid_time": "Send the time with its time zone, not in the future."}
 
@@ -42,6 +43,8 @@ def set_status(reminder_id: str, body: Any = Body(None), conn=Depends(get_conn),
     body = body if isinstance(body, dict) else {}
     if "times" in body:
         return _call(service.set_times, conn, reminder_id, a.id, body["times"], a)
+    if "push" in body:
+        return _call(service.set_push, conn, reminder_id, a.id, body["push"], a)
     if "stock" in body:
         return _call(service.set_stock, conn, reminder_id, a.id, body["stock"], a)
     return _call(service.update_status, conn, reminder_id, a.id, body.get("status"), a)

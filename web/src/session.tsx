@@ -5,6 +5,7 @@ import type { TokenPair } from "./api/types";
 import { ConfirmDialog, Loading } from "./components/ui";
 import { useI18n } from "./i18n/i18n";
 import { forget } from "./offline";
+import { dropPush } from "./push";
 
 const SecondFactor = lazy(() => import("./pages/SecondFactor")); // staff only
 
@@ -203,7 +204,8 @@ export function SessionProvider({ transport, initialToken = null, children }:
     if (role) {
       store(sessionKey(accountOf(role)), "0");
       settle(accountOf(role));
-      if (role === "patient") forget(); // the offline copy goes with a sign-out by hand, not with the idle one
+      // the offline copy and the reminders on this phone go with a sign-out by hand, not with the idle one
+      if (role === "patient") { dropPush(); forget(); }
     }
     try {
       if (tokenRef.current) await api.request("POST", path);
@@ -239,7 +241,7 @@ export function useSession(): Session {
  * the page asked for (a QR link opened before signing in). After a reload it first tries the refresh cookie. */
 export function RequireRole({ role, login }: { role: string | string[]; login: string }) {
   const { claims, restore, restored } = useSession();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const roles = [role].flat();
   const account = accountOf(roles[0]);
   useEffect(() => {
@@ -247,7 +249,7 @@ export function RequireRole({ role, login }: { role: string | string[]; login: s
   }, [claims, account, restore]);
   if (claims && roles.includes(claims.role)) return claims.second_factor ? <SecondFactor key={claims.second_factor} step={claims.second_factor} /> : <Outlet />;
   if (!claims && !restored[account]) return <Loading />;
-  return <Navigate to={login} replace state={{ from: pathname }} />;
+  return <Navigate to={login} replace state={{ from: pathname + search }} />;
 }
 
 /** The signed-in user's home page; null when signed out; undefined while a reload still looks for a session in the cookie,

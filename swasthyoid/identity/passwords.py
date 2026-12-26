@@ -22,7 +22,7 @@ import unicodedata
 from datetime import timedelta
 
 from swasthyoid import pii
-from swasthyoid.core import audit
+from swasthyoid.core import audit, push
 from swasthyoid.identity import sessions
 
 MIN_LENGTH, MAX_LENGTH = 8, 128
@@ -93,6 +93,7 @@ def set_password(conn, who, password, *, role="patient", admin_id=None, **contex
                            "RETURNING phone_hash", [hashed(password), who]).fetchone()
         conn.execute("DELETE FROM password_failures WHERE phone_hash = %s AND account = %s", [row[0], account])
         sessions.revoke_all(conn, who)
+        push.forget(conn, who, but_device_id=context.get("device_id"))  # the device it was changed on stays signed in
         audit.append(conn, action="auth.password_set", result="allow", **by, **context)
 
 

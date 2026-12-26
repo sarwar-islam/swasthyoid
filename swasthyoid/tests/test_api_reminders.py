@@ -22,7 +22,7 @@ def me(api):  # noqa: F811
 
 def test_the_whole_path_from_proposal_to_log(api, me):  # noqa: F811
     [r] = api.http.get(f"{V1}/reminders", headers=me.headers).json()
-    assert set(r) == {"id", "kind", "status", "as_written", "times", "source_event_id", "stock", "log"}  # web/src/api/types.ts
+    assert set(r) == {"id", "kind", "status", "as_written", "times", "push", "source_event_id", "stock", "log"}  # web/src/api/types.ts
     assert (r["kind"], r["status"], r["as_written"], r["log"]) == ("medicine", "proposed", "SYNTH-MED-01 · 1+0+1", [])
     assert [x["id"] for x in api.http.get(f"{V1}/reminders", headers=me.headers).json()] == [r["id"]]  # no duplicate
 

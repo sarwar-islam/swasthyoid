@@ -15,8 +15,9 @@ from psycopg.types.json import Jsonb
 
 from swasthyoid import db, erasure, pii, runtime_mode
 from swasthyoid.capture import extraction_crypto
-from swasthyoid.core import audit, consent_authz
+from swasthyoid.core import audit, consent_authz, push
 from swasthyoid.identity import sessions
+from swasthyoid.workers import dispatch
 
 IDEMPOTENCY_TTL = timedelta(hours=24)  # engineering default, not an FRD value
 
@@ -40,6 +41,8 @@ def check_config():
     runtime_mode.check_test_mode_config()
     sessions.optional_second_factor()
     erasure.waiting_days()
+    push.private_key()
+    dispatch.secret()
     try:  # extracted text is stored sealed (D2): refuse to start without the key
         extraction_crypto.check_key()
     except extraction_crypto.KeyError_ as problem:

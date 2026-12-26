@@ -1,4 +1,5 @@
 import type { Appointment, Reminder, TimelineEvent } from "./api/types";
+import { hasPush } from "./push";
 
 // The patient's own copy for when there is no internet (owner decision 2026-12-26): off until the patient turns it on with a PIN, on
 // this device only, to read and never to write. The one place where health data is kept in browser storage, and only encrypted.
@@ -105,7 +106,7 @@ export async function openCopy(pin: string): Promise<Copy | number> {
   return copy;
 }
 
-/** Deletes the copy and the saved pages. */
+/** Deletes the copy and the saved pages. The worker stays when it still shows reminders (push.ts). */
 export function forget() {
   try {
     localStorage.removeItem(KEY);
@@ -113,7 +114,7 @@ export function forget() {
     return; // storage is blocked, so nothing was kept
   }
   window.dispatchEvent(new Event(OFFLINE_CHANGED));
-  if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration("/").then((r) => r?.unregister()).catch(() => {});
+  if ("serviceWorker" in navigator && !hasPush()) navigator.serviceWorker.getRegistration("/").then((r) => r?.unregister()).catch(() => {});
   if ("caches" in window) caches.keys().then((names) => names.filter((n) => n.startsWith("swasthyoid-")).forEach((n) => caches.delete(n))).catch(() => {});
 }
 

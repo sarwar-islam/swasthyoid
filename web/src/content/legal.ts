@@ -25,6 +25,7 @@ export const LEGAL: Record<LegalDoc, Record<"bn" | "en", LegalSection[]>> = {
           "পাসওয়ার্ড এমনভাবে রাখা হয় যে তা আর পড়া যায় না।",
           "জন্মতারিখ, টাইমলাইনের তথ্য আর মাপ ডেটাবেসে থাকে, কিন্তু আলাদা করে এনক্রিপ্ট করা নয়।"],
         "আপনার ডিভাইসে থাকে ভাষা, রং, ডিভাইসের একটি নম্বর আর সাইন ইন রাখার একটি কুকি। অফলাইন কপি চালু করলে রেকর্ডের কিছু অংশও ওই ডিভাইসে থাকে।",
+        "ফোনে মনে করানো চালু করলে আমরা ওই ব্রাউজারের একটি ঠিকানা এনক্রিপ্ট করে রাখি। বিজ্ঞপ্তিটি যায় ব্রাউজার কোম্পানির (Google, Microsoft, Mozilla বা Apple) সার্ভার হয়ে। লেখাটি এনক্রিপ্ট করা থাকে, তারা পড়তে পারে না; তবে কখন বিজ্ঞপ্তি গেল তা জানতে পারে। লগআউট করলে ঠিকানাটি মুছে যায়।",
       ] },
       { id: "access", title: "কে দেখতে পারেন", body: [[
         "আপনি নিজে।",
@@ -76,6 +77,7 @@ export const LEGAL: Record<LegalDoc, Record<"bn" | "en", LegalSection[]>> = {
           "Your password is stored in a form that cannot be read back.",
           "Your date of birth, timeline entries and readings are in the database without separate encryption."],
         "Your device keeps the language, the colours, a device number and a cookie that keeps you signed in. If you turn on the offline copy, part of your record is kept on that device too.",
+        "If you turn on reminders on your phone, we keep an address of that browser, encrypted. The notification passes through the browser maker's servers (Google, Microsoft, Mozilla or Apple). They can't read the text, which is encrypted, but they can see when one was sent. The address is deleted when you sign out.",
       ] },
       { id: "access", title: "Who can see it", body: [[
         "You.",

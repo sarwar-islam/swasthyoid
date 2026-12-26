@@ -7,6 +7,7 @@ import { CommandMenu, type Command } from "../components/CommandMenu";
 import { BoatMark } from "../components/River";
 import { Listen } from "../components/Voice";
 import { OfflineKeeper } from "../pages/patient/Offline";
+import { PHONE_PATH, PushKeeper } from "../pages/patient/PhoneReminders";
 import { ConfirmDialog, Loading } from "../components/ui";
 import { leaveReasons } from "../leave";
 import { LanguageToggle, ThemeSelect, useNarrow } from "../components/Controls";
@@ -131,7 +132,7 @@ const PATIENT_COMMANDS: Command[] = [
   ...PATIENT_NAV.map(({ to, label }) => ({ to, label })),
   { to: "/patient/appointments", label: "nav.appointments" }, { to: "/patient/ask", label: "ask.title" }, { to: "/patient/summary", label: "hs.title" }, { to: "/patient/records", label: "records.title" },
   { to: "/patient/profile", label: "me.title" }, { to: "/patient/account", label: "account.title" }, { to: "/patient/inbox", label: "nav.inbox" },
-  { to: "/patient/vitals", label: "more.vitals" }, { to: "/patient/trends", label: "tr.title" }, { to: "/patient/check", label: "rc.title" }, { to: "/patient/vaccinations", label: "vac.title" }, { to: "/patient/symptoms", label: "sym.title" }, { to: "/patient/own-history", label: "own.title" }, { to: "/patient/visit-note", label: "vn.title" }, { to: "/patient/medicines", label: "med.title" }, { to: "/patient/lab-tests", label: "lt.title" }, { to: "/patient/reminders", label: "more.reminders" }, { to: "/patient/medicine-log", label: "ml.title" },
+  { to: "/patient/vitals", label: "more.vitals" }, { to: "/patient/trends", label: "tr.title" }, { to: "/patient/check", label: "rc.title" }, { to: "/patient/vaccinations", label: "vac.title" }, { to: "/patient/symptoms", label: "sym.title" }, { to: "/patient/own-history", label: "own.title" }, { to: "/patient/visit-note", label: "vn.title" }, { to: "/patient/medicines", label: "med.title" }, { to: "/patient/lab-tests", label: "lt.title" }, { to: "/patient/reminders", label: "more.reminders" }, { to: PHONE_PATH, label: "ph.title" }, { to: "/patient/medicine-log", label: "ml.title" },
   { to: "/patient/caregiving", label: "more.care" }, { to: "/patient/help", label: "more.help" },
   ...(flags.firstAid ? [{ to: "/patient/first-aid", label: "more.firstAid" as Key }] : []), { to: "/patient/emergency", label: "more.emergency" },
 ];
@@ -143,7 +144,7 @@ export function PatientShell() {
     <div className="shell" data-portal="patient">
       <SkipLink />
       <TopBar commands={PATIENT_COMMANDS} patient />
-      <main id="main" className="content" tabIndex={-1}><OfflineKeeper /><Listen /><Outlet /></main>
+      <main id="main" className="content" tabIndex={-1}><OfflineKeeper /><PushKeeper /><Listen /><Outlet /></main>
       <nav className="bottom-nav" aria-label={t("a11y.mainNav")}>
         <ul>
           {PATIENT_NAV.map(({ to, label, icon: Icon }) => (

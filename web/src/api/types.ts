@@ -376,10 +376,31 @@ export interface Reminder {
   status: ReminderStatus;
   as_written: string; // repeats the verified prescription; never a suggested dose
   times: string[]; // "08:00" in Bangladesh, picked by the patient; PATCH { times } while it is active
+  push: boolean; // may its times come to the phones that are turned on (PushView)? PATCH { push }
   source_event_id: string; // a document_verified event
   // the patient's own count, in tablets, spoons or puffs: every "taken" lowers `left` by `each`. PATCH { stock } while it is active; null stops
   stock: { left: number; each: number; warn_at: number } | null;
   log: Array<{ action: ReminderLogAction; at: string }>;
+}
+
+// ---- reminders on the phone's own screen (api/push.py). GET /push; PUT /push/settings, 409 would_mute { times } without accept_muted;
+// POST /push/subscriptions; DELETE /push/subscriptions/{id}; POST /push/test
+export interface PushDevice {
+  id: string;
+  label: string | null; // a family such as "Chrome · Android"
+  current: boolean;
+  created_at: string;
+  last_tried_at: string | null;
+  last_success_at: string | null;
+  last_result: "sent" | "failed" | "late" | null; // sent: the push service took it, which is not yet a notice on the screen
+}
+export interface PushView {
+  public_key: string | null; // null: this server sends none
+  enabled: boolean;
+  show_names: boolean;
+  quiet_from: string | null; // "22:00" in Bangladesh; both or neither
+  quiet_to: string | null;
+  devices: PushDevice[];
 }
 
 // ---- M10 emergency profile (FRD: PUT /me/emergency-profile. GAP: GET /me/emergency-profile, needed to show the current profile)

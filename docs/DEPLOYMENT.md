@@ -113,7 +113,7 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 | `api` | uvicorn, `--proxy-headers` | applies the schema at startup; `RATE_LIMIT_PER_MINUTE` per client address |
 | `worker-extract` | `python -m swasthyoid.workers.extract` | idles until an OCR adapter is approved (D18) |
 | `worker-safety` | `python -m swasthyoid.workers.safety` | no catalog: every check is `blocked: catalog_unavailable` (fail closed) |
-| `worker-notify` | `python -m swasthyoid.workers.deliver` | the in-app inbox only: no SMS, email or push; also deletes accounts whose day has come |
+| `worker-notify` | `python -m swasthyoid.workers.deliver` | the in-app inbox, and reminders on phones when `VAPID_PRIVATE_KEY` is set; no SMS or email; also deletes accounts whose day has come |
 | `web` | the built web app (live API mode, landing pre-rendered) | static files only |
 | `nginx` | edge proxy on port 80 | `/api` to api, the rest to web; CSP, HSTS, nosniff, no-referrer; 10 r/s per address on `/api`, 10 a minute on password sign-in |
 
@@ -135,6 +135,34 @@ the staff page. **An only admin** cannot do that, so run this where the server r
 **Deleting an account:** a patient asks for it in the app and has `ACCOUNT_DELETION_DAYS` (14) to take it back; then the delivery worker deletes the
 images and every row about them, except the audit log. A backup taken before still holds the data: how long backups are kept is part of the same
 legal question, so delete old dumps on a schedule.
+
+**Reminders on phones (Web Push):** free and without an account anywhere. Make a key once with `python -m swasthyoid.devtools.vapid` and give it to the API and the
+delivery worker as `VAPID_PRIVATE_KEY` (a secret: server environment only). `VAPID_SUBJECT` is a contact address for the push services, an `https://` or
+`mailto:` address; without it the demo's address is sent. Without a key nothing is sent and the app says so. A new key means every phone must be turned on
+again. The Hugging Face demo makes its own key at each start, because its database starts empty too.
+
+The delivery worker is the scheduler: every 5 seconds, no other service needed. It must keep running, and a free Space sleeps after 48 hours without a
+visitor. For a host where no worker can run all the time, set `DISPATCH_SECRET` (32 characters or more) and have a scheduler call `POST /api/v1/internal/dispatch`
+with the header `X-Dispatch-Secret`; it runs one round, and two calls at once send nothing twice. A dose more than 30 minutes late is dropped.
+
+| Free scheduler (read 2026-12-27) | How often | Timing | Own header |
+|---|---|---|---|
+| Vercel Cron, Hobby plan | once a day | any time within the hour | yes |
+| GitHub Actions `schedule` | every 5 minutes at most | can be late or dropped when busy | yes |
+| **cron-job.org (chosen if one is needed)** | every minute | no promise of punctuality; off after 26 failures in a row | yes |
+| Cloudflare Workers cron | every minute | 10 ms of CPU a run, another account and code to keep | yes |
+
+cron-job.org needs an account of the owner's; nothing is set up there. Sources: vercel.com/docs/cron-jobs/usage-and-pricing, docs.github.com (events that
+trigger workflows), cron-job.org/en/faq, developers.cloudflare.com/workers/platform/limits.
+
+**Checks by hand, on real phones** (nothing here can do them; synthetic data only). For each: turn it on under Reminders → Reminders on your phone, send the test
+with the app closed, give a medicine a time two minutes ahead and close the app, then sign out and see that the next time brings nothing.
+1. Android Chrome: the test and the dose arrive with the app closed; "Taken" writes to the medicine record; "In 10 minutes" comes once more.
+2. Chrome or Edge on a computer: the same with every tab closed and the browser still running.
+3. iPhone or iPad, iOS 16.4 or later: in Safari the page shows the Home Screen steps and no button to turn on; after Add to Home Screen, open the icon,
+   sign in, turn it on and allow. The test arrives with the phone locked. There are no buttons on the notice: a tap opens the medicine with the same choices.
+4. Notifications blocked in the phone's settings: the page says how to allow them, and the inbox still gets each notice.
+5. A shared phone: sign in as a second patient without signing out the first; the first one's reminders no longer arrive.
 
 **Synthetic demo data:** set `APP_ENV=development` in `deploy/.env`, then
 `docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile demo run --rm seed`. It fills an empty

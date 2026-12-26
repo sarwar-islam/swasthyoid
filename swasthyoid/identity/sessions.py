@@ -12,7 +12,7 @@ import jwt
 from psycopg.rows import dict_row
 
 from swasthyoid import pii
-from swasthyoid.core import audit, notification
+from swasthyoid.core import audit, notification, push
 
 ACCESS_TTL = timedelta(minutes=15)
 REFRESH_TTL = timedelta(days=30)
@@ -111,6 +111,7 @@ def issue_tokens(conn, *, subject_id, role, device_id, ip=None, user_agent=None,
         if role == "patient" and known is False:
             notification.enqueue(conn, recipient_id=subject_id, template_id="NEW_DEVICE_PLACEHOLDER",
                                  payload={"device": device_label(user_agent)})
+        push.forget_others_here(conn, subject_id, device_id)
         tokens = _new_tokens(conn, subject_id, role, device_id, label=device_label(user_agent),
                              second_factor_at=datetime.now(timezone.utc) if second_factor else None)
         audit.append(conn, action="auth.login", result="allow", actor_id=subject_id, actor_role=role,
@@ -178,7 +179,7 @@ def touch(conn, subject_id, role, device_id):
 
 
 def revoke_device(conn, subject_id, device_id):
-    """End this device's session (logout)."""
+    """End this device's session (logout, or idle: then its reminders still come, core/push.py)."""
     return conn.execute(
         "UPDATE refresh_tokens SET revoked_at = clock_timestamp() "
         "WHERE subject_id = %s AND device_id = %s AND revoked_at IS NULL", [subject_id, device_id]).rowcount
@@ -213,12 +214,14 @@ def revoke_session(conn, subject_id, session_id, device_id):
         raise NotYourSession()
     if row[0]:
         raise CurrentSession()
+    push.forget(conn, subject_id, device_id=conn.execute("SELECT max(device_id) FROM refresh_tokens WHERE session_id = %s", [session_id]).fetchone()[0])
     return conn.execute("UPDATE refresh_tokens SET revoked_at = clock_timestamp() "
                         "WHERE subject_id = %s AND session_id = %s AND revoked_at IS NULL", [subject_id, session_id]).rowcount
 
 
 def revoke_others(conn, subject_id, session_id):
     """End every session of a subject but this one."""
+    push.forget(conn, subject_id, but_device_id=conn.execute("SELECT max(device_id) FROM refresh_tokens WHERE session_id = %s", [session_id]).fetchone()[0])
     return conn.execute("UPDATE refresh_tokens SET revoked_at = clock_timestamp() WHERE subject_id = %s "
                         "AND session_id IS DISTINCT FROM %s AND revoked_at IS NULL", [subject_id, session_id]).rowcount
 

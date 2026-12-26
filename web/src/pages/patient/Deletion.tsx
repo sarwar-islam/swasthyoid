@@ -4,6 +4,7 @@ import type { DeletionDue, DeletionTerms } from "../../api/types";
 import { ErrorNote } from "../../components/ui";
 import { formatDate, formatNumber, useI18n } from "../../i18n/i18n";
 import { forget } from "../../offline";
+import { dropPush } from "../../push";
 import { useLoad, useSession } from "../../session";
 import { Problem } from "./Account";
 
@@ -54,6 +55,7 @@ export function DeleteAccount({ onAsked }: { onAsked: () => void }) {
     setError(null);
     try {
       await api.request<DeletionDue>("POST", "/me/deletion", { body: { current_password: password } });
+      dropPush();
       forget(); // the offline copy on this device
       onAsked();
     } catch (err) {

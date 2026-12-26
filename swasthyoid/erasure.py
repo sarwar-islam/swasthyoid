@@ -12,7 +12,7 @@ import os
 
 from swasthyoid.appointments import service as appointments
 from swasthyoid.capture import storage
-from swasthyoid.core import audit, consent_authz, notification
+from swasthyoid.core import audit, consent_authz, notification, push
 from swasthyoid.identity import sessions
 from swasthyoid.reminders import service as reminders
 
@@ -40,6 +40,7 @@ def request(conn, actor, **context):
         consent_authz.end_all_of(conn, actor.id)
         reminders.pause_all(conn, actor.id, actor)
         sessions.revoke_others(conn, actor.id, actor.session_id)
+        push.forget(conn, actor.id)
         notification.enqueue(conn, recipient_id=actor.id, template_id="ACCOUNT_DELETION_PLACEHOLDER", payload={})
         audit.append(conn, action="account.delete_request", result="allow", actor_id=actor.id, actor_role=actor.role, patient_id=actor.id,
                      device_id=actor.device_id, **context)
@@ -62,7 +63,7 @@ _CONSENTS = "consent_id IN (SELECT id FROM consents WHERE patient_id = %(me)s)"
 _NOTICES = "notification_id IN (SELECT id FROM notifications WHERE recipient_id = %(me)s)"
 _PHONE = "phone_hash = (SELECT phone_hash FROM patients WHERE id = %(me)s)"
 # Every row about a patient, in an order the foreign keys allow. test_erasure.py looks through every table for what is left out.
-_ROWS = [("reminder_logs", None), ("reminders", None), ("vital_readings", None), ("appointments", None), ("triage_sessions", None),
+_ROWS = [("push_deliveries", None), ("push_subscriptions", None), ("push_settings", None), ("reminder_logs", None), ("reminders", None), ("vital_readings", None), ("appointments", None), ("triage_sessions", None),
          ("emergency_sessions", None), ("emergency_profiles", None), ("patient_thresholds", None), ("safety_checks", None),
          ("reported_allergy_checks", None),
          ("safety_check_jobs", None), ("safety_alerts", None), ("document_readings", _DOCS), ("verifications", _DOCS),

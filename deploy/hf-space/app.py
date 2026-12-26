@@ -56,10 +56,12 @@ def keys():
     if os.environ.get("DATABASE_URL") and not os.environ.get("PII_KEY"):
         sys.exit("space: DATABASE_URL is set, so PII_KEY, DOCUMENT_KEY, EXTRACTION_KEY, HMAC_KEY and JWT_SECRET must be secrets")
     from cryptography.fernet import Fernet
+    from swasthyoid.devtools import vapid
     for name in ("PII_KEY", "DOCUMENT_KEY", "EXTRACTION_KEY"):
         os.environ.setdefault(name, Fernet.generate_key().decode())
     for name in ("HMAC_KEY", "JWT_SECRET"):
         os.environ.setdefault(name, secrets.token_hex(32))
+    os.environ.setdefault("VAPID_PRIVATE_KEY", vapid.new_key())  # a phone turned on before a restart is gone with the database
     os.environ.setdefault("DOCUMENT_STORE", str(DATA / "documents"))
     pathlib.Path(os.environ["DOCUMENT_STORE"]).mkdir(parents=True, exist_ok=True)
 

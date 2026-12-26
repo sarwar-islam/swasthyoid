@@ -1,6 +1,6 @@
-import { Boxes, CalendarPlus, Check, Clock, ListChecks, Pause, Play, SkipForward, X } from "lucide-react";
+import { BellRing, Boxes, CalendarPlus, Check, Clock, ListChecks, Pause, Play, SkipForward, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import type { Reminder, ReminderLogAction, ReminderStatus } from "../../api/types";
 import { AddToCalendar, dailyFile } from "../../components/AddToCalendar";
 import { ReportedAllergies } from "../../components/ReportedAllergies";
@@ -9,6 +9,7 @@ import { formatDate, formatNumber, localDigits, toAsciiDigits, useI18n } from ".
 import type { Key } from "../../i18n/strings";
 import { saveFile } from "../../save";
 import { useLoad, useSession } from "../../session";
+import { PHONE_PATH } from "./PhoneReminders";
 
 const LOG: Array<[ReminderLogAction, typeof Check]> = [["taken", Check], ["skipped", SkipForward], ["snoozed", Clock]];
 
@@ -94,6 +95,8 @@ export function Reminders() {
   const list = useLoad(() => api.request<Reminder[]>("GET", "/reminders"), []);
   const [error, setError] = useState<unknown>(null);
   const [stopping, setStopping] = useState<Reminder | null>(null);
+  const [params, setParams] = useSearchParams();
+  const called = params.get("now")?.split(","); // opened from the notification on the phone (public/sw.js)
 
   async function call(method: "PATCH" | "POST", path: string, body: object) {
     setError(null);
@@ -107,6 +110,15 @@ export function Reminders() {
     }
   }
   const setStatus = (r: Reminder, status: ReminderStatus) => call("PATCH", `/reminders/${r.id}`, { status });
+
+  const logButtons = (r: Reminder, done?: () => void) => LOG.map(([action, Icon]) => (
+    <button key={action} type="button" onClick={async () => { if (await call("POST", `/reminders/${r.id}/log`, { action, at: new Date().toISOString() })) done?.(); }}>
+      <Icon size={18} aria-hidden="true" />{t(`rem.${action}` as Key)}
+    </button>
+  ));
+  // each answered medicine leaves the list; the last one takes it away
+  const answered = (id: string) => { const left = called!.filter((x) => x !== id); setParams(left.length ? { now: left.join(",") } : {}, { replace: true }); };
+  const nowOn = called && (list.data ?? []).filter((r) => called.includes(r.id) && r.status === "active");
 
   // a follow-up's words are its date (reminders/service.py)
   const dateOf = (r: Reminder) => (r.kind === "follow_up" && /^\d{4}-\d{2}-\d{2}$/.test(r.as_written) ? r.as_written : null);
@@ -125,11 +137,7 @@ export function Reminders() {
           <button type="button" onClick={() => setStatus(r, "ended")}><X size={18} aria-hidden="true" />{t("rem.dismiss")}</button>
         </>}
         {r.status === "active" && <>
-          {LOG.map(([action, Icon]) => (
-            <button key={action} type="button" onClick={() => call("POST", `/reminders/${r.id}/log`, { action, at: new Date().toISOString() })}>
-              <Icon size={18} aria-hidden="true" />{t(`rem.${action}` as Key)}
-            </button>
-          ))}
+          {logButtons(r)}
           <button type="button" onClick={() => setStatus(r, "paused")}><Pause size={18} aria-hidden="true" />{t("rem.pause")}</button>
         </>}
         {r.status === "paused" && <button type="button" onClick={() => setStatus(r, "active")}><Play size={18} aria-hidden="true" />{t("rem.resume")}</button>}
@@ -150,9 +158,17 @@ export function Reminders() {
   return (
     <>
       <h1>{t("rem.title")}</h1>
+      {nowOn && <Section id="rem-now" title={t("rem.now")}>
+        {nowOn.length === 0 ? <p className="muted">{t("rem.nowGone")}</p> : <>
+          <p>{t("rem.nowHint")}</p>
+          <ul className="list">{nowOn.map((r) => <li key={r.id} className="card"><p><strong><bdi>{r.as_written}</bdi></strong></p>
+            <div className="actions">{logButtons(r, () => answered(r.id))}</div></li>)}</ul>
+        </>}
+      </Section>}
       <p className="notice">{t("rem.intro")}</p>
       <p className="notice">{t("rem.notSent")}</p>
-      <p><Link className="btn" to="/patient/medicine-log"><ListChecks size={18} aria-hidden="true" />{t("ml.title")}</Link></p>
+      <p className="actions"><Link className="btn" to={PHONE_PATH}><BellRing size={18} aria-hidden="true" />{t("ph.title")}</Link>
+        <Link className="btn" to="/patient/medicine-log"><ListChecks size={18} aria-hidden="true" />{t("ml.title")}</Link></p>
       <ReportedAllergies patientId={claims?.sub} matchesOnly />
       <ErrorNote error={error ?? list.error} />
       {list.loading && !list.data ? <Loading /> : <>{group("proposed", "rem.proposed")}{group("active", "rem.active")}{group("paused", "rem.paused")}</>}

@@ -3717,3 +3717,8 @@ password recovery for patients stay out, by the same request.
   spellings (Bangla too). No similarity: a misspelt or unknown name is "could not be checked automatically", a known one with no such medicine is "that
   does not mean it is safe". The patient is told once per new match to ask a doctor or pharmacist, never to stop. On the emergency card only if the patient picks it.
   REVIEWER-PENDING: whether sharing an ingredient is the right test, and which spellings to approve.
+- **Reminders on the phone's own screen** (owner request 2026-12-26; replaces "no push" of 2026-12-25, SMS and email stay out): Web Push from `core/push.py`
+  with the libraries already here. The notice says only that it is time; a medicine's name is the patient's own choice, with a warning. One message per device and due
+  time, so "Taken" is offered only when one medicine is due, and pressing it needs no session but the token of that notice (2 hours). A late dose (30
+  minutes) is dropped. The end of an idle session does not stop reminders; signing out by hand, anyone else signing in on the device, and deleting the account do.
+  A missed dose is never commented on beyond "ask your doctor or pharmacist". The scheduler is the delivery worker (docs/DEPLOYMENT.md).
