@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from "react";
+import { Component, useEffect, type ReactNode } from "react";
 import { LanguageToggle, ThemeSelect } from "../components/Controls";
 import { BoatMark } from "../components/River";
 import { useI18n } from "../i18n/i18n";
@@ -7,6 +7,10 @@ import type { Key } from "../i18n/strings";
 /** A page for when there is no page: plain links, so it also works when the app itself has failed. */
 function Problem({ title, body, children }: { title: Key; body: Key; children?: ReactNode }) {
   const { t } = useI18n();
+  useEffect(() => {
+    document.title = `${t(title)} · SwasthyoID`;
+    return () => { document.title = "SwasthyoID"; };
+  }, [title, t]);
   return (
     <div className="shell" data-portal="patient">
       <header className="topbar">

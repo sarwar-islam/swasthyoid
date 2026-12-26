@@ -17,6 +17,7 @@ it("an unknown address says so in both languages", async () => {
   for (const [lang, title] of [["bn", "পাতাটি পাওয়া যায়নি"], ["en", "Page not found"]] as const) {
     const { container } = renderApp("/does-not-exist", { lang });
     expect(screen.getByRole("heading", { level: 1, name: title })).toBeTruthy();
+    expect(document.title).toBe(`${title} · SwasthyoID`);
     expect(await axeViolations(container)).toEqual([]);
     cleanup();
   }

@@ -14,7 +14,8 @@ try {
   const clear = `<script>try{if(location.pathname!=="/"||localStorage.getItem("swasthyoid.lang")==="en"||localStorage.getItem("swasthyoid.theme")==="dark")document.getElementById("root").innerHTML=""}catch(e){}</script>`;
   const page = html.replace(marker, `<div id="root">${render()}</div>${clear}`);
   writeFileSync("dist/index.html", page);
-  writeFileSync("dist/404.html", page); // the host serves this with status 404 for a path that is not the app's
+  // the host serves this with status 404 for a path that is not the app's; the title is there before the app is
+  writeFileSync("dist/404.html", page.replace("<title>SwasthyoID</title>", "<title>পাতাটি পাওয়া যায়নি · SwasthyoID</title>"));
   console.log("pre-rendered / into dist/index.html");
 } finally {
   rmSync("dist-ssr", { recursive: true, force: true });
