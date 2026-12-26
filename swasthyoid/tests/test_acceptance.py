@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from swasthyoid.api.main import app
 from swasthyoid.devtools import seed
+from swasthyoid.identity import second_factor
 from swasthyoid.tests.test_seed import dev_db  # noqa: F401
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -50,6 +51,8 @@ def test_the_prototype_scenario(dev_db, monkeypatch):  # noqa: F811
                                                                 "password": summary["password"]}))
     doctor = bearer(call("POST", "/auth/password/login", json={"phone": seed.PHONES.doctor, "password": summary["password"],
                                                                "device_id": "t", "account": "staff"}))
+    code = second_factor.code_at(call("POST", "/auth/2fa/enrol", doctor)["secret"])  # as the doctor's authenticator app shows it
+    doctor = bearer(call("POST", "/auth/2fa/confirm", doctor, json={"code": code}))
     pid = call("GET", "/me", patient)["id"]
 
     run_safety_worker()  # as on the Space, where it runs all the time: the seed's own prescriptions are checked first

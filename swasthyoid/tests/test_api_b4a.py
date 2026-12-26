@@ -9,7 +9,7 @@ import pytest
 
 from swasthyoid.capture import extraction_crypto
 from swasthyoid.identity import accounts, passwords
-from swasthyoid.tests.test_api_m1 import PASSWORD, enter
+from swasthyoid.tests.test_api_m1 import PASSWORD, enter, give_second_factor
 from swasthyoid.tests.test_extraction_integration import V1, patient, prod, upload  # noqa: F401
 from swasthyoid.verification import review
 
@@ -57,6 +57,8 @@ def staff(b, phone, role, name):
                                   password_hash=passwords.hashed(PASSWORD))
     r = enter(b.http, "login", phone, account="staff")
     assert r.status_code == 200, r.text
+    with b.connect() as conn:
+        give_second_factor(conn, phone)
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 

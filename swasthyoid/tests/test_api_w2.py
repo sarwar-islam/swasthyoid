@@ -2,7 +2,7 @@
 import pytest
 
 from swasthyoid.tests.test_api_m1 import (  # noqa: F401  (fixtures)
-    ADMIN, PASSWORD, PATIENT, PROFILE, V1, api, approve, audit_reasons, enter, login, people,
+    ADMIN, PASSWORD, PATIENT, PROFILE, V1, api, approve, audit_reasons, enter, give_second_factor, login, people,
 )
 from swasthyoid.tests.test_api_b2 import cast  # noqa: F401  (fixture)
 from swasthyoid.identity import accounts, passwords
@@ -128,6 +128,7 @@ def test_a_patient_and_a_staff_tab_keep_separate_cookies(api):
     accounts.seed_admin(api.conn, phone=ADMIN, name="Synthetic Admin", password_hash=passwords.hashed(PASSWORD))
     login(api, PATIENT, profile=PROFILE)
     patient, admin = web_login(api, PATIENT, "browser"), web_login(api, ADMIN, "browser", account="staff")
+    give_second_factor(api.conn, ADMIN)
     assert set_cookie(patient, "patient") and set_cookie(admin, "staff") and not set_cookie(admin, "patient")
     for account, r, role in (("patient", patient, "patient"), ("staff", admin, "admin")):
         fresh = cookie_refresh(api, set_cookie(r, account)[0], "browser", account=account)

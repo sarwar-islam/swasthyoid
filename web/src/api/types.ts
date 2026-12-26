@@ -38,6 +38,14 @@ export interface TokenPair {
   refresh_token?: string; // the web gets it as an HttpOnly cookie instead (W2)
 }
 
+/** The staff's second step (identity/second_factor.py). Until it is given, the access token carries `second_factor`: "verify" or
+ * "enrol", and every other route answers 403 `second_factor_required`. Wrong codes: 403 `invalid_code`, then 429 `too_many_codes`.
+ * GET /auth/2fa; POST /auth/2fa/enrol, /confirm {code}, /verify {code}, /disable {current_password}; POST /admin/users/{id}/2fa/reset
+ * (204; the admin's own: 403 `own_second_factor`). */
+export interface SecondFactorState { missing: "enrol" | "verify" | null; on: boolean; recovery_left: number }
+export interface TotpSecret { secret: string; uri: string } // for the authenticator app: base32, and the otpauth:// address of the QR
+export interface RecoveryCodes extends TokenPair { recovery_codes: string[] } // shown this once
+
 /** GET /me. APPROVED contract (owner decision 2026-11-15), not built yet: the authenticated patient's own Health ID, profile
  * metadata and cloud-AI opt-in flag, for the Home card. Mocked until the backend implements it. */
 export interface Me {

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiRequest, Transport } from "../../api/client";
 import { MOCK_CODE, MOCK_DOCTOR_PHONE, MOCK_HEALTH_ID, MOCK_PASSWORD, MOCK_PATIENT_ID, mockTransport } from "../../api/mock";
-import { axeViolations, DOCTOR_TOKEN, PENDING_DOCTOR_TOKEN, renderApp } from "../../test-utils";
+import { axeViolations, DOCTOR_TOKEN, PENDING_DOCTOR_TOKEN, renderApp, secondStep } from "../../test-utils";
 import { clock } from "./doctor";
 
 // jsdom has no layout engine: the 375px and desktop checks happen in the browser. Every flow here runs on the in-memory mock.
@@ -49,6 +49,7 @@ describe("M1 doctor sign-in and BMDC status", () => {
     type("Mobile number", MOCK_DOCTOR_PHONE);
     type("Password", MOCK_PASSWORD);
     click("Sign in");
+    await secondStep();
     expect(await screen.findByText("Request patient consent")).toBeTruthy();
     expect((seen.find((r) => r.path === "/auth/password/login")!.body as { account: string }).account).toBe("staff");
     await waitFor(() => expect(seen.some((r) => r.path === "/me")).toBe(true));
@@ -64,6 +65,9 @@ describe("M1 doctor sign-in and BMDC status", () => {
     type("Password", "a synthetic one");
     expect(screen.queryByLabelText("Day")).toBeNull(); // staff give a name only
     click("Create account");
+    await secondStep(); // the first time: setting it up
+    fireEvent.click(await screen.findByRole("checkbox", { name: "I have kept these codes" }));
+    click("Continue");
     expect(await screen.findByText(/Submit your BMDC registration number/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Send consent request" }) as HTMLButtonElement).disabled).toBe(true);
     expect((seen.filter((r) => r.path === "/auth/password/register").at(-1)!.body as { staff: object }).staff).toEqual({ role: "doctor", name: "Dr. New Synthetic" });

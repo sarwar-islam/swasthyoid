@@ -38,6 +38,7 @@ def get_conn():
 def check_config():
     """Refuse to start if APP_ENV=test lacks its confirmation (runtime_mode)."""
     runtime_mode.check_test_mode_config()
+    sessions.optional_second_factor()
     try:  # extracted text is stored sealed (D2): refuse to start without the key
         extraction_crypto.check_key()
     except extraction_crypto.KeyError_ as problem:
@@ -65,10 +66,12 @@ class Actor:
     device_id: str
     is_verified: bool
     is_active: bool = True
+    session_id: UUID | None = None
 
 
-def actor(request: Request, conn=Depends(get_conn)) -> Actor:
-    """The caller, from a valid access token and an account that still exists and is not suspended."""
+def password_only(request: Request, conn=Depends(get_conn)) -> Actor:
+    """The caller, from a valid access token and an account that still exists and is not suspended. A staff member may not have
+    given the second step yet: only the routes for that step and signing out use this; every other one goes through actor()."""
     info = client_info(request)
     try:
         scheme, token = request.headers.get("authorization", "").split(" ", 1)
@@ -76,6 +79,7 @@ def actor(request: Request, conn=Depends(get_conn)) -> Actor:
             raise ValueError("not a bearer token")
         claims = sessions.read_access_token(token)
         who, role = UUID(claims["sub"]), claims["role"]
+        session_id = UUID(claims["sid"]) if "sid" in claims else None  # a token from before the second step has none
     except Exception:
         audit.append(conn, action="auth.token_rejected", result="deny", reason="invalid_token", **info)
         raise ApiError(401, "unauthenticated", "A valid access token is required.")
@@ -95,7 +99,17 @@ def actor(request: Request, conn=Depends(get_conn)) -> Actor:
                      reason="session_idle" if state == "idle" else "session_ended",
                      actor_id=who, actor_role=role, device_id=claims["device_id"], **info)
         raise ApiError(401, "unauthenticated", "This session has ended. Log in again.")
-    return Actor(who, role, claims["device_id"], is_verified=status == "verified")
+    return Actor(who, role, claims["device_id"], is_verified=status == "verified", session_id=session_id)
+
+
+def actor(request: Request, a: Actor = Depends(password_only), conn=Depends(get_conn)) -> Actor:
+    """The caller, fully signed in: staff have also given their second step (identity/second_factor.py)."""
+    missing = sessions.missing_factor(conn, a.id, a.role, a.session_id)
+    if missing:
+        audit.append(conn, action="auth.token_rejected", result="deny", reason=f"second_factor_{missing}",
+                     actor_id=a.id, actor_role=a.role, device_id=a.device_id, **client_info(request))
+        raise ApiError(403, "second_factor_required", "Give the code from your authenticator app first.", step=missing)
+    return a
 
 
 def require(*roles, verified=True):

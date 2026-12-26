@@ -112,3 +112,22 @@ ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS last_seen_at timestamptz NOT
 ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS session_id uuid NOT NULL DEFAULT gen_random_uuid();
 ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS device_label text;
 CREATE INDEX IF NOT EXISTS refresh_tokens_session ON refresh_tokens (subject_id, session_id);
+
+-- The staff's second step (identity/second_factor.py). When this session gave its code (carried over when the token rotates):
+ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS second_factor_at timestamptz;
+CREATE TABLE IF NOT EXISTS staff_totp (
+    user_id      uuid PRIMARY KEY REFERENCES users (id),
+    secret_enc   text NOT NULL,                 -- the authenticator app's secret, encrypted
+    confirmed_at timestamptz,                   -- NULL until the first right code: not in force yet
+    last_step    bigint NOT NULL DEFAULT 0      -- the last 30-second step whose code was used: each works once
+);
+CREATE TABLE IF NOT EXISTS staff_recovery_codes (
+    user_id   uuid NOT NULL REFERENCES users (id),
+    code_hash text NOT NULL,
+    used_at   timestamptz,
+    PRIMARY KEY (user_id, code_hash)
+);
+CREATE TABLE IF NOT EXISTS second_factor_failures (
+    user_id uuid NOT NULL,
+    at      timestamptz NOT NULL DEFAULT clock_timestamp()
+);

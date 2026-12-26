@@ -3679,3 +3679,18 @@ The owner asked for the three small open items to be done.
   patient types what the paper says.
 - **FHIR check.** A made-up file with every kind of entry, under a neutral address, was sent once to the public HAPI FHIR R4 test server's `$validate`: no error, 30
   warnings. They ask for a readable text in each entry and a named performer, which are recommendations, or say that this server has no LOINC list. The file was left as it is.
+
+## The outside audit's task list (2026-12-26)
+
+The owner gave a list of fixes and new features made from an outside audit (branch `end-to-end-improvements`). Where it asks for something ruled out
+before, the new request is the decision now. It replaces: no push notifications (2026-12-25; still no SMS, email, IVR or WhatsApp), no second factor for
+staff, no family profiles (S10), no document photos in the export, and "deletion waits for the legal rules" (2026-11). Phone verification and
+password recovery for patients stay out, by the same request.
+
+- **Two-step sign-in for staff** (`identity/second_factor.py`): after the password, a code from any free authenticator app (TOTP, RFC 6238). Needed for an
+  admin and a clinical reviewer always, and for a doctor and a health worker unless `SECOND_FACTOR_OPTIONAL_ROLES` (a comma list of `doctor`, `verifier`)
+  says otherwise. A session with only the password opens nothing but this step: the server answers `403 second_factor_required`. Existing staff set it up at
+  their next sign-in. The key is stored encrypted, a code works once, ten recovery codes are stored hashed and work once each, and after five wrong codes in
+  15 minutes the account waits. Setting up, use, failure, switching off and an admin's reset are in the audit log. An admin can clear anyone's but
+  their own. **An only admin who lost phone and codes**: whoever runs the server runs
+  `python -m swasthyoid.identity.second_factor reset +8801XXXXXXXXX`. A step that a session has given lasts as long as that session, renewals included.

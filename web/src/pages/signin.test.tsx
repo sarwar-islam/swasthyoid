@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApiRequest, Transport } from "../api/client";
 import { MOCK_ADMIN_PHONE, MOCK_DOCTOR_PHONE, MOCK_PASSWORD, MOCK_PHONE, MOCK_REVIEWER_PHONE, MOCK_VERIFIER_PHONE, mockTransport } from "../api/mock";
-import { axeViolations, cameBefore, DOCTOR_TOKEN, PATIENT_TOKEN, renderApp } from "../test-utils";
+import { axeViolations, cameBefore, DOCTOR_TOKEN, PATIENT_TOKEN, renderApp, secondStep } from "../test-utils";
 
 afterEach(() => {
   cleanup();
@@ -92,6 +92,9 @@ describe("sign up", () => {
     expect(describedBy("Password")).toMatch("too short or too easy");
     type("Password", "a synthetic one");
     click("Create account");
+    await secondStep(); // the first time: setting it up
+    fireEvent.click(await screen.findByRole("checkbox", { name: "I have kept these codes" }));
+    click("Continue");
     expect(await screen.findByText(/Submit your BMDC registration number/)).toBeTruthy();
     expect(sent("/auth/password/register").map((r) => r.body)).toEqual([{ phone: "+8801900000099", password: "a synthetic one",
       device_id: expect.any(String), account: "staff", staff: { role: "doctor", name: "Dr. New Synthetic" } }]);
@@ -166,6 +169,7 @@ describe("who is signed in already", () => {
     expect(document.getElementById(go.getAttribute("aria-describedby")!)!.textContent).toMatch("You are signed in as");
     expect(await axeViolations(container)).toEqual([]);
     click("Go to my pages");
+    await secondStep();
     expect(await screen.findByRole("heading", { name: "Start with the patient present" })).toBeTruthy();
   });
 
@@ -237,7 +241,7 @@ describe("a patient's password", () => {
 
 describe("every staff member signs in the same way", () => {
   it.each([["/doctor/login", MOCK_DOCTOR_PHONE], ["/verifier/login", MOCK_VERIFIER_PHONE], ["/console/login", MOCK_REVIEWER_PHONE],
-    ["/console/login", MOCK_ADMIN_PHONE]])("%s %s: the number and the password, no code", async (path, phone) => {
+    ["/console/login", MOCK_ADMIN_PHONE]])("%s %s: the number, the password and the app's code", async (path, phone) => {
     const { seen, sent, transport } = server();
     renderApp(path, { lang: "en", transport });
     expect(screen.getByText(/Ask an admin\. They set a new password/)).toBeTruthy();
@@ -248,6 +252,8 @@ describe("every staff member signs in the same way", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch("The number or the password isn't right.");
     type("Password", MOCK_PASSWORD);
     click("Sign in");
+    await secondStep();
+    await waitFor(() => expect(screen.queryByLabelText("Code from the app")).toBeNull());
     expect(await screen.findByRole("button", { name: "Sign out" })).toBeTruthy();
     expect(sent("/auth/password/login").at(-1)!.body).toMatchObject({ phone, password: MOCK_PASSWORD, account: "staff" });
     expect(seen.some((r) => r.path.startsWith("/auth/otp"))).toBe(false);

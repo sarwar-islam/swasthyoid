@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient, type ApiRequest, type Transport } from "../api/client";
 import { MOCK_ADMIN_PHONE, MOCK_PASSWORD, MOCK_REVIEWER_PHONE, mockTransport } from "../api/mock";
-import { ADMIN_TOKEN, axeViolations, renderApp, REVIEWER_TOKEN } from "../test-utils";
+import { ADMIN_TOKEN, axeViolations, renderApp, REVIEWER_TOKEN, secondStep } from "../test-utils";
 
 // F5 console screens in Bangla and English on the in-memory mock (no network). Widths and focus rings are checked in the browser.
 let fetchSpy: ReturnType<typeof vi.spyOn>;
@@ -36,10 +36,12 @@ describe("console sign-in", () => {
   it("an admin lands on credential approvals and a reviewer on the rule registry", async () => {
     renderApp("/console/login", { lang: "en" });
     signIn(MOCK_ADMIN_PHONE);
+    await secondStep();
     expect(await screen.findByRole("heading", { level: 1, name: "Credential approvals" })).toBeTruthy();
     cleanup();
     renderApp("/console/login", { lang: "en" });
     signIn(MOCK_REVIEWER_PHONE);
+    await secondStep();
     expect(await screen.findByRole("heading", { level: 1, name: "Rule registry" })).toBeTruthy();
   });
 

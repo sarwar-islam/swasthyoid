@@ -19,12 +19,12 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from swasthyoid import fhir, pii
 from swasthyoid.api import entries, timeline
 from swasthyoid.api.deps import (
-    Actor, ApiError, actor, client_info, get_conn, idempotent, person_labels, require,
+    Actor, ApiError, actor, client_info, get_conn, idempotent, password_only, person_labels, require,
 )
 from swasthyoid.appointments import service as appointments
 from swasthyoid.capture import cloud_ai, documents, imaging, storage
 from swasthyoid.core import audit, consent_authz, events_provenance, notification
-from swasthyoid.identity import accounts, otp, passwords, sessions
+from swasthyoid.identity import accounts, otp, passwords, second_factor, sessions
 from swasthyoid.reminders import service as reminders
 from swasthyoid.vitals import readings
 
@@ -159,8 +159,9 @@ def _strong_enough(password, phone):
         raise ApiError(422, "weak_password", "Choose a password of 8 characters or more that is not easy to guess.")
 
 
-def _signed_in(conn, request, response, who, device_id, role="patient"):
-    tokens = sessions.issue_tokens(conn, subject_id=who, role=role, device_id=device_id, **client_info(request))
+def _signed_in(conn, request, response, who, device_id, role="patient", second_factor=False):
+    tokens = sessions.issue_tokens(conn, subject_id=who, role=role, device_id=device_id, second_factor=second_factor,
+                                   **client_info(request))
     return _hand_over(request, response, tokens, _account(role))
 
 
@@ -227,7 +228,73 @@ def change_password(body: ChangePasswordBody, request: Request, response: Respon
     passwords.set_password(conn, a.id, body.new_password, role=a.role, device_id=a.device_id, **client_info(request))
     if a.role == "patient":
         notification.enqueue(conn, recipient_id=a.id, template_id="PASSWORD_CHANGED_PLACEHOLDER", payload={})
-    return _signed_in(conn, request, response, a.id, a.device_id, a.role)
+    return _signed_in(conn, request, response, a.id, a.device_id, a.role, second_factor=a.role != "patient")
+
+
+# ---- the staff's second step (identity/second_factor.py): the only routes, with signing out, open to a password alone
+
+class CodeBody(BaseModel):
+    code: str = Field(min_length=6, max_length=20)
+
+
+class CurrentPasswordBody(BaseModel):
+    current_password: str = Field(max_length=200)
+
+
+def _staff_only(a: Actor = Depends(password_only)) -> Actor:
+    if a.role == "patient":
+        raise ApiError(403, "role_not_allowed", "Only staff accounts have a second step.")
+    return a
+
+
+def _step(work, *args, **context):
+    try:
+        return work(*args, **context)
+    except second_factor.AlreadyEnrolled:
+        raise ApiError(409, "second_factor_on", "The second step is already set up.")
+    except second_factor.NotEnrolled:
+        raise ApiError(409, "second_factor_off", "Set the second step up first.")
+    except second_factor.TooManyCodes:
+        raise ApiError(429, "too_many_codes", "Too many wrong codes. Try again in 15 minutes.")
+    except second_factor.WrongCode:
+        raise ApiError(403, "invalid_code", "The code is wrong, or was used already.")
+
+
+def _next_token(conn, a):
+    return sessions.access_token(conn, a.id, a.role, a.device_id, a.session_id)
+
+
+@router.get("/auth/2fa")
+def second_factor_state(conn=Depends(get_conn), a: Actor = Depends(_staff_only)):
+    return {"missing": sessions.missing_factor(conn, a.id, a.role, a.session_id), "on": second_factor.is_on(conn, a.id),
+            "recovery_left": second_factor.recovery_left(conn, a.id)}
+
+
+@router.post("/auth/2fa/enrol")
+def second_factor_enrol(conn=Depends(get_conn), a: Actor = Depends(_staff_only)):
+    """A new secret for the authenticator app; in force only after its first right code (confirm)."""
+    return _step(second_factor.begin, conn, a.id)
+
+
+@router.post("/auth/2fa/confirm")
+def second_factor_confirm(body: CodeBody, request: Request, conn=Depends(get_conn), a: Actor = Depends(_staff_only)):
+    codes = _step(second_factor.confirm, conn, a, body.code, **client_info(request))
+    return {"recovery_codes": codes, "access_token": _next_token(conn, a)}
+
+
+@router.post("/auth/2fa/verify")
+def second_factor_verify(body: CodeBody, request: Request, conn=Depends(get_conn), a: Actor = Depends(_staff_only)):
+    _step(second_factor.verify, conn, a, body.code, **client_info(request))
+    return {"access_token": _next_token(conn, a), "recovery_left": second_factor.recovery_left(conn, a.id)}
+
+
+@router.post("/auth/2fa/disable")
+def second_factor_disable(body: CurrentPasswordBody, request: Request, conn=Depends(get_conn),
+                          a: Actor = Depends(require("doctor", "verifier", "clinical_reviewer", "admin", verified=False))):
+    """Off, with the password (to set it up on another phone). Where the role needs it, the session must set it up again."""
+    _recheck(conn, request, a, body.current_password)
+    second_factor.disable(conn, a, **client_info(request))
+    return {"access_token": _next_token(conn, a)}
 
 
 @router.post("/me/phone")
@@ -297,7 +364,7 @@ def refresh(body: RefreshBody, request: Request, response: Response, conn=Depend
 
 
 @router.post("/auth/logout", status_code=204)
-def logout(request: Request, conn=Depends(get_conn), a: Actor = Depends(actor)):
+def logout(request: Request, conn=Depends(get_conn), a: Actor = Depends(password_only)):
     """End this device's session now: its refresh tokens are revoked and its access token stops working (W2)."""
     sessions.revoke_device(conn, a.id, a.device_id)
     audit.append(conn, action="auth.logout", result="allow", actor_id=a.id, actor_role=a.role, device_id=a.device_id,

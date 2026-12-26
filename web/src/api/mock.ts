@@ -1,6 +1,6 @@
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
-  AccessEntry, Appointment, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
+  AccessEntry, Appointment, AuditEntry, SecondFactorState, TotpSecret, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
   ChangePasswordBody, ChangePhoneBody, EmergencyReview, EmergencySession, EventType, ExtractedField, ExtractionResponse, FieldRow, HistoryKind, Me, Medicine, MedicineInfo, MedicineSearch, LabTest, LabTestInfo, SameMedicines, SharedIngredients, SimilarMedicine, NotificationKind, PasswordLoginBody, PatientProfile, PatientNotification, SignUpBody, VisitNote,
   QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
   Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
@@ -68,8 +68,9 @@ function base64url(value: object): string {
 }
 
 /** An UNSIGNED token shaped like the backend's JWT (sub, role), so the client reads it the same way. Mock only. */
-function mockJwt(sub: string, role: string, sid = "s-0"): string {
-  return `${base64url({ alg: "none", typ: "JWT" })}.${base64url({ sub, role, device_id: "mock", sid })}.mock`;
+type Owes = "enrol" | "verify"; // what a staff session with only a password still owes
+function mockJwt(sub: string, role: string, sid = "s-0", second_factor?: Owes): string {
+  return `${base64url({ alg: "none", typ: "JWT" })}.${base64url({ sub, role, device_id: "mock", sid, second_factor })}.mock`;
 }
 
 const field = (value: string | null, confidence: number, raw = value, extra: Partial<ExtractedField> = {}): ExtractedField =>
@@ -539,8 +540,9 @@ function syntheticPage(): Blob {
 export function mockTransport(): Transport {
   const s = createState();
   const issued = new Map<string, string>(); // token -> account, so a new sign-in gets a token of its own
-  const issue = (sub: string, role: string) => {
-    const token = mockJwt(sub, role, `s-${issued.size + 1}`);
+  const secondFactor = new Set(Object.keys(s.staff)); // staff who set the second step up; the mock's app always shows MOCK_CODE
+  const issue = (sub: string, role: string, owes?: Owes) => {
+    const token = mockJwt(sub, role, `s-${issued.size + 1}`, owes);
     issued.set(token, sub);
     return token;
   };
@@ -548,16 +550,17 @@ export function mockTransport(): Transport {
   const ended = new Set<string>(); // W2: tokens of sessions that logged out (the server revokes the device's refresh tokens)
   // W2, as the server: the web (CSRF header) gets its refresh token as an HttpOnly cookie, one per kind of account; here the
   // "cookie" is the account it renews, kept in this mock instance
-  const cookies: Partial<Record<"patient" | "staff", { sub: string; role: string }>> = {};
+  const cookies: Partial<Record<"patient" | "staff", { sub: string; role: string; owes?: Owes }>> = {};
   const web = (r: ApiRequest) => r.headers["X-SwasthyoID-CSRF"] === "1";
-  const signedIn = (r: ApiRequest, sub: string, role: string) => {
-    const access_token = issue(sub, role);
-    if (!web(r)) return ok({ access_token, refresh_token: "synthetic-refresh-token" });
-    cookies[role === "patient" ? "patient" : "staff"] = { sub, role };
-    return ok({ access_token });
+  const signedIn = (r: ApiRequest, sub: string, role: string, owes?: Owes, more = {}) => {
+    const access_token = issue(sub, role, owes);
+    if (!web(r)) return ok({ access_token, refresh_token: "synthetic-refresh-token", ...more });
+    cookies[role === "patient" ? "patient" : "staff"] = { sub, role, owes };
+    return ok({ access_token, ...more });
   };
+  const owed = (sub: string): Owes => (secondFactor.has(sub) ? "verify" : "enrol"); // after a password alone
   const bearer = (r: ApiRequest) => (r.headers.Authorization ?? "").replace(/^Bearer /, "");
-  const who = (r: ApiRequest): { sub: string; role: string } | null => {
+  const who = (r: ApiRequest): { sub: string; role: string; second_factor?: Owes } | null => {
     try {
       if (ended.has(bearer(r))) return null;
       return JSON.parse(atob(bearer(r).split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
@@ -940,7 +943,7 @@ export function mockTransport(): Transport {
       const body = r.body as { refresh_token?: string; account?: "patient" | "staff" } | undefined;
       if (body?.refresh_token === undefined && !web(r)) return error(403, "csrf_required", "This request must come from the SwasthyoID web app.");
       const held = body?.refresh_token === undefined ? cookies[body?.account ?? "patient"] : undefined;
-      return held ? signedIn(r, held.sub, held.role) : error(401, "invalid_session", "Log in again.");
+      return held ? signedIn(r, held.sub, held.role, held.owes) : error(401, "invalid_session", "Log in again.");
     }],
     // passwords, as the server (the mock does not count wrong ones)
     ["POST", "/auth/password/login", (r) => {
@@ -951,7 +954,7 @@ export function mockTransport(): Transport {
         const id = s.staffPhones.get(phone);
         if (!id || staffPassword(id) !== body.password) return error(401, "invalid_password", "The number or the password is wrong.");
         if (s.staff[id].status === "suspended") return error(403, "user_suspended", "This account is suspended.");
-        return signedIn(r, id, s.staff[id].role);
+        return signedIn(r, id, s.staff[id].role, owed(id));
       }
       if (s.passwords.get(phone) === body.password) s.account = phone;
       return s.passwords.get(phone) === body.password ? signedIn(r, MOCK_PATIENT_ID, "patient") : error(401, "invalid_password", "The number or the password is wrong.");
@@ -967,13 +970,43 @@ export function mockTransport(): Transport {
         s.staffPhones.set(phone, id);
         s.staffPasswords.set(id, body.password);
         s.staff[id] = { id, role: body.staff.role, name: body.staff.name, status: "pending", emergency_enabled: false, credential: null };
-        return signedIn(r, id, body.staff.role);
+        return signedIn(r, id, body.staff.role, owed(id));
       }
       if (s.phones.has(phone)) return error(409, "phone_registered", "This number already has an account.");
       s.phones.add(phone); // shortcut: every mock registration signs in to the one synthetic patient
       s.passwords.set(phone, body.password);
       s.account = phone;
       return signedIn(r, MOCK_PATIENT_ID, "patient");
+    }],
+    // the staff's second step, as the server (wrong codes are not counted here)
+    ["GET", "/auth/2fa", (r) => {
+      const w = who(r);
+      if (!w || w.role === "patient") return w ? error(403, "role_not_allowed", "Only staff accounts have a second step.") : unauthenticated;
+      const on = secondFactor.has(w.sub);
+      return ok({ missing: w.second_factor ?? null, on, recovery_left: on ? 10 : 0 } satisfies SecondFactorState);
+    }],
+    ["POST", "/auth/2fa/enrol", (r) => {
+      const w = who(r);
+      if (!w) return unauthenticated;
+      if (secondFactor.has(w.sub)) return error(409, "second_factor_on", "The second step is already set up.");
+      const secret = "SYNTHETICSECRETSYNTHETICSECRETAA";
+      return ok({ secret, uri: `otpauth://totp/SwasthyoID:Synthetic?secret=${secret}&issuer=SwasthyoID` } satisfies TotpSecret);
+    }],
+    ...(["confirm", "verify"] as const).map((verb): [Method, string, Handler] => ["POST", `/auth/2fa/${verb}`, (r) => {
+      const w = who(r);
+      if (!w) return unauthenticated;
+      if (secondFactor.has(w.sub) !== (verb === "verify")) return error(409, verb === "verify" ? "second_factor_off" : "second_factor_on", "Not now.");
+      if ((r.body as { code?: string }).code !== MOCK_CODE) return error(403, "invalid_code", "The code is wrong, or was used already.");
+      secondFactor.add(w.sub);
+      const recovery_codes = Array.from({ length: 10 }, (_, i) => `SYNTH-CODE${"ABCDEFGHIJ"[i]}`);
+      return signedIn(r, w.sub, w.role, undefined, verb === "confirm" ? { recovery_codes } : { recovery_left: 10 });
+    }]),
+    ["POST", "/auth/2fa/disable", (r) => {
+      const u = s.staff[who(r)?.sub ?? ""];
+      if (!u) return unauthenticated;
+      if (staffPassword(u.id) !== (r.body as { current_password?: string }).current_password) return error(403, "invalid_password", "The current password is wrong.");
+      secondFactor.delete(u.id);
+      return signedIn(r, u.id, u.role, "enrol");
     }],
     // the account page, as the server: the current password again (no limits counted here)
     ["POST", "/me/password", (r) => {
@@ -1806,6 +1839,16 @@ export function mockTransport(): Transport {
       staffAudit(u, "auth.password_set", target.id);
       return ok(null, 204);
     }],
+    ["POST", "/admin/users/{id}/2fa/reset", (r, p) => {
+      const u = consoleUser(r, "admin");
+      if (!isUser(u)) return u;
+      if (p.id === u.id) return error(403, "own_second_factor", "Another admin must reset your second step.");
+      if (!s.staff[p.id]) return error(404, "not_found", "No staff member with this id.");
+      secondFactor.delete(p.id);
+      issued.forEach((sub, token) => sub === p.id && ended.add(token));
+      staffAudit(u, "auth.2fa_reset", p.id);
+      return ok(null, 204);
+    }],
     ["POST", "/admin/staff/{id}/approve", (r, p) => {
       const u = consoleUser(r, "admin");
       if (!isUser(u)) return u;
@@ -1886,7 +1929,12 @@ export function mockTransport(): Transport {
   return async (request) => {
     for (const [method, pattern, handler] of routes) {
       const params = method === request.method ? match(pattern, request.path) : null;
-      if (params) return handler(request, params);
+      if (!params) continue;
+      const step = who(request)?.second_factor;
+      if (step && !/^\/auth\/(2fa(\/(enrol|confirm|verify))?|logout|refresh|password\/\w+)$/.test(request.path)) {
+        return { status: 403, body: { code: "second_factor_required", message: "Give the code from your authenticator app first.", details: { step } } };
+      }
+      return handler(request, params);
     }
     return error(501, "not_built_in_mock", `${request.method} ${request.path} has no mock yet.`);
   };

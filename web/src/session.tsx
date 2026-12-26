@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { CSRF_HEADER, createClient, type Client, type Transport } from "./api/client";
 import type { TokenPair } from "./api/types";
@@ -6,9 +6,12 @@ import { ConfirmDialog, Loading } from "./components/ui";
 import { useI18n } from "./i18n/i18n";
 import { forget } from "./offline";
 
+const SecondFactor = lazy(() => import("./pages/SecondFactor")); // staff only
+
 export interface Claims {
   sub: string;
   role: string;
+  second_factor?: "enrol" | "verify"; // a staff session that has only given the password: what it still owes
 }
 
 /** The token's claims for routing and display only. The server checks every request; nothing here is trusted. */
@@ -17,7 +20,9 @@ export function readClaims(token: string | null): Claims | null {
     const part = token?.split(".")[1];
     if (!part) return null;
     const json = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
-    return typeof json.sub === "string" && typeof json.role === "string" ? { sub: json.sub, role: json.role } : null;
+    if (typeof json.sub !== "string" || typeof json.role !== "string") return null;
+    const owes = json.second_factor;
+    return { sub: json.sub, role: json.role, ...(owes === "enrol" || owes === "verify" ? { second_factor: owes } : {}) };
   } catch {
     return null;
   }
@@ -126,11 +131,13 @@ export function SessionProvider({ transport, initialToken = null, children }:
   }, [setAccess, settle]);
 
   // a 401 on a signed-in request: renew once and send it again; if that fails the session is over, and RequireRole sends the
-  // user to sign in again with a note saying why
+  // user to sign in again with a note saying why. The same when the second step is asked for and this token does not say so
+  // (it is from before the step was switched on): the new one does, and RequireRole then asks for the code
   const api = useMemo(() => createClient(async (request) => {
     const response = await transport(request);
-    if (response.status !== 401 || !request.headers.Authorization) return response;
-    const role = readClaims(tokenRef.current)?.role;
+    const { role, second_factor } = readClaims(tokenRef.current) ?? {};
+    const unsaid = response.status === 403 && !second_factor && (response.body as { code?: string } | null)?.code === "second_factor_required";
+    if ((response.status !== 401 && !unsaid) || !request.headers.Authorization) return response;
     if (role && await renew(accountOf(role)) && tokenRef.current) {
       return transport({ ...request, headers: { ...request.headers, Authorization: `Bearer ${tokenRef.current}` } });
     }
@@ -238,7 +245,7 @@ export function RequireRole({ role, login }: { role: string | string[]; login: s
   useEffect(() => {
     if (!claims) restore(account);
   }, [claims, account, restore]);
-  if (claims && roles.includes(claims.role)) return <Outlet />;
+  if (claims && roles.includes(claims.role)) return claims.second_factor ? <SecondFactor key={claims.second_factor} step={claims.second_factor} /> : <Outlet />;
   if (!claims && !restored[account]) return <Loading />;
   return <Navigate to={login} replace state={{ from: pathname }} />;
 }

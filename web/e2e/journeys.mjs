@@ -7,7 +7,7 @@
  * shortcut: Chrome is driven over its own protocol to need no package; move to Playwright when there are many more journeys.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,6 +33,15 @@ async function until(what, ask, seconds = 20) {
     } catch (e) { last = e.message; }
   }
   throw new Error(`${what}: not within ${seconds} s${last ? ` (${last})` : ""}`);
+}
+
+/** What an authenticator app shows for this base32 key now (RFC 6238), to try the staff's second step as they do. */
+function appCode(key) {
+  const bits = [...key].map((c) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("");
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const mac = createHmac("sha1", Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)))).update(step).digest();
+  return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
 const temp = mkdtempSync(join(tmpdir(), "swasthyoid-e2e-"));
@@ -194,6 +203,13 @@ async function journeys(password, healthId) {
     await doctor.type("#phone", DOCTOR);
     await doctor.type("#password", password);
     await doctor.press(bn["login.verify"], "form");
+    await doctor.see(bn["2fa.enrolTitle"]); // nothing opens with the password alone
+    const key = await until("the key for the app", () => doctor.run(() => document.querySelector("main ol .mono")?.textContent.replaceAll(" ", "")));
+    await doctor.type("#second-code", appCode(key));
+    await doctor.press(bn["2fa.continue"], "form");
+    await doctor.see(bn["2fa.codesTitle"]);
+    await doctor.run(() => document.querySelector("main input[type=checkbox]").click());
+    await doctor.press(bn["2fa.continue"]);
     await doctor.type("#health-id", healthId);
     await doctor.press(bn["cat.safety"]);
     await doctor.press(bn["req.method.otp"]);

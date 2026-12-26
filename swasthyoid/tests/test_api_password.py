@@ -3,7 +3,7 @@ import pytest
 
 from swasthyoid.identity import accounts, passwords
 from swasthyoid.tests.test_api_m1 import (  # noqa: F401
-    ADMIN, DOCTOR, PATIENT, PROFILE, V1, api, audit_reasons, people,
+    ADMIN, DOCTOR, PATIENT, PROFILE, V1, api, audit_reasons, give_second_factor, people,
 )
 
 GOOD, OTHER = "synthetic pass 1", "another synthetic 2"
@@ -87,8 +87,11 @@ def test_a_patients_forgotten_password_has_no_way_back(api):  # noqa: F811
 # ---- staff: the same rule (owner decision 2026-12-25)
 
 def staff(api, way, password=GOOD, phone=DOCTOR, device="dev-1", **extra):  # noqa: F811
-    return api.http.post(f"{V1}/auth/password/{way}", json={"phone": phone, "password": password, "device_id": device,
-                                                             "account": "staff", **extra})
+    r = api.http.post(f"{V1}/auth/password/{way}", json={"phone": phone, "password": password, "device_id": device,
+                                                          "account": "staff", **extra})
+    if r.is_success:
+        give_second_factor(api.conn, phone)
+    return r
 
 
 def test_a_doctor_signs_up_and_in_with_a_password_and_waits_for_approval(api):  # noqa: F811

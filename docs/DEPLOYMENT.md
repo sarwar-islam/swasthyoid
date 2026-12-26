@@ -126,6 +126,12 @@ script, update the hash in `deploy/nginx.conf` and `deploy/vercel.json` (the tes
 database (never over HTTP). An admin's own forgotten password is replaced the same way, with `passwords.set_password(conn, id, ...,
 role="admin")`: no other admin can do it in the app. Staff accounts from before 2026-12-25 have no password: an admin sets one.
 
+**Two-step sign-in for staff:** nothing to install and no key to add; every member of staff sets it up with a free authenticator app at their next
+sign-in, and the update locks nobody out. `SECOND_FACTOR_OPTIONAL_ROLES` (`doctor`, `verifier` or `doctor,verifier`) lets those two do without it; it cannot
+be switched off for an admin or a reviewer, and any other value stops the start. A phone and recovery codes both lost: another admin clears it on
+the staff page. **An only admin** cannot do that, so run this where the server runs, with its `DATABASE_URL` and keys:
+`python -m swasthyoid.identity.second_factor reset +8801XXXXXXXXX`. It is written to the audit log.
+
 **Synthetic demo data:** set `APP_ENV=development` in `deploy/.env`, then
 `docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile demo run --rm seed`. It fills an empty
 database only. The seed prints the password of its synthetic accounts. The codes a patient
@@ -169,7 +175,8 @@ from exactly those files.
 
 - **Update it:** `python deploy/hf-space/push.py sarwarcss/swasthyoid-api` (needs your own `huggingface_hub` login).
 - **Signing in:** every synthetic account, staff too, has the password the seed prints in the Space's Logs tab (a new one at each
-  restart). The codes a patient reads out are on the Consent page of that patient's app.
+  restart). The codes a patient reads out are on the Consent page of that patient's app. Staff set two-step sign-in up again after each restart, because the
+  database starts empty; delete the old entry in the authenticator app then.
 - **Restarts:** the database, uploads and keys start fresh; the synthetic seed runs again.
 - **Checked live:** `/health`, sign-in as the seeded patient, a synthetic English prescription uploaded, PaddleOCR read
   it (document moved to `needs_review`, no failed attempts). Reading is English only; Bangla needs Jonaki.

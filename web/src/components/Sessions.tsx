@@ -2,6 +2,7 @@ import { MonitorSmartphone } from "lucide-react";
 import { useState } from "react";
 import { formatDateTime, useI18n } from "../i18n/i18n";
 import { PasswordForm } from "../pages/patient/Account";
+import { SecondFactorSection } from "../pages/SecondFactor";
 import { useLoad, useSession } from "../session";
 import { ConfirmDialog, ErrorNote, Loading } from "./ui";
 
@@ -61,8 +62,8 @@ export function Sessions() {
   );
 }
 
-/** UX-3c: a staff member's account page (each staff portal): their password and their sessions. */
+/** UX-3c: a staff member's account page (each staff portal): their password, their second step and their sessions. */
 export function StaffAccount() {
   const { t } = useI18n();
-  return (<><h1>{t("nav.account")}</h1><PasswordForm phone="" /><Sessions /></>);
+  return (<><h1>{t("nav.account")}</h1><PasswordForm phone="" /><SecondFactorSection /><Sessions /></>);
 }

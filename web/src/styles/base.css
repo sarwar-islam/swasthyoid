@@ -207,6 +207,8 @@ summary { min-height: var(--target); align-content: center; cursor: pointer; }
 .field .flag { display: flex; gap: var(--space-1); align-items: center; color: var(--low-confidence); font-size: 0.9em; }
 fieldset { border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); margin: 0 0 var(--space-4); }
 legend { font-weight: 700; padding: 0 var(--space-2); }
+.recovery-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--space-2); list-style: none; margin: 0 0 var(--space-4);
+  padding: var(--space-3); background: var(--surface-2); border-radius: var(--radius); }
 .birth-date { border: 0; padding: 0; margin: 0 0 var(--space-4); min-width: 0; }
 .birth-date legend { padding: 0; margin-bottom: var(--space-1); }
 .birth-boxes { display: flex; gap: var(--space-3); }
@@ -499,6 +501,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-2) 0 0
 @keyframes pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .skeleton-line { animation: none; } }
 .error-note .btn-link { margin-left: auto; }
+.auth-switch .btn-link { min-height: 44px; }
 .profile { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); }
 .profile dt { color: var(--muted); }
 @media (max-width: 479px) { .profile { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: var(--space-3); } }
