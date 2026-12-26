@@ -1,4 +1,4 @@
-import { BriefcaseMedical, RotateCcw } from "lucide-react";
+import { BriefcaseMedical, MapPin, Phone, RotateCcw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { apiMode } from "../../api";
@@ -97,6 +97,15 @@ export function EmergencyPage() {
     <>
       <h1>{t("more.emergency")}</h1>
       <EmergencyCard />
+      {/* the government's health line (DGHS); 999 stays first. The map search is a plain link: nothing of the record goes with it */}
+      <section className="card section" aria-labelledby="other-help">
+        <h2 id="other-help">{t("emergency.other")}</h2>
+        <p>{t("emergency.healthLine")}</p>
+        <div className="actions"><a className="btn" href="tel:16263"><Phone size={18} aria-hidden="true" />{t("emergency.call16263")}</a></div>
+        <p>{t("emergency.nearbyWhat")}</p>
+        <div className="actions"><a className="btn" href="https://www.google.com/maps/search/?api=1&query=hospital" target="_blank" rel="noopener noreferrer">
+          <MapPin size={18} aria-hidden="true" />{t("emergency.nearby")}</a></div>
+      </section>
       {flags.firstAid && <div className="actions"><Link className="btn" to="/patient/first-aid"><BriefcaseMedical size={18} aria-hidden="true" />{t("emergency.firstAid")}</Link></div>}
     </>
   );

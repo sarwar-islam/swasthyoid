@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, BriefcaseMedical, CalendarClock, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, FlaskConical, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, MessageSquareText, Pill, Siren, Stethoscope, Syringe, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, BriefcaseMedical, CalendarClock, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, FlaskConical, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, ListChecks, MessageSquareText, NotebookPen, Pill, Siren, Stethoscope, Syringe, UserRound, UserRoundPen, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { LanguageToggle, ThemeSelect, useNarrow } from "../../components/Controls";
 import { Sessions } from "../../components/Sessions";
@@ -20,6 +20,8 @@ const GROUPS: Array<{ id: string; title: Key; tiles: Tile[] }> = [
     { to: "/patient/help", title: "more.help", desc: "more.help.desc", icon: LifeBuoy },
     { to: "/patient/vitals", title: "more.vitals", desc: "more.vitals.desc", icon: HeartPulse },
     { to: "/patient/reminders", title: "more.reminders", desc: "more.reminders.desc", icon: AlarmClock },
+    { to: "/patient/medicine-log", title: "ml.title", desc: "ml.desc", icon: ListChecks },
+    { to: "/patient/symptoms", title: "sym.title", desc: "sym.desc", icon: NotebookPen },
     { to: "/patient/medicines", title: "med.title", desc: "med.desc", icon: Pill },
     { to: "/patient/lab-tests", title: "lt.title", desc: "lt.desc", icon: FlaskConical },
     { to: "/patient/first-aid", title: "more.firstAid", desc: "more.firstAid.desc", icon: BriefcaseMedical, flag: "firstAid" },
@@ -31,6 +33,7 @@ const GROUPS: Array<{ id: string; title: Key; tiles: Tile[] }> = [
     { to: "/patient/records", title: "records.title", desc: "records.desc", icon: FileText },
     { to: "/patient/summary", title: "hs.title", desc: "hs.desc", icon: ClipboardList },
     { to: "/patient/trends", title: "tr.title", desc: "tr.desc", icon: ChartLine },
+    { to: "/patient/own-history", title: "own.title", desc: "own.desc", icon: UserRoundPen },
     { to: "/patient/vaccinations", title: "vac.title", desc: "vac.desc", icon: Syringe },
     { to: "/patient/visit-note", title: "vn.title", desc: "vn.desc", icon: MessageSquareText },
     { to: "/patient/check", title: "rc.title", desc: "rc.desc", icon: ClipboardCheck },
@@ -63,11 +66,11 @@ export function More() {
   const [exported, setExported] = useState(false);
   const [error, setError] = useState<unknown>(null);
   // W2: the server builds the file; the browser saves it (nothing of it is kept in browser storage)
-  const download = async () => {
+  const download = async (path: string, file: string) => {
     setError(null);
     setExported(false);
     try {
-      saveFile("swasthyoid-export.json", "application/json", JSON.stringify(await api.request<unknown>("GET", "/me/export"), null, 2));
+      saveFile(file, "application/json", JSON.stringify(await api.request<unknown>("GET", path), null, 2));
       setExported(true);
     } catch (e) {
       setError(e);
@@ -81,7 +84,9 @@ export function More() {
       <section className="card section" aria-labelledby="account-title">
         <h2 id="account-title">{t("more.account")}</h2>
         <p className="muted">{t("more.export.desc")}</p>
-        <button type="button" onClick={download}>{t("more.export")}</button>
+        <button type="button" onClick={() => download("/me/export", "swasthyoid-export.json")}>{t("more.export")}</button>
+        <p className="muted">{t("more.fhir.desc")}</p>
+        <button type="button" onClick={() => download("/me/export/fhir", "swasthyoid-fhir.json")}>{t("more.fhir")}</button>
         {exported && <p className="ok-note" role="status">{t("more.export.done")}</p>}
         <ErrorNote error={error} />
       </section>

@@ -23,6 +23,7 @@ NOT_RUN = (
     {"check": "allergy_class", "reason": "class_data_unavailable"},
     {"check": "duplicate_class", "reason": "class_data_unavailable"},
     {"check": "class_lookback", "reason": "class_data_unavailable"},
+    {"check": "patient_reported_allergy", "reason": "not_verified"},  # told by the patient (api/entries.py), with no paper behind it
 )
 _EDGE = ",.;:()[]"
 

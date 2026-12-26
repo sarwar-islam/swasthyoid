@@ -1,10 +1,10 @@
-import { CalendarPlus, Check, Clock, Pause, Play, SkipForward, X } from "lucide-react";
+import { Boxes, CalendarPlus, Check, Clock, ListChecks, Pause, Play, SkipForward, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import type { Reminder, ReminderLogAction, ReminderStatus } from "../../api/types";
 import { AddToCalendar, dailyFile } from "../../components/AddToCalendar";
 import { ConfirmDialog, ErrorNote, Loading, Section } from "../../components/ui";
-import { formatDate, localDigits, useI18n } from "../../i18n/i18n";
+import { formatDate, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { saveFile } from "../../save";
 import { useLoad, useSession } from "../../session";
@@ -44,6 +44,47 @@ function Times({ r, onSave }: { r: Reminder; onSave: (times: string[]) => void }
   );
 }
 
+const STOCK = [["left", "stk.left"], ["each", "stk.each"], ["warn_at", "stk.warnAt"]] as const;
+/** The patient's own count of a medicine. Every number is theirs: none is filled in or worked out from the prescription. */
+function Stock({ r, onSave }: { r: Reminder; onSave: (stock: Reminder["stock"]) => Promise<boolean> }) {
+  const { t, lang } = useI18n();
+  const [draft, setDraft] = useState<Record<"left" | "each" | "warn_at", string> | null>(null);
+  const [bad, setBad] = useState(false);
+  const s = r.stock;
+  const open = () => { setBad(false); setDraft({ left: `${s?.left ?? ""}`, each: `${s?.each ?? ""}`, warn_at: `${s?.warn_at ?? ""}` }); };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const typed = (k: keyof NonNullable<typeof draft>) => { const v = toAsciiDigits(draft![k].trim()); return /^\d{1,4}(\.\d{1,2})?$/.test(v) ? Number(v) : null; };
+    const [left, each, warn_at] = [typed("left"), typed("each"), typed("warn_at")];
+    const wrong = left === null || !each || warn_at === null;
+    setBad(wrong);
+    if (!wrong && await onSave({ left, each, warn_at })) setDraft(null);
+  };
+  if (draft) return (
+    <form className="stack" onSubmit={submit} noValidate>
+      <p className="muted">{t("stk.what")}</p>
+      {STOCK.map(([k, label]) => (
+        <div key={k} className="field">
+          <label htmlFor={`stk-${k}-${r.id}`}>{t(label)}</label>
+          <input id={`stk-${k}-${r.id}`} inputMode="decimal" autoComplete="off" maxLength={7} value={draft[k]} aria-describedby={bad ? `stk-bad-${r.id}` : undefined}
+                 onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
+        </div>
+      ))}
+      {bad && <p id={`stk-bad-${r.id}`} className="error-note" role="alert">{t("stk.bad")}</p>}
+      <div className="actions"><button type="submit" className="btn-primary">{t("vitals.save")}</button>
+        <button type="button" onClick={() => setDraft(null)}>{t("common.cancel")}</button></div>
+    </form>
+  );
+  if (!s) return <button type="button" onClick={open}><Boxes size={18} aria-hidden="true" />{t("stk.start")}</button>;
+  return (
+    <div className="section">
+      <p className={s.left <= s.warn_at ? "notice" : undefined}>{t("stk.now", { n: formatNumber(s.left, lang) })}{s.left <= s.warn_at && ` ${t("stk.low")}`}</p>
+      <div className="actions"><button type="button" onClick={open}>{t("stk.change")}</button>
+        <button type="button" onClick={() => onSave(null)}>{t("stk.stop")}</button></div>
+    </div>
+  );
+}
+
 /** M8: reminders proposed from verified events never run until the patient switches them on; they repeat what was written and
  * never suggest a dose. The patient pauses, resumes or stops them, and logs taken, skipped or snoozed. */
 export function Reminders() {
@@ -58,8 +99,10 @@ export function Reminders() {
     try {
       await api.request(method, path, { body });
       list.reload();
+      return true;
     } catch (e) {
       setError(e);
+      return false;
     }
   }
   const setStatus = (r: Reminder, status: ReminderStatus) => call("PATCH", `/reminders/${r.id}`, { status });
@@ -71,6 +114,7 @@ export function Reminders() {
       <p><strong>{t(`rem.kind.${r.kind}` as Key)}</strong> · {dateOf(r) ? formatDate(dateOf(r)!, lang) : r.as_written}</p>
       {dateOf(r) && <AddToCalendar date={dateOf(r)!} />}
       {r.kind === "medicine" && r.status === "active" && <Times r={r} onSave={(times) => call("PATCH", `/reminders/${r.id}`, { times })} />}
+      {r.kind === "medicine" && r.status === "active" && <Stock r={r} onSave={(stock) => call("PATCH", `/reminders/${r.id}`, { stock })} />}
       {r.status !== "active" && r.times.length > 0 && <p className="muted">{t("rem.times", { times: localDigits(r.times.join(", "), lang) })}</p>}
       {r.log[0] && <p className="muted">{t("rem.last", { action: t(`rem.${r.log[0].action}` as Key), when: formatDate(r.log[0].at, lang) })}</p>}
       <Link to="/patient/timeline">{t("rem.source")}</Link>
@@ -107,6 +151,7 @@ export function Reminders() {
       <h1>{t("rem.title")}</h1>
       <p className="notice">{t("rem.intro")}</p>
       <p className="notice">{t("rem.notSent")}</p>
+      <p><Link className="btn" to="/patient/medicine-log"><ListChecks size={18} aria-hidden="true" />{t("ml.title")}</Link></p>
       <ErrorNote error={error ?? list.error} />
       {list.loading && !list.data ? <Loading /> : <>{group("proposed", "rem.proposed")}{group("active", "rem.active")}{group("paused", "rem.paused")}</>}
       <ConfirmDialog open={!!stopping} title={t("rem.stopAsk")} confirmLabel={t("rem.stopYes")} onCancel={() => setStopping(null)}

@@ -3,7 +3,7 @@ import { AlertOctagon, Clock, FlaskConical, Pill, Search as SearchIcon, ShieldCh
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, type Client } from "../../api/client";
-import type { Cited, DoctorConsent, DocumentView, SafetyAlert, SafetyCheck, SearchHit, Summary as SummaryData, VitalThresholds } from "../../api/types";
+import type { Cited, DoctorConsent, DocumentView, EventType, HistoryKind, SafetyAlert, SafetyCheck, SearchHit, Summary as SummaryData, VitalThresholds } from "../../api/types";
 import { FlowWater } from "../../components/River";
 import { ErrorNote, Loading, markOf, ProvenanceBadge, Reviewed, Section } from "../../components/ui";
 import { formatDate, formatDateTime, formatEventDate, formatNumber, toAsciiDigits, useI18n } from "../../i18n/i18n";
@@ -102,9 +102,9 @@ function Cite({ ids, base }: { ids: string[]; base: string }) {
 }
 
 /** One line of the summary: the sentence as the server wrote it, who checked it, and its source events. */
-function Line({ line, base, mark }: { line: Cited; base: string; mark: ReactNode }) {
+function Line({ line, base, mark, label }: { line: Cited; base: string; mark: ReactNode; label?: string }) {
   return (
-    <li><span className="line"><StayLabel line={line} /><bdi>{line.text}</bdi></span>{mark}
+    <li><span className="line">{label ? `${label}: ` : <StayLabel line={line} />}<bdi>{line.text}</bdi></span>{mark}
       <span className="cites"><Cite ids={line.citations} base={base} /></span></li>
   );
 }
@@ -176,6 +176,8 @@ export function SummaryPage() {
   if (summary.loading) return <Loading />;
   if (!summary.data) return <ErrorNote error={summary.error} />;
   const s = summary.data;
+  const told = s.patient_reported.filter((x) => x.kind === "allergy");
+  const kind = (x: { event_type: EventType; kind?: HistoryKind | null }) => t(x.kind ? `own.k.${x.kind}` : `tl.${x.event_type}`);
   const part = (section: SummaryData["sections"][number]) => (
     <Section key={section.id} id={`sum-${section.id}`} title={t(`sum.s.${section.id}` as Key)} className={section.id === "allergies" ? "sand-band" : undefined}>
       {section.note === "not_recorded" ? <p className="muted">{t("sum.notRecorded")}</p>
@@ -183,6 +185,10 @@ export function SummaryPage() {
         // values as written keep their own digits (owner decision 2026-11-17)
         <ul className="cited">{section.sentences.map((x, i) => <Line key={i} line={x} base={base} mark={<ProvenanceBadge value={markOf(x)} />} />)}</ul>
       )}
+      {section.id === "allergies" && told.length > 0 && <>
+        <p>{t("sum.toldAllergy")}</p>
+        <ul className="cited">{told.map((x, i) => <Line key={i} line={x} base={base} mark={<ProvenanceBadge value="patient_reported" />} />)}</ul>
+      </>}
       {section.truncated > 0 && <p className="muted">{t("sum.truncated", { n: formatNumber(section.truncated, lang) })}</p>}
     </Section>
   );
@@ -199,6 +205,13 @@ export function SummaryPage() {
         )}
         <div className="sum-main">
           <TopAlert alerts={alerts} base={base} />
+          {s.new_since && (
+            <Section id="sum-new" title={t("sum.new", { date: formatDate(s.new_since.since, lang) })}>
+              {s.new_since.entries.length === 0 ? <p className="muted">{t("sum.newNone")}</p> : (
+                <ul className="cited">{s.new_since.entries.map((x, i) => <Line key={i} label={kind(x)} line={x} base={base} mark={<ProvenanceBadge value={markOf(x)} />} />)}</ul>)}
+              {s.new_since.truncated > 0 && <p className="muted">{t("sum.truncated", { n: formatNumber(s.new_since.truncated, lang) })}</p>}
+            </Section>
+          )}
           {s.fallback_reason && <p className="notice">{t("sum.fallback")}</p>}
           {main.map(part)}
           <p className={`mode-badge muted section ${s.mode}`}>{t(s.mode === "template" ? "sum.template" : "sum.llm")} · {t("sum.generated", { date: formatDate(s.generated_at, lang) })}</p>
@@ -209,7 +222,7 @@ export function SummaryPage() {
             <h2 id="sum-reported"><UserRound size={20} aria-hidden="true" /> {t("sum.reported")}</h2>
             <p>{t("sum.reportedNote")}</p>
             {s.patient_reported.length === 0 ? <p>{t("sum.none")}</p> : (
-              <ul className="cited">{s.patient_reported.map((x, i) => <Line key={i} line={x} base={base}
+              <ul className="cited">{s.patient_reported.map((x, i) => <Line key={i} label={kind(x)} line={x} base={base}
                 mark={x.source === "chw_measured" && <ProvenanceBadge value="patient_reported" chw />} />)}</ul>
             )}
           </section>

@@ -43,7 +43,8 @@ def check(data, case):
     for a in got["alerts"]:
         assert a["severity"] == data["rules"][a["rule_version_id"]]["severity"]
     assert [[u["event_id"], u["reason"], u["scope"]] for u in got["unrecognised"]] == want.get("unrecognised", [])
-    assert {n["check"] for n in got["not_run"]} == {"drug_disease", "allergy_class", "duplicate_class", "class_lookback"}
+    assert {n["check"] for n in got["not_run"]} == {"drug_disease", "allergy_class", "duplicate_class", "class_lookback",
+                                                      "patient_reported_allergy"}
     return got
 
 

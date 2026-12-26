@@ -1,10 +1,10 @@
 import type { LucideIcon } from "lucide-react";
 import { ArrowDown, ArrowRight, BedDouble, CalendarClock, ChartColumn, ClipboardList, Clock, DoorOpen, EllipsisVertical, FileText,
-  FlaskConical, HeartPulse, LayoutGrid, MapPin, Pill, Search, SlidersHorizontal, Stethoscope, Syringe, TriangleAlert } from "lucide-react";
+  FlaskConical, HeartPulse, LayoutGrid, MapPin, NotebookPen, Pill, Search, SlidersHorizontal, Stethoscope, Syringe, TriangleAlert, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation } from "react-router";
-import type { DocType, DocumentView, EventType, TimelineEvent } from "../../api/types";
+import type { DocType, DocumentView, EventType, HistoryKind, TimelineEvent } from "../../api/types";
 import { BoatMark, Water } from "../../components/River";
 import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge, type Mark } from "../../components/ui";
 import { formatDate, formatEventDate, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
@@ -13,13 +13,18 @@ import { useLoad, useSession } from "../../session";
 
 type Filter = "all" | Mark;
 // the value that names an entry; an entry without one is named by its type
-const TITLE_KEYS = ["name_as_written", "test_name", "diagnosis_text", "allergy_text", "value"];
+const TITLE_KEYS = ["name_as_written", "test_name", "diagnosis_text", "allergy_text", "symptom_text", "history_text", "value"];
 export const LOOK: Record<EventType, LucideIcon> = {
   medication: Pill, lab_result: FlaskConical, visit: Stethoscope, prescription: FileText, allergy: TriangleAlert, vital_reading: HeartPulse,
   diagnosis: ClipboardList, follow_up: CalendarClock, admission: BedDouble, discharge: DoorOpen, vaccination: Syringe,
+  symptom: NotebookPen, own_history: UserRound,
 };
 const TYPES: EventType[] = ["medication", "lab_result", "visit", "prescription", "allergy", "vital_reading", "follow_up", "admission",
-  "discharge", "diagnosis", "vaccination"];
+  "discharge", "diagnosis", "vaccination", "symptom", "own_history"];
+export const HISTORY_KINDS: HistoryKind[] = ["allergy", "condition", "operation", "medicine", "family"];
+/** What an entry is, in words: its type, or for an own history entry what the patient said it is. */
+export const kindKey = (e: Pick<TimelineEvent, "event_type" | "payload">) =>
+  (HISTORY_KINDS.includes(e.payload.history_kind as HistoryKind) ? `own.k.${e.payload.history_kind}` : `tl.${e.event_type}`) as Key;
 const DOC_AS: Partial<Record<DocType, EventType>> = { prescription: "prescription", lab_report: "lab_result", discharge_summary: "discharge" };
 const FIRST = 4; // the patient's page opens with the newest months that hold at least this many entries
 
@@ -55,7 +60,7 @@ export const titleOf = (e: TimelineEvent) => {
 };
 
 /** Today in Bangladesh, as an event date. */
-const dhakaDay = (at: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(at));
+export const dhakaDay = (at: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(at));
 
 /** The date line: "20 December 2026, Sun", with a "Today" mark. A date known only to its month or year shows no more than that. */
 function DateLine({ date, precision }: { date: string; precision: string }) {
@@ -75,9 +80,9 @@ function EventCard({ event, older, docBase, own }: { event: TimelineEvent; older
   const { t, lang } = useI18n();
   const Icon = LOOK[event.event_type];
   const { payload } = event;
-  const category = t(`tl.${event.event_type}` as Key);
+  const category = t(kindKey(event));
   const { titleKey, unitOf, withUnit } = valuesOf(event);
-  const rest = Object.keys(payload).filter((k) => k !== titleKey && k !== "facility_name" && !(k === "unit" && unitOf) && payload[k] !== event.date);
+  const rest = Object.keys(payload).filter((k) => k !== titleKey && k !== "facility_name" && k !== "history_kind" && !(k === "unit" && unitOf) && payload[k] !== event.date);
   const named = rest.filter((k) => `f.${k}` in bn);
   const internal = rest.filter((k) => !named.includes(k));
   const verified = event.verification_status === "document_verified";
@@ -94,6 +99,7 @@ function EventCard({ event, older, docBase, own }: { event: TimelineEvent; older
         {titleKey && <span>{category}</span>}
         {payload.facility_name && <span><MapPin size={16} aria-hidden="true" /> <bdi>{payload.facility_name}</bdi></span>}
         {named.map((k) => <span key={k}>{t(`f.${k}` as Key)}: <bdi>{withUnit(k)}</bdi></span>)}
+        {event.event_type === "own_history" && <span>{t("own.dateIsTold")}</span>}
         {event.version > 1 && <span>{t("tl.corrected", { n: formatNumber(event.version, lang) })}</span>}
         {verified && !event.source_document_id && <span>{t("tl.sourceUnavailable")}</span>}
       </p>

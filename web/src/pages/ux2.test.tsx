@@ -81,7 +81,7 @@ describe("UX-2 patient health summary", () => {
     const inner = mockTransport();
     const empty: Transport = async (r) => (r.path.endsWith("/timeline") ? { status: 200, body: [] } : inner(r));
     renderApp("/patient/summary", { lang: "bn", signedIn: true, transport: empty });
-    await waitFor(() => expect(screen.getAllByText("কোনো তথ্য রেকর্ড করা নেই")).toHaveLength(5));
+    await waitFor(() => expect(screen.getAllByText("কোনো তথ্য রেকর্ড করা নেই")).toHaveLength(7));
   });
 
   it("never asks for safety alerts", async () => {

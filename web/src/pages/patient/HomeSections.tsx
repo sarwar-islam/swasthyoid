@@ -220,14 +220,17 @@ function CardState() {
 /** What matters in an emergency, from checked papers only. */
 export function EmergencyInfo({ events }: { events: Load<TimelineEvent[]> }) {
   const { t } = useI18n();
-  const allergies = currentOf(events.data ?? []).filter((e) => e.event_type === "allergy" && e.verification_status === "document_verified");
+  const current = currentOf(events.data ?? []);
+  const allergies = current.filter((e) => e.event_type === "allergy" && e.verification_status === "document_verified");
+  const told = current.filter((e) => e.payload.history_kind === "allergy");
   return (
     <Section id="emergency-info" title={t("home.em")}>
       <div className="card">
         <h3><TriangleAlert size={20} aria-hidden="true" /> {t("profile.f.allergies")}</h3>
         {events.loading ? <Loading /> : events.error ? <ErrorNote error={events.error} onRetry={events.reload} />
           : allergies.length ? <p><strong><bdi>{allergies.map((e) => e.payload.allergy_text).filter(Boolean).join(", ")}</bdi></strong></p>
-            : <p className="muted">{t("hs.noAllergy")}</p>}
+            : told.length === 0 && <p className="muted">{t("hs.noAllergy")}</p>}
+        {told.length > 0 && <p>{t("own.toldAllergy")}: <strong><bdi>{told.map((e) => e.payload.history_text).join(", ")}</bdi></strong></p>}
         {flags.emergencyAccess ? <CardState /> : <p className="muted">{t("home.em.off")}</p>}
         <p><Link className="btn" to="/patient/emergency"><Siren size={18} aria-hidden="true" />{t("more.emergency")}</Link></p>
       </div>

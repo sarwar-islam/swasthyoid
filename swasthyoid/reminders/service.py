@@ -6,11 +6,14 @@
   a notice comes only at a time the patient picked.
 - REVIEWER-PENDING: clock times for a written frequency, and when a written duration is over, so no time is ever suggested and
   a medicine reminder ends only when the patient stops it.
+- The patient may count a medicine (stock): "taken" lowers their own count, and one inbox notice says when it reaches the number they
+  chose. Nothing is worked out from the prescription, and the notice does not name the medicine.
 - No SMS, email or push: the inbox and the phone's own calendar only (owner decision 2026-12-25).
 - PLACEHOLDER: no `test` proposals. The verified fields hold test results, not advised tests.
 """
 import re
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from uuid import uuid4
 
 from psycopg.rows import dict_row
@@ -22,12 +25,13 @@ from swasthyoid.vitals.readings import BD, CLOCK_SKEW
 ALLOWED = {"proposed": ("active", "ended"), "active": ("paused", "ended"), "paused": ("active", "ended"), "ended": ()}
 ACTIONS = ("taken", "skipped", "snoozed")
 MAX_TIMES = 6  # engineering limit, not a clinical value
+MAX_STOCK = 9999  # the same
 KINDS = {"medication": "medicine", "follow_up": "follow_up"}  # event type -> reminder kind
 _MEDICINE_FIELDS = ("name_as_written", "strength", "form", "dose_instruction", "duration")
 
 
 class Invalid(Exception):
-    """422: invalid_action, invalid_time, invalid_times."""
+    """422: invalid_action, invalid_time, invalid_times, invalid_stock."""
 
 
 class Conflict(Exception):
@@ -91,6 +95,8 @@ def list_reminders(conn, patient_id):
     """The patient's reminders, newest first, each with its log, newest first."""
     return conn.cursor(row_factory=dict_row).execute(
         """SELECT r.id, r.kind, r.status, r.as_written, r.times, r.source_event_id,
+                  CASE WHEN r.stock_left IS NOT NULL THEN
+                      jsonb_build_object('left', r.stock_left, 'each', r.stock_each, 'warn_at', r.stock_warn_at) END AS stock,
                   coalesce((SELECT jsonb_agg(jsonb_build_object('action', l.action, 'at', l.at) ORDER BY l.at DESC, l.created_at DESC)
                             FROM reminder_logs l WHERE l.reminder_id = r.id), '[]'::jsonb) AS log
            FROM reminders r WHERE r.patient_id = %s ORDER BY r.created_at DESC, r.id""", [patient_id]).fetchall()
@@ -145,6 +151,44 @@ def set_times(conn, reminder_id, patient_id, times, actor):
         return _view(conn, reminder_id, patient_id)
 
 
+def _count(value):
+    """A number of tablets, spoons or puffs as the patient typed it, to two decimals; Invalid for anything else."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= MAX_STOCK:  # also refuses NaN
+        raise Invalid("invalid_stock")
+    return round(Decimal(str(value)), 2)
+
+
+def set_stock(conn, reminder_id, patient_id, stock, actor):
+    """The patient's own count of a medicine that is switched on: {left, each, warn_at}; None stops counting."""
+    with conn.transaction():
+        _end_outdated(conn, patient_id)
+        row = _locked(conn, reminder_id, patient_id)
+        if row["status"] != "active" or row["kind"] != "medicine":
+            raise Conflict("not_allowed_state")
+        if stock is None:
+            values = [None, None, None]
+        elif isinstance(stock, dict) and set(stock) == {"left", "each", "warn_at"}:
+            values = [_count(stock[k]) for k in ("left", "each", "warn_at")]
+            if not values[1]:
+                raise Invalid("invalid_stock")
+        else:
+            raise Invalid("invalid_stock")
+        conn.execute("UPDATE reminders SET stock_left = %s, stock_each = %s, stock_warn_at = %s, updated_at = clock_timestamp() "
+                     "WHERE id = %s", [*values, reminder_id])
+        _record(conn, "reminders.stock_change", row, patient_id, actor.id, actor.role, actor.device_id, None if stock else "cleared")
+        return _view(conn, reminder_id, patient_id)
+
+
+def _use_stock(conn, row, patient_id):
+    """One "taken" from the patient's count; one notice when it reaches the number they chose, not one at every dose after."""
+    if row["stock_left"] is None:
+        return
+    left = max(row["stock_left"] - row["stock_each"], Decimal(0))
+    conn.execute("UPDATE reminders SET stock_left = %s, updated_at = clock_timestamp() WHERE id = %s", [left, row["id"]])
+    if row["stock_left"] > row["stock_warn_at"] >= left:
+        notification.enqueue(conn, recipient_id=patient_id, template_id="MEDICINE_LOW_PLACEHOLDER", payload={})
+
+
 def fire_due(conn):
     """Write one inbox notice per patient and clock time that has come, and return how many. Safe from several workers. After a
     stop, each reminder gives only the one notice it was waiting for: the notice names its time, and missed ones are not repeated."""
@@ -180,5 +224,7 @@ def log_adherence(conn, reminder_id, patient_id, action, at, actor):
             raise Invalid("invalid_time")
         conn.execute("INSERT INTO reminder_logs (reminder_id, patient_id, action, at) VALUES (%s, %s, %s, %s)",
                      [reminder_id, patient_id, action, when])
+        if action == "taken":
+            _use_stock(conn, row, patient_id)
         _record(conn, "reminders.adherence_log", row, patient_id, actor.id, actor.role, actor.device_id, action)
         return _view(conn, reminder_id, patient_id)
