@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, BriefcaseMedical, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, MessageSquareText, Pill, Siren, Stethoscope, Syringe, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, BriefcaseMedical, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, FlaskConical, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, MessageSquareText, Pill, Siren, Stethoscope, Syringe, UserRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { LanguageToggle, ThemeSelect, useNarrow } from "../../components/Controls";
 import { Sessions } from "../../components/Sessions";
@@ -19,6 +19,7 @@ const GROUPS: Array<{ id: string; title: Key; tiles: Tile[] }> = [
     { to: "/patient/vitals", title: "more.vitals", desc: "more.vitals.desc", icon: HeartPulse },
     { to: "/patient/reminders", title: "more.reminders", desc: "more.reminders.desc", icon: AlarmClock },
     { to: "/patient/medicines", title: "med.title", desc: "med.desc", icon: Pill },
+    { to: "/patient/lab-tests", title: "lt.title", desc: "lt.desc", icon: FlaskConical },
     { to: "/patient/first-aid", title: "more.firstAid", desc: "more.firstAid.desc", icon: BriefcaseMedical, flag: "firstAid" },
     { to: "/patient/emergency", title: "more.emergency", desc: "more.emergency.desc", icon: Siren },
     { to: "/patient/emergency-profile", title: "more.profile", desc: "more.profile.desc", icon: IdCard, flag: "emergencyAccess" },

@@ -106,6 +106,8 @@ function EventCard({ event, older, docBase, own }: { event: TimelineEvent; older
         {/* the name goes in the router state, not the address: a URL ends up in logs and history */}
         {own && event.event_type === "medication" && payload.name_as_written && (
           <Link className="tl-open" to="/patient/medicines" state={{ query: payload.name_as_written }} aria-describedby={`ev-${event.event_id}`}>{t("med.what")}</Link>)}
+        {own && event.event_type === "lab_result" && payload.test_name && (
+          <Link className="tl-open" to="/patient/lab-tests" state={{ query: payload.test_name }} aria-describedby={`ev-${event.event_id}`}>{t("lt.what")}</Link>)}
       </div>
       {older.length > 0 && (
         <details className="tl-history">

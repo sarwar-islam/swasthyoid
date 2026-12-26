@@ -9,6 +9,10 @@ process's memory for the day. A wrong description is worse than none, so one is 
 exactly one RxNorm ingredient AND MedlinePlus has a page with that very name for the way the product is used. (Asking
 MedlinePlus for a salt such as "Metformin Hydrochloride" answers with other medicines first.) No dose, price or interaction
 is given, and nothing here feeds the timeline, reminders or safety checks.
+
+Added 2026-12-26 (owner decision), facts of the same kind: registered products with the very same content, whether an ingredient
+is an antibiotic, and which of the patient's written names contain the same ingredient. The last compares names only: whether two
+medicines together are right is for a doctor, and "not found" never means "safe".
 """
 import difflib
 import html
@@ -25,6 +29,9 @@ MEDLINEPLUS = "https://connect.medlineplus.gov/service"
 RXCUI = "2.16.840.1.113883.6.88"
 TIMEOUT = 20.0  # seconds a request; the web waits 30 for the whole answer
 MAX_ITEMS = 30
+MAX_BRANDS, PAGE = 100, 1000  # products shown with the same content; what the registry returns at once
+MAX_NAMES = 16  # names compared at once: 24 took 32 seconds from the real registry, and the web waits 30
+ANTIBIOTICS = "J01"  # WHO's ATC group "antibacterials for systemic use"
 # PROPOSED, REVIEWER-PENDING: how alike a registered name must be to be offered for a misread one, and how many are offered.
 # Neither says that a name is right: Renom is nearer to Renorma (a hormone) than to Renova (paracetamol).
 ALIKE, MAX_SIMILAR = 0.7, 6
@@ -152,19 +159,42 @@ def _ending(form):
 
 
 @lru_cache(maxsize=512)
-def _pages(ingredient, day):
-    """(MedlinePlus's own name for the ingredient, its pages), or None when RxNorm does not know it as one ingredient."""
+def _base(ingredient, day):
+    """(RxNorm's id, its name) for the ingredient without its salt, or None when RxNorm does not know it as one ingredient."""
     ids = _get(RXNORM + "rxcui.json", name=ingredient, search=2).get("idGroup", {}).get("rxnormId") or []
     base = {}
     for rxcui in ids[:3]:
         groups = _get(f"{RXNORM}rxcui/{rxcui}/related.json", tty="IN").get("relatedGroup", {}).get("conceptGroup") or []
         base.update((p["rxcui"], p["name"]) for g in groups for p in g.get("conceptProperties") or [])
-    if len(base) != 1:
+    return next(iter(base.items())) if len(base) == 1 else None
+
+
+@lru_cache(maxsize=512)
+def _pages(ingredient, day):
+    """(MedlinePlus's own name for the ingredient, its pages), or None when RxNorm does not know it as one ingredient."""
+    if not (base := _base(ingredient, day)):
         return None
-    (rxcui, name), = base.items()
+    rxcui, name = base
     feed = _get(MEDLINEPLUS, **{"mainSearchCriteria.v.cs": RXCUI, "mainSearchCriteria.v.c": rxcui,
                                 "knowledgeResponseType": "application/json"}).get("feed", {})
     return name.casefold(), feed.get("entry") or []
+
+
+@lru_cache(maxsize=512)
+def _antibiotic(ingredient, day):
+    if not (base := _base(ingredient, day)):
+        return False
+    found = _get(RXNORM + "rxclass/class/byRxcui.json", rxcui=base[0], relaSource="ATC").get("rxclassDrugInfoList") or {}
+    return any(c["minConcept"]["rxcui"] == base[0] and c["rxclassMinConceptItem"]["classId"].startswith(ANTIBIOTICS)
+               for c in found.get("rxclassDrugInfo") or [])  # the others are mixtures that contain it
+
+
+def _marked(ingredient):
+    """True only when the source says so. False also covers "not known": the page says that no mark proves nothing."""
+    try:
+        return _antibiotic(ingredient.casefold(), date.today())
+    except Unavailable:
+        return False
 
 
 def _about(ingredient, form):
@@ -172,14 +202,14 @@ def _about(ingredient, form):
     if ending is not None and (pages := _pages(ingredient.casefold(), date.today())):
         name, entries = pages
         found = next((e for e in entries if e["title"]["_value"].casefold() == name + ending), None)
-    nothing = {"ingredient": ingredient, "title": None, "summary": None, "url": None}
+    nothing = {"ingredient": ingredient, "title": None, "summary": None, "url": None, "antibiotic": _marked(ingredient)}
     if not found:
         return nothing
     url = found["link"][0]["href"].split("?")[0]
     text = " ".join(html.unescape(re.sub(r"<[^>]*>", " ", found["summary"]["_value"])).split())
     if not text or not url.startswith("https://medlineplus.gov/"):
         return nothing
-    return {"ingredient": ingredient, "title": found["title"]["_value"], "summary": text, "url": url}
+    return {**nothing, "title": found["title"]["_value"], "summary": text, "url": url}
 
 
 def about(ingredients, form):
@@ -189,3 +219,61 @@ def about(ingredients, form):
             return list(pool.map(lambda i: _about(i, form), ingredients[:MAX_INGREDIENTS]))
     except (KeyError, IndexError, TypeError, AttributeError):  # an answer in a shape we do not know
         raise Unavailable from None
+
+
+@lru_cache(maxsize=256)
+def _brands(ingredients, strength, form, day):
+    word = max(_words(" ".join(ingredients)), key=len, default="")
+    if len(word) < 3:
+        return {"items": [], "more": False}
+    page = _get(REGISTRY, verbose="true", limit=PAGE, **{"extras.generic_content_raw": word, "extras.dosage_form": form})
+    plain = lambda text: "".join(text.casefold().split())  # noqa: E731
+    same = {(i["name"].casefold(), i["company"].casefold()): {"name": i["name"], "company": i["company"]}
+            for i in filter(None, map(_item, page))
+            if [plain(x) for x in i["ingredients"]] == [plain(x) for x in ingredients]
+            and plain(i["strength"]) == plain(strength) and plain(i["form"]) == plain(form)}
+    items = [same[k] for k in sorted(same)]
+    return {"items": items[:MAX_BRANDS], "more": len(items) > MAX_BRANDS or len(page) >= PAGE}
+
+
+def brands(ingredients, strength, form):
+    """Registered products with exactly these ingredients, this strength and this form, by name. A fact of the registry, not a
+    suggestion to change: a different salt or wording is not listed, and whether one may replace another is not said."""
+    return _brands(tuple(ingredients), strength, form, date.today())
+
+
+UNITS = {"mg", "mcg", "gm", "g", "ml", "iu"}
+
+
+def _brand_words(name):
+    return tuple(w for w in _words(name) if not w[0].isdigit() and w not in FORM_WORDS and w not in FORM_OF and w not in UNITS)
+
+
+def _inside(written):
+    """What a medicine of this written name contains for certain: the ingredients that every registered product of exactly that
+    name has (some Napa also has caffeine; every Napa has paracetamol). Empty when the name is not found."""
+    said = _brand_words(written)
+    items = search(written[:100])["items"]
+    products = [p["ingredients"] for p in items if said and _brand_words(p["name"]) == said]
+    if products:
+        return [i for i in products[0] if all(i in p for p in products)]
+    return list(dict.fromkeys(i for p in items for i in p["ingredients"] if said and tuple(_words(i)) == said))  # the ingredient itself
+
+
+def shared(names):
+    """Which of these written names contain the same ingredient, under two different names. {"shared": [{"ingredient", "names"}],
+    "unknown": [names that could not be looked up]}. The same name twice is not listed."""
+    names = list(dict.fromkeys(names))[:MAX_NAMES]
+    today = date.today()
+    with ThreadPoolExecutor(8) as pool:
+        insides = list(pool.map(_inside, names))
+        parts = sorted({i for inside in insides for i in inside})
+        bases = dict(zip(parts, pool.map(lambda i: _base(i.casefold(), today), parts)))
+    groups = {}
+    for name, inside in zip(names, insides):
+        for part in inside:
+            base = bases[part]
+            groups.setdefault(base[0] if base else part.casefold(), []).append((part, name))
+    return {"shared": [{"ingredient": g[0][0], "names": list(dict.fromkeys(n for _, n in g))} for g in groups.values()
+                       if len({_brand_words(n) for _, n in g}) > 1],
+            "unknown": [n for n, inside in zip(names, insides) if not inside]}

@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link } from "react-router";
-import type { DocumentView, TimelineEvent } from "../../api/types";
+import type { DocumentView, SharedIngredients, TimelineEvent } from "../../api/types";
 import { ErrorNote, Loading } from "../../components/ui";
 import { formatDate, formatNumber, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
@@ -16,6 +17,12 @@ function groupBy<T>(items: T[], key: (item: T) => string): T[][] {
   return [...groups.values()];
 }
 
+/** The checked entries that no later correction replaced. */
+function currentOf(events: TimelineEvent[]) {
+  const replaced = new Set(events.map((e) => e.supersedes));
+  return events.filter((e) => !replaced.has(e.event_id) && e.verification_status === "document_verified");
+}
+
 /** What a person should look at again: blanks, repeats and differences in what is written. String checks only: nothing here is a
  * clinical judgement, and nothing is changed. */
 export function issuesOf(events: TimelineEvent[], documents: DocumentView[]): Issue[] {
@@ -27,8 +34,7 @@ export function issuesOf(events: TimelineEvent[], documents: DocumentView[]): Is
   // the same pages, byte for byte, in the same order
   for (const g of groupBy(docs.filter((d) => d.images.length), (d) => d.images.map((i) => i.sha256).join())) if (g.length > 1) add("sameFile", g);
 
-  const replaced = new Set(events.map((e) => e.supersedes));
-  const current = events.filter((e) => !replaced.has(e.event_id) && e.verification_status === "document_verified");
+  const current = currentOf(events);
   const entries = current.filter((e) => ["medication", "lab_result", "allergy", "diagnosis"].includes(e.event_type));
   for (const g of groupBy(entries, (e) => JSON.stringify([e.event_type, e.date, Object.entries(e.payload).map(([k, v]) => [k, plain(String(v))]).sort()])))
     if (g.length > 1) add("sameEntry", [], g);
@@ -38,6 +44,58 @@ export function issuesOf(events: TimelineEvent[], documents: DocumentView[]): Is
   for (const e of labs) if (!e.payload.unit && /^\d+(\.\d+)?$/.test(plain(e.payload.result))) add("noUnit", [], [e]);
   for (const e of current) if (e.event_type === "medication" && !e.payload.dose_instruction) add("noDose", [], [e]);
   return out;
+}
+
+const MAX_NAMES = 16; // as swasthyoid/medicines.py
+
+/** Two different medicine names with the same ingredient (POST /medicines/shared). Asked only on the patient's tap, because the names
+ * are looked up in the public registry. It compares names, never doses, and "none found" is never called safe. */
+function SameIngredient({ events }: { events: TimelineEvent[] }) {
+  const { t, lang } = useI18n();
+  const { api } = useSession();
+  const medicines = currentOf(events).filter((e) => e.event_type === "medication" && e.payload.name_as_written)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const all = [...new Set(medicines.map((e) => e.payload.name_as_written))];
+  const names = all.slice(0, MAX_NAMES);
+  const [state, setState] = useState<{ busy?: boolean; error?: unknown; found?: SharedIngredients }>({});
+  if (names.length < 2) return null;
+  async function look() {
+    setState({ busy: true });
+    try {
+      setState({ found: await api.request<SharedIngredients>("POST", "/medicines/shared", { body: { names } }) });
+    } catch (error) {
+      setState({ error });
+    }
+  }
+  const { busy, error, found } = state;
+  return (
+    <section className="card section stack" aria-labelledby="rc-shared">
+      <h2 id="rc-shared">{t("rc.shared")}</h2>
+      <p className="muted">{t("rc.shared.what")}</p>
+      {!found && !busy && <div className="actions"><button type="button" onClick={look}>{t("rc.shared.look")}</button></div>}
+      {busy && <Loading lines={2} />}
+      <ErrorNote error={error} />
+      {found && (
+        <div className="stack" role="status">
+          {found.shared.length === 0 && <p>{t(names.length - found.unknown.length > 1 ? "rc.shared.none" : "rc.shared.tooFew")}</p>}
+          {found.shared.length > 0 && <p className="notice">{t("rc.shared.ask")}</p>}
+          {found.shared.map((s) => (
+            <div key={s.ingredient}>
+              <h3>{t("med.ingredient")}: <bdi>{s.ingredient}</bdi></h3>
+              <ul className="list">
+                {medicines.filter((e) => s.names.includes(e.payload.name_as_written)).map((e) => (
+                  <li key={e.event_id} className="hs-row"><Link className="rc-link" to={`/patient/timeline#event-${e.event_id}`}>
+                    <bdi>{e.payload.name_as_written}</bdi> · {formatDate(e.date, lang)}</Link></li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          {found.unknown.length > 0 && <p>{t("rc.shared.unknown")} <bdi>{found.unknown.join(", ")}</bdi></p>}
+          {all.length > names.length && <p>{t("rc.shared.newest", { n: formatNumber(MAX_NAMES, lang) })}</p>}
+        </div>
+      )}
+    </section>
+  );
 }
 
 /** The patient's list of things to look at in their own record before showing it to a doctor. */
@@ -76,6 +134,7 @@ export function RecordCheck() {
           </ul>
         </section>
       ))}
+      {ready && <SameIngredient events={events.data ?? []} />}
     </>
   );
 }
