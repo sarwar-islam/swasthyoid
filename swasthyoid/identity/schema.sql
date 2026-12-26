@@ -40,6 +40,15 @@ CREATE TABLE IF NOT EXISTS password_failures (
 ALTER TABLE password_failures ADD COLUMN IF NOT EXISTS account text NOT NULL DEFAULT 'patient';
 CREATE INDEX IF NOT EXISTS password_failures_phone ON password_failures (phone_hash, known_device);
 
+-- Sign-ups and wrong passwords per address and per device of the last hour (identity/passwords.py LIMITS); source: a keyed
+-- hash of the address or the device, never the address itself
+CREATE TABLE IF NOT EXISTS door_tries (
+    what   text NOT NULL CHECK (what IN ('sign_up', 'sign_in')),
+    source text NOT NULL,
+    at     timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS door_tries_source ON door_tries (source, what);
+
 CREATE TABLE IF NOT EXISTS users (
     id                uuid PRIMARY KEY,
     role              text NOT NULL CHECK (role IN ('doctor', 'verifier', 'clinical_reviewer', 'admin')),

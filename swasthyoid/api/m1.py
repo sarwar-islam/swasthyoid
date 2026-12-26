@@ -167,6 +167,11 @@ def _signed_in(conn, request, response, who, device_id, role="patient", second_f
     return _hand_over(request, response, tokens, _account(role))
 
 
+def _not_too_many(conn, request, what, device_id):
+    if passwords.too_many_tries(conn, what, device_id=device_id, **client_info(request)):
+        raise ApiError(429, "too_many_requests", "Too many tries. Wait a little and try again.")
+
+
 @router.post("/auth/password/register", status_code=201)
 def password_register(body: SignUpBody, request: Request, response: Response, conn=Depends(get_conn)):
     """A new patient, doctor or verifier: profile, number and password. The number is not checked (there is no SMS); 409 if it
@@ -175,6 +180,8 @@ def password_register(body: SignUpBody, request: Request, response: Response, co
     if body.policy_version != POLICY_VERSION:
         raise ApiError(422, "policy_not_accepted", "Read and accept the current privacy policy and terms.")
     _strong_enough(body.password, body.phone)
+    _not_too_many(conn, request, "sign_up", body.device_id)
+    passwords.note_try(conn, "sign_up", device_id=body.device_id, **client_info(request))
     create, profile = ((accounts.register_patient, body.profile) if body.account == "patient"
                        else (accounts.register_user, body.staff))
     try:
@@ -188,6 +195,7 @@ def password_register(body: SignUpBody, request: Request, response: Response, co
 @router.post("/auth/password/login")
 def password_login(body: PasswordBody, request: Request, response: Response, conn=Depends(get_conn)):
     """A number and its password, on any device. A number without an account is answered as a wrong password."""
+    _not_too_many(conn, request, "sign_in", body.device_id)
     try:
         who, failed = passwords.check(conn, body.phone, body.password, device_id=body.device_id, account=body.account,
                                       **client_info(request))

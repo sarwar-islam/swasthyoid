@@ -3707,3 +3707,7 @@ password recovery for patients stay out, by the same request.
 - **What goes to a cloud AI** (2.4; provider terms in `docs/CLOUD_AI_PROVIDERS.md`): copies without metadata, and with the lines covered that hold only the
   patient's own name, number or Health ID, where our own OCR found them (`capture/masking.py`). The access history names the service and the document;
   one entry is written before each service's first request. The page is never called anonymous.
+- **Finding out who has an account** (2.5): signing in never tells; signing up must (no codes, owner decision), after the same password work either way.
+  So one device may try 10 sign-ups an hour and one address 60, and 20 and 100 wrong passwords in 15 minutes (`identity/passwords.py` `LIMITS`; the
+  addresses are kept only as keyed hashes, for an hour). Behind the web's proxy the address is the visitor's only with `PROXY_SECRET` set. **What remains:**
+  somebody patient, or with many addresses, can still learn that a number has an account.

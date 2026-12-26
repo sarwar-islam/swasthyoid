@@ -176,3 +176,27 @@ def test_an_admin_replaces_a_forgotten_staff_password(api, people):  # noqa: F81
     row = api.conn.execute("SELECT actor_id, actor_role, resource_id::text FROM audit_logs WHERE action = 'auth.password_set'").fetchall()
     assert row == [(ids["admin"], "admin", str(ids["doctor"]))]
     assert OTHER not in str(api.conn.execute("SELECT * FROM audit_logs").fetchall())
+
+
+def test_one_device_or_address_cannot_try_many_numbers(api, monkeypatch):  # noqa: F811
+    """2.5: sign-up has to say that a number is taken, so how often one place may ask is limited; the answer is then the same for
+    a number with an account and one without."""
+    monkeypatch.setitem(passwords.LIMITS, "sign_up", (3, 5, passwords.PAUSE))
+    monkeypatch.setitem(passwords.LIMITS, "sign_in", (2, 4, passwords.PAUSE))
+    ask = lambda phone, device: api.http.post(f"{V1}/auth/password/register", json={  # noqa: E731
+        "phone": phone, "device_id": device, "password": GOOD, "profile": PROFILE, "policy_version": POLICY_VERSION})
+    taken, free = "+8801700000001", iter(f"+88017000001{i:02}" for i in range(20))
+    assert [ask(taken, "one").status_code, ask(taken, "one").status_code, ask(next(free), "one").status_code] == [201, 409, 201]
+    assert {(r.status_code, r.json()["code"]) for r in (ask(taken, "one"), ask(next(free), "one"))} == {(429, "too_many_requests")}
+    assert [ask(taken, "two").status_code, ask(next(free), "three").status_code] == [409, 201]
+    assert ask(next(free), "four").status_code == 429  # a new device at the same address
+
+    enter = lambda phone, device, password="wrong password": api.http.post(f"{V1}/auth/password/login", json={  # noqa: E731
+        "phone": phone, "device_id": device, "password": password}).status_code
+    assert [enter(taken, "x"), enter(next(free), "x"), enter(taken, "x"), enter(taken, "x", GOOD)] == [401, 401, 429, 429]
+    assert enter(taken, "y", GOOD) == 200  # signing in with the right password is not counted
+    assert [enter(taken, "z"), enter(taken, "z"), enter(taken, "w", GOOD)] == [401, 401, 429]
+    api.conn.execute("UPDATE door_tries SET at = at - interval '1 hour'")
+    assert enter(taken, "w", GOOD) == 200
+    stored = str(api.conn.execute("SELECT DISTINCT source FROM door_tries").fetchall())
+    assert "testclient" not in stored and "device" not in stored  # neither the address nor the device in the clear
