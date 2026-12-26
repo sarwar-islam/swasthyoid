@@ -78,7 +78,7 @@ describe("UX-3 landing and sign-in", () => {
       expect(menu.getAttribute("aria-expanded")).toBe("false");
       fireEvent.click(menu);
       expect(menu.getAttribute("aria-expanded")).toBe("true");
-      expect(document.getElementById("land-nav")!.className).toContain("open");
+      expect(document.getElementById("land-menu")!.className).toContain("open");
       expect(await axeViolations(container)).toEqual([]);
     });
   }

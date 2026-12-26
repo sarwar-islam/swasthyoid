@@ -1,7 +1,7 @@
 import { Activity, ArrowRight, ArrowUp, Camera, Check, ClipboardList, Eye, FileCheck2, FileText, HeartPulse, History, Info, Menu,
   ScrollText, ShieldCheck, Siren, Stethoscope, UserCheck, UserRound } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
 import { BoatMark, Scene } from "../components/River";
 import { LanguageToggle, ThemeSelect } from "../components/Controls";
 import { ProvenanceBadge, StatusChip } from "../components/ui";
@@ -67,21 +67,36 @@ function Preview() {
   );
 }
 
+/** Sign in, at once; the signed-in user's own home when a reload has found the session (the sign-in page sends them on until then).
+ * Both labels hold the space, so nothing moves when they change places. */
+function AccountLink({ home, className = "" }: { home: string | null | undefined; className?: string }) {
+  const { t } = useI18n();
+  const [shown, other] = home ? ["land.myPage", "land.login"] as const : ["land.login", "land.myPage"] as const;
+  return <Link className={`${className} either`} to={home ?? "/patient/login"}><span>{t(shown)}</span><span aria-hidden="true">{t(other)}</span></Link>;
+}
+
 /** W1, refined: what a first-time visitor sees at `/`. One page in the app's own design system: header, a calm emergency
  * strip, the hero with a demo preview, how it works, what it does, privacy, the two audiences, footer. Every claim is
  * something the code does today; no numbers, badges, certifications or medical claims (owner plan, 2026-11-17). */
-/** Sign in, or the signed-in user's own home. Nothing while a reload still looks for the session, so the wrong one never shows;
- * the space stays, so the header does not move. */
-function AccountLink({ home, className }: { home: string | null | undefined; className?: string }) {
-  const { t } = useI18n();
-  if (home === undefined) return <span className={className} style={{ visibility: "hidden" }} aria-hidden="true">{t("land.login")}</span>;
-  return <Link className={className} to={home ?? "/patient/login"}>{t(home ? "land.myPage" : "land.login")}</Link>;
-}
-
 export function Landing() {
   const home = useHome();
   const { t } = useI18n();
   const [menu, setMenu] = useState(false);
+  const top = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const { key } = useLocation();
+  useEffect(() => setMenu(false), [key]); // another page, or another part of this one
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setMenu(false); toggle.current?.focus(); } };
+    const onPointer = (e: PointerEvent) => { if (!top.current?.contains(e.target as Node)) setMenu(false); };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [menu]);
   const [scrolled, setScrolled] = useState(0);
   // reading progress and the back-to-top button; one passive listener, no layout reads beyond the scroll position
   useEffect(() => {
@@ -96,17 +111,18 @@ export function Landing() {
     <div className="shell landing" data-portal="patient">
       <SkipLink />
       <div className="scroll-progress" aria-hidden="true" style={{ "--progress": scrolled } as React.CSSProperties} />
-      <header className="topbar land-top">
+      <header ref={top} className="topbar land-top">
         <Link to={home ?? "/"} className="brand"><BoatMark />{t("app.name")}</Link>
-        <nav id="land-nav" aria-label={t("land.nav")} className={`land-nav${menu ? " open" : ""}`} onClick={() => setMenu(false)}>
-          {SECTIONS.map(({ href, label }) => <a key={href} href={href}>{t(label)}</a>)}
-        </nav>
-        <div className="controls">
-          <LanguageToggle /><ThemeSelect />
-          <AccountLink home={home} className="btn" />
-          <button type="button" className="menu-toggle icon-btn" aria-expanded={menu} aria-controls="land-nav"
-                  onClick={() => setMenu((m) => !m)}><Menu size={20} aria-hidden="true" /><span className="menu-label">{t("land.menu")}</span></button>
+        {/* one row from 1160px; below that the links, the language and the colours are behind the menu button */}
+        <div id="land-menu" className={`land-menu${menu ? " open" : ""}`}>
+          <nav aria-label={t("land.nav")} className="land-nav" onClick={() => setMenu(false)}>
+            {SECTIONS.map(({ href, label }) => <a key={href} href={href}>{t(label)}</a>)}
+          </nav>
+          <div className="controls"><LanguageToggle /><ThemeSelect /></div>
         </div>
+        <AccountLink home={home} className="btn" />
+        <button ref={toggle} type="button" className="menu-toggle icon-btn" aria-expanded={menu} aria-controls="land-menu"
+                onClick={() => setMenu((m) => !m)}><Menu size={20} aria-hidden="true" /><span className="menu-label">{t("land.menu")}</span></button>
       </header>
       <div role="region" aria-label={t("emergency.title")} className="emergency-strip">
         <a href="tel:999"><Siren size={16} aria-hidden="true" />{t("emergency.bar")}</a>

@@ -207,6 +207,13 @@ summary { min-height: var(--target); align-content: center; cursor: pointer; }
 .field .flag { display: flex; gap: var(--space-1); align-items: center; color: var(--low-confidence); font-size: 0.9em; }
 fieldset { border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); margin: 0 0 var(--space-4); }
 legend { font-weight: 700; padding: 0 var(--space-2); }
+.birth-date { border: 0; padding: 0; margin: 0 0 var(--space-4); min-width: 0; }
+.birth-date legend { padding: 0; margin-bottom: var(--space-1); }
+.birth-boxes { display: flex; gap: var(--space-3); }
+.birth-boxes > div { flex: 1; min-width: 0; }
+.birth-boxes > div:last-child { flex: 1.5; }
+.birth-boxes label { font-weight: 400; }
+.birth-boxes input { width: 100%; }
 
 /* who checked it: an icon and the full words, never colour alone; what still waits sits on its own amber pill */
 .badge { display: inline-flex; align-items: flex-start; gap: 7px; font-size: max(0.9em, 0.875rem); font-weight: 600; line-height: 1.5; }
@@ -540,26 +547,35 @@ kbd { font: inherit; font-size: 0.875rem; border: var(--hairline) solid var(--li
 .landing h3 { font-size: 1.05rem; margin: 0 0 var(--space-1); }
 .landing .actions { gap: var(--space-3); }
 
-/* header: brand, section links, controls in one row from 1024px; a menu button below that */
-.land-top { gap: var(--space-4); flex-wrap: nowrap; }
-.land-top .brand { white-space: nowrap; min-height: var(--target); }
-.land-nav { display: none; }
+/* header: brand, links, controls and sign-in in one row from 1160px (the Bangla words need 1133, and a scroll bar 15); below that always one row too,
+   with the links, the language and the colours behind the menu button */
+.land-top { gap: var(--space-3); flex-wrap: nowrap; }
+.land-menu { display: none; }
 .land-nav a { display: inline-flex; align-items: center; min-height: var(--target); padding: 0 var(--space-3);
   border-radius: var(--radius); text-decoration: none; color: var(--muted); font-weight: var(--weight-semibold); white-space: nowrap; }
 .land-nav a:focus-visible { color: var(--ink); }
 @media (hover: hover) { .land-nav a:hover { color: var(--accent); background: var(--accent-soft); } }
-.land-top .controls { flex-wrap: nowrap; align-items: center; }
-.menu-toggle { display: inline-flex; }
-@media (max-width: 1023px) {
-  .land-top { flex-wrap: wrap; }
-  .land-nav.open { display: flex; flex-direction: column; order: 3; width: 100%; padding-bottom: var(--space-2);
-    border-top: var(--hairline) solid var(--line); }
+.land-top .controls { flex-wrap: nowrap; }
+.land-top > .btn { margin-left: auto; white-space: nowrap; }
+/* two labels of which one shows: the button keeps the width of the wider one */
+.either { display: inline-grid; align-items: center; justify-items: center; }
+.either > span { grid-area: 1 / 1; }
+.either > [aria-hidden] { visibility: hidden; }
+.footer-links .either { justify-items: start; }
+@media not all and (min-width: 1160px) { /* the exact opposite of the rule below: a zoomed page can be 1159.5 wide */
+  .land-menu.open { display: flex; flex-direction: column; gap: var(--space-2); position: absolute; top: 100%; left: 0; right: 0;
+    max-height: calc(100dvh - 60px); overflow-y: auto; padding: var(--space-2) max(16px, env(safe-area-inset-right)) var(--space-4) max(16px, env(safe-area-inset-left));
+    background: var(--bg); border-top: var(--hairline) solid var(--line); border-bottom: var(--hairline) solid var(--line); box-shadow: var(--shadow-2); }
+  .land-nav { display: flex; flex-direction: column; }
+  .land-menu .controls { margin-left: 0; }
 }
-@media (max-width: 479px) { .land-top .controls { flex-wrap: wrap; justify-content: flex-end; } }
 @media (max-width: 479px) { .menu-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
-@media (max-width: 767px) { .land-top { position: static; } } /* two rows on phones: scrolls away instead of covering the page */
-@media (min-width: 1024px) {
+@media (max-width: 479px) { .land-top { gap: var(--space-2); } .land-top > .btn { padding: 0 var(--space-3); } }
+@media (max-width: 359px) { .land-top .brand svg { display: none; } } /* the name, sign-in and the menu share the smallest phones' one row */
+@media (min-width: 1160px) {
+  .land-menu { display: flex; flex: 1; align-items: center; gap: var(--space-3); }
   .land-nav { display: flex; gap: var(--space-1); margin: 0 auto; }
+  .land-menu .controls { margin-left: 0; }
   .menu-toggle { display: none; }
 }
 
