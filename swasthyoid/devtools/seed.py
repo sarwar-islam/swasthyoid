@@ -25,6 +25,7 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from swasthyoid import db
+from swasthyoid.api.m1 import POLICY_VERSION
 from swasthyoid.api.main import app
 from swasthyoid.identity import accounts, passwords, second_factor
 from swasthyoid.vitals.readings import BD
@@ -102,7 +103,7 @@ def run(out=print):
         return r.json() if r.content else None
 
     def enter(way, phone, account="staff", **extra):
-        tokens = call("POST", f"/auth/password/{way}", json={"phone": phone, "password": password, "device_id": "seed",
+        tokens = call("POST", f"/auth/password/{way}", json={"phone": phone, "password": password, "device_id": "seed", "policy_version": POLICY_VERSION,
                                                              "account": account, **extra})
         return {"Authorization": f"Bearer {tokens['access_token']}"}
 
