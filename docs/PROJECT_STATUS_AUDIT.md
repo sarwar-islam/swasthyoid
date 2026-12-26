@@ -270,6 +270,7 @@ backend on the Hugging Face Space `sarwarcss/swasthyoid-api`.
 |---|---|---|
 | Primary care page | Complete | `/patient/care`: one place for the self check, readings, medicines, vaccinations and the emergency number (PR 50) |
 | Know your medicine | Complete | `/patient/medicines`, `swasthyoid/medicines.py` (PR 51). DGDA registry through the DGHS server, descriptions from MedlinePlus. No dose, price or interaction. **UNKNOWN:** whether the Space reaches the DGHS server, which only a signed-in search shows. Ask DGHS/DGDA for permission before real use |
+| Know your lab test; same ingredient, same content, antibiotic mark | Complete | `/patient/lab-tests`, `/patient/check`, `/patient/medicines`; `swasthyoid/labtests.py`, `swasthyoid/medicines.py`. General facts only. **UNKNOWN:** whether the Space reaches the sources |
 | Health summary on paper | Complete | `/patient/summary` with a print button; not printed while a part failed to load (PR 52). Not tried on a real printer |
 | Check my record | Complete | `/patient/check`: waiting, unreadable and repeated documents, results that differ, missing units (PR 52). Text checks only |
 | The new look, "River and earth" | Complete | The whole web app, light by default (PR 56; DECISIONS, last section). 21 new Bangla texts are not reviewed yet |
