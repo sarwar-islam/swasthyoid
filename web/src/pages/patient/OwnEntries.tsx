@@ -7,6 +7,7 @@ import { formatEventDate, formatNumber, localDigits, partFromDayFirst, useI18n }
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 import { DOB_MIN, dobMax } from "../../components/Fields";
+import { ReportedAllergies } from "../../components/ReportedAllergies";
 import { byDate, currentOf, HISTORY_KINDS, kindKey } from "./Timeline";
 
 /** "17/08/2021", "08/2021" or "2021": as much of the date as the card or the memory gives. null: not a date from 1900 to today. */
@@ -18,11 +19,11 @@ const typedDate = (e: Pick<TimelineEvent, "date" | "date_precision">) => e.date.
 
 /** One thing asked: `key` is the server's field name ("date" is the event's own date). With `options` it is picked, else typed. */
 interface Field { key: string; label: Key; max?: number; hint?: Key; missing?: Key; options?: Array<[value: string, label: Key | number]> }
-interface Kind { type: EventType; path: string; words: "vac" | "sym" | "own"; named: string; fields: Field[]; children?: ReactNode }
+interface Kind { type: EventType; path: string; words: "vac" | "sym" | "own"; named: string; fields: Field[]; children?: ReactNode; after?: (version: unknown) => ReactNode }
 
 /** What the patient writes in their own record, always shown as their own word. Append-only: a correction needs a reason and keeps the
  * earlier version. Nothing here says what an entry means or what to do about it (api/entries.py). */
-function OwnEntries({ type, path, words, named, fields, children }: Kind) {
+function OwnEntries({ type, path, words, named, fields, children, after }: Kind) {
   const { t, lang } = useI18n();
   const { api, claims } = useSession();
   const events = useLoad(() => api.request<TimelineEvent[]>("GET", `/patients/${claims?.sub}/timeline?type=${type}`), [claims?.sub, type]);
@@ -126,6 +127,7 @@ function OwnEntries({ type, path, words, named, fields, children }: Kind) {
           ))}
         </ul>
       </Section>
+      {after?.(events.data)}
     </>
   );
 }
@@ -158,15 +160,16 @@ export function Symptoms() {
 }
 
 /** What the patient knows about their own health with no paper to photograph. An allergy told here is not a verified one: the doctor
- * sees it as told, and no safety check uses it (safety/engine.py NOT_RUN), which the page says. */
+ * sees it as told, and it is compared with the medicines on the patient's papers apart from the verified ones. */
 export function OwnHistory() {
   const { t } = useI18n();
+  const { claims } = useSession();
   return (
     <OwnEntries type="own_history" path="/own-history" words="own" named="history_text" fields={[
       { key: "history_kind", label: "own.kind", missing: "own.kindMissing", options: HISTORY_KINDS.map((k) => [k, `own.k.${k}` as Key]) },
       { key: "history_text", label: "own.what", max: 300, hint: "own.whatHint", missing: "own.whatMissing" },
       { key: "since_text", label: "f.since_text", max: 100, hint: "own.sinceHint" },
-    ]}>
+    ]} after={(version) => <ReportedAllergies patientId={claims?.sub} version={version} />}>
       <p className="notice">{t("own.notChecked")}</p>
     </OwnEntries>
   );

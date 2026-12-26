@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import type { Reminder, ReminderLogAction, ReminderStatus } from "../../api/types";
 import { AddToCalendar, dailyFile } from "../../components/AddToCalendar";
+import { ReportedAllergies } from "../../components/ReportedAllergies";
 import { ConfirmDialog, ErrorNote, Loading, Section } from "../../components/ui";
 import { formatDate, formatNumber, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
@@ -89,7 +90,7 @@ function Stock({ r, onSave }: { r: Reminder; onSave: (stock: Reminder["stock"]) 
  * never suggest a dose. The patient pauses, resumes or stops them, and logs taken, skipped or snoozed. */
 export function Reminders() {
   const { t, lang } = useI18n();
-  const { api } = useSession();
+  const { api, claims } = useSession();
   const list = useLoad(() => api.request<Reminder[]>("GET", "/reminders"), []);
   const [error, setError] = useState<unknown>(null);
   const [stopping, setStopping] = useState<Reminder | null>(null);
@@ -152,6 +153,7 @@ export function Reminders() {
       <p className="notice">{t("rem.intro")}</p>
       <p className="notice">{t("rem.notSent")}</p>
       <p><Link className="btn" to="/patient/medicine-log"><ListChecks size={18} aria-hidden="true" />{t("ml.title")}</Link></p>
+      <ReportedAllergies patientId={claims?.sub} matchesOnly />
       <ErrorNote error={error ?? list.error} />
       {list.loading && !list.data ? <Loading /> : <>{group("proposed", "rem.proposed")}{group("active", "rem.active")}{group("paused", "rem.paused")}</>}
       <ConfirmDialog open={!!stopping} title={t("rem.stopAsk")} confirmLabel={t("rem.stopYes")} onCancel={() => setStopping(null)}

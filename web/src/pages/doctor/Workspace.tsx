@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, type Client } from "../../api/client";
 import type { Cited, DoctorConsent, DocumentView, EventType, HistoryKind, SafetyAlert, SafetyCheck, SearchHit, Summary as SummaryData, VitalThresholds } from "../../api/types";
+import { ReportedAllergies } from "../../components/ReportedAllergies";
 import { FlowWater } from "../../components/River";
 import { ErrorNote, Loading, markOf, ProvenanceBadge, Reviewed, Section } from "../../components/ui";
 import { formatDate, formatDateTime, formatEventDate, formatNumber, toAsciiDigits, useI18n } from "../../i18n/i18n";
@@ -205,6 +206,7 @@ export function SummaryPage() {
         )}
         <div className="sum-main">
           <TopAlert alerts={alerts} base={base} />
+          {allows(consent, "safety") && <ReportedAllergies patientId={consent.patient_id} matchesOnly />}
           {s.new_since && (
             <Section id="sum-new" title={t("sum.new", { date: formatDate(s.new_since.since, lang) })}>
               {s.new_since.entries.length === 0 ? <p className="muted">{t("sum.newNone")}</p> : (
@@ -412,6 +414,7 @@ export function AlertsPage() {
   return (
     <>
       <AlertsList base={base} canOpenDocs={allows(consent, "documents")} alerts={alerts} />
+      <ReportedAllergies patientId={consent.patient_id} />
       <ChecksList patientId={consent.patient_id} />
     </>
   );

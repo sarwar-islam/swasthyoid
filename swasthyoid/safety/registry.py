@@ -12,7 +12,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from swasthyoid.core import audit
-from swasthyoid.safety import definitions
+from swasthyoid.safety import definitions, reported
 
 RULE_TYPES = ("ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility",
               "red_flag", "emergency_message", "triage_guide")
@@ -111,6 +111,8 @@ def approve(conn, version_id, *, reviewer):
             [reviewer.id, version_id]).fetchone()
         audit.append(conn, action="rule.approve", result="allow", actor_id=reviewer.id, actor_role=reviewer.role,
                      resource_type="rule", resource_id=version_id)
+        if row["rule_type"] == "allergy":  # its terms are the approved names that patients' own words are matched with
+            reported.mark_due(conn)
         return row
 
 

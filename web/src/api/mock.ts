@@ -2,7 +2,7 @@ import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, Appointment, AuditEntry, DeletionDue, DeletionTerms, SecondFactorState, TotpSecret, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
   ChangePasswordBody, ChangePhoneBody, EmergencyReview, EmergencySession, EventType, ExtractedField, ExtractionResponse, FieldRow, HistoryKind, Me, Medicine, MedicineInfo, MedicineSearch, LabTest, LabTestInfo, SameMedicines, SharedIngredients, SimilarMedicine, NotificationKind, PasswordLoginBody, PatientProfile, PatientNotification, SignUpBody, VisitNote,
-  QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
+  QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, ReportedAllergies, SafetyCheck, SearchHit, Severity, StaffMe,
   Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
   WorkerMetrics,
@@ -240,7 +240,7 @@ function createState() {
   ];
   const emergency: EmergencyProfile = { enabled: false, fields: [], contacts: [],
     // like the server (B7 decision 2): verified allergies as written; blood group, medications and conditions REVIEWER-PENDING
-    available: { blood_group: null, allergies: ["SYNTH-ALLERGEN-01"], active_medications: [], conditions: [] } };
+    available: { blood_group: null, allergies: ["SYNTH-ALLERGEN-01"], reported_allergies: [], active_medications: [], conditions: [] } };
 
   // every patient's records, by patient id; the mock patient's are the arrays above
   const records: Record<string, { health_id: string; name: string; documents: DocumentView[]; timeline: TimelineEvent[] }> = {
@@ -1272,8 +1272,26 @@ export function mockTransport(): Transport {
         checked_at: s.alerts[0]?.created_at ?? null, alert_count: s.alerts.length,
         unrecognised: [{ event_id: "e-med-2", reason: "not_in_catalog", scope: "prescription", name_as_written: named ? "SYNTH-DRUG-UNLISTED 250 mg" : null }],
         not_run: [{ check: "drug_disease", reason: "diagnoses_not_recorded" }, { check: "allergy_class", reason: "class_data_unavailable" },
-                  { check: "duplicate_class", reason: "class_data_unavailable" }, { check: "class_lookback", reason: "class_data_unavailable" }, { check: "patient_reported_allergy", reason: "not_verified" }] }];
+                  { check: "duplicate_class", reason: "class_data_unavailable" }, { check: "class_lookback", reason: "class_data_unavailable" }] }];
       return ok(checks);
+    }],
+    // 3.1: the server compares names in its catalog. SYNTHETIC here: "SYNTH-INGREDIENT-C" and SYNTH-DRUG-003 are one ingredient
+    ["GET", "/patients/{id}/reported-allergies", (r, p) => {
+      const own = !!authed(r) && p.id === s.me.id;
+      const denied = own ? null : consentFor(r, p.id, "safety", "reported_allergies.read");
+      if (denied) return denied;
+      const named = own || covers(r, p.id, "timeline");
+      const now = s.timeline.filter((e) => !s.timeline.some((x) => x.supersedes === e.event_id));
+      const known = (text: string) => /SYNTH-(INGREDIENT-C|DRUG-003)/i.test(text);
+      const meds = now.filter((e) => e.event_type === "medication" && e.verification_status === "document_verified");
+      const view = (e: TimelineEvent) => ({ event_id: e.event_id, name_as_written: named ? e.payload.name_as_written ?? null : null });
+      const got: ReportedAllergies = { verified: false, checking: false, checked_at: new Date().toISOString(), reason: null,
+        allergies: now.filter((e) => e.event_type === "own_history" && e.payload.history_kind === "allergy").map((e) => {
+          const hits = known(e.payload.history_text) ? meds.filter((m) => known(m.payload.name_as_written ?? "")) : [];
+          return { event_id: e.event_id, text: named ? e.payload.history_text : null, since_text: named ? e.payload.since_text ?? null : null,
+                   status: hits.length ? "match" : known(e.payload.history_text) ? "no_match" : "not_checked", partly: false, medicines: hits.map(view) } as const;
+        }), unchecked_medicines: [] };
+      return ok({ ...got, unchecked_medicines: got.allergies.length ? meds.filter((m) => !known(m.payload.name_as_written ?? "")).map(view) : [] });
     }],
     ["POST", "/safety/alerts/{id}/ack", (r, p) => {
       const denied = consentFor(r, s.me.id, "safety", "safety.ack");
@@ -1300,7 +1318,7 @@ export function mockTransport(): Transport {
       const e = s.emergency;
       const pick = <K extends keyof NonNullable<EmergencySession["card"]>>(k: K, v: NonNullable<EmergencySession["card"]>[K]) =>
         (e.fields.includes(k as never) ? { [k]: v } : {});
-      const card = !e.enabled ? null : { ...pick("blood_group", e.available.blood_group ?? undefined), ...pick("allergies", e.available.allergies),
+      const card = !e.enabled ? null : { ...pick("blood_group", e.available.blood_group ?? undefined), ...pick("allergies", e.available.allergies), ...pick("reported_allergies", e.available.reported_allergies),
         ...pick("active_medications", e.available.active_medications), ...pick("conditions", e.available.conditions),
         ...pick("emergency_contacts", e.contacts) };
       const session: EmergencySession = { session_id: `es-${crypto.randomUUID().slice(0, 8)}`, expires_at: new Date(Date.now() + 2 * 3600_000).toISOString(), card };

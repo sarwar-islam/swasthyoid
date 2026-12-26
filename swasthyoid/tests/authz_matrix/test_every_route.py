@@ -21,7 +21,7 @@ MAY = [(r"/me$|/me/password|/auth/(sessions|logout)", "pdvra"), (r"/auth/2fa", "
        (r"/admin/emergency|/rules", "r"), (r"GET /credentials|/credentials/.*/(approve|reject)|/admin/|/audit|/catalog|/internal", "a"),
        (r"/credentials", "d"), (r"/consents/requests", "d"), (r"/verifier/", "v"),
        (r"GET /patients/{}/documents|GET /documents/{}(/images.*)?$", "pdv"), (r"/patients/{}/documents|/documents/", "pv"),
-       (r"GET /patients/{}/timeline", "pd"), (r"POST /patients/{}/(vitals|triage)", "v"), (r"/patients/{}|/safety/alerts|/emergency/access", "d"),
+       (r"GET /patients/{}/timeline", "pd"), (r"POST /patients/{}/(vitals|triage)", "v"), (r"/reported-allergies", "pd"), (r"/patients/{}|/safety/alerts|/emergency/access", "d"),
        (r"/appointments(/{}/cancel)?$", "pd"), (r"/appointments/doctors", "p"), (r"/appointments", "d"),
        (r"/me/|/consents|/caregiver|/documents|/notifications|/vitals|/triage|/reminders|/medicines|/lab-tests|/vaccinations|/symptoms|/own-history", "p")]
 
@@ -68,7 +68,8 @@ def test_no_role_calls_another_roles_route_and_nobody_without_signing_in(demo, e
             if path.endswith(("/logout", "/logout-all")):
                 continue  # everyone may, and it would end the test's own session
             # real ids where it must not open; a patient may act on their own record, so theirs is another patient's
-            r = send(method, path, headers, None if role in roles else {**ids, "patient_id": demo.other["id"]} if role == "p" else ids)
+            r = send(method, path, headers, {"patient_id": demo.me["id"]} if role in roles else
+                     {**ids, "patient_id": demo.other["id"]} if role == "p" else ids)
             refused = r.status_code == 403 and r.json()["code"] == "role_not_allowed"
             hidden = r.status_code == 404 and "{document_id}" in path  # said to be unknown, which tells even less
             if refused if role in roles else not (refused or hidden):

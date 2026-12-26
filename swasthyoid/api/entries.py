@@ -3,8 +3,8 @@ feel, what they know about their own health, and one note for the next visit. Pa
 
 - POST /vaccinations, /symptoms, /own-history and POST .../{event_id}/correct: an append-only event, always `patient_reported`, with the
   words as typed. A correction supersedes the old event and needs a reason. Nothing here judges a word or a number: which vaccine is
-  due, what a symptom means and how bad is bad are clinical rules (FRD Q7). An allergy told here is not a verified one: no safety
-  check and no emergency card reads it. Read through the timeline, summary and search under the consent those need.
+  due, what a symptom means and how bad is bad are clinical rules (FRD Q7). An allergy told here is not a verified one: it is checked
+  apart and labelled so (safety/reported.py). Read through the timeline, summary and search under the consent those need.
 - GET, PUT /me/visit-note: one text, encrypted. It is a draft for a conversation, not a record event: saving replaces it and
   clearing removes it. A doctor reads it at the top of the summary (api/summary.py), under a consent covering `timeline`.
 """
@@ -20,6 +20,7 @@ from swasthyoid import pii
 from swasthyoid.api.deps import Actor, ApiError, client_info, get_conn, idempotent, require
 from swasthyoid.api.timeline import event_view
 from swasthyoid.core import audit, events_provenance
+from swasthyoid.safety import reported
 
 router = APIRouter()
 patient_only = require("patient")
@@ -98,6 +99,8 @@ def _save(conn, request, a, event_type, body, day, supersedes=None):
         audit.append(conn, action=f"{event_type}.correct" if supersedes else f"{event_type}.create", result="allow", actor_id=a.id,
                      actor_role=a.role, device_id=a.device_id, patient_id=a.id, resource_type="event", resource_id=event["id"],
                      **client_info(request))
+        if event_type == "own_history":
+            reported.mark_due(conn, a.id)  # an allergy told, or one that is now something else
     return event_view(event)
 
 

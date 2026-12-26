@@ -6,7 +6,7 @@ import { localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 
-const FIELDS: EmergencyField[] = ["blood_group", "allergies", "active_medications", "conditions", "emergency_contacts"];
+const FIELDS: EmergencyField[] = ["blood_group", "allergies", "reported_allergies", "active_medications", "conditions", "emergency_contacts"];
 
 /** M10 (feature-flagged): the patient turns the minimal emergency card on and picks which verified fields it shows. Only
  * verified data is offered; a field with nothing verified cannot be chosen. Off until the patient turns it on. */

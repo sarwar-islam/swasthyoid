@@ -387,14 +387,14 @@ export interface Reminder {
 // The server keeps contacts' phones as Bangladesh mobile numbers (+880...); `available` holds only verified allergies, as
 // written: blood group, active medications and conditions stay empty (REVIEWER-PENDING, owner decision 2026-11-17).
 
-export type EmergencyField = "blood_group" | "allergies" | "active_medications" | "conditions" | "emergency_contacts";
+export type EmergencyField = "blood_group" | "allergies" | "reported_allergies" | "active_medications" | "conditions" | "emergency_contacts";
 
 export interface EmergencyProfile {
   enabled: boolean;
   fields: EmergencyField[];
   contacts: Array<{ name: string; phone: string }>;
   /** What the card could show, built from verified events only (null: nothing verified for it yet). */
-  available: { blood_group: string | null; allergies: string[]; active_medications: string[]; conditions: string[] };
+  available: { blood_group: string | null; allergies: string[]; reported_allergies: string[]; active_medications: string[]; conditions: string[] };
 }
 
 // ---- F3 doctor portal
@@ -482,6 +482,17 @@ export interface SafetyCheck {
   not_run: Array<{ check: string; reason: string }>;
 }
 
+/** GET /patients/{id}/reported-allergies (3.1): the patient's own, or a doctor's under `safety` (the words only with `timeline` too). */
+export interface ReportedAllergies {
+  verified: false;
+  checking: boolean; // something changed since the last check
+  checked_at: string | null;
+  reason: "catalog_unavailable" | null;
+  allergies: Array<{ event_id: string; text: string | null; since_text: string | null; status: "match" | "no_match" | "not_checked"; partly: boolean;
+    medicines: ReportedAllergies["unchecked_medicines"] }>;
+  unchecked_medicines: Array<{ event_id: string; name_as_written: string | null }>;
+}
+
 export type Severity = "contraindicated" | "major" | "moderate" | "minor";
 
 /** An M6 alert on a newly verified prescription. Ack: POST /safety/alerts/{id}/ack { action, reason } (FRD). Listing alerts:
@@ -506,7 +517,7 @@ export interface SafetyAlert {
 export interface EmergencySession {
   session_id: string;
   expires_at: string;
-  card: { blood_group?: string; allergies?: string[]; active_medications?: string[]; conditions?: string[];
+  card: { blood_group?: string; allergies?: string[]; reported_allergies?: string[]; active_medications?: string[]; conditions?: string[];
           emergency_contacts?: Array<{ name: string; phone: string }> } | null; // null: the patient has no emergency profile on
 }
 
@@ -716,6 +727,7 @@ export type NotificationKind = "consent_request" | "consent_granted" | "assist_r
   | "password_changed" | "phone_changed" | "account_deletion" // from the account page; security notices
   | "appointment_approved" | "appointment_declined" | "appointment_cancelled" // what the doctor decided
   | "reminder" // M8: a clock time the patient picked has come
+  | "reported_allergy" // an allergy the patient told of fits a medicine on their papers; not which one
   | "medicine_low" // the patient's own count of a medicine reached the number they chose; not which one
   | "vital_critical" | "vital_flagged"; // M13 (P6): a home reading an approved threshold rule fired on
 export interface PatientNotification {

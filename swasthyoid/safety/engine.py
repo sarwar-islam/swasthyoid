@@ -12,7 +12,7 @@ Technical steps, all REVIEWER-PENDING (FRD Q7) and none of them clinical content
   decided (D3), so nothing recorded is left out (more alerts, never fewer).
 - Allergy terms: a reviewer's term matches an allergy written as text when its words appear there in order.
 - Not run, said explicitly: drug-disease (diagnoses are not recorded, D2) and every class-based check (no class data until
-  FRD Q1, D4).
+  FRD Q1, D4). An allergy the patient told of is no input here: safety/reported.py checks those apart, as not verified.
 """
 from swasthyoid.capture import drugmatch
 from swasthyoid.capture.drugmatch import normalize
@@ -23,7 +23,6 @@ NOT_RUN = (
     {"check": "allergy_class", "reason": "class_data_unavailable"},
     {"check": "duplicate_class", "reason": "class_data_unavailable"},
     {"check": "class_lookback", "reason": "class_data_unavailable"},
-    {"check": "patient_reported_allergy", "reason": "not_verified"},  # told by the patient (api/entries.py), with no paper behind it
 )
 _EDGE = ",.;:()[]"
 

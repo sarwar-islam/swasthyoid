@@ -64,6 +64,7 @@ _PHONE = "phone_hash = (SELECT phone_hash FROM patients WHERE id = %(me)s)"
 # Every row about a patient, in an order the foreign keys allow. test_erasure.py looks through every table for what is left out.
 _ROWS = [("reminder_logs", None), ("reminders", None), ("vital_readings", None), ("appointments", None), ("triage_sessions", None),
          ("emergency_sessions", None), ("emergency_profiles", None), ("patient_thresholds", None), ("safety_checks", None),
+         ("reported_allergy_checks", None),
          ("safety_check_jobs", None), ("safety_alerts", None), ("document_readings", _DOCS), ("verifications", _DOCS),
          ("document_reviews", _DOCS), ("extraction_raw_texts", _DOCS), ("extractions", _DOCS), ("document_images", _DOCS),
          ("documents", None), ("events", None), ("consent_qr", _CONSENTS), ("consent_events", _CONSENTS), ("consents", None),

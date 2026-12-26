@@ -121,6 +121,7 @@ INBOX_KINDS = {
     "APPOINTMENT_DECLINED_PLACEHOLDER": "appointment_declined",
     "APPOINTMENT_CANCELLED_PLACEHOLDER": "appointment_cancelled",
     "REMINDER_PLACEHOLDER": "reminder",  # M8: a clock time the patient picked has come (reminders/service.py fire_due)
+    "REPORTED_ALLERGY_PLACEHOLDER": "reported_allergy",  # an allergy the patient told of fits a medicine on their papers (safety/reported.py)
     "MEDICINE_LOW_PLACEHOLDER": "medicine_low",  # the patient's own count of a medicine reached the number they chose
 }
 INBOX_LIMIT = 100

@@ -1,16 +1,17 @@
 """M10 emergency profile and card (B7; FRD M10, owner decisions 2026-11-17).
 
 The patient turns the profile on and picks the fields. The card is built from verified events when a session opens and
-shows only those fields. REVIEWER-PENDING (owner decision 2): only allergies come from events, as written. There is no
-blood-group event, diagnoses never become events (D7 Q4), and which medications are "active" and which conditions are
-"long-term" needs the clinical reviewer's rules, so those stay empty; nothing clinical is decided here.
+shows only those fields. REVIEWER-PENDING (owner decision 2): only allergies come from events, as written; those the patient
+told of are a field of their own, shown as not verified (3.1). There is no blood-group event, diagnoses never become events
+(D7 Q4), and which medications are "active" and which conditions are "long-term" needs the clinical reviewer's rules, so
+those stay empty; nothing clinical is decided here.
 """
 import json
 
 from swasthyoid import pii
 from swasthyoid.core import audit, events_provenance
 
-FIELDS = ("blood_group", "allergies", "active_medications", "conditions", "emergency_contacts")
+FIELDS = ("blood_group", "allergies", "reported_allergies", "active_medications", "conditions", "emergency_contacts")
 
 
 class Invalid(Exception):
@@ -18,10 +19,12 @@ class Invalid(Exception):
 
 
 def available(conn, patient_id):
-    allergies = [e["payload"]["allergy_text"] for e in events_provenance.current_events(conn, patient_id)
+    events = events_provenance.current_events(conn, patient_id)
+    allergies = [e["payload"]["allergy_text"] for e in events
                  if e["event_type"] == "allergy" and e["verification_status"] == "document_verified"
                  and e["payload"].get("allergy_text")]
-    return {"blood_group": None, "allergies": allergies, "active_medications": [], "conditions": []}
+    told = [e["payload"]["history_text"] for e in events if e["event_type"] == "own_history" and e["payload"].get("history_kind") == "allergy"]
+    return {"blood_group": None, "allergies": allergies, "reported_allergies": told, "active_medications": [], "conditions": []}
 
 
 def read(conn, patient_id):

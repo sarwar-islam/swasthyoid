@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS emergency_profiles (
     contacts_enc text,
     updated_at   timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+ALTER TABLE emergency_profiles DROP CONSTRAINT IF EXISTS emergency_profiles_fields_check;  -- reported_allergies: 3.1
+ALTER TABLE emergency_profiles ADD CONSTRAINT emergency_profiles_fields_check
+    CHECK (fields <@ ARRAY['blood_group', 'allergies', 'reported_allergies', 'active_medications', 'conditions', 'emergency_contacts']);
 
 -- One row per break-glass session. Time-boxed: closed once ends_at has passed, then waiting for post-hoc review. Only the
 -- review fields change, only review_pending -> justified | unjustified, and only after the session has closed; an

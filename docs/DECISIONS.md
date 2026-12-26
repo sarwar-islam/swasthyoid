@@ -3711,3 +3711,9 @@ password recovery for patients stay out, by the same request.
   So one device may try 10 sign-ups an hour and one address 60, and 20 and 100 wrong passwords in 15 minutes (`identity/passwords.py` `LIMITS`; the
   addresses are kept only as keyed hashes, for an hour). Behind the web's proxy the address is the visitor's only with `PROXY_SECRET` set. **What remains:**
   somebody patient, or with many addresses, can still learn that a number has an account.
+- **Allergies the patient told of** (3.1; owner request 2026-12-26, replaces "A told allergy is not used by the safety check"): compared with the medicines
+  on verified papers by `safety/reported.py`, a class of its own with no severity, always labelled "told by the patient, not verified". Matching is by known
+  names only: the drug catalog's ingredients and unambiguous brands, and the terms of approved allergy rules, where the clinical reviewer adds other
+  spellings (Bangla too). No similarity: a misspelt or unknown name is "could not be checked automatically", a known one with no such medicine is "that
+  does not mean it is safe". The patient is told once per new match to ask a doctor or pharmacist, never to stop. On the emergency card only if the patient picks it.
+  REVIEWER-PENDING: whether sharing an ingredient is the right test, and which spellings to approve.

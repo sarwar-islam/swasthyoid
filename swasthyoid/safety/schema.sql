@@ -192,3 +192,14 @@ CREATE TRIGGER catalog_imports_no_change BEFORE UPDATE OR DELETE ON catalog_impo
 DROP TRIGGER IF EXISTS catalog_imports_no_truncate ON catalog_imports;
 CREATE TRIGGER catalog_imports_no_truncate BEFORE TRUNCATE ON catalog_imports
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();
+
+-- Allergies the patient told of (3.1, safety/reported.py): one row per patient who told of any. `result` holds event ids and
+-- codes only, never a name; `due` means that something changed since. Replaced at each check, so it is not a clinical record.
+CREATE TABLE IF NOT EXISTS reported_allergy_checks (
+    patient_id      uuid PRIMARY KEY REFERENCES patients (id),
+    due             boolean NOT NULL DEFAULT true,
+    next_attempt_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    result          jsonb,
+    catalog_version text,
+    checked_at      timestamptz
+);

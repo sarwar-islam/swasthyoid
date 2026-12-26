@@ -13,7 +13,7 @@ import sys
 import time
 
 from swasthyoid import db, runtime_mode
-from swasthyoid.safety import checks
+from swasthyoid.safety import checks, reported
 from swasthyoid.workers.extract import check_database_url, load_catalog, parse_poll_seconds
 
 
@@ -45,8 +45,9 @@ def main(argv=None):
                 return 0
             if catalog is None:
                 _say("catalog_unavailable")
+            reported.start(conn, catalog)
             while True:
-                _say("cycle", tried=checks.run_due(conn, catalog))
+                _say("cycle", tried=checks.run_due(conn, catalog), told=reported.run_due(conn, catalog))
                 if args.once:
                     return 0
                 time.sleep(poll)

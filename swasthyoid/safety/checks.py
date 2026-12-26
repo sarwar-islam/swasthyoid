@@ -20,7 +20,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from swasthyoid.core import audit
-from swasthyoid.safety import definitions, engine
+from swasthyoid.safety import definitions, engine, reported
 
 log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 5                      # engineering defaults, not FRD values
@@ -31,6 +31,7 @@ def enqueue(conn, *, document_id, patient_id):
     """Queue the check of one verified prescription. Call inside the M3 confirm transaction. A repeat does nothing."""
     conn.execute("INSERT INTO safety_check_jobs (document_id, patient_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
                  [document_id, patient_id])
+    reported.mark_due(conn, patient_id)  # new medicines, so the allergies the patient told of are compared again
 
 
 def _current(conn, patient_id, event_type):

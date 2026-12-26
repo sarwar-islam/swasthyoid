@@ -10,9 +10,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Request
 
-from swasthyoid.api.deps import Actor, ApiError, authorize_patient_access, get_conn, require
+from swasthyoid.api.deps import Actor, ApiError, authorize_patient_access, get_conn, patient_read, require
 from swasthyoid.core import consent_authz
-from swasthyoid.safety import alerts, checks, thresholds
+from swasthyoid.safety import alerts, checks, reported, thresholds
 
 router = APIRouter()
 doctor = require("doctor")
@@ -43,6 +43,14 @@ def list_checks(patient_id: UUID, request: Request, conn=Depends(get_conn), a: A
              "queued_at": r["created_at"], "checked_at": r["checked_at"], "alert_count": len(r["alert_ids"] or []),
              "unrecognised": [{**u, "name_as_written": names.get(u["event_id"])} for u in (r["unrecognised"] or [])],
              "not_run": r["not_run"] or []} for r in rows]
+
+
+@router.get("/patients/{patient_id}/reported-allergies")
+def reported_allergies(patient_id: UUID, conn=Depends(get_conn), a: Actor = Depends(patient_read("TIMELINE", "safety"))):
+    """3.1: allergies the patient told of, against the medicines on their verified papers; always "not verified". The patient reads
+    their own (this is no M6 alert); a doctor under `safety`, with the words themselves only when `timeline` is covered too."""
+    named = a.id == patient_id or consent_authz.covers(conn, user=a, patient_id=patient_id, purpose="TIMELINE", category="timeline")
+    return reported.read(conn, patient_id, named)
 
 
 @router.post("/safety/alerts/{alert_id}/ack")
