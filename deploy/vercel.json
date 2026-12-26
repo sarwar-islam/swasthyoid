@@ -6,7 +6,7 @@
     ] }
   ],
   "rewrites": [
-    { "source": "/:portal(portals|patient|doctor|verifier|console)/:path*", "destination": "/index.html" }
+    { "source": "/:portal(portals|patient|doctor|verifier|console|privacy|terms)/:path*", "destination": "/index.html" }
   ],
   "headers": [
     { "source": "/(.*)", "headers": [

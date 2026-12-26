@@ -14,17 +14,18 @@ from swasthyoid.core import audit, consent_authz
 from swasthyoid.identity import health_id, passwords, sessions
 
 
-def register_patient(conn, *, phone, name, dob, sex, language="bn", password_hash=None):
+def register_patient(conn, *, phone, name, dob, sex, language="bn", password_hash=None, policy_version=None):
     """Create a patient with a new Health ID. Raises UniqueViolation if the phone is already registered."""
     phone = pii.normalize_phone(phone)
     for _ in range(5):  # a Health ID collision is retried with a fresh random ID
         try:
             with conn.transaction():
                 return conn.cursor(row_factory=dict_row).execute(
-                    """INSERT INTO patients (id, health_id, phone_hash, phone_enc, name_enc, dob, sex, language, password_hash)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
+                    """INSERT INTO patients (id, health_id, phone_hash, phone_enc, name_enc, dob, sex, language, password_hash,
+                                             policy_version, policy_accepted_at)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s THEN clock_timestamp() END) RETURNING *""",
                     [uuid4(), health_id.generate(), pii.phone_hash(phone), pii.encrypt(phone),
-                     pii.encrypt(name), dob, sex, language, password_hash],
+                     pii.encrypt(name), dob, sex, language, password_hash, policy_version, policy_version is not None],
                 ).fetchone()
         except psycopg.errors.UniqueViolation as e:
             if e.diag.constraint_name != "patients_health_id_key":
@@ -38,23 +39,24 @@ def update_patient_profile(conn, patient_id, *, name, dob, sex, language):
                  [pii.encrypt(name), dob, sex, language, patient_id])
 
 
-def _insert_user(conn, phone, role, name, status, password_hash):
+def _insert_user(conn, phone, role, name, status, password_hash, policy_version=None):
     phone = pii.normalize_phone(phone)
     return conn.cursor(row_factory=dict_row).execute(
-        "INSERT INTO users (id, role, name, status, phone_hash, phone_enc, password_hash) VALUES (%s, %s, %s, %s, %s, %s, %s) "
-        "RETURNING *", [uuid4(), role, name, status, pii.phone_hash(phone), pii.encrypt(phone), password_hash],
+        "INSERT INTO users (id, role, name, status, phone_hash, phone_enc, password_hash, policy_version, policy_accepted_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s THEN clock_timestamp() END) RETURNING *",
+        [uuid4(), role, name, status, pii.phone_hash(phone), pii.encrypt(phone), password_hash, policy_version, policy_version is not None],
     ).fetchone()
 
 
 SELF_REGISTER_ROLES = ("doctor", "verifier")  # console roles are created by an admin (owner decision 2026-11-16)
 
 
-def register_user(conn, *, phone, role, name, password_hash=None):
+def register_user(conn, *, phone, role, name, password_hash=None, policy_version=None):
     """Create a staff user as `pending`. They can do nothing until an admin approves them. Without a password (here and below)
     nobody can sign in until an admin sets one."""
     if role not in SELF_REGISTER_ROLES:
         raise PermissionError(f"{role} accounts cannot self-register")
-    return _insert_user(conn, phone, role, name, "pending", password_hash)
+    return _insert_user(conn, phone, role, name, "pending", password_hash, policy_version)
 
 
 def seed_admin(conn, *, phone, name, password_hash=None):

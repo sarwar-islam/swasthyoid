@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POLICY_VERSION } from "../policy";
 import { ADMIN_TOKEN, CAREGIVER_TOKEN, DOCTOR_TOKEN, PATIENT_TOKEN, PENDING_DOCTOR_TOKEN, REVIEWER_TOKEN, VERIFIER_TOKEN, fullToken } from "../test-utils";
 import { ApiError, createClient, type Transport } from "./client";
 import { MOCK_CODE, MOCK_PASSWORD, MOCK_DOCTOR_ID, MOCK_HEALTH_ID, MOCK_PATIENT_ID, MOCK_PENDING_VERIFIER_ID, MOCK_PENDING_VERIFIER_PHONE, MOCK_SUBMITTED_DOCTOR_ID,
@@ -264,7 +265,7 @@ describe("admin: credentials, catalog, audit, metrics", () => {
 
 describe("admin: staff provisioning (GAP routes; console roles never self-register)", () => {
   const signIn = (phone: string, staff?: object) => createClient(transport).request<TokenPair>("POST", staff ? "/auth/password/register" : "/auth/password/login",
-    { body: { phone, password: MOCK_PASSWORD, device_id: "t", account: "staff", ...(staff ? { staff } : {}) } });
+    { body: { phone, password: MOCK_PASSWORD, device_id: "t", account: "staff", ...(staff ? { staff, policy_version: POLICY_VERSION } : {}) } });
   const openSession = async (token: string) => {
     const s = await as(token).request<AssistSession>("POST", "/verifier/sessions", { body: { health_id: MOCK_HEALTH_ID } });
     return as(token).request<AssistSession>("POST", `/verifier/sessions/${s.id}/confirm`, { body: { code: MOCK_CODE } });

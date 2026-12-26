@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POLICY_VERSION } from "../policy";
 import { CAREGIVER_TOKEN, DOCTOR_TOKEN, PATIENT_TOKEN, VERIFIER_TOKEN, fullToken } from "../test-utils";
 import { ApiError, createClient, type Transport } from "./client";
 import { ASSIST_PURPOSE, MOCK_ASSIST_MINUTES, MOCK_CODE, MOCK_HEALTH_ID, MOCK_OTHERS, MOCK_PATIENT_ID, mockTransport } from "./mock";
@@ -114,7 +115,7 @@ describe("verifier: the patient's code read out, then a short session", () => {
 
   it("only a verified verifier may start, and no other role may", async () => {
     const token77 = await fullToken(transport, await createClient(transport).request<{ access_token: string }>("POST", "/auth/password/register",
-      { body: { phone: "+8801900000077", password: "a synthetic one", device_id: "t", account: "staff", staff: { role: "verifier", name: "New CHW" } } }));
+      { body: { phone: "+8801900000077", password: "a synthetic one", device_id: "t", account: "staff", policy_version: POLICY_VERSION, staff: { role: "verifier", name: "New CHW" } } }));
     expect(await failure(as(token77).request("POST", "/verifier/sessions", { body: { health_id: MOCK_HEALTH_ID } })))
       .toEqual([403, "user_not_verified"]);
     for (const token of [PATIENT_TOKEN, DOCTOR_TOKEN, CAREGIVER_TOKEN]) {

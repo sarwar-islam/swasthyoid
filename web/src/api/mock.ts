@@ -9,6 +9,7 @@ import type {
 } from "./types";
 import { flags } from "../flags";
 import { toAsciiDigits } from "../i18n/i18n";
+import { POLICY_VERSION } from "../policy";
 
 // In-memory stand-in for /api/v1 with SYNTHETIC data only (invariant 9): no real person, drug or clinic. It answers with the
 // backend's shapes and error format (types.ts says which routes are BUILT, FRD or GAP). An unknown route answers 501
@@ -963,6 +964,7 @@ export function mockTransport(): Transport {
       const body = r.body as SignUpBody;
       const phone = bdMobile(body.phone);
       if (!phone) return error(422, "invalid_phone", "Enter a phone number.");
+      if (body.policy_version !== POLICY_VERSION) return error(422, "policy_not_accepted", "Read and accept the current privacy policy and terms.");
       if (body.account === "staff") {
         if (body.staff?.role !== "doctor" && body.staff?.role !== "verifier") return error(422, "invalid_role", "This role cannot register here.");
         if (s.staffPhones.has(phone)) return error(409, "phone_registered", "This number already has an account.");

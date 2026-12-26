@@ -12,6 +12,7 @@ import { ErrorNote } from "../../components/ui";
 import { toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { OFFLINE_PATH } from "../../offline";
+import { POLICY_VERSION } from "../../policy";
 import { accountOf, homeOf, portalOf, useSession } from "../../session";
 import { useKeptAt } from "./Offline";
 
@@ -27,7 +28,7 @@ type Portal = "patient" | "doctor" | "verifier" | "console";
 const PORTALS: Portal[] = ["patient", "doctor", "verifier", "console"];
 // a press on the button leaves the focus in the field: an error that appears on leaving it would move the button away from the press
 const keepField = (e: MouseEvent) => e.preventDefault();
-type Field = "name" | "dob" | "sex" | "phone" | "password"; // also the ids of the fields, in their order on the page
+type Field = "name" | "dob" | "sex" | "phone" | "password" | "agree"; // also the ids of the fields, in their order on the page
 
 /** M1 sign-in, the same for every account (owner decisions 2026-12-15 and 2026-12-25): sign up with your details, number and a
  * password; sign in with the number and the password; no code. A staff member's forgotten password is replaced by an
@@ -46,6 +47,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const [password, setPassword] = useState("");
   const [shown, setShown] = useState(false);
   const [draft, setDraft] = useState<PatientProfile>({ name: "", dob: "", sex: "", language: lang });
+  const [agreed, setAgreed] = useState(false); // to the privacy policy and the terms; the person ticks it, never the page
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false); // two quick presses arrive before the button is drawn as busy
@@ -64,13 +66,14 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     ...(signup && !staff && !draft.sex && { sex: "err.sex_required" }),
     ...(!mobileNumber(phone) && { phone: "err.invalid_phone" }),
     ...(!password ? { password: "err.password_required" } : signup && weakPassword(password, phone) && { password: "err.weak_password" }),
+    ...(signup && !agreed && { agree: "err.policy_not_accepted" }),
   };
   const said = (field: Field) => left[field] && wrong[field];
   const leave = (field: Field) => () => setLeft((l) => ({ ...l, [field]: true }));
 
   async function run(action: () => Promise<void>) {
     const first = Object.keys(wrong)[0];
-    setLeft({ name: true, dob: true, sex: true, phone: true, password: true });
+    setLeft({ name: true, dob: true, sex: true, phone: true, password: true, agree: true });
     if (first) return focusField(first);
     if (sending.current) return;
     sending.current = true;
@@ -102,7 +105,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
     run(async () => {
       const name = draft.name.trim();
       enter(await api.request<TokenPair>("POST", "/auth/password/register", { body: {
-        phone: mobileNumber(phone), password, device_id: deviceId, account,
+        phone: mobileNumber(phone), password, device_id: deviceId, account, policy_version: POLICY_VERSION,
         ...(staff ? { staff: { role: portal, name } }
           : { profile: { ...draft, dob: birthDate(draft.dob)!, name, language: lang } }) } }));
     });
@@ -202,6 +205,14 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
             </>}
             {phoneField}
             {passwordField(true)}
+            <div className="field">
+              <label className="check"><input id="agree" type="checkbox" required checked={agreed} aria-invalid={!!said("agree")} aria-describedby="agree-error"
+                                              onChange={(e) => setAgreed(e.target.checked)} /> {t("login.agree")}</label>
+              {/* a new tab, so what is typed here is not lost */}
+              <p className="check-links"><a href="/privacy" target="_blank" rel="noopener">{t("legal.privacy")}</a> <a href="/terms" target="_blank" rel="noopener">{t("legal.terms")}</a>
+                <span className="hint">{t("legal.draft")}</span></p>
+              <FieldError id="agree-error" error={said("agree")} />
+            </div>
             <button type="submit" className="btn-primary" aria-busy={busy} disabled={busy} onMouseDown={keepField}>{t("login.create")}</button>
           </form>
         )}

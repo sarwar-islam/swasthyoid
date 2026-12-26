@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from swasthyoid import pii
 from swasthyoid.api import deps
+from swasthyoid.api.m1 import POLICY_VERSION
 from swasthyoid.api.main import app
 from swasthyoid.core import consent_authz as c1
 from swasthyoid.identity import accounts, otp, passwords
@@ -44,7 +45,7 @@ PASSWORD = "synthetic pass 1"
 def enter(http, way, phone, device="dev-1", headers=None, **extra):
     """Sign in ("login") or sign up ("register") with PASSWORD."""
     return http.post(f"{V1}/auth/password/{way}", headers=headers,
-                     json={"phone": phone, "password": PASSWORD, "device_id": device, **extra})
+                     json={"phone": phone, "password": PASSWORD, "device_id": device, "policy_version": POLICY_VERSION, **extra})
 
 
 def give_second_factor(conn, phone):

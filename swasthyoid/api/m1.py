@@ -30,9 +30,10 @@ from swasthyoid.vitals import readings
 
 router = APIRouter()
 
-# LEGAL-PENDING (FRD open question 8): versions of the consent wording and policy the patient saw.
+# LEGAL-PENDING (FRD open question 8): versions of the consent wording and of the policy the patient saw. The policy is the web's
+# /privacy and /terms (web/src/content/legal.ts); change this with web/src/policy.ts whenever those texts change.
 CONSENT_VERSION = 0
-POLICY_VERSION = "PLACEHOLDER"
+POLICY_VERSION = "draft-2026-12-27"
 
 
 def _consent_hours():
@@ -99,6 +100,7 @@ class ChangePhoneBody(BaseModel):
 class SignUpBody(PasswordBody):
     profile: PatientProfile | None = None    # a patient
     staff: StaffProfile | None = None       # a doctor or a verifier
+    policy_version: str | None = Field(None, max_length=40)  # the version the person ticked
 
     @model_validator(mode="after")
     def _who(self):
@@ -168,12 +170,16 @@ def _signed_in(conn, request, response, who, device_id, role="patient", second_f
 @router.post("/auth/password/register", status_code=201)
 def password_register(body: SignUpBody, request: Request, response: Response, conn=Depends(get_conn)):
     """A new patient, doctor or verifier: profile, number and password. The number is not checked (there is no SMS); 409 if it
-    has an account of this kind. A doctor or verifier can do nothing until an admin approves them."""
+    has an account of this kind. A doctor or verifier can do nothing until an admin approves them. The person must have agreed to
+    the current privacy policy and terms; the version and the time are kept."""
+    if body.policy_version != POLICY_VERSION:
+        raise ApiError(422, "policy_not_accepted", "Read and accept the current privacy policy and terms.")
     _strong_enough(body.password, body.phone)
     create, profile = ((accounts.register_patient, body.profile) if body.account == "patient"
                        else (accounts.register_user, body.staff))
     try:
-        row = create(conn, phone=body.phone, password_hash=passwords.hashed(body.password), **profile.model_dump())
+        row = create(conn, phone=body.phone, password_hash=passwords.hashed(body.password), policy_version=body.policy_version,
+                     **profile.model_dump())
     except psycopg.errors.UniqueViolation:
         raise ApiError(409, "phone_registered", "This number already has an account. Sign in.")
     return _signed_in(conn, request, response, row["id"], body.device_id, row.get("role", "patient"))

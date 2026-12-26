@@ -684,6 +684,13 @@ kbd { font: inherit; font-size: 0.875rem; border: var(--hairline) solid var(--li
 .auth { max-width: 32rem; padding-top: var(--space-6, 2rem); }
 .auth .card { padding: var(--space-5); }
 .auth h1 { margin-top: 0; }
+.history-doc { display: inline-flex; align-items: center; min-height: var(--target); }
+.check-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); margin: 0; }
+.check-links a, .footer-note a { display: inline-flex; align-items: center; min-height: var(--target); }
+.footer-note a { margin-inline-end: var(--space-4); }
+.legal { max-width: 46rem; }
+.legal section { margin-top: var(--space-5); }
+.legal li + li { margin-top: var(--space-2); }
 .auth-switch { margin: var(--space-4) 0 0; }
 .auth-help { margin-top: var(--space-4); }
 .auth-help summary { cursor: pointer; min-height: var(--target); display: list-item; align-content: center; }

@@ -10,7 +10,7 @@
   ],
   "rewrites": [
     {
-      "source": "/:portal(portals|patient|doctor|verifier|console)/:path*",
+      "source": "/:portal(portals|patient|doctor|verifier|console|privacy|terms)/:path*",
       "destination": "/index.html"
     }
   ],

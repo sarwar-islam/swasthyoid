@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApiRequest, Transport } from "../api/client";
 import { MOCK_ADMIN_PHONE, MOCK_DOCTOR_PHONE, MOCK_PASSWORD, MOCK_PHONE, MOCK_REVIEWER_PHONE, MOCK_VERIFIER_PHONE, mockTransport } from "../api/mock";
+import { POLICY_VERSION } from "../policy";
 import { axeViolations, cameBefore, DOCTOR_TOKEN, PATIENT_TOKEN, renderApp, secondStep } from "../test-utils";
 
 afterEach(() => {
@@ -40,6 +41,7 @@ describe("sign up", () => {
     type("Mobile number", "+8801799999999");
     type("Password", "01799999999"); // their own number
     type("Sex", "M");
+    fireEvent.click(screen.getByRole("checkbox", { name: /I have read and accept/ }));
     click("Create account");
     expect(describedBy("Password")).toMatch("too short or too easy");
     expect(screen.getByLabelText("Password").getAttribute("aria-invalid")).toBe("true");
@@ -50,7 +52,7 @@ describe("sign up", () => {
     click("Create account");
     expect(await screen.findByText("Your Health ID")).toBeTruthy();
     expect(sent("/auth/password/register").map((r) => r.body)).toEqual([{ phone: "+8801799999999", password: "a synthetic one",
-      device_id: expect.any(String), account: "patient", profile: { name: "Synthetic Person", dob: "1990-01-01", sex: "M", language: "en" } }]);
+      device_id: expect.any(String), account: "patient", policy_version: POLICY_VERSION, profile: { name: "Synthetic Person", dob: "1990-01-01", sex: "M", language: "en" } }]);
   });
 
   it("a number that has an account already is told so, under the number", async () => {
@@ -60,6 +62,7 @@ describe("sign up", () => {
     type("Sex", "F");
     type("Mobile number", MOCK_PHONE);
     type("Password", "a synthetic one");
+    fireEvent.click(screen.getByRole("checkbox", { name: /I have read and accept/ }));
     click("Create account");
     expect((await screen.findByRole("alert")).textContent).toMatch("This number already has an account.");
     expect(screen.getByLabelText("Mobile number").getAttribute("aria-invalid")).toBe("false"); // not a typing mistake
@@ -75,6 +78,7 @@ describe("sign up", () => {
     type("Sex", "O");
     type("Mobile number", "01799999999");
     type("Password", "a synthetic one");
+    fireEvent.click(screen.getByRole("checkbox", { name: /I have read and accept/ }));
     click("Create account");
     expect(describedBy("Day")).toMatch("That date of birth isn't right");
     expect(screen.getByLabelText("Year").getAttribute("aria-invalid")).toBe("true");
@@ -88,6 +92,7 @@ describe("sign up", () => {
     type("Full name", "Dr. New Synthetic");
     type("Mobile number", "+8801900000099");
     type("Password", "12345678");
+    fireEvent.click(screen.getByRole("checkbox", { name: /I have read and accept/ }));
     click("Create account");
     expect(describedBy("Password")).toMatch("too short or too easy");
     type("Password", "a synthetic one");
@@ -97,7 +102,7 @@ describe("sign up", () => {
     click("Continue");
     expect(await screen.findByText(/Submit your BMDC registration number/)).toBeTruthy();
     expect(sent("/auth/password/register").map((r) => r.body)).toEqual([{ phone: "+8801900000099", password: "a synthetic one",
-      device_id: expect.any(String), account: "staff", staff: { role: "doctor", name: "Dr. New Synthetic" } }]);
+      device_id: expect.any(String), account: "staff", policy_version: POLICY_VERSION, staff: { role: "doctor", name: "Dr. New Synthetic" } }]);
     cleanup();
     renderApp("/console/login", { lang: "en" });
     expect(screen.queryByText("New here?")).toBeNull();
@@ -128,7 +133,7 @@ describe("the forms say what is wrong", () => {
     const { container } = renderApp("/patient/register", { lang: "en" });
     click("Create account");
     expect(document.activeElement).toBe(screen.getByLabelText("Full name"));
-    expect([...container.querySelectorAll('[aria-invalid="true"]')].map((f) => f.id)).toEqual(["name", "dob-day", "dob-month", "dob-year", "sex", "phone", "password"]);
+    expect([...container.querySelectorAll('[aria-invalid="true"]')].map((f) => f.id)).toEqual(["name", "dob-day", "dob-month", "dob-year", "sex", "phone", "password", "agree"]);
     cleanup();
     renderApp("/doctor/login", { lang: "en" });
     click("Sign in");
@@ -207,6 +212,7 @@ describe("who is signed in already", () => {
     type("Sex", "F");
     type("Mobile number", "01799999999");
     type("Password", "a synthetic one");
+    fireEvent.click(screen.getByRole("checkbox", { name: /I have read and accept/ }));
     click("Create account");
     expect(await screen.findByText("Your Health ID")).toBeTruthy(); // straight to the new account
   });

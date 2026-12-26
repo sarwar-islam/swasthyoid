@@ -28,6 +28,7 @@ export interface PasswordLoginBody {
 }
 
 export interface SignUpBody extends PasswordLoginBody {
+  policy_version: string; // of /privacy and /terms, as ticked (422 `policy_not_accepted` when it is not the current one)
   staff?: { role: "doctor" | "verifier"; name: string }; // with account "staff"
   profile?: PatientProfile;
 }

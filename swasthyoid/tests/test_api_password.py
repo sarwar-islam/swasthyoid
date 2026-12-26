@@ -1,6 +1,9 @@
 """Passwords over HTTP (identity/passwords.py): sign-up and sign-in with no code; only an admin replaces a forgotten staff one. Synthetic only."""
+import pathlib
+
 import pytest
 
+from swasthyoid.api.m1 import POLICY_VERSION
 from swasthyoid.identity import accounts, passwords
 from swasthyoid.tests.test_api_m1 import (  # noqa: F401
     ADMIN, DOCTOR, PATIENT, PROFILE, V1, api, audit_reasons, give_second_factor, people,
@@ -11,7 +14,7 @@ GOOD, OTHER = "synthetic pass 1", "another synthetic 2"
 
 def sign_up(api, phone=PATIENT, device="dev-1", **profile):  # noqa: F811
     return api.http.post(f"{V1}/auth/password/register", json={
-        "phone": phone, "password": GOOD, "device_id": device, "profile": {**PROFILE, **profile}})
+        "phone": phone, "password": GOOD, "device_id": device, "policy_version": POLICY_VERSION, "profile": {**PROFILE, **profile}})
 
 
 def sign_in(api, password=GOOD, device="dev-1", phone=PATIENT, **kw):  # noqa: F811
@@ -68,12 +71,30 @@ def test_a_stranger_guessing_does_not_lock_out_the_owner_s_own_device(api):  # n
 @pytest.mark.parametrize("weak", ["short 1", "x" * 129, "aaaaaaaa", "12345678", "01700000001", "+8801700000001"])
 def test_a_weak_password_is_refused(api, weak):  # noqa: F811
     r = api.http.post(f"{V1}/auth/password/register", json={"phone": PATIENT, "password": weak, "device_id": "d",
-                                                             "profile": PROFILE})
+                                                             "policy_version": POLICY_VERSION, "profile": PROFILE})
     assert (r.status_code, r.json()["code"]) == (422, "weak_password")
     assert api.conn.execute("SELECT count(*) FROM patients").fetchone()[0] == 0
     r = api.http.post(f"{V1}/auth/password/register", json={"phone": PATIENT, "password": "পাসওয়ার্ড ১২", "device_id": "d",
-                                                             "profile": PROFILE})
+                                                             "policy_version": POLICY_VERSION, "profile": PROFILE})
     assert r.status_code == 201 and sign_in(api, "পাসওয়ার্ড ১২") == (200, None)
+
+
+def test_nobody_signs_up_without_agreeing_to_the_current_policy(api):  # noqa: F811
+    """The version and the time are kept; the web's own constant must be the server's, or nobody could sign up."""
+    for version in (None, "draft-2020-01-01"):
+        r = api.http.post(f"{V1}/auth/password/register", json={"phone": PATIENT, "password": GOOD, "device_id": "d", "profile": PROFILE,
+                                                                 "policy_version": version})
+        assert (r.status_code, r.json()["code"]) == (422, "policy_not_accepted")
+    assert sign_up(api).status_code == 201
+    r = api.http.post(f"{V1}/auth/password/register", json={
+        "phone": DOCTOR, "password": GOOD, "device_id": "d", "account": "staff", "staff": {"role": "doctor", "name": "SYNTH Doctor"},
+        "policy_version": POLICY_VERSION})
+    assert r.status_code == 201
+    for table in ("patients", "users"):
+        assert api.conn.execute(f"SELECT policy_version, policy_accepted_at > now() - interval '1 minute' FROM {table} "
+                                "WHERE policy_version IS NOT NULL").fetchall() == [(POLICY_VERSION, True)]
+    web = pathlib.Path(__file__).resolve().parents[2] / "web/src/policy.ts"
+    assert f'"{POLICY_VERSION}"' in web.read_text(encoding="utf-8")
 
 
 def test_a_patients_forgotten_password_has_no_way_back(api):  # noqa: F811
@@ -88,7 +109,7 @@ def test_a_patients_forgotten_password_has_no_way_back(api):  # noqa: F811
 
 def staff(api, way, password=GOOD, phone=DOCTOR, device="dev-1", **extra):  # noqa: F811
     r = api.http.post(f"{V1}/auth/password/{way}", json={"phone": phone, "password": password, "device_id": device,
-                                                          "account": "staff", **extra})
+                                                          "account": "staff", "policy_version": POLICY_VERSION, **extra})
     if r.is_success:
         give_second_factor(api.conn, phone)
     return r

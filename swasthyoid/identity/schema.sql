@@ -23,6 +23,9 @@ ALTER TABLE patients ADD COLUMN IF NOT EXISTS ai_chat_opt_in boolean NOT NULL DE
 -- what the patient wants to tell the next doctor (api/entries.py): one text, encrypted; NULL when there is none
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS visit_note_enc text;
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS visit_note_at timestamptz;
+-- the privacy policy and terms the person agreed to at sign-up, and when; NULL for an account from before, or made by an admin
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS policy_version text;
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS policy_accepted_at timestamptz;
 -- the patient asked for the account to be deleted (swasthyoid/erasure.py); both NULL when not, or when they took it back
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS deletion_requested_at timestamptz;
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS deletion_due_at timestamptz;
@@ -78,6 +81,9 @@ ALTER TABLE credentials ADD CONSTRAINT credentials_status_check CHECK (status IN
 ALTER TABLE users ADD COLUMN IF NOT EXISTS status_reason text;
 -- As patients.password_hash (owner decision 2026-12-25). NULL: cannot sign in until an admin sets one.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text;
+-- As patients.policy_version.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS policy_version text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS policy_accepted_at timestamptz;
 
 -- One-time codes, checked by a keyed hash. code_enc is the code sealed for the patient's own app, NULL once used.
 CREATE TABLE IF NOT EXISTS otp_codes (

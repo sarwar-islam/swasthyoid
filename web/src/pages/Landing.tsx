@@ -235,7 +235,8 @@ export function Landing() {
             {flags.devPortals && <Link to="/portals">{t("land.dev")}</Link>}
           </nav>
         </div>
-        <p className="land-wrap muted footer-note">{t("land.policy")}</p>
+        <p className="land-wrap muted footer-note"><Link to="/privacy">{t("legal.privacy")}</Link> <Link to="/terms">{t("legal.terms")}</Link>
+          <span>{t("legal.draft")}</span></p>
       </footer>
     </div>
   );

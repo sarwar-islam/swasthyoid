@@ -4,6 +4,7 @@ import { createClient, fetchTransport } from "../api/client";
 import { I18nProvider } from "../i18n/i18n";
 import { axeViolations, renderApp } from "../test-utils";
 import { ThemeProvider } from "../theme";
+import { LEGAL } from "../content/legal";
 import { ErrorBoundary } from "./Problem";
 
 afterEach(() => {
@@ -20,6 +21,21 @@ it("an unknown address says so in both languages", async () => {
     expect(document.title).toBe(`${title} · SwasthyoID`);
     expect(await axeViolations(container)).toEqual([]);
     cleanup();
+  }
+});
+
+it("the privacy policy and the terms are open to everyone, in both languages, marked as a draft", async () => {
+  for (const [path, lang, title] of [["/privacy", "bn", "গোপনীয়তা নীতি"], ["/terms", "en", "Terms of use"]] as const) {
+    const { container } = renderApp(path, { lang });
+    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeTruthy();
+    expect(screen.getByRole("note").textContent).toMatch(lang === "en" ? "Draft, pending legal review" : "আইনি পর্যালোচনা বাকি");
+    expect(document.title).toBe(`${title} · SwasthyoID`);
+    expect(await axeViolations(container)).toEqual([]);
+    cleanup();
+  }
+  for (const doc of Object.values(LEGAL)) { // neither language leaves a part or a line out
+    const shape = (lang: "bn" | "en") => doc[lang].map((s) => [s.id, s.body.map((b) => typeof b === "string" ? 1 : b.length)]);
+    expect(shape("bn")).toEqual(shape("en"));
   }
 });
 

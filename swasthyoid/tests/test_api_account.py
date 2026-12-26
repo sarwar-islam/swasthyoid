@@ -1,6 +1,7 @@
 """The patient's account page over HTTP: a new password and a new number, both with the current password. Synthetic only."""
 import pytest
 
+from swasthyoid.api.m1 import POLICY_VERSION
 from swasthyoid.tests.test_api_m1 import DOCTOR, PATIENT, V1, api, audit_reasons, login  # noqa: F401
 from swasthyoid.tests.test_api_password import GOOD, OTHER, sign_in, sign_up  # noqa: F401
 
@@ -134,7 +135,8 @@ def test_a_new_number_needs_the_password_and_signs_in_from_then_on(api, patient)
 
 def test_a_number_that_has_an_account_is_not_taken_over(api, patient):  # noqa: F811
     other = "01700000078"
-    r = api.http.post(f"{V1}/auth/password/register", json={"phone": other, "password": OTHER, "device_id": "dev-9", "profile": {
+    r = api.http.post(f"{V1}/auth/password/register", json={"phone": other, "password": OTHER, "device_id": "dev-9",
+                                                             "policy_version": POLICY_VERSION, "profile": {
         "name": "SYNTH Other", "dob": "1990-01-01", "sex": "F"}})
     assert r.status_code == 201
     r = api.http.post(f"{V1}/me/phone", headers=patient, json={"current_password": GOOD, "new_phone": other})

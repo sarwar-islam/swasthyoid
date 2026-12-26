@@ -45,6 +45,7 @@ import { PATIENT_NAV, PatientShell, StaffShell, type NavItem } from "./shells/Sh
 function part<M extends Record<string, unknown>>(load: () => Promise<M>, name: keyof M & string) {
   return lazy(() => load().then((m) => ({ default: m[name] as ComponentType<Record<string, unknown>> })));
 }
+const Legal = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Legal })));
 const doctorMod = () => import("./pages/doctor/doctor");
 const doctorOther = () => import("./pages/doctor/Other");
 const doctorAppointments = () => import("./pages/doctor/Appointments");
@@ -132,6 +133,8 @@ export function AppRoutes() {
     <Suspense fallback={<Loading lines={3} />}>
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/privacy" element={<Legal key="privacy" doc="privacy" />} />
+      <Route path="/terms" element={<Legal key="terms" doc="terms" />} />
       {flags.devPortals && <Route path="/portals" element={<PortalChooser />} />}
       <Route path="/patient/login" element={<Login key="patient" portal="patient" />} />
       <Route path="/patient/register" element={<Login key="patient-new" portal="patient" signup />} />

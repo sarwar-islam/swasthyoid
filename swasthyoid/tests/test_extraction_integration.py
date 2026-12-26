@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
 
 from swasthyoid import db
+from swasthyoid.api.m1 import POLICY_VERSION
 from swasthyoid.api.main import app
 from swasthyoid.capture import extraction
 from swasthyoid.tests import images
@@ -59,7 +60,7 @@ def prod(monkeypatch, tmp_path):
 
 def patient(prod, phone="+8801700000001"):
     r = prod.http.post(f"{V1}/auth/password/register", json={
-        "phone": phone, "password": "synthetic pass 1", "device_id": "dev-1",
+        "phone": phone, "password": "synthetic pass 1", "device_id": "dev-1", "policy_version": POLICY_VERSION,
         "profile": {"name": "Synthetic Patient", "dob": "1950-01-01", "sex": "F"}})
     assert r.status_code == 201, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}

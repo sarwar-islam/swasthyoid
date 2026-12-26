@@ -64,6 +64,7 @@ describe("M1 doctor sign-in and BMDC status", () => {
     type("Mobile number", "+8801900000099");
     type("Password", "a synthetic one");
     expect(screen.queryByLabelText("Day")).toBeNull(); // staff give a name only
+    fireEvent.click(screen.getByRole("checkbox", { name: /I have read and accept/ }));
     click("Create account");
     await secondStep(); // the first time: setting it up
     fireEvent.click(await screen.findByRole("checkbox", { name: "I have kept these codes" }));

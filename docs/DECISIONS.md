@@ -3700,3 +3700,7 @@ password recovery for patients stay out, by the same request.
   only for a patient whose day has come and who is named in that transaction; the database checks it, not only the code. **The audit log stays whole**,
   because it is append-only and hash-chained: it keeps a random patient id that no other row explains. LEGAL-PENDING: the 14 days, and whether the log may keep
   the device id and address of past sign-ins.
+- **Privacy policy and terms** (`/privacy`, `/terms`; text in `web/src/content/legal.ts`): written from what the code does, marked "Draft, pending legal
+  review". A new account must tick an empty box; the server refuses the sign-up without the current version and keeps the version and the time
+  (`patients.policy_version`, `users.policy_version`). When the text changes, change the version in `web/src/policy.ts` and `api/m1.py` together (a test
+  compares them). Accounts from before, and staff an admin adds, have no version: whether they must be asked is part of the legal question.
