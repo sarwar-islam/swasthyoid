@@ -89,6 +89,12 @@ def verify_stored(conn, head=GENESIS):
     return None if bad is None else rows[bad]["seq"]
 
 
+def count_last_day(conn, action, patient_id=None):
+    """How often `action` was allowed in the last 24 hours, for this patient or for everyone: a usage limit, not an access check."""
+    return conn.execute("SELECT count(*) FROM audit_logs WHERE action = %s AND result = 'allow' AND at > clock_timestamp() - interval '24 hours' "
+                        "AND (%s::uuid IS NULL OR patient_id = %s)", [action, patient_id, patient_id]).fetchone()[0]
+
+
 # ---- The admin's view of the log (B5; owner decisions 2026-11-16): metadata only. No name, phone, IP, device, user agent or
 # full id leaves through it; people and records are keyed references that cannot be joined back without HMAC_KEY.
 

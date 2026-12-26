@@ -4,6 +4,7 @@ import { CSRF_HEADER, createClient, type Client, type Transport } from "./api/cl
 import type { TokenPair } from "./api/types";
 import { ConfirmDialog, Loading } from "./components/ui";
 import { useI18n } from "./i18n/i18n";
+import { forget } from "./offline";
 
 export interface Claims {
   sub: string;
@@ -180,6 +181,7 @@ export function SessionProvider({ transport, initialToken = null, children }:
     if (role) {
       store(signedOutKey(accountOf(role)), "1");
       settle(accountOf(role));
+      if (role === "patient") forget(); // the offline copy goes with a sign-out by hand, not with the idle one
     }
     try {
       if (tokenRef.current) await api.request("POST", path);

@@ -20,6 +20,14 @@ export const dailyFile = (id: string, times: string[], title: string, now = new 
     "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${title}`, "TRIGGER:PT0M", "END:VALARM", "END:VEVENT"]), "END:VCALENDAR", ""].join("\r\n");
 };
 
+/** One booked time, with an alert an hour before. The same appointment keeps its UID. */
+export const appointmentFile = (id: string, start: string, end: string, title: string, now = new Date()) => {
+  const utc = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SwasthyoID//Appointment//EN", "BEGIN:VEVENT",
+    `UID:${id}@swasthyoid`, `DTSTAMP:${utc(now)}`, `DTSTART:${utc(new Date(start))}`, `DTEND:${utc(new Date(end))}`, `SUMMARY:${title}`,
+    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${title}`, "TRIGGER:-PT1H", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+};
+
 /** Saves a written follow-up date as a calendar file; the phone does the reminding. A calendar is often synced and shown on a lock
  * screen, so the file holds the date only: no name, doctor, illness or medicine. `date` is YYYY-MM-DD. */
 export function AddToCalendar({ date }: { date: string }) {

@@ -3,7 +3,7 @@ import { bn, en, type Key } from "./strings";
 
 export type Lang = "bn" | "en";
 const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
-const LANG_KEY = "swasthyoid.lang"; // a display preference only; no health data is ever kept in browser storage
+const LANG_KEY = "swasthyoid.lang"; // a display preference only; health data is in browser storage only as the encrypted offline copy (offline.ts)
 
 /** ASCII digits in `text` as Bangla digits (০-৯). Everything else is unchanged. */
 export function toBanglaDigits(text: string): string {
@@ -41,6 +41,22 @@ export function formatDateTime(iso: string, lang: Lang): string {
   return localDigits(new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric",
     hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso)), lang); // 24-hour: no Latin AM/PM in Bangla
 }
+
+const DAY_PARTS: Array<[number, string]> = [[4, "রাত"], [6, "ভোর"], [12, "সকাল"], [16, "দুপুর"], [18, "বিকাল"], [20, "সন্ধ্যা"], [24, "রাত"]];
+
+/** An appointment's day in Bangladesh, wherever the phone is: "Monday 28 December". */
+export function formatDay(iso: string, lang: Lang): string {
+  return new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));
+}
+
+/** Its clock time in Bangladesh as people say it: "সকাল ১০:৩০", "10:30 am". */
+export function formatTime(iso: string, lang: Lang): string {
+  const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso)).split(":");
+  const clock = `${Number(h) % 12 || 12}:${m}`;
+  return lang === "bn" ? `${DAY_PARTS.find(([end]) => Number(h) < end)![1]} ${toBanglaDigits(clock)}` : `${clock} ${Number(h) < 12 ? "am" : "pm"}`;
+}
+
+export const formatSlot = (iso: string, lang: Lang) => `${formatDay(iso, lang)}, ${formatTime(iso, lang)}`;
 
 function readLang(): Lang {
   try {

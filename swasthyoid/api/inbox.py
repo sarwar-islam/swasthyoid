@@ -38,7 +38,7 @@ def _views(conn, rows):
                     "read_at": r["read_at"], "actor_name": names.get(actor),
                     "categories": c[2] if c else [], "facility": r["payload"].get("facility"),
                     "reading_id": r["payload"].get("reading_id"), "device": r["payload"].get("device"),
-                    "time": r["payload"].get("time"),
+                    "time": r["payload"].get("time"), "starts_at": r["payload"].get("starts_at"),
                     "message": messages.get(r["payload"].get("rule_version_id") or "")})
     return out
 

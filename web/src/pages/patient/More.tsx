@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, BriefcaseMedical, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, FlaskConical, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, MessageSquareText, Pill, Siren, Stethoscope, Syringe, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, BriefcaseMedical, CalendarClock, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, FlaskConical, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, MessageSquareText, Pill, Siren, Stethoscope, Syringe, UserRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { LanguageToggle, ThemeSelect, useNarrow } from "../../components/Controls";
 import { Sessions } from "../../components/Sessions";
@@ -9,12 +9,14 @@ import type { Key } from "../../i18n/strings";
 import { saveFile } from "../../save";
 import { useSession } from "../../session";
 import { SignOut } from "../../shells/Shells";
+import { OfflineSetup } from "./Offline";
 
 export interface Tile { to: string; title: Key; desc: Key; icon: LucideIcon; flag?: keyof typeof flags }
 
 const GROUPS: Array<{ id: string; title: Key; tiles: Tile[] }> = [
   { id: "care", title: "home.care", tiles: [
     { to: "/patient/care", title: "pc.title", desc: "pc.desc", icon: Stethoscope },
+    { to: "/patient/appointments", title: "nav.appointments", desc: "apt.desc", icon: CalendarClock },
     { to: "/patient/help", title: "more.help", desc: "more.help.desc", icon: LifeBuoy },
     { to: "/patient/vitals", title: "more.vitals", desc: "more.vitals.desc", icon: HeartPulse },
     { to: "/patient/reminders", title: "more.reminders", desc: "more.reminders.desc", icon: AlarmClock },
@@ -60,7 +62,7 @@ export function More() {
   const narrow = useNarrow();
   const [exported, setExported] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  // W2: the server builds the file; the browser saves it (nothing is kept in browser storage)
+  // W2: the server builds the file; the browser saves it (nothing of it is kept in browser storage)
   const download = async () => {
     setError(null);
     setExported(false);
@@ -83,6 +85,7 @@ export function More() {
         {exported && <p className="ok-note" role="status">{t("more.export.done")}</p>}
         <ErrorNote error={error} />
       </section>
+      <OfflineSetup />
       <Sessions />
     </>
   );

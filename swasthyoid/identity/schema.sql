@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS patients (
 
 -- A patient's password (identity/passwords.py): salt and scrypt hash.
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS password_hash text;
+-- may a question and the entries it is about go to a cloud AI (swasthyoid/ask.py): a choice of its own, off until the patient says yes
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS ai_chat_opt_in boolean NOT NULL DEFAULT false;
 -- what the patient wants to tell the next doctor (api/entries.py): one text, encrypted; NULL when there is none
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS visit_note_enc text;
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS visit_note_at timestamptz;

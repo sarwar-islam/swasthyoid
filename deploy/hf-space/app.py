@@ -151,6 +151,8 @@ def extract_worker():
 
 
 def start_workers():
+    if os.environ.get("CHAT_EVAL") == "1":  # once per start: which free model answers questions best; the result goes to this log
+        threading.Thread(target=run, args=("-m", "swasthyoid.devtools.chat_eval"), daemon=True).start()
     # made-up names only (FRD Q1 is open): the demo's alert needs a catalog; any real medicine is reported as not checked
     keep("safety", "swasthyoid.workers.safety", SAFETY_POLL_SECONDS="10",
          DRUG_CATALOG_PATH=str(ROOT / "swasthyoid/devtools/synthetic_catalog.csv"),

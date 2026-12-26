@@ -105,8 +105,7 @@ def test_illegal_changes_are_rejected(conn):
 
 @pytest.mark.parametrize("bad", [
     {"purpose": "MARKETING"},
-    {"purpose": "APPOINTMENT"},  # removed in FRD v4, with REFERRAL and DISPENSING
-    {"purpose": "REFERRAL"},
+    {"purpose": "REFERRAL"},  # removed in FRD v4, with DISPENSING
     {"purpose": "DISPENSING"},
     {"allowed_categories": set()},
     {"grantee_role": ""},

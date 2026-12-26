@@ -1,7 +1,7 @@
 import { KeyRound, QrCode, Send } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import type { DoctorConsent, DoctorQrConsent } from "../../api/types";
 import { ErrorNote, Section } from "../../components/ui";
 import { toAsciiDigits, useI18n } from "../../i18n/i18n";
@@ -84,7 +84,7 @@ export function Patients() {
   const me = useMe();
   const { open, remember } = useOpenPatients();
   const navigate = useNavigate();
-  const [healthId, setHealthId] = useState("");
+  const [healthId, setHealthId] = useState<string>(useLocation().state?.healthId ?? ""); // set by the appointments page
   const [categories, setCategories] = useState<string[]>(["timeline"]);
   const [method, setMethod] = useState<"otp" | "qr">("qr");
   const [pending, setPending] = useState<DoctorConsent | DoctorQrConsent | null>(null);

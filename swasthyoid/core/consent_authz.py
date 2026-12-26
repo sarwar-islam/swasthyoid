@@ -16,10 +16,11 @@ from psycopg.rows import dict_row
 from swasthyoid import pii
 from swasthyoid.core import audit
 
-# FRD v4: APPOINTMENT, REFERRAL and DISPENSING went with M12, M9 and M11 (DECISIONS.md, "Scope reduction").
+# FRD v4: REFERRAL and DISPENSING went with M9 and M11 (DECISIONS.md, "Scope reduction"). APPOINTMENT came back on 2026-12-26 in
+# a smaller form: a doctor reads one booking request, never the record (appointments/service.py).
 # ASSISTED_CAPTURE (B4b, owner approval 2026-11-16): a verifier's short session for a present patient, opened by the code
 # the patient reads out (FRD M3).
-PURPOSES = {"TIMELINE", "EMERGENCY", "CLOUD_AI", "CAREGIVER", "ASSISTED_CAPTURE"}
+PURPOSES = {"TIMELINE", "EMERGENCY", "CLOUD_AI", "CAREGIVER", "ASSISTED_CAPTURE", "APPOINTMENT"}
 
 # Consent state machine, FRD section 4.1, plus pending -> declined (the patient says no;
 # FRD change recorded in docs/DECISIONS.md). expired, revoked and declined are terminal.
@@ -302,11 +303,12 @@ def expire_pending_sessions(conn, *, grantee_id, patient_id):
                        [grantee_id, patient_id], "expired", "expire", grantee_id)
 
 
-def end_session(conn, consent_id, *, grantee_id):
-    """The verifier ends their own active session (active -> revoked). Raises LookupError for anyone else's."""
+def end_session(conn, consent_id, *, grantee_id, purpose="ASSISTED_CAPTURE"):
+    """The grantee gives up their own access (active -> revoked): a verifier's session, or a doctor's view of an appointment they
+    declined or cancelled. Raises LookupError for anyone else's."""
     with conn.transaction():
         row = get(conn, consent_id)
-        if row is None or row["purpose"] != "ASSISTED_CAPTURE" or row["grantee_id"] != UUID(str(grantee_id)):
+        if row is None or row["purpose"] != purpose or row["grantee_id"] != UUID(str(grantee_id)):
             raise LookupError("session not found")
         if row["status"] != "active":
             return row
@@ -516,11 +518,15 @@ def list_for_caregiver(conn, caregiver_id):
     ).fetchall()
 
 
-def set_cloud_ai(conn, patient_id, opt_in, *, device_id=None, context=None):
-    """The patient's own choice to let unreadable pages go to the cloud AI (capture/gemini.py). The change and its audit
-    entry (cloud_ai.opt_in / cloud_ai.opt_out) are written together. Off is always allowed; the caller checks that a
+_AI_CHOICES = {"pages": ("cloud_ai_opt_in", "cloud_ai."), "chat": ("ai_chat_opt_in", "cloud_ai.chat_")}
+
+
+def set_cloud_ai(conn, patient_id, opt_in, *, what="pages", device_id=None, context=None):
+    """The patient's own choice to let unreadable pages (capture/gemini.py) or, apart from it, questions about the record ("chat",
+    swasthyoid/ask.py) go to the cloud AI. The change and its audit entry (cloud_ai.opt_in, cloud_ai.chat_opt_out) are written together. Off is always allowed; the caller checks that a
     provider is configured before allowing on."""
+    column, action = _AI_CHOICES[what]
     with conn.transaction():
-        conn.execute("UPDATE patients SET cloud_ai_opt_in = %s WHERE id = %s", [opt_in, patient_id])
-        audit.append(conn, action="cloud_ai.opt_in" if opt_in else "cloud_ai.opt_out", result="allow", actor_id=patient_id,
+        conn.execute(f"UPDATE patients SET {column} = %s WHERE id = %s", [opt_in, patient_id])
+        audit.append(conn, action=action + ("opt_in" if opt_in else "opt_out"), result="allow", actor_id=patient_id,
                      actor_role="patient", patient_id=patient_id, purpose="CLOUD_AI", device_id=device_id, **(context or {}))

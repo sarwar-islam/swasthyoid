@@ -1,6 +1,6 @@
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
-  AccessEntry, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
+  AccessEntry, Appointment, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
   ChangePasswordBody, ChangePhoneBody, EmergencyReview, EmergencySession, ExtractedField, ExtractionResponse, FieldRow, Me, Medicine, MedicineInfo, MedicineSearch, LabTest, LabTestInfo, SameMedicines, SharedIngredients, SimilarMedicine, NotificationKind, PasswordLoginBody, PatientProfile, PatientNotification, SignUpBody, VaccinationEntry, VisitNote,
   QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
   Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
@@ -167,7 +167,7 @@ function fieldsOf(text: string): { fields: ReviewResponse["fields"]; unclear: st
 function createState() {
   const now = Date.now();
   const iso = (offsetHours: number) => new Date(now + offsetHours * 3600_000).toISOString();
-  const me: Me = { id: MOCK_PATIENT_ID, health_id: "SID-4827190356", name: "সিনথেটিক রোগী", language: "bn", cloud_ai_opt_in: false,
+  const me: Me = { id: MOCK_PATIENT_ID, health_id: "SID-4827190356", name: "সিনথেটিক রোগী", language: "bn", cloud_ai_opt_in: false, ai_chat_opt_in: false,
                 dob: "1990-01-01", sex: "F", phone_tail: MOCK_PHONE.slice(-4), created_at: "2026-11-01T09:00:00Z",
                 has_password: true, cloud_ai_available: false };
   const consents: Consent[] = [
@@ -263,13 +263,25 @@ function createState() {
     if (status === "pending") codes.set(c.id, { sentAt: now, tries: 0, used: false });
   });
 
+  // the mock doctor's free times two days from now (10:00 to 11:20 in Bangladesh), the first asked for by another fictional patient
+  const day = new Date(now + (48 + 6) * 3600_000).toISOString().slice(0, 10);
+  const slots = [0, 1, 2, 3].map((i) => ({ id: `slot-${i + 1}`, doctor_id: DOCTOR_ID,
+    starts_at: new Date(Date.parse(`${day}T10:00:00+06:00`) + i * 20 * 60_000).toISOString(),
+    ends_at: new Date(Date.parse(`${day}T10:20:00+06:00`) + i * 20 * 60_000).toISOString() }));
+  const appointments = [{ id: "apt-other", slot_id: "slot-1", patient_id: MOCK_OTHERS.full.id as string, consent_id: "c-apt-other",
+    reason: "SYNTH reason: check-up" as string | null, status: "requested" as Appointment["status"] }];
+  consents.push({ id: "c-apt-other", grantee_id: DOCTOR_ID, grantee_role: "doctor", purpose: "APPOINTMENT", allowed_categories: ["appointment"],
+    status: "active", activated_at: iso(-1), expires_at: slots[0].ends_at, created_at: iso(-1), grantee_name: "ডা. সিনথেটিক চিকিৎসক",
+    grantee_phone_tail: null, requested_days: null });
+  patientOf["c-apt-other"] = MOCK_OTHERS.full.id;
+
   const review = (id: string, hoursAgo: number, reason: string, fields: EmergencyReview["fields_shown"]): EmergencyReview => ({
     id, doctor_id: DOCTOR_ID, doctor_name: "ডা. সিনথেটিক চিকিৎসক", reason, facility: "Synthetic General Hospital",
     opened_at: iso(hoursAgo - 2), closed_at: iso(hoursAgo), fields_shown: fields, status: "review_pending", note: null, reviewed_at: null,
     capability_suspended: false });
 
   return { me, consents, history, documents, extractions, timeline, phones: new Set([MOCK_PHONE]), passwords: new Map([[MOCK_PHONE, MOCK_PASSWORD]]), account: MOCK_PHONE /* the number signed in last */, reviews: {} as Record<string, ReviewResponse["fields"]>, texts: {} as Record<string, { bn: string; en: string }>,
-           visitNote: { text: "", written_at: null } as VisitNote, vitals, reminders, emergency, triage: {} as Record<string, number>, records, histories, patientOf, codes,
+           visitNote: { text: "", written_at: null } as VisitNote, slots, appointments, vitals, reminders, emergency, triage: {} as Record<string, number>, records, histories, patientOf, codes,
            // P6: what each reading id was saved with (its fingerprint) and its evaluation, for idempotent retries
            vitalSaved: Object.fromEntries(vitals.map((v) => [v.id, { fingerprint: "", evaluation: notEvaluated("no_applicable_threshold") }])) as
              Record<string, { fingerprint: string; evaluation: VitalEvaluation }>,
@@ -685,7 +697,7 @@ export function mockTransport(): Transport {
   const consentFor = (r: ApiRequest, patientId: string, category: "timeline" | "documents" | "safety", action: string): ApiResponse | null => {
     const doctor = doctorOf(r);
     if (!doctor) return error(403, "role_not_allowed", "You are not allowed to do this.");
-    const c = s.consents.find((x) => x.grantee_id === doctor.id && s.patientOf[x.id] === patientId && x.status === "active"
+    const c = s.consents.find((x) => x.purpose === "TIMELINE" && x.grantee_id === doctor.id && s.patientOf[x.id] === patientId && x.status === "active"
       && x.expires_at !== null && Date.parse(x.expires_at) > Date.now());
     const reason = !c ? "consent_required" : !c.allowed_categories.includes(category) ? "category_not_allowed" : null;
     record(doctor, action, reason ? "deny" : "allow", reason, c?.id ?? null, patientId);
@@ -694,7 +706,7 @@ export function mockTransport(): Transport {
   /** Whether the consent consentFor judged ALSO covers `category`; no audit entry (the read itself was audited). */
   const covers = (r: ApiRequest, patientId: string, category: "timeline" | "documents" | "safety") => {
     const doctor = doctorOf(r);
-    const c = doctor && s.consents.find((x) => x.grantee_id === doctor.id && s.patientOf[x.id] === patientId && x.status === "active"
+    const c = doctor && s.consents.find((x) => x.purpose === "TIMELINE" && x.grantee_id === doctor.id && s.patientOf[x.id] === patientId && x.status === "active"
       && x.expires_at !== null && Date.parse(x.expires_at) > Date.now());
     return !!c && c.allowed_categories.includes(category);
   };
@@ -770,7 +782,115 @@ export function mockTransport(): Transport {
   };
   const short = (id: string | null) => (id ? id.replace(/^[a-z]+-/, "").slice(0, 8) : null); // a pseudonymous reference, never a name
 
+  // ---- appointments, as the server (appointments/service.py)
+  type Booking = (typeof s.appointments)[number];
+  const holds = (a: Booking) => a.status === "requested" || a.status === "approved";
+  const slotOf = (a: Booking) => s.slots.find((x) => x.id === a.slot_id)!;
+  const takenSlot = (id: string) => s.appointments.some((a) => a.slot_id === id && holds(a));
+  const appointmentView = (a: Booking) => {
+    const slot = slotOf(a);
+    const status: Appointment["status"] = holds(a) && live(slot.ends_at) && s.staff[slot.doctor_id].status !== "verified" ? "doctor_unavailable"
+      : a.status === "requested" && !live(slot.starts_at) ? "lapsed" : a.status;
+    return { id: a.id, status, starts_at: slot.starts_at, ends_at: slot.ends_at, reason: a.reason };
+  };
+  const slotDoctor = (r: ApiRequest): StaffMe | ApiResponse => {
+    const doctor = doctorOf(r);
+    return !who(r) ? unauthenticated : !doctor ? roleDenied() : doctor.status !== "verified" ? error(403, "user_not_verified", "You are not allowed to do this.") : doctor;
+  };
+  /** C1 (APPOINTMENT) then the audit entry, for one appointment's patient. */
+  const mayRead = (doctor: StaffMe, a: Booking, action: string) => {
+    const c = s.consents.find((x) => x.id === a.consent_id && x.status === "active" && live(x.expires_at));
+    audit(a.patient_id, { actor_id: doctor.id, actor_role: "doctor", action, purpose: "APPOINTMENT", result: c ? "allow" : "deny",
+                          reason: c ? null : "consent_required", consent_id: c?.id ?? null, actor_name: doctor.name });
+    return Boolean(c);
+  };
+  const answerAppointment = (r: ApiRequest, id: string, verb: "approve" | "decline" | "cancel"): ApiResponse => {
+    const patient = authed(r) && verb === "cancel";
+    const doctor = patient ? null : slotDoctor(r);
+    if (doctor && !isUser(doctor)) return doctor;
+    const a = s.appointments.find((x) => x.id === id && (doctor ? slotOf(x).doctor_id === doctor.id : x.patient_id === MOCK_PATIENT_ID));
+    if (!a || (doctor && !mayRead(doctor, a, `POST /appointments/{appointment_id}/${verb}`))) return error(404, "not_found", "No appointment with this id.");
+    const slot = slotOf(a);
+    if (!live(slot.ends_at) || !(verb === "cancel" ? holds(a) : a.status === "requested") || (verb === "approve" && !live(slot.starts_at))) {
+      return error(409, "appointment_closed", "This appointment can no longer be changed.");
+    }
+    a.status = verb === "approve" ? "approved" : verb === "decline" ? "declined" : doctor ? "cancelled_by_doctor" : "cancelled_by_patient";
+    if (verb !== "approve") s.consents.find((c) => c.id === a.consent_id)!.status = "revoked";
+    if (doctor) {
+      notify(verb === "approve" ? "appointment_approved" : verb === "decline" ? "appointment_declined" : "appointment_cancelled", doctor.name, ["appointment"],
+             null, a.patient_id, { starts_at: slot.starts_at });
+    }
+    return ok({ id: a.id, status: a.status });
+  };
+
   const routes: Array<[Method, string, Handler]> = [
+    ["GET", "/appointments/doctors", (r) => (!authed(r) ? (who(r) ? roleDenied() : unauthenticated) : ok(Object.values(s.staff)
+      .filter((u) => u.role === "doctor" && u.status === "verified")
+      .map((u) => ({ doctor_id: u.id, name: u.name, slots: s.slots.filter((x) => x.doctor_id === u.id && live(x.starts_at) && !takenSlot(x.id))
+        .map(({ id, starts_at, ends_at }) => ({ id, starts_at, ends_at })) }))
+      .filter((d) => d.slots.length > 0)))],
+    ["GET", "/appointments/slots", (r) => {
+      const doctor = slotDoctor(r);
+      return isUser(doctor) ? ok(s.slots.filter((x) => x.doctor_id === doctor.id && live(x.ends_at)).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+        .map(({ id, starts_at, ends_at }) => ({ id, starts_at, ends_at, taken: takenSlot(id) }))) : doctor;
+    }],
+    ["POST", "/appointments/slots", (r) => {
+      const doctor = slotDoctor(r);
+      if (!isUser(doctor)) return doctor;
+      const b = r.body as { date: string; start: string; end: string; minutes: number };
+      const [from, to] = [b.start, b.end].map((x) => Date.parse(`${b.date}T${x}:00+06:00`));
+      const step = b.minutes * 60_000;
+      if (!(from + step <= to) || ![10, 15, 20, 30, 60].includes(b.minutes) || from > Date.now() + 90 * 86_400_000) return error(422, "invalid_request", "Check the times.");
+      const starts = Array.from({ length: Math.floor((to - from) / step) }, (_, i) => from + i * step).filter((x) => x > Date.now());
+      if (!starts.length) return error(422, "slot_in_past", "This time has passed.");
+      if (s.slots.some((x) => x.doctor_id === doctor.id && Date.parse(x.starts_at) < starts.at(-1)! + step && Date.parse(x.ends_at) > starts[0])) {
+        return error(409, "slot_overlap", "You already have slots in this time.");
+      }
+      s.slots.push(...starts.map((x) => ({ id: `slot-${crypto.randomUUID().slice(0, 8)}`, doctor_id: doctor.id, starts_at: new Date(x).toISOString(),
+                                           ends_at: new Date(x + step).toISOString() })));
+      return ok({ opened: starts.length }, 201);
+    }],
+    ["DELETE", "/appointments/slots/{id}", (r, p) => {
+      const doctor = slotDoctor(r);
+      if (!isUser(doctor)) return doctor;
+      const i = s.slots.findIndex((x) => x.id === p.id && x.doctor_id === doctor.id);
+      if (i < 0) return error(404, "not_found", "No slot with this id.");
+      if (takenSlot(p.id)) return error(409, "slot_taken", "Someone already holds this slot.");
+      if (s.appointments.some((a) => a.slot_id === p.id)) s.slots[i] = { ...s.slots[i], doctor_id: "removed" }; // an old request still shows its time
+      else s.slots.splice(i, 1);
+      return ok(null, 204);
+    }],
+    ["GET", "/appointments", (r) => {
+      const later = (a: Booking, b: Booking) => slotOf(b).starts_at.localeCompare(slotOf(a).starts_at);
+      if (authed(r)) return ok(s.appointments.filter((a) => a.patient_id === MOCK_PATIENT_ID).sort(later)
+        .map((a) => ({ ...appointmentView(a), doctor_name: s.staff[DOCTOR_ID].name })));
+      const doctor = slotDoctor(r);
+      if (!isUser(doctor)) return doctor;
+      return ok(s.appointments.filter((a) => slotOf(a).doctor_id === doctor.id && holds(a) && live(slotOf(a).ends_at)).sort((a, b) => later(b, a))
+        .filter((a) => mayRead(doctor, a, "GET /appointments"))
+        .map((a) => ({ ...appointmentView(a), patient_name: s.records[a.patient_id].name, health_id: s.records[a.patient_id].health_id })));
+    }],
+    ["POST", "/appointments", (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const b = r.body as { slot_id: string; reason?: string };
+      const slot = s.slots.find((x) => x.id === b.slot_id);
+      const doctor = slot && s.staff[slot.doctor_id];
+      if (!slot || doctor?.status !== "verified" || !live(slot.starts_at)) return error(409, "slot_not_open", "This slot is no longer open.");
+      const mine = s.appointments.filter((a) => a.patient_id === MOCK_PATIENT_ID && holds(a) && live(slotOf(a).ends_at));
+      if (mine.some((a) => slotOf(a).doctor_id === slot.doctor_id)) return error(409, "already_booked", "You already have an appointment or a request with this doctor.");
+      if (mine.length >= 5) return error(409, "too_many_open", "Too many open requests. Cancel one first.");
+      if (takenSlot(slot.id)) return error(409, "slot_taken", "Someone already holds this slot.");
+      const c: Consent = { id: `c-${crypto.randomUUID().slice(0, 8)}`, grantee_id: doctor.id, grantee_role: "doctor", purpose: "APPOINTMENT",
+        allowed_categories: ["appointment"], status: "active", activated_at: new Date().toISOString(), expires_at: slot.ends_at,
+        created_at: new Date().toISOString(), grantee_name: doctor.name, grantee_phone_tail: null, requested_days: null };
+      s.consents.unshift(c);
+      s.patientOf[c.id] = MOCK_PATIENT_ID;
+      const id = `apt-${crypto.randomUUID().slice(0, 8)}`;
+      s.appointments.push({ id, slot_id: slot.id, patient_id: MOCK_PATIENT_ID, consent_id: c.id, reason: b.reason?.trim() || null, status: "requested" });
+      return ok({ status: "requested", id }, 201);
+    }],
+    ...(["approve", "decline", "cancel"] as const).map((verb): [Method, string, Handler] =>
+      ["POST", `/appointments/{id}/${verb}`, (r, p) => answerAppointment(r, p.id, verb)]),
     ["GET", "/health", () => ok({ status: "ok" })],
     // W2, as the server: logout ends this session at once; logout-all also every session this mock issued to the account
     ["POST", "/auth/logout", (r) => {
@@ -916,6 +1036,27 @@ export function mockTransport(): Transport {
       if (on && !s.me.cloud_ai_available) return error(409, "cloud_ai_unavailable", "Cloud AI is not set up on this server.");
       s.me.cloud_ai_opt_in = on;
       return ok(s.me);
+    }],
+    ["PUT", "/me/ai-chat", (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const on = (r.body as { opt_in?: unknown })?.opt_in;
+      if (typeof on !== "boolean") return error(422, "invalid_request", "opt_in must be true or false.");
+      if (on && !s.me.cloud_ai_available) return error(409, "cloud_ai_unavailable", "Cloud AI is not set up on this server.");
+      s.me.ai_chat_opt_in = on;
+      return ok(s.me);
+    }],
+    // MOCK ONLY: no model here. One fixed sentence around the newest entry of the kind asked for, in the server's answer shape.
+    ["POST", "/me/ask", (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      if (!s.me.ai_chat_opt_in) return error(403, "ai_chat_off", "You have not turned the AI on.");
+      const { question, language } = r.body as { question: string; language: "bn" | "en" };
+      if (/should|উচিত/i.test(question)) return ok({ kind: "advice", parts: null, sources: [], left_out: 0 });
+      const type = /pressure|প্রেশার/i.test(question) ? "vital_reading" : /allerg|অ্যালার্জি/i.test(question) ? "allergy" : null;
+      const e = s.timeline.filter((x) => x.event_type === type && !s.timeline.some((y) => y.supersedes === x.event_id)).sort((a, b) => b.date.localeCompare(a.date))[0];
+      if (!e) return ok({ kind: "none", parts: null, sources: [], left_out: 0 });
+      const field = type === "allergy" ? "allergy_text" : "value";
+      return ok({ kind: "record", sources: [e.event_id], left_out: 0, parts: [language === "bn" ? "রেকর্ডে লেখা আছে: " : "Your record says: ",
+        { event_id: e.event_id, field, value: e.payload[field] }, " (", { event_id: e.event_id, field: "date", value: e.date }, ")"] });
     }],
     ["PUT", "/me/profile", (r) => {
       if (!authed(r)) return unauthenticated;
@@ -1107,6 +1248,7 @@ export function mockTransport(): Transport {
       if (!c) return error(404, "not_found", "No consent with this id.");
       if (c.status !== "active") return error(409, "not_revocable", "This consent is not active.");
       c.status = "revoked";
+      for (const a of s.appointments) if (a.consent_id === c.id && holds(a)) a.status = "cancelled_by_patient";
       return ok(c);
     }],
     ["GET", "/me/access-history", (r) => (authed(r) ? ok(s.history) : unauthenticated)],
@@ -1295,7 +1437,7 @@ export function mockTransport(): Transport {
       return ok({ format: "swasthyoid-export", exported_at: new Date().toISOString(), profile: s.me,
                   events: (s.records[MOCK_PATIENT_ID]?.timeline ?? []).filter((e) => !home.has(e.event_id)),
                   patient_reported: { vitals: s.vitals, vaccinations, visit_note: s.visitNote.text ? s.visitNote : null }, reminders: s.reminders, consents: s.consents.filter((c) => s.patientOf[c.id] === MOCK_PATIENT_ID),
-                  access_history: s.history, not_included: ["document_images"] });
+                  access_history: s.history, appointments: s.appointments.filter((a) => a.patient_id === MOCK_PATIENT_ID).map(appointmentView), not_included: ["document_images"] });
     }],
     // V5: patients only; anyone else signed in is refused by role, as the server
     ["GET", "/vitals", (r) => (authed(r) ? ok([...s.vitals].sort((a, b) => b.recorded_at.localeCompare(a.recorded_at)))

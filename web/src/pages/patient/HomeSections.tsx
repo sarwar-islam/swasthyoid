@@ -1,14 +1,15 @@
 import { AlarmClock, CalendarClock, Check, Droplet, Eye, HeartPulse, IdCard, Siren, SkipForward, Stethoscope, TriangleAlert, Weight, Activity, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import type { AccessEntry, Consent, DocumentView, EmergencyProfile, Reminder, ReminderLogAction, TimelineEvent, VitalType } from "../../api/types";
+import type { AccessEntry, Appointment, Consent, DocumentView, EmergencyProfile, Reminder, ReminderLogAction, TimelineEvent, VitalType } from "../../api/types";
 import { AddToCalendar } from "../../components/AddToCalendar";
 import { TimeLeft } from "../../components/clock";
 import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge, RowLink, Section, StatusChip } from "../../components/ui";
 import { flags } from "../../flags";
-import { formatDate, formatDateTime, formatNumber, localDigits, useI18n } from "../../i18n/i18n";
+import { formatDate, formatDateTime, formatNumber, formatSlot, localDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
+import { isLive } from "./Appointments";
 import { outcomeOf, partOf } from "./Consent";
 import { Viewer } from "./ReadingCheck";
 import { currentOf } from "./Timeline";
@@ -132,9 +133,12 @@ export function MedicinesToday() {
   );
 }
 
-/** Dates a doctor wrote on a checked paper to come back on. SwasthyoID books nothing (FRD v4 removed appointments), and says so. */
+/** The patient's appointments, then the dates a doctor wrote on a checked paper to come back on: those are not bookings, and it says so. */
 export function UpcomingVisits({ events }: { events: Load<TimelineEvent[]> }) {
   const { t, lang } = useI18n();
+  const { api } = useSession();
+  const booked = useLoad(() => api.request<Appointment[]>("GET", "/appointments"), []);
+  const next = booked.data?.filter(isLive).reverse().slice(0, 3) ?? [];
   const all = currentOf(events.data ?? []);
   const dateOf = (e: TimelineEvent) => e.payload.follow_up_date ?? e.date;
   const coming = all.filter((e) => e.event_type === "follow_up" && e.verification_status === "document_verified" && dateOf(e) >= bdDay(new Date()))
@@ -142,7 +146,11 @@ export function UpcomingVisits({ events }: { events: Load<TimelineEvent[]> }) {
   return (
     <Section id="visits" title={t("home.visits")}>
       {events.loading && <Loading lines={2} />}
-      {events.data && coming.length === 0 && <Empty icon={CalendarClock} to="/patient/capture" action="nav.capture">{t("home.visits.none")}</Empty>}
+      <ErrorNote error={booked.error} onRetry={booked.reload} />
+      {next.length > 0 && <ul className="rows">{next.map((a) => (
+        <li key={a.id}><RowLink to="/patient/appointments" icon={CalendarClock} title={formatSlot(a.starts_at, lang)}>
+          <span className="muted">{a.doctor_name} · {t(`apt.status.${a.status}`)}</span></RowLink></li>))}</ul>}
+      {events.data && coming.length === 0 && next.length === 0 && <Empty icon={CalendarClock} to="/patient/capture" action="nav.capture">{t("home.visits.none")}</Empty>}
       <ul className="stack-list">
         {coming.slice(0, 3).map((e) => {
           const paper = all.find((x) => x.event_type === "prescription" && x.source_document_id && x.source_document_id === e.source_document_id)?.payload;

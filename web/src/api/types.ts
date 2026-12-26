@@ -46,6 +46,7 @@ export interface Me {
   name: string;
   language: "bn" | "en";
   cloud_ai_opt_in: boolean;
+  ai_chat_opt_in: boolean; // questions to the cloud AI (PUT /me/ai-chat): a choice apart from the photos
   dob: string; // YYYY-MM-DD
   sex: string;
   phone_tail: string; // the last four digits only (UX-1)
@@ -54,9 +55,38 @@ export interface Me {
   cloud_ai_available?: boolean; // the server has a cloud AI (OpenRouter, Groq or Gemini) set up; only then can cloud_ai_opt_in be turned on
 }
 
+/** POST /me/ask { question, previous, language } (api/ask.py, owner decision 2026-12-26). BUILT. The AI only picks entries and words the
+ * sentence; every {event_id, field, value} is what the record holds. `parts` is null when its wording did not pass the server's checks
+ * (the entries in `sources` still answer), and for "none" and "advice". 403 ai_chat_off, 429 ai_limit_reached, 503 ai_unavailable. */
+export interface AiAnswer {
+  kind: "record" | "none" | "advice";
+  parts: Array<string | { event_id: string; field: string; value: string }> | null;
+  sources: string[];
+  left_out: number; // older entries the question was not asked about
+}
+
+// ---- appointments (api/appointments.py, owner decision 2026-12-26). BUILT.
+
+export interface Slot { id: string; starts_at: string; ends_at: string }
+/** GET /appointments/slots: the doctor's own, from now on. */
+export interface OwnSlot extends Slot { taken: boolean }
+/** GET /appointments/doctors: verified doctors with a free slot. */
+export interface DoctorSlots { doctor_id: string; name: string; slots: Slot[] }
+/** GET /appointments for the patient, the latest time first. `lapsed` and `doctor_unavailable` are worked out when read. */
+export interface Appointment {
+  id: string;
+  status: "requested" | "approved" | "declined" | "cancelled_by_patient" | "cancelled_by_doctor" | "lapsed" | "doctor_unavailable";
+  starts_at: string;
+  ends_at: string;
+  reason: string | null;
+  doctor_name: string;
+}
+/** GET /appointments for the doctor: waiting and approved ones, the next first; only what the patient sent. */
+export interface DoctorAppointment extends Omit<Appointment, "doctor_name"> { patient_name: string; health_id: string }
+
 // ---- C1 consent (M1 Consent Center)
 
-export type ConsentPurpose = "TIMELINE" | "EMERGENCY" | "CLOUD_AI" | "CAREGIVER" | "ASSISTED_CAPTURE";
+export type ConsentPurpose = "APPOINTMENT" | "TIMELINE" | "EMERGENCY" | "CLOUD_AI" | "CAREGIVER" | "ASSISTED_CAPTURE";
 export type ConsentStatus = "pending" | "active" | "expired" | "revoked" | "declined" | "suspended";
 
 /** An item of GET /consents. BUILT. */
@@ -658,6 +688,7 @@ export interface QrConsentRequest {
 export type NotificationKind = "consent_request" | "consent_granted" | "assist_request" | "caregiver_request" | "caregiver_granted" | "emergency_access"
   | "new_device" // a sign-in from a device new to the account
   | "password_changed" | "phone_changed" // from the account page; security notices
+  | "appointment_approved" | "appointment_declined" | "appointment_cancelled" // what the doctor decided
   | "reminder" // M8: a clock time the patient picked has come
   | "vital_critical" | "vital_flagged"; // M13 (P6): a home reading an approved threshold rule fired on
 export interface PatientNotification {
@@ -671,6 +702,7 @@ export interface PatientNotification {
   reading_id?: string | null; // vital notices only
   device?: string | null; // new_device only: a family such as "Chrome · Android", null when not recognised
   time?: string | null; // reminder only: "08:00"
+  starts_at?: string | null; // appointment notices only
   message?: ReviewedText | null; // vital notices only: the approved text of the rule version that fired
 }
 

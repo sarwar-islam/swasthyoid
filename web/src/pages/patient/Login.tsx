@@ -10,7 +10,9 @@ import { SkipLink } from "../../shells/Shells";
 import { ErrorNote } from "../../components/ui";
 import { toAsciiDigits, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
+import { OFFLINE_PATH } from "../../offline";
 import { accountOf, homeOf, portalOf, useSession } from "../../session";
+import { useKeptAt } from "./Offline";
 
 /** The same check as the server (identity/passwords.py acceptable), so the form says it at once; the server decides. */
 export const weakPassword = (password: string, phone: string): boolean => {
@@ -46,6 +48,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const account = staff ? "staff" : "patient";
   const { t, lang } = useI18n();
   const { api, deviceId, signIn, signOut, expired, claims, restore } = useSession();
+  const keptAt = useKeptAt();
   const navigate = useNavigate();
   const location = useLocation();
   const [phone, setPhone] = useState("");
@@ -210,6 +213,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
           <summary>{t("login.forgot")}</summary>
           <p>{t(staff ? "login.forgotStaff" : "login.forgotPatient")}</p>
         </details>}
+        {portal === "patient" && keptAt && <p><Link to={OFFLINE_PATH}>{t("off.link")}</Link></p>}
         <nav className="auth-portals" aria-label={t("login.portals")}>
           <span className="muted">{t("login.portals")}</span>
           {PORTALS.filter((p) => p !== portal).map((p) => <Link key={p} to={`/${p}/login`}>{t(`portal.${p}`)}</Link>)}

@@ -1,10 +1,12 @@
 import type { LucideIcon } from "lucide-react";
-import { Activity, BadgeCheck, Camera, Database, FileSearch, Gavel, HeartPulse, Home, Inbox, KeyRound, LayoutGrid,
+import { Activity, BadgeCheck, CalendarClock, Camera, Database, FileSearch, Gavel, HeartPulse, Home, Inbox, KeyRound, LayoutGrid,
   LifeBuoy, ListChecks, LogOut, Phone, ScrollText, ShieldAlert, ShieldCheck, Siren, UserPlus, UserRound, Users } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { CommandMenu, type Command } from "../components/CommandMenu";
 import { BoatMark } from "../components/River";
+import { Listen } from "../components/Voice";
+import { OfflineKeeper } from "../pages/patient/Offline";
 import { ConfirmDialog, Loading } from "../components/ui";
 import { leaveReasons } from "../leave";
 import { LanguageToggle, ThemeSelect, useNarrow } from "../components/Controls";
@@ -40,6 +42,7 @@ export const PATIENT_NAV: NavItem[] = [
 export const STAFF_NAV: Record<"doctor" | "verifier" | "console", { title: Key; items: NavItem[] }> = {
   doctor: { title: "portal.doctor", items: [
     { to: "/doctor", label: "nav.patients", icon: Users, phase: "F3" },
+    { to: "/doctor/appointments", label: "nav.appointments", icon: CalendarClock, phase: "F3" },
     { to: "/doctor/alerts", label: "nav.alerts", icon: ShieldAlert, phase: "F3" },
     { to: "/doctor/emergency", label: "nav.breakglass", icon: Siren, phase: "F3", flag: "emergencyAccess" },
     { to: "/doctor/credentials", label: "nav.credentials", icon: BadgeCheck, phase: "F3" },
@@ -126,7 +129,7 @@ export function SkipLink() {
 // the patient's pages for the command menu: the bottom bar, then the More pages (all the patient's own)
 const PATIENT_COMMANDS: Command[] = [
   ...PATIENT_NAV.map(({ to, label }) => ({ to, label })),
-  { to: "/patient/ask", label: "ask.title" }, { to: "/patient/summary", label: "hs.title" }, { to: "/patient/records", label: "records.title" },
+  { to: "/patient/appointments", label: "nav.appointments" }, { to: "/patient/ask", label: "ask.title" }, { to: "/patient/summary", label: "hs.title" }, { to: "/patient/records", label: "records.title" },
   { to: "/patient/profile", label: "me.title" }, { to: "/patient/account", label: "account.title" }, { to: "/patient/inbox", label: "nav.inbox" },
   { to: "/patient/vitals", label: "more.vitals" }, { to: "/patient/trends", label: "tr.title" }, { to: "/patient/check", label: "rc.title" }, { to: "/patient/vaccinations", label: "vac.title" }, { to: "/patient/visit-note", label: "vn.title" }, { to: "/patient/medicines", label: "med.title" }, { to: "/patient/lab-tests", label: "lt.title" }, { to: "/patient/reminders", label: "more.reminders" },
   { to: "/patient/caregiving", label: "more.care" }, { to: "/patient/help", label: "more.help" },
@@ -140,7 +143,7 @@ export function PatientShell() {
     <div className="shell" data-portal="patient">
       <SkipLink />
       <TopBar commands={PATIENT_COMMANDS} patient />
-      <main id="main" className="content" tabIndex={-1}><Outlet /></main>
+      <main id="main" className="content" tabIndex={-1}><OfflineKeeper /><Listen /><Outlet /></main>
       <nav className="bottom-nav" aria-label={t("a11y.mainNav")}>
         <ul>
           {PATIENT_NAV.map(({ to, label, icon: Icon }) => (

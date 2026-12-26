@@ -116,6 +116,9 @@ INBOX_KINDS = {
     # approved explanation, read when shown. No quiet-hours bypass: there is no approved policy (safeguard 2).
     "VITAL_CRITICAL_PLACEHOLDER": "vital_critical",
     "VITAL_FLAGGED_PLACEHOLDER": "vital_flagged",
+    "APPOINTMENT_APPROVED_PLACEHOLDER": "appointment_approved",  # appointments/service.py
+    "APPOINTMENT_DECLINED_PLACEHOLDER": "appointment_declined",
+    "APPOINTMENT_CANCELLED_PLACEHOLDER": "appointment_cancelled",
     "REMINDER_PLACEHOLDER": "reminder",  # M8: a clock time the patient picked has come (reminders/service.py fire_due)
 }
 INBOX_LIMIT = 100
