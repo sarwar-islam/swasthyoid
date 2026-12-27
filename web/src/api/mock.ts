@@ -1528,6 +1528,12 @@ export function mockTransport(): Transport {
                   patient_reported: { vitals: s.vitals, vaccinations, symptoms, own_history, visit_note: s.visitNote.text ? s.visitNote : null }, reminders: s.reminders, consents: s.consents.filter((c) => s.patientOf[c.id] === MOCK_PATIENT_ID),
                   access_history: s.history, appointments: s.appointments.filter((a) => a.patient_id === MOCK_PATIENT_ID).map(appointmentView), not_included: ["document_images"] });
     }],
+    // no real ZIP: the server makes it (swasthyoid/takeout.py)
+    ["POST", "/me/export/zip", (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      if (s.passwords.get(s.account) !== (r.body as { current_password?: string }).current_password) return error(403, "invalid_password", "The current password is wrong.");
+      return ok(new Blob(["SYNTHETIC ZIP"], { type: "application/zip" }));
+    }],
     // only the shape and the patient: the entries are made by swasthyoid/fhir.py
     ["GET", "/me/export/fhir", (r) => (authed(r) ? ok({ resourceType: "Bundle", type: "collection", timestamp: new Date().toISOString(),
       entry: [{ fullUrl: `urn:uuid:${s.me.id}`, resource: { resourceType: "Patient", id: s.me.id, name: [{ text: s.me.name }] } }] }) : who(r) ? roleDenied() : unauthenticated)],

@@ -1,5 +1,5 @@
 import { AlarmClock, Bell, BriefcaseMedical, CalendarClock, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, FlaskConical, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, ListChecks, MessageSquareText, NotebookPen, Pill, Siren, Stethoscope, Syringe, UserRound, UserRoundPen, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { LanguageToggle, ThemeSelect, useNarrow } from "../../components/Controls";
 import { Sessions } from "../../components/Sessions";
 import { ErrorNote, RowLink, Section } from "../../components/ui";
@@ -9,6 +9,7 @@ import type { Key } from "../../i18n/strings";
 import { saveFile } from "../../save";
 import { useSession } from "../../session";
 import { SignOut } from "../../shells/Shells";
+import { Problem } from "./Account";
 import { OfflineSetup } from "./Offline";
 
 export interface Tile { to: string; title: Key; desc: Key; icon: LucideIcon; flag?: keyof typeof flags }
@@ -57,6 +58,51 @@ export function TileList({ tiles }: { tiles: Tile[] }) {
   );
 }
 
+/** Both files and every original photo as one ZIP. The server asks for the password again and sends the file itself, never a link. */
+function PhotosExport() {
+  const { t } = useI18n();
+  const { api } = useSession();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [state, setState] = useState<"" | "busy" | "done">("");
+  const [error, setError] = useState<unknown>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (state === "busy") return;
+    setState("busy");
+    setError(null);
+    try {
+      const file = await api.request<Blob>("POST", "/me/export/zip", { body: { current_password: password }, binary: true });
+      saveFile("swasthyoid-export.zip", "application/zip", file);
+      setState("done");
+      setOpen(false);
+    } catch (err) {
+      setError(err);
+      setState("");
+    }
+    setPassword("");
+  };
+  return (
+    <>
+      <p className="muted">{t("more.zip.desc")}</p>
+      {!open ? <button type="button" onClick={() => { setOpen(true); setState(""); }}>{t("more.zip")}</button> : (
+        <form onSubmit={submit}>
+          <div className="field">
+            <label htmlFor="zip-password">{t("account.current")}</label>
+            <input id="zip-password" type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <Problem error={error} />
+          <div className="actions">
+            <button type="submit" className="btn-primary" disabled={state === "busy"}>{t(state === "busy" ? "more.zip.busy" : "more.zip.go")}</button>
+            <button type="button" onClick={() => { setOpen(false); setPassword(""); setError(null); }}>{t("req.cancel")}</button>
+          </div>
+        </form>
+      )}
+      <div role="status">{state === "done" && <p className="ok-note">{t("more.export.done")}</p>}</div>
+    </>
+  );
+}
+
 /** Every page of the patient's app that is not in the bottom bar, in three groups; on a phone also the language, the colours
  * and sign-out, which the top bar has on wide screens. */
 export function More() {
@@ -89,6 +135,7 @@ export function More() {
         <button type="button" onClick={() => download("/me/export/fhir", "swasthyoid-fhir.json")}>{t("more.fhir")}</button>
         {exported && <p className="ok-note" role="status">{t("more.export.done")}</p>}
         <ErrorNote error={error} />
+        <PhotosExport />
       </section>
       <OfflineSetup />
       <Sessions />

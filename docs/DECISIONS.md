@@ -3728,3 +3728,5 @@ password recovery for patients stay out, by the same request.
 - **Portals are kept out of search by `noindex`**, no longer by robots.txt: a blocked address can still be listed, and the search engine never sees the `noindex`.
 - **/demo is a walkthrough of its own**, with made-up words in `content/demo.ts`, and not the app on the mock server: it asks the server nothing, and there is no shared demo account.
 - **Who runs the site is never made up**: `VITE_SITE_OPERATOR`, `VITE_SITE_EMAIL` and `VITE_SITE_TEAM` are empty until the owner fills them in.
+- **The export with photos** (6.4; replaces "no document images in the export"): `POST /me/export/zip` answers with the file itself, after the password. There is no download
+  link, so none has to expire, and no decrypted copy is written to the server's disk. A photo that fails its integrity check is left out and named in the file.

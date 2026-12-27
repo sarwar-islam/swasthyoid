@@ -3,6 +3,7 @@
 Handlers only orchestrate; the rules live in core/ and identity/.
 """
 import hashlib
+import json
 import os
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal
@@ -12,11 +13,11 @@ import psycopg
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
-from swasthyoid import erasure, fhir, pii
+from swasthyoid import erasure, fhir, pii, takeout
 from swasthyoid.api import entries, timeline
 from swasthyoid.api.deps import (
     Actor, ApiError, actor, client_info, get_conn, idempotent, password_only, person_labels, require,
@@ -764,15 +765,20 @@ def access_history(conn=Depends(get_conn), a: Actor = Depends(require("patient")
 def export(request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
     """Everything this patient may already see, in one JSON file: profile, timeline events, reminders with their log,
     appointments, consents and access history.
-    Home vitals are a separate `patient_reported` section, not mixed with verified events (c). Document images are left
-    out for now (d). Audited before anything is read, so it fails closed."""
+    Home vitals are a separate `patient_reported` section, not mixed with verified events (c). The document images are in the ZIP
+    file below (d). Audited before anything is read, so it fails closed."""
     audit.append(conn, action="patient.export", result="allow", actor_id=a.id, actor_role=a.role, patient_id=a.id,
                  device_id=a.device_id, **client_info(request))
+    return JSONResponse(_record(conn, a, not_included=["document_images"]), headers={
+        "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="swasthyoid-export.json"'})
+
+
+def _record(conn, a, not_included):
     vitals = readings.listing(conn, a.id, limit=None)
     own = {key: [timeline.event_view(r) for r in events_provenance.timeline(conn, a.id, event_type=kind)]
            for key, kind in (("vaccinations", "vaccination"), ("symptoms", "symptom"), ("own_history", "own_history"))}
     home = {v["event_id"] for v in sum(own.values(), vitals)}
-    data = {
+    return jsonable_encoder({
         "format": "swasthyoid-export",
         "exported_at": conn.execute("SELECT clock_timestamp()").fetchone()[0],
         "profile": me(conn, a),
@@ -782,10 +788,8 @@ def export(request: Request, conn=Depends(get_conn), a: Actor = Depends(require(
         "appointments": appointments.for_patient(conn, a.id),
         "consents": [{k: v for k, v in c.items() if not k.startswith("code")} for c in list_consents(conn, a)],
         "access_history": access_history(conn, a),
-        "not_included": ["document_images"],
-    }
-    return JSONResponse(jsonable_encoder(data), headers={
-        "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="swasthyoid-export.json"'})
+        "not_included": not_included,
+    })
 
 
 @router.get("/me/export/fhir")
@@ -793,7 +797,23 @@ def export_fhir(request: Request, conn=Depends(get_conn), a: Actor = Depends(req
     """The current entries in the form other health software reads (swasthyoid/fhir.py). Audited first, as the export above."""
     audit.append(conn, action="patient.export", result="allow", reason="fhir", actor_id=a.id, actor_role=a.role, patient_id=a.id,
                  device_id=a.device_id, **client_info(request))
-    events = [e for e in events_provenance.current_events(conn, a.id) if e["verification_status"] in events_provenance.TIMELINE_STATUSES]
-    return JSONResponse(fhir.bundle(me(conn, a), events, conn.execute("SELECT clock_timestamp()").fetchone()[0]),
-                        media_type="application/fhir+json", headers={
+    return JSONResponse(_fhir(conn, a), media_type="application/fhir+json", headers={
         "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="swasthyoid-fhir.json"'})
+
+
+def _fhir(conn, a):
+    events = [e for e in events_provenance.current_events(conn, a.id) if e["verification_status"] in events_provenance.TIMELINE_STATUSES]
+    return fhir.bundle(me(conn, a), events, conn.execute("SELECT clock_timestamp()").fetchone()[0])
+
+
+@router.post("/me/export/zip")
+def export_zip(body: CurrentPasswordBody, request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
+    """Both files above and the original photos, as one ZIP (swasthyoid/takeout.py). It asks for the password again, because an unattended phone
+    would otherwise hand over every paper at once. The answer is the file itself: there is no link to keep or to share. Audited first."""
+    _recheck(conn, request, a, body.current_password)
+    audit.append(conn, action="patient.export", result="allow", reason="zip", actor_id=a.id, actor_role=a.role, patient_id=a.id,
+                 device_id=a.device_id, **client_info(request))
+    files = [(name, json.dumps(data, ensure_ascii=False, indent=1).encode()) for name, data in (
+        ("swasthyoid-export.json", _record(conn, a, not_included=[])), ("swasthyoid-fhir.json", _fhir(conn, a)))]
+    return StreamingResponse(takeout.zipped(files, documents.originals(conn, a.id)), media_type="application/zip", headers={
+        "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="swasthyoid-export.zip"'})

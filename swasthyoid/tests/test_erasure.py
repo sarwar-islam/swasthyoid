@@ -25,6 +25,7 @@ def demo(dev_db, monkeypatch):  # noqa: F811
     http = TestClient(app)
 
     class Demo:
+        client = http
         password = summary["password"]
         conn = db.connect(autocommit=True)
 
