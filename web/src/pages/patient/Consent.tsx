@@ -183,7 +183,7 @@ export function ConsentCenter() {
   // "who saw your information" is about other people: the patient's own actions (uploads, approvals) are left out
   // not the patient's own actions, nor the app's own safety checks (a check that could not finish is recorded as "deny"): nobody looked
   const history = useLoad(async () => (await api.request<AccessEntry[]>("GET", "/me/access-history"))
-    .filter((h) => h.actor_id !== claims?.sub && !h.action.startsWith("safety.check.")), []);
+    .filter((h) => h.actor_id !== claims?.sub && h.actor_id !== claims?.guardian && !h.action.startsWith("safety.check.")), []);
   const [revoking, setRevoking] = useState<Consent[] | null>(null); // every active consent of one doctor
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState<string | null>(null);

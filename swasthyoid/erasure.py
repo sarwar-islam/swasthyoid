@@ -27,12 +27,20 @@ def waiting_days():
     return int(raw)
 
 
+class HasDependents(Exception):
+    """This person looks after someone whose record is neither handed over nor about to be deleted."""
+
+
 def request(conn, actor, **context):
     """The patient (their password already checked) asks for the deletion. Returns the day it is done; asking again changes nothing."""
     with conn.transaction():
         due = conn.execute("SELECT deletion_due_at FROM patients WHERE id = %s FOR UPDATE", [actor.id]).fetchone()[0]
         if due is not None:
             return due
+        # nobody could open the record of someone without a phone any more: it is handed over or deleted first
+        if conn.execute("SELECT 1 FROM guardianships g JOIN patients p ON p.id = g.patient_id WHERE g.guardian_id = %s AND g.ended_at IS NULL "
+                        "AND p.deletion_due_at IS NULL", [actor.id]).fetchone():
+            raise HasDependents()
         due = conn.execute("UPDATE patients SET deletion_requested_at = clock_timestamp(), "
                            "deletion_due_at = clock_timestamp() + make_interval(days => %s) WHERE id = %s RETURNING deletion_due_at",
                            [waiting_days(), actor.id]).fetchone()[0]
@@ -51,7 +59,10 @@ def cancel(conn, actor, **context):
     """The patient takes the request back. False when there is none, or its day has come."""
     with conn.transaction():
         if not conn.execute("UPDATE patients SET deletion_requested_at = NULL, deletion_due_at = NULL WHERE id = %s "
-                            "AND deletion_due_at > clock_timestamp()", [actor.id]).rowcount:
+                            "AND deletion_due_at > clock_timestamp() "
+                            # a dependent's record cannot outlive its guardian's account
+                            "AND NOT EXISTS (SELECT 1 FROM guardianships g JOIN patients w ON w.id = g.guardian_id WHERE g.patient_id = patients.id "
+                            "AND g.ended_at IS NULL AND w.deletion_due_at IS NOT NULL)", [actor.id]).rowcount:
             return False
         audit.append(conn, action="account.delete_cancel", result="allow", actor_id=actor.id, actor_role=actor.role, patient_id=actor.id,
                      device_id=actor.device_id, **context)
@@ -63,7 +74,7 @@ _CONSENTS = "consent_id IN (SELECT id FROM consents WHERE patient_id = %(me)s)"
 _NOTICES = "notification_id IN (SELECT id FROM notifications WHERE recipient_id = %(me)s)"
 _PHONE = "phone_hash = (SELECT phone_hash FROM patients WHERE id = %(me)s)"
 # Every row about a patient, in an order the foreign keys allow. test_erasure.py looks through every table for what is left out.
-_ROWS = [("vaccine_notices", None), ("push_deliveries", None), ("push_subscriptions", None), ("push_settings", None), ("reminder_logs", None), ("reminders", None), ("vital_readings", None), ("appointments", None), ("triage_sessions", None),
+_ROWS = [("guardianships", "patient_id = %(me)s OR guardian_id = %(me)s"), ("vaccine_notices", None), ("push_deliveries", None), ("push_subscriptions", None), ("push_settings", None), ("reminder_logs", None), ("reminders", None), ("vital_readings", None), ("appointments", None), ("triage_sessions", None),
          ("emergency_sessions", None), ("emergency_profiles", None), ("patient_thresholds", None), ("safety_checks", None),
          ("reported_allergy_checks", None),
          ("safety_check_jobs", None), ("safety_alerts", None), ("document_readings", _DOCS), ("verifications", _DOCS),

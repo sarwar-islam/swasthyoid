@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../../api/client";
 import { apiMode } from "../../api";
 import { MOCK_ADMIN_PHONE, MOCK_DOCTOR_PHONE, MOCK_PASSWORD, MOCK_PHONE, MOCK_REVIEWER_PHONE, MOCK_VERIFIER_PHONE } from "../../api/mockConstants";
-import type { PatientProfile, TokenPair } from "../../api/types";
+import type { PatientProfile, TakeOverBody, TokenPair } from "../../api/types";
 import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle } from "../../components/Controls";
 import { BirthDate, birthDate, FieldError, focusField, mobileNumber } from "../../components/Fields";
 import { BoatMark } from "../../components/River";
@@ -26,14 +26,15 @@ type Portal = "patient" | "doctor" | "verifier" | "console";
 const PORTALS: Portal[] = ["patient", "doctor", "verifier", "console"];
 // a press on the button leaves the focus in the field: an error that appears on leaving it would move the button away from the press
 const keepField = (e: MouseEvent) => e.preventDefault();
-type Field = "name" | "dob" | "sex" | "phone" | "password" | "agree"; // also the ids of the fields, in their order on the page
+type Field = "healthId" | "code" | "name" | "dob" | "sex" | "phone" | "password" | "agree"; // also the ids of the fields, in their order on the page
 
 /** M1 sign-in, the same for every account (owner decisions 2026-12-15 and 2026-12-25): sign up with your details, number and a
  * password; sign in with the number and the password; no code. A staff member's forgotten password is replaced by an
  * admin; a patient's by nobody. A new doctor or verifier gives only a name and starts unverified (a
  * doctor then submits the BMDC credential; an admin approves). Console accounts are never self-registered. Whoever is signed in
  * already is sent to their page, or told so when this is another portal or a sign-up (one phone, several people). */
-export function Login({ portal, signup = false }: { portal: Portal; signup?: boolean }) {
+/* `takeOver`: the same sign-up for someone whose record a guardian kept (Family.tsx): the Health ID and the guardian's code stand in place of the details. */
+export function Login({ portal, signup = false, takeOver = false }: { portal: Portal; signup?: boolean; takeOver?: boolean }) {
   const staff = portal !== "patient";
   const account = staff ? "staff" : "patient";
   const { t, lang } = useI18n();
@@ -45,6 +46,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const [password, setPassword] = useState("");
   const [shown, setShown] = useState(false);
   const [draft, setDraft] = useState<PatientProfile>({ name: "", dob: "", sex: "", language: lang });
+  const [record, setRecord] = useState({ healthId: "", code: "" });
   const [agreed, setAgreed] = useState(false); // to the privacy policy and the terms; the person ticks it, never the page
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -52,13 +54,15 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const [left, setLeft] = useState<Partial<Record<Field, boolean>>>({}); // fields the person has finished with once
   const [entered, setEntered] = useState(false); // this form signed them in, not an earlier session
   useEffect(() => restore(account), [restore, account]); // signed in already: no need to ask again
-  const title = t(signup ? `login.signup.${portal}` as Key : "login.title");
+  const title = t(takeOver ? "over.title" : signup ? `login.signup.${portal}` as Key : "login.title");
   usePageTitle(`${title} · ${t(`portal.${portal}`)}`);
   // what is wrong with each field now, in the order of the page; said once the field was left or the form was sent
   const wrong: Partial<Record<Field, Key>> = {
-    ...(signup && !draft.name.trim() && { name: "err.name_required" }),
-    ...(signup && !staff && !birthDate(draft.dob) && { dob: "err.invalid_dob" }),
-    ...(signup && !staff && !draft.sex && { sex: "err.sex_required" }),
+    ...(takeOver && !record.healthId.trim() && { healthId: "over.idRequired" }),
+    ...(takeOver && !record.code.trim() && { code: "over.codeRequired" }),
+    ...(signup && !takeOver && !draft.name.trim() && { name: "err.name_required" }),
+    ...(signup && !takeOver && !staff && !birthDate(draft.dob) && { dob: "err.invalid_dob" }),
+    ...(signup && !takeOver && !staff && !draft.sex && { sex: "err.sex_required" }),
     ...(!mobileNumber(phone) && { phone: "err.invalid_phone" }),
     ...(!password ? { password: "err.password_required" } : signup && weakPassword(password, phone) && { password: "err.weak_password" }),
     ...(signup && !agreed && { agree: "err.policy_not_accepted" }),
@@ -68,7 +72,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
 
   async function run(action: () => Promise<void>) {
     const first = Object.keys(wrong)[0];
-    setLeft({ name: true, dob: true, sex: true, phone: true, password: true, agree: true });
+    setLeft({ healthId: true, code: true, name: true, dob: true, sex: true, phone: true, password: true, agree: true });
     if (first) return focusField(first);
     if (sending.current) return;
     sending.current = true;
@@ -98,6 +102,9 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
   const onProfile = (e: FormEvent) => {
     e.preventDefault();
     run(async () => {
+      if (takeOver) return enter(await api.request<TokenPair>("POST", "/auth/password/take-over", { body: {
+        phone: mobileNumber(phone)!, password, device_id: deviceId, health_id: record.healthId.trim(), code: toAsciiDigits(record.code.trim()),
+        policy_version: POLICY_VERSION } satisfies TakeOverBody }));
       const name = draft.name.trim();
       enter(await api.request<TokenPair>("POST", "/auth/password/register", { body: {
         phone: mobileNumber(phone), password, device_id: deviceId, account, policy_version: POLICY_VERSION,
@@ -115,7 +122,8 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
 
   const errorCode = error instanceof ApiError ? error.code : "";
   const passwordError = PASSWORD_ERRORS.includes(errorCode);
-  const phoneError = Boolean(error) && !passwordError;
+  const codeError = errorCode === "invalid_code";
+  const phoneError = Boolean(error) && !passwordError && !codeError;
   const passwordField = (fresh: boolean) => (
     <div className="field">
       <label htmlFor="password">{t("login.password")}</label>
@@ -163,7 +171,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
           </div>
         </> : <>
         {expired && <p className="notice" role="status">{t("login.expired")}</p>}
-        <p>{t(signup ? `login.signupIntro.${portal}` as Key : "login.intro")}</p>
+        <p>{t(takeOver ? "over.intro" : signup ? `login.signupIntro.${portal}` as Key : "login.intro")}</p>
         {apiMode === "mock" && <p className="notice">{t("login.mock")}<br />
           <span lang="en" className="mono">{{ patient: MOCK_PHONE, doctor: MOCK_DOCTOR_PHONE, verifier: MOCK_VERIFIER_PHONE,
             console: `${MOCK_REVIEWER_PHONE} (reviewer) · ${MOCK_ADMIN_PHONE} (admin)` }[portal]} · {MOCK_PASSWORD}</span></p>}
@@ -178,6 +186,22 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
 
         {signup && (
           <form onSubmit={onProfile} noValidate>
+            {takeOver ? <>
+              <div className="field">
+                <label htmlFor="healthId">{t("over.id")}</label>
+                <input id="healthId" autoComplete="off" spellCheck={false} required maxLength={40} value={record.healthId} aria-invalid={!!said("healthId") || codeError}
+                       aria-describedby="healthId-error" onBlur={leave("healthId")} onChange={(e) => setRecord({ ...record, healthId: e.target.value })} />
+                <FieldError id="healthId-error" error={said("healthId")} />
+              </div>
+              <div className="field">
+                <label htmlFor="code">{t("over.code")}</label>
+                <input id="code" inputMode="numeric" autoComplete="off" required maxLength={20} value={record.code} aria-invalid={!!said("code") || codeError}
+                       aria-describedby="code-error code-hint" onBlur={leave("code")} onChange={(e) => setRecord({ ...record, code: e.target.value })} />
+                <span id="code-hint" className="hint">{t("over.codeHint")}</span>
+                <FieldError id="code-error" error={said("code")} />
+                {codeError && <p className="error-note" role="alert">{t("over.wrong")}</p>}
+              </div>
+            </> : <>
             <div className="field">
               <label htmlFor="name">{t("login.name")}</label>
               <input id="name" autoComplete="name" required maxLength={120} value={draft.name} aria-invalid={!!said("name")} aria-describedby="name-error"
@@ -198,6 +222,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
               <FieldError id="sex-error" error={said("sex")} />
             </div>
             </>}
+            </>}
             {phoneField}
             {passwordField(true)}
             <div className="field">
@@ -213,6 +238,7 @@ export function Login({ portal, signup = false }: { portal: Portal; signup?: boo
         )}
         {portal !== "console" && <p className="auth-switch">{t(signup ? "login.haveAccount" : "login.noAccount")}{" "}
           <Link to={`/${portal}/${signup ? "login" : "register"}`} state={location.state}>{t(signup ? "login.title" : `login.signup.${portal}` as Key)}</Link></p>}
+        {signup && portal === "patient" && !takeOver && <p className="auth-switch">{t("over.ask")} <Link to="/patient/take-over">{t("over.title")}</Link></p>}
         </>}
         </div>
 

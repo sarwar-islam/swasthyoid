@@ -11,17 +11,17 @@ import { weakPassword } from "./Login";
  * device (api/m1.py). */
 export function Account() {
   const { t } = useI18n();
-  const { api } = useSession();
+  const { api, claims } = useSession();
   const me = useLoad(() => api.request<Me>("GET", "/me"), []);
   return (
     <>
       <h1>{t("account.title")}</h1>
-      <p className="muted">{t("account.intro")}</p>
+      <p className="muted">{t(claims?.guardian ? "fam.accountIntro" : "account.intro")}</p>
       {me.loading ? <Loading lines={2} /> : <ErrorNote error={me.error} onRetry={me.reload} />}
       {me.data && (me.data.has_password
         ? <>
           {me.data.deletion_due_at && <DeletionNotice due={me.data.deletion_due_at} onCancelled={me.reload} />}
-          <PasswordForm phone={me.data.phone_tail} /><PhoneForm tail={me.data.phone_tail} reload={me.reload} />
+          {!claims?.guardian && <><PasswordForm phone={me.data.phone_tail ?? ""} /><PhoneForm tail={me.data.phone_tail ?? ""} reload={me.reload} /></>}
           {!me.data.deletion_due_at && <DeleteAccount onAsked={() => { me.reload(); window.scrollTo(0, 0); }} />}
         </>
         : <p className="card">{t("err.password_not_set")}</p>)}

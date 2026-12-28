@@ -30,8 +30,18 @@ def secret_hash(value):
     return hmac.new(os.environ["HMAC_KEY"].encode(), value.encode(), hashlib.sha256).hexdigest()
 
 
+def is_dependent(phone):
+    """Is this what stands in place of the number of someone without one (core/guardians.py)? No sign-in accepts it as a number."""
+    return phone.startswith("dependent:")
+
+
 def phone_hash(phone):
     return secret_hash("phone:" + normalize_phone(phone))
+
+
+def stored_hash(phone):
+    """phone_hash of what a patient's row holds, which may stand for no number. Never for what somebody typed."""
+    return secret_hash("phone:" + phone) if is_dependent(phone) else phone_hash(phone)
 
 
 def encrypt(text):

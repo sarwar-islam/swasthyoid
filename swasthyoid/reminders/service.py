@@ -20,7 +20,7 @@ from uuid import uuid4
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from swasthyoid.core import audit, events_provenance, notification, push
+from swasthyoid.core import audit, events_provenance, guardians, notification, push
 from swasthyoid.vitals.readings import BD, CLOCK_SKEW
 
 ALLOWED = {"proposed": ("active", "ended"), "active": ("paused", "ended"), "paused": ("active", "ended"), "ended": ()}
@@ -258,6 +258,10 @@ def answer(conn, token, action):
     with conn.transaction():
         rows = push.use_action(conn, token, action)
         for r in rows:
+            if r["phone_of"] != r["patient_id"]:
+                if guardians.guardian_of(conn, r["patient_id"]) != r["phone_of"]:
+                    raise LookupError("no longer theirs")
+                guardians.act(conn, r["phone_of"], r["patient_id"])
             actor = SimpleNamespace(id=r["patient_id"], role="patient", device_id=r["device_id"])
             log_adherence(conn, r["reminder_id"], r["patient_id"], action, datetime.now(timezone.utc).isoformat(), actor)
         return bool(rows)

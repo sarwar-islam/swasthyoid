@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
+import { ApiError } from "../../api/client";
 import type { DeletionDue, DeletionTerms } from "../../api/types";
 import { ErrorNote } from "../../components/ui";
 import { formatDate, formatNumber, useI18n } from "../../i18n/i18n";
@@ -41,7 +42,7 @@ export function DeletionNotice({ due, onCancelled }: { due: string; onCancelled:
 /** Asking for the deletion (server: erasure.py): what goes, what ends today, the file first, then the password. */
 export function DeleteAccount({ onAsked }: { onAsked: () => void }) {
   const { t, lang } = useI18n();
-  const { api } = useSession();
+  const { api, claims } = useSession();
   const terms = useLoad(() => api.request<DeletionTerms>("GET", "/me/deletion"), []);
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
@@ -55,8 +56,10 @@ export function DeleteAccount({ onAsked }: { onAsked: () => void }) {
     setError(null);
     try {
       await api.request<DeletionDue>("POST", "/me/deletion", { body: { current_password: password } });
-      dropPush();
-      forget(); // the offline copy on this device
+      if (!claims?.guardian) {
+        dropPush();
+        forget(); // the offline copy on this device
+      }
       onAsked();
     } catch (err) {
       setError(err);
@@ -78,12 +81,13 @@ export function DeleteAccount({ onAsked }: { onAsked: () => void }) {
           <p>{t("del.kept")}</p>
           <p>{t("del.exportFirst")} <Link to="/patient/more">{t("more.export")}</Link></p>
           <div className="field">
-            <label htmlFor="delete-password">{t("account.current")}</label>
+            <label htmlFor="delete-password">{t(claims?.guardian ? "fam.password" : "account.current")}</label>
             <input id="delete-password" type="password" autoComplete="current-password" required maxLength={128} value={password}
                    onChange={(e) => setPassword(e.target.value)} />
           </div>
           <label className="check"><input type="checkbox" required checked={sure} onChange={(e) => setSure(e.target.checked)} /> {t("del.sure", { days })}</label>
           <Problem error={error} />
+          {error instanceof ApiError && error.code === "has_dependents" && <p><Link to="/patient/family">{t("fam.title")}</Link></p>}
           <div className="actions">
             <button className="btn-danger" disabled={busy}>{t("del.do")}</button>
             <button type="button" onClick={() => { setOpen(false); setPassword(""); setSure(false); setError(null); }}>{t("req.cancel")}</button>

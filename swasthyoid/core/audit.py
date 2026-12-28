@@ -70,7 +70,10 @@ def append(conn, **fields):
         conn.execute("SELECT pg_advisory_xact_lock(hashtext('audit_logs'))")
         head = conn.execute("SELECT entry_hash FROM audit_logs ORDER BY seq DESC LIMIT 1").fetchone()
         row["id"] = uuid4()
-        row["at"] = conn.execute("SELECT clock_timestamp()").fetchone()[0]  # server time only
+        row["at"], acting = conn.execute("SELECT clock_timestamp(), current_setting('swasthyoid.acting', true)").fetchone()  # server time only
+        guardian, _, dependent = (acting or "").partition(":")
+        if guardian and str(row["actor_id"]) == dependent:  # guardians.act: whoever writes the entry need not know
+            row.update(actor_id=UUID(guardian), actor_role="guardian")
         entry = chain(head[0] if head else GENESIS, _hashable(row))
         row.update(prev_hash=entry["prev_hash"], entry_hash=entry["entry_hash"])
         conn.execute(

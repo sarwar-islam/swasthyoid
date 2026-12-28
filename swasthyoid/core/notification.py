@@ -113,6 +113,7 @@ INBOX_KINDS = {
     "PASSWORD_CHANGED_PLACEHOLDER": "password_changed",  # from the account page (api/m1.py)
     "PHONE_CHANGED_PLACEHOLDER": "phone_changed",
     "ACCOUNT_DELETION_PLACEHOLDER": "account_deletion",  # the patient asked for the account to be deleted (erasure.py)
+    "HANDOVER_PLACEHOLDER": "handover",  # to the guardian: the person they looked after has the record now (identity/accounts.py)
     # M13 (P6): a home reading an approved threshold rule called critical or flagged. The text is that rule version's own
     # approved explanation, read when shown. No quiet-hours bypass: there is no approved policy (safeguard 2).
     "VITAL_CRITICAL_PLACEHOLDER": "vital_critical",

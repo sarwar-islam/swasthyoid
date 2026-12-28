@@ -97,6 +97,7 @@ export function PhoneReminders() {
       <h1>{t("ph.title")}</h1>
       <p>{t("ph.intro")}</p>
       <p className="notice">{t("ph.limits")}</p>
+      <p>{t("ph.family")} <Link to="/patient/family">{t("fam.title")}</Link></p>
       <ErrorNote error={error ?? view.error ?? list.error} />
       <div aria-live="polite">{said && <p className={said === "ph.test.failed" || said === "ph.test.gone" ? "error-note" : "ok-note"}>{t(said)}</p>}</div>
 

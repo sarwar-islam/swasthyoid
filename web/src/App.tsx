@@ -41,6 +41,7 @@ const ConsentCenter = part(patientMod, "ConsentCenter");
 const QrConsentPage = part(patientMod, "QrConsentPage");
 const DocumentPage = part(patientMod, "DocumentPage");
 const EmergencyProfile = part(patientMod, "EmergencyProfile");
+const Family = part(patientMod, "Family");
 const HealthSummary = part(patientMod, "HealthSummary");
 const Home = part(patientMod, "Home");
 const Inbox = part(patientMod, "Inbox");
@@ -124,6 +125,7 @@ export function AppRoutes() {
       {flags.devPortals && <Route path="/portals" element={<PortalChooser />} />}
       <Route path="/patient/login" element={<Login key="patient" portal="patient" />} />
       <Route path="/patient/register" element={<Login key="patient-new" portal="patient" signup />} />
+      <Route path="/patient/take-over" element={<Login key="patient-over" portal="patient" signup takeOver />} />
       <Route path="/patient/offline" element={<OfflinePage />} />
       <Route element={<RequireRole role="patient" login="/patient/login" />}>
         <Route path="/patient" element={<PatientShell />}>
@@ -158,6 +160,7 @@ export function AppRoutes() {
           <Route path="first-aid" element={<FirstAid />} />
           <Route path="emergency" element={<EmergencyPage />} />
           {flags.emergencyAccess && <Route path="emergency-profile" element={<EmergencyProfile />} />}
+          <Route path="family" element={<Family />} />
           <Route path="caregiving" element={<Caregiving />} />
           <Route path="for/:pid" element={<CaregiverFrame />}>
             <Route index element={<CareIndex />} />

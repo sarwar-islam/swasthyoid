@@ -63,6 +63,11 @@ button[aria-busy="true"] { cursor: progress; }
   padding: max(var(--space-2), env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) var(--space-2) max(16px, env(safe-area-inset-left));
   background: var(--bg);
 }
+/* whose record is open, when it is not one's own: part of the bar that never scrolls away */
+.care-bar { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--accent-soft); border: 2px solid var(--accent); }
+.care-bar p { margin: 0; overflow-wrap: anywhere; }
+.care-bar button { background: var(--surface); }
 .brand { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target); font-weight: 700; font-size: 1.125rem; line-height: 1.2; color: var(--accent); text-decoration: none; white-space: nowrap; }
 .brand small { color: var(--muted); font-weight: 400; font-size: 1rem; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
@@ -749,7 +754,8 @@ kbd { font: inherit; font-size: 0.875rem; border: var(--hairline) solid var(--li
   /* a verifier's patient and session bar sticks there instead, and would cover the photo */
   .shell:has(.context-bar) .viewer { position: static; }
   .shell:has(.context-bar) .viewer-frame { max-height: 80vh; }
-  .shell:has(.verify) .topbar { position: static; }
+  .shell:has(.verify):not(:has(.care-bar)) .topbar { position: static; }
+  .shell:has(.care-bar) .verify .viewer { position: static; } /* whose paper it is matters more than the photo staying */
   html:has(.verify) { scroll-padding-top: calc(30vh + 8rem); } /* a focused field lands below the photo */
 }
 .read-steps { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-3); padding: 0; }

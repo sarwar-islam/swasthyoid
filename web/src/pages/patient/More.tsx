@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, BriefcaseMedical, CalendarClock, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, FlaskConical, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, ListChecks, MessageSquareText, NotebookPen, Pill, Siren, Stethoscope, Syringe, UserRound, UserRoundPen, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, BriefcaseMedical, CalendarClock, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, FlaskConical, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, ListChecks, MessageSquareText, NotebookPen, Pill, Siren, Stethoscope, Syringe, UserRound, UserRoundPen, Users, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { FirstAidCard } from "../../api/types";
 import { LanguageToggle, ThemeSelect, useNarrow } from "../../components/Controls";
@@ -9,7 +9,7 @@ import { useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { saveFile } from "../../save";
 import { useLoad, useSession } from "../../session";
-import { SignOut } from "../../shells/Shells";
+import { OWN_PAGES, SignOut } from "../../shells/Shells";
 import { Problem } from "./Account";
 import { OfflineSetup } from "./Offline";
 
@@ -43,6 +43,7 @@ const GROUPS: Array<{ id: string; title: Key; tiles: Tile[] }> = [
   { id: "me", title: "more.me", tiles: [
     { to: "/patient/inbox", title: "nav.inbox", desc: "more.inbox.desc", icon: Bell },
     { to: "/patient/profile", title: "me.title", desc: "me.desc", icon: UserRound },
+    { to: "/patient/family", title: "fam.title", desc: "fam.desc", icon: Users },
     { to: "/patient/caregiving", title: "more.care", desc: "more.care.desc", icon: HeartHandshake },
     { to: "/patient/account", title: "account.title", desc: "account.desc", icon: KeyRound },
   ] },
@@ -108,7 +109,7 @@ function PhotosExport() {
  * and sign-out, which the top bar has on wide screens. */
 export function More() {
   const { t } = useI18n();
-  const { api } = useSession();
+  const { api, claims } = useSession();
   const narrow = useNarrow();
   const cards = useLoad(() => api.request<FirstAidCard[]>("GET", "/first-aid"), []); // no way there until a clinician has approved one
   const [exported, setExported] = useState(false);
@@ -128,7 +129,7 @@ export function More() {
     <>
       <h1>{t("more.title")}</h1>
       {narrow && <div className="quick"><LanguageToggle /><ThemeSelect /><SignOut /></div>}
-      {GROUPS.map(({ id, title, tiles }) => <Section key={id} id={`more-${id}`} title={t(title)}><TileList tiles={tiles.filter(({ to }) => to !== "/patient/first-aid" || cards.data?.length)} /></Section>)}
+      {GROUPS.map(({ id, title, tiles }) => <Section key={id} id={`more-${id}`} title={t(title)}><TileList tiles={tiles.filter(({ to }) => (to !== "/patient/first-aid" || cards.data?.length) && !(claims?.guardian && OWN_PAGES.includes(to)))} /></Section>)}
       <section className="card section" aria-labelledby="account-title">
         <h2 id="account-title">{t("more.account")}</h2>
         <p className="muted">{t("more.export.desc")}</p>
@@ -139,8 +140,7 @@ export function More() {
         <ErrorNote error={error} />
         <PhotosExport />
       </section>
-      <OfflineSetup />
-      <Sessions />
+      {!claims?.guardian && <><OfflineSetup /><Sessions /></>}
     </>
   );
 }

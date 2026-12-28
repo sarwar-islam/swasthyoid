@@ -183,8 +183,11 @@ describe("the service worker", () => {
     await w.push({ k: "test", l: "en" });
     await w.push("not json");
     await w.push({ k: "vaccine", l: "bn", g: "tag-3" });
+    await w.push({ k: "dose", l: "bn", c: 1, a: "token", g: "tag-4", r: ["r-1"], f: 1 }); // for someone this person looks after
+    await w.push({ k: "vaccine", l: "en", g: "tag-5", f: 1 });
     const said = (lang: "bn" | "en", key: string) => ({ bn, en })[lang][`push.sw.${key}` as Key];
-    const [one, two, test, broken, vaccine] = w.shown;
+    const [one, two, test, broken, vaccine, ...family] = w.shown;
+    expect(family.map((x) => [x[0], x[1].data!.url])).toEqual([[said("bn", "familyDose"), "/patient/family"], [said("en", "familyVaccine"), "/patient/family"]]);
     expect([vaccine[0], vaccine[1].data]).toEqual([said("bn", "vaccine"), { url: "/patient/vaccinations" }]);
     expect(one[0]).toBe(said("bn", "dose"));
     expect(one[1]).toMatchObject({ body: said("bn", "open"), tag: "tag-1", data: { url: "/patient/reminders?now=r-1" } });

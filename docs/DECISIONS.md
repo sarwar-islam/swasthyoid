@@ -3737,3 +3737,11 @@ password recovery for patients stay out, by the same request.
   page still says to ask. A date is the birth date plus the schedule's age (`swasthyoid/vaccines.py`). A date that has passed is never called missed. A dose counts as recorded only
   when the patient picked it from the schedule, never by a matching name. On its day, from 9 in the morning (an engineering choice), one notice goes to the inbox and, where
   reminders are on, to the phone; it names no vaccine.
+- **Someone without a phone** (6.1; replaces "no family profiles"): a dependent is a patient record of its own, with no number and no password, linked to one guardian
+  (`core/guardians.py`). The guardian stays signed in as themself and names the dependent in a header on each request; the link is checked and written to the dependent's audit
+  trail before anything is read, and every entry of that request names the guardian, not the dependent. It is a table of its own and not a CAREGIVER consent: a consent needs somebody
+  who can give it and expires after 90 days at most. The relationship is what the guardian says. **Handover:** the guardian's password gives a code of 30 minutes; the dependent
+  sends it with their own number and password, the same record becomes their account, and the guardian's access ends. Someone who already has an account cannot take a record over: two
+  records are never merged. **Deletion:** a guardian's own account can be deleted only when each dependent is handed over or also about to be deleted. Reminders and
+  vaccination notices go to the guardian's phone and say "a family member", never who. An event the guardian writes still says "told by the patient"; the trail says who wrote it.
+  LEGAL-PENDING: who may keep whose record, from what age a person decides alone, and proof of the relationship. At most 10 dependents (an engineering limit).

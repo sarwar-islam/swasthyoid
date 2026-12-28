@@ -5,6 +5,7 @@ Reads of patient data by anyone but the patient then go through C1 (consent) and
 C2 (audit): use patient_read() on those routes.
 """
 import logging
+import re
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from uuid import UUID
@@ -15,7 +16,7 @@ from psycopg.types.json import Jsonb
 
 from swasthyoid import db, erasure, pii, runtime_mode
 from swasthyoid.capture import extraction_crypto
-from swasthyoid.core import audit, consent_authz, push
+from swasthyoid.core import audit, consent_authz, guardians, push
 from swasthyoid.identity import sessions
 from swasthyoid.workers import dispatch
 
@@ -71,6 +72,7 @@ class Actor:
     is_verified: bool
     is_active: bool = True
     session_id: UUID | None = None
+    guardian_id: UUID | None = None  # set when this person acts on a dependent's record: then `id` is the dependent (core/guardians.py)
 
 
 def password_only(request: Request, conn=Depends(get_conn)) -> Actor:
@@ -113,7 +115,28 @@ def actor(request: Request, a: Actor = Depends(password_only), conn=Depends(get_
         audit.append(conn, action="auth.token_rejected", result="deny", reason=f"second_factor_{missing}",
                      actor_id=a.id, actor_role=a.role, device_id=a.device_id, **client_info(request))
         raise ApiError(403, "second_factor_required", "Give the code from your authenticator app first.", step=missing)
-    return a
+    named = request.headers.get(DEPENDENT_HEADER)
+    guardians.act(conn)
+    return a if named is None else _for_dependent(request, conn, a, named)
+
+
+# 6.1: a guardian's request about a dependent names them here; everything after actor() then works on that record.
+DEPENDENT_HEADER = "x-swasthyoid-for"
+# what belongs to the person who signs in, not to the record: never with the header
+_OWN_ONLY = re.compile(r"^(/api/v1)?/(auth/|me/(password|phone)$|push|dependents|caregiver-authorizations(/confirm)?$)")
+
+
+def _for_dependent(request, conn, a, named):
+    if a.role != "patient" or _OWN_ONLY.match(request.scope["route"].path):
+        raise ApiError(403, "own_account_only", "This is not possible for someone you look after.")
+    try:
+        patient_id = UUID(named)
+    except ValueError:
+        raise ApiError(422, "invalid_dependent", f"{DEPENDENT_HEADER} must be an id.")
+    if not guardians.check(conn, a.id, patient_id, action=_endpoint(request), device_id=a.device_id, **client_info(request)):
+        raise ApiError(403, "not_guardian", "You do not look after this record.")
+    guardians.act(conn, a.id, patient_id)
+    return replace(a, id=patient_id, guardian_id=a.id)
 
 
 def require(*roles, verified=True):

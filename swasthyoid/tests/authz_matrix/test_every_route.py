@@ -16,14 +16,14 @@ from swasthyoid.tests.test_seed import dev_db  # noqa: F401
 http = TestClient(app)
 
 # Who may call what: (p)atient, (d)octor, (v)erifier, clinical (r)eviewer, (a)dmin. The first line that fits a route decides.
-PUBLIC = r"^(GET /health|POST /auth/(password/(register|login)|refresh)|POST /push/(answer|renew)|POST /internal/dispatch)$"  # push and dispatch: proved by a token of their own
+PUBLIC = r"^(GET /health|POST /auth/(password/(register|login|take-over)|refresh)|POST /push/(answer|renew)|POST /internal/dispatch)$"  # push and dispatch: proved by a token of their own
 MAY = [(r"/me$|/me/password|/auth/(sessions|logout)", "pdvra"), (r"/auth/2fa", "dvra"),
        (r"/admin/emergency|/rules", "r"), (r"GET /credentials|/credentials/.*/(approve|reject)|/admin/|/audit|/catalog|/internal", "a"),
        (r"/credentials", "d"), (r"/consents/requests", "d"), (r"/verifier/", "v"),
        (r"GET /patients/{}/documents|GET /documents/{}(/images.*)?$", "pdv"), (r"/patients/{}/documents|/documents/", "pv"),
        (r"GET /patients/{}/timeline", "pd"), (r"POST /patients/{}/(vitals|triage)", "v"), (r"/reported-allergies", "pd"), (r"/patients/{}|/safety/alerts|/emergency/access", "d"),
        (r"/appointments(/{}/cancel)?$", "pd"), (r"/appointments/doctors", "p"), (r"/appointments", "d"),
-       (r"/me/|/consents|/caregiver|/documents|/notifications|/vitals|/triage|/reminders|/push|/medicines|/lab-tests|/vaccinations|/first-aid|/symptoms|/own-history", "p")]
+       (r"/me/|/consents|/caregiver|/documents|/notifications|/vitals|/triage|/reminders|/push|/medicines|/lab-tests|/vaccinations|/first-aid|/symptoms|/own-history|/dependents", "p")]
 
 
 def routes():

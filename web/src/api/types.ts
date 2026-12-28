@@ -58,12 +58,31 @@ export interface Me {
   ai_chat_opt_in: boolean; // questions to the cloud AI (PUT /me/ai-chat): a choice apart from the photos
   dob: string; // YYYY-MM-DD
   sex: string;
-  phone_tail: string; // the last four digits only (UX-1)
+  phone_tail: string | null; // the last four digits only (UX-1); null for someone without a number (6.1)
   created_at: string;
   has_password: boolean; // false only for an account from before passwords
   deletion_due_at?: string | null; // the patient asked for the account to be deleted: the day it is done (erasure.py)
   cloud_ai_available?: boolean; // the server has a cloud AI (OpenRouter, Groq or Gemini) set up; only then can cloud_ai_opt_in be turned on
 }
+
+/** 6.1, someone without a phone whose record this patient keeps. GET, POST /dependents (201; 409 `too_many_dependents`, `deletion_waiting`);
+ * POST /dependents/{id}/handover {current_password} -> the code; POST /auth/password/take-over (no session; 403 `invalid_code`, 409
+ * `phone_registered`) -> TokenPair. Their record: every patient route with the header X-SwasthyoID-For. BUILT (api/dependents.py). */
+export const RELATIONSHIPS = ["child", "parent", "spouse", "sibling", "other"] as const; // what they are to the guardian
+export type Relationship = (typeof RELATIONSHIPS)[number];
+export interface Dependent {
+  id: string;
+  health_id: string;
+  name: string;
+  dob: string;
+  relationship: Relationship; // as the guardian said; nobody checked it
+  created_at: string;
+  unread: number; // notices in their inbox nobody has read
+  deletion_due_at: string | null;
+}
+export interface NewDependent extends PatientProfile { relationship: Relationship; declared: true }
+export interface HandoverCode { code: string; health_id: string; expires_at: string }
+export interface TakeOverBody extends PasswordLoginBody { health_id: string; code: string; policy_version: string }
 
 /** GET /me/deletion; POST /me/deletion { current_password } (403 `invalid_password`); POST /me/deletion/cancel (204). BUILT (erasure.py). */
 export interface DeletionTerms { days: number } // how long the patient has to take it back
@@ -762,6 +781,7 @@ export interface QrConsentRequest {
 export type NotificationKind = "consent_request" | "consent_granted" | "assist_request" | "caregiver_request" | "caregiver_granted" | "emergency_access"
   | "new_device" // a sign-in from a device new to the account
   | "password_changed" | "phone_changed" | "account_deletion" // from the account page; security notices
+  | "handover" // someone this patient looked after has their record now
   | "appointment_approved" | "appointment_declined" | "appointment_cancelled" // what the doctor decided
   | "reminder" // M8: a clock time the patient picked has come
   | "reported_allergy" // an allergy the patient told of fits a medicine on their papers; not which one

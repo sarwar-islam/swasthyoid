@@ -1,5 +1,6 @@
 import type { CardContent, ContentSource, FirstAidCard, ScheduleContent, VaccineSchedule } from "./types";
-import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
+import { DEPENDENT_HEADER, type ApiRequest, type ApiResponse, type Method, type Transport } from "./client";
+import { RELATIONSHIPS, type Dependent, type HandoverCode, type NewDependent, type TakeOverBody } from "./types";
 import type {
   AccessEntry, Appointment, AuditEntry, DeletionDue, DeletionTerms, SecondFactorState, TotpSecret, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
   ChangePasswordBody, ChangePhoneBody, EmergencyReview, EmergencySession, EventType, ExtractedField, ExtractionResponse, FieldRow, HistoryKind, Me, Medicine, MedicineInfo, MedicineSearch, LabTest, LabTestInfo, SameMedicines, SharedIngredients, SimilarMedicine, NotificationKind, PasswordLoginBody, PatientProfile, PatientNotification, SignUpBody, VisitNote,
@@ -550,8 +551,21 @@ function syntheticPage(): Blob {
   return new Blob([svg], { type: "image/svg+xml" });
 }
 
-export function mockTransport(): Transport {
+type Kept = Dependent & { transport: Transport; mine: boolean }; // mine: still looked after by the mock patient
+/** `person`: the record of someone the mock patient looks after (6.1), empty at first; it answers as if they were the mock patient. */
+export function mockTransport(person?: NewDependent & { id: string; health_id: string }): Transport {
   const s = createState();
+  if (person) {
+    for (const list of [s.consents, s.history, s.documents, s.timeline, s.appointments, s.vitals, s.reminders, s.alerts, s.notifications]) list.length = 0;
+    s.records[MOCK_PATIENT_ID].documents = s.documents;
+    Object.assign(s.me, { id: person.id, health_id: person.health_id, name: person.name, dob: person.dob, sex: person.sex, phone_tail: null, created_at: new Date().toISOString() });
+  }
+  const family = new Map<string, Kept>();
+  const dependentView = async ({ transport, mine: _, ...d }: Kept): Promise<Dependent> => {
+    const ask = (path: string) => transport({ method: "GET", path, headers: { Authorization: `Bearer ${mockJwt(MOCK_PATIENT_ID, "patient")}` } });
+    const notes = (await ask("/notifications")).body as PatientNotification[];
+    return { ...d, unread: notes.filter((n) => !n.read_at).length, deletion_due_at: ((await ask("/me")).body as Me).deletion_due_at ?? null };
+  };
   const issued = new Map<string, string>(); // token -> account, so a new sign-in gets a token of its own
   const secondFactor = new Set(Object.keys(s.staff)); // staff who set the second step up; the mock's app always shows MOCK_CODE
   const issue = (sub: string, role: string, owes?: Owes) => {
@@ -1040,6 +1054,40 @@ export function mockTransport(): Transport {
       return signedIn(r, MOCK_PATIENT_ID, "patient");
     }],
     // deleting the account, as the server; the day itself never comes in the mock
+    // 6.1, as the server (api/dependents.py); the code is always MOCK_CODE
+    ["GET", "/dependents", async (r) => (authed(r) ? ok(await Promise.all([...family.values()].filter((d) => d.mine).map(dependentView))) : who(r) ? roleDenied() : unauthenticated)],
+    ["POST", "/dependents", async (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const b = r.body as NewDependent;
+      if (!b.name?.trim() || !b.dob || !b.sex || !RELATIONSHIPS.includes(b.relationship) || b.declared !== true) return error(422, "invalid_request", "Check the fields.");
+      if (s.me.deletion_due_at) return error(409, "deletion_waiting", "You cannot add another person now.");
+      const id = crypto.randomUUID(), health_id = `SID-9100000${String(family.size + 1).padStart(3, "0")}`;
+      const d: Kept = { id, health_id, name: b.name, dob: b.dob, relationship: b.relationship, created_at: new Date().toISOString(), unread: 0, deletion_due_at: null,
+        mine: true, transport: mockTransport({ ...b, id, health_id }) };
+      family.set(id, d);
+      return ok(await dependentView(d), 201);
+    }],
+    ["POST", "/dependents/{id}/handover", (r, p) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const d = family.get(p.id);
+      if (!d?.mine) return error(404, "not_found", "You do not look after this record.");
+      if (s.passwords.get(s.account) !== (r.body as { current_password?: string }).current_password) return error(403, "invalid_password", "The current password is wrong.");
+      issueCode(`handover:${d.id}`);
+      return ok({ code: MOCK_CODE, health_id: d.health_id, expires_at: new Date(Date.now() + 30 * 60_000).toISOString() } satisfies HandoverCode);
+    }],
+    ["POST", "/auth/password/take-over", (r) => {
+      const b = r.body as TakeOverBody;
+      const phone = bdMobile(b.phone);
+      if (!phone) return error(422, "invalid_phone", "Enter a phone number.");
+      if (b.policy_version !== POLICY_VERSION) return error(422, "policy_not_accepted", "Read and accept the current privacy policy and terms.");
+      const d = [...family.values()].find((x) => x.mine && x.health_id === b.health_id.toUpperCase());
+      if (d && s.phones.has(phone)) return error(409, "phone_registered", "This number already has an account.");
+      if (!d || !useCode(`handover:${d.id}`, b.code)) return invalidCode();
+      d.mine = false;
+      s.phones.add(phone);
+      notify("handover", null, []);
+      return signedIn(r, d.id, "patient");
+    }],
     ["GET", "/me/deletion", (r) => (authed(r) ? ok({ days: 14 } satisfies DeletionTerms) : unauthenticated)],
     ["POST", "/me/deletion", (r) => {
       if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
@@ -2053,6 +2101,13 @@ export function mockTransport(): Transport {
   ];
 
   return async (request) => {
+    const w = who(request), named = request.headers[DEPENDENT_HEADER];
+    const theirs = family.get(named ?? w?.sub ?? "");
+    if (named && (!w || w.sub !== MOCK_PATIENT_ID || !theirs?.mine)) return w ? error(403, "not_guardian", "You do not look after this record.") : unauthenticated;
+    if (named && /^\/(auth\/|me\/(password|phone)$|push|dependents|caregiver-authorizations(\/confirm)?$)/.test(request.path)) return error(403, "own_account_only", "This is not possible for someone you look after.");
+    // the record answers as the mock patient's own does, to the guardian (header) or, once handed over, to the person (token)
+    if (theirs && w && (named || !theirs.mine) && !request.path.startsWith("/auth/")) return theirs.transport({ ...request, path: request.path.replace(theirs.id, MOCK_PATIENT_ID),
+      headers: { ...Object.fromEntries(Object.entries(request.headers).filter(([k]) => k !== DEPENDENT_HEADER)), Authorization: `Bearer ${mockJwt(MOCK_PATIENT_ID, "patient")}` } });
     for (const [method, pattern, handler] of routes) {
       const params = method === request.method ? match(pattern, request.path) : null;
       if (!params) continue;

@@ -244,7 +244,7 @@ export function Privacy({ consents }: { consents: Load<Consent[]> }) {
   const { api, claims } = useSession();
   const history = useLoad(() => api.request<AccessEntry[]>("GET", "/me/access-history"), []);
   const viewers = [...new Map((consents.data ?? []).filter((c) => c.status === "active").map((c) => [c.grantee_id, c])).values()];
-  const looked = (history.data ?? []).filter((h) => h.actor_id !== claims?.sub && partOf(h.action) && ["allow", "deny"].includes(outcomeOf(h))
+  const looked = (history.data ?? []).filter((h) => h.actor_id !== claims?.sub && h.actor_id !== claims?.guardian && partOf(h.action) && ["allow", "deny"].includes(outcomeOf(h))
     && !h.action.startsWith("safety.check.")).slice(0, 3);
   return (
     <Section id="who" title={t("consent.title")}>

@@ -24,7 +24,7 @@ from swasthyoid.api.deps import (
 )
 from swasthyoid.appointments import service as appointments
 from swasthyoid.capture import cloud_ai, documents, imaging, storage
-from swasthyoid.core import audit, consent_authz, events_provenance, notification, push
+from swasthyoid.core import audit, consent_authz, events_provenance, guardians, notification, push
 from swasthyoid.identity import accounts, otp, passwords, second_factor, sessions
 from swasthyoid.reminders import service as reminders
 from swasthyoid.vitals import readings
@@ -219,8 +219,8 @@ def password_login(body: PasswordBody, request: Request, response: Response, con
 def _recheck(conn, request, a, password):
     """The signed-in person's phone, once their current password is right: the account page asks for it again, so an
     unattended screen cannot change the password or the number. Wrong tries count as at sign-in (this device's own count)."""
-    phone_enc, stored = conn.execute(
-        f"SELECT phone_enc, password_hash FROM {'patients' if a.role == 'patient' else 'users'} WHERE id = %s", [a.id]).fetchone()
+    phone_enc, stored = conn.execute(  # for a dependent's record: the guardian's own password
+        f"SELECT phone_enc, password_hash FROM {'patients' if a.role == 'patient' else 'users'} WHERE id = %s", [a.guardian_id or a.id]).fetchone()
     if stored is None:
         raise ApiError(409, "password_not_set", "This account has no password.")
     phone = pii.decrypt(phone_enc)
@@ -345,7 +345,10 @@ def deletion_terms(a: Actor = Depends(require("patient"))):
 def ask_deletion(body: CurrentPasswordBody, request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
     """Delete this account after the waiting time (erasure.py), with the current password. 403 invalid_password."""
     _recheck(conn, request, a, body.current_password)
-    return {"deletion_due_at": erasure.request(conn, a, **client_info(request))}
+    try:
+        return {"deletion_due_at": erasure.request(conn, a, **client_info(request))}
+    except erasure.HasDependents:
+        raise ApiError(409, "has_dependents", "Hand over or delete the records you look after first.")
 
 
 @router.post("/me/deletion/cancel", status_code=204)
@@ -717,11 +720,12 @@ def me(conn=Depends(get_conn),
             "SELECT id, health_id, name_enc, phone_enc, dob, sex, language, cloud_ai_opt_in, ai_chat_opt_in, created_at, "
             "password_hash IS NOT NULL AS has_password, deletion_due_at FROM patients WHERE id = %s",
             [a.id]).fetchone()
+        phone = pii.decrypt(p["phone_enc"])
         # UX-1 profile: the phone leaves the server only as its last four digits
         return {"id": p["id"], "health_id": p["health_id"], "name": pii.decrypt(p["name_enc"]), "language": p["language"],
                 "cloud_ai_opt_in": p["cloud_ai_opt_in"], "ai_chat_opt_in": p["ai_chat_opt_in"], "dob": p["dob"], "sex": p["sex"],
-                "phone_tail": pii.decrypt(p["phone_enc"])[-4:], "created_at": p["created_at"],
-                "has_password": p["has_password"], "deletion_due_at": p["deletion_due_at"],
+                "phone_tail": None if pii.is_dependent(phone) else phone[-4:], "created_at": p["created_at"],
+                "has_password": p["has_password"] or a.guardian_id is not None, "deletion_due_at": p["deletion_due_at"],
                 # whether the cloud AI step is configured on this server (the worker reads the same variable)
                 "cloud_ai_available": cloud_ai.available()}
     u = conn.cursor(row_factory=dict_row).execute(
@@ -755,7 +759,7 @@ def access_history(conn=Depends(get_conn), a: Actor = Depends(require("patient")
     # People are named only if this patient has (or had) a caregiver request from them.
     known = [r[0] for r in conn.execute(
         "SELECT DISTINCT grantee_id FROM consents WHERE patient_id = %s AND purpose = 'CAREGIVER'", [a.id])]
-    names.update({k: v["name"] for k, v in person_labels(conn, known).items()})
+    names.update({k: v["name"] for k, v in person_labels(conn, known + guardians.ever(conn, a.id)).items()})
     return [{**r, "actor_name": names.get(r["actor_id"])} for r in rows]
 
 

@@ -82,12 +82,18 @@ export interface RequestOptions {
  * this header is present (a cross-site form cannot send it). */
 export const CSRF_HEADER = "X-SwasthyoID-CSRF";
 
+/** Whose record a guardian's request is about (server: api/deps.py DEPENDENT_HEADER). Never on what belongs to the person signed in. */
+export const DEPENDENT_HEADER = "X-SwasthyoID-For";
+const OWN_ONLY = /^\/(auth|dependents)(\/|$)/;
+
 /** A typed client. Writes always carry an Idempotency-Key (FRD section 7); the token stays in memory, never in storage. */
-export function createClient(transport: Transport, getToken: () => string | null = () => null) {
+export function createClient(transport: Transport, getToken: () => string | null = () => null, getDependent: () => string | null = () => null) {
   async function request<T>(method: Method, path: string, options: RequestOptions = {}): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json", [CSRF_HEADER]: "1" };
     const token = getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
+    const dependent = getDependent();
+    if (dependent && !OWN_ONLY.test(path)) headers[DEPENDENT_HEADER] = dependent;
     if (method !== "GET") headers["Idempotency-Key"] = options.idempotencyKey ?? crypto.randomUUID();
     const response = await transport({ method, path, headers, body: options.body, binary: options.binary, waitMs: options.waitMs });
     if (response.status >= 200 && response.status < 300) return response.body as T;

@@ -32,6 +32,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from psycopg.rows import dict_row
 
 from swasthyoid import pii
+from swasthyoid.core import guardians
 
 log = logging.getLogger(__name__)
 
@@ -205,8 +206,10 @@ def view(conn, patient_id, device_id):
 
 
 def _dose_times(conn, patient_id):
-    return sorted({t for (times,) in conn.execute("SELECT times FROM reminders WHERE patient_id = %s AND status = 'active' AND push",
-                                                  [patient_id]).fetchall() for t in times})
+    """Of the patient and of whoever they look after: all of these reach their phone."""
+    people = [patient_id, *(d["patient_id"] for d in guardians.of(conn, patient_id))]
+    return sorted({t for (times,) in conn.execute("SELECT times FROM reminders WHERE patient_id = ANY(%s) AND status = 'active' AND push",
+                                                  [people]).fetchall() for t in times})
 
 
 def save_settings(conn, patient_id, body):
@@ -232,20 +235,23 @@ def save_settings(conn, patient_id, body):
 def enqueue(conn, patient_id, reminder_id, due_at, *, asked_for=False):
     """One row per device for this reminder and due time; the same again changes nothing. `asked_for`: the patient said "in 10 minutes",
     so quiet hours do not count. A time long gone (the server slept) is not queued."""
-    settings = _settings(conn, patient_id)
+    phone_of = guardians.guardian_of(conn, patient_id) or patient_id  # someone without a phone is reminded through their guardian's
+    settings = _settings(conn, phone_of)
     if not settings["enabled"] or due_at <= datetime.now(timezone.utc) - LATE or not asked_for and _quiet(due_at.astimezone(BD).strftime("%H:%M"), settings):
         return
     conn.execute("""INSERT INTO push_deliveries (subscription_id, patient_id, reminder_id, due_at, next_attempt_at)
-                    SELECT s.id, r.patient_id, r.id, %s, %s FROM push_subscriptions s JOIN reminders r USING (patient_id)
-                    WHERE r.patient_id = %s AND r.id = %s AND r.push ON CONFLICT DO NOTHING""", [due_at, due_at, patient_id, reminder_id])
+                    SELECT s.id, r.patient_id, r.id, %s, %s FROM push_subscriptions s, reminders r
+                    WHERE s.patient_id = %s AND r.patient_id = %s AND r.id = %s AND r.push ON CONFLICT DO NOTHING""",
+                 [due_at, due_at, phone_of, patient_id, reminder_id])
 
 
 def enqueue_notice(conn, patient_id, notice, now):
     """A plain message that names nothing ("vaccine"), to each device; not in the quiet hours, the inbox has it then."""
-    settings = _settings(conn, patient_id)
+    phone_of = guardians.guardian_of(conn, patient_id) or patient_id
+    settings = _settings(conn, phone_of)
     if settings["enabled"] and not _quiet(now.astimezone(BD).strftime("%H:%M"), settings):
         conn.execute("INSERT INTO push_deliveries (subscription_id, patient_id, notice, due_at, next_attempt_at) "
-                     "SELECT id, patient_id, %s, %s, %s FROM push_subscriptions WHERE patient_id = %s", [notice, now, now, patient_id])
+                     "SELECT id, %s, %s, %s, %s FROM push_subscriptions WHERE patient_id = %s", [patient_id, notice, now, now, phone_of])
 
 
 def _claim(conn):
@@ -261,15 +267,20 @@ def _claim(conn):
                RETURNING id, subscription_id, patient_id, reminder_id, notice, due_at, attempts""", [LEASE, sub[0]]).fetchall()
 
 
+# the phone is the patient's own, or that of the person who still looks after them
+_THEIRS = "s.patient_id = d.patient_id OR s.patient_id = (SELECT guardian_id FROM guardianships g WHERE g.patient_id = d.patient_id AND g.ended_at IS NULL)"
+
+
 def _still_wanted(conn, rows):
     """{delivery id: the medicine's name as written} of the rows whose reminder is on and whose source is still a verified paper; a notice has no name."""
     return dict(conn.execute(
-        """SELECT d.id, e.payload->>'name_as_written' FROM push_deliveries d JOIN reminders r ON r.id = d.reminder_id
-             JOIN push_settings p ON p.patient_id = d.patient_id JOIN events e ON e.id = r.source_event_id LEFT JOIN documents o ON o.id = e.source_document_id
+        f"""SELECT d.id, e.payload->>'name_as_written' FROM push_deliveries d JOIN reminders r ON r.id = d.reminder_id JOIN push_subscriptions s ON s.id = d.subscription_id
+             JOIN push_settings p ON p.patient_id = s.patient_id JOIN events e ON e.id = r.source_event_id LEFT JOIN documents o ON o.id = e.source_document_id
            WHERE d.id = ANY(%s) AND r.status = 'active' AND r.push AND p.enabled AND e.verification_status = 'document_verified'
              AND (o.id IS NULL OR o.status = 'verified') AND NOT EXISTS (SELECT 1 FROM events n WHERE n.supersedes = e.id)
-           UNION ALL SELECT d.id, NULL FROM push_deliveries d JOIN push_settings p USING (patient_id)
-           WHERE d.id = ANY(%s) AND d.notice IS NOT NULL AND p.enabled""", [[r["id"] for r in rows]] * 2).fetchall())
+             AND ({_THEIRS})
+           UNION ALL SELECT d.id, NULL FROM push_deliveries d JOIN push_subscriptions s ON s.id = d.subscription_id JOIN push_settings p ON p.patient_id = s.patient_id
+           WHERE d.id = ANY(%s) AND d.notice IS NOT NULL AND p.enabled AND ({_THEIRS})""", [[r["id"] for r in rows]] * 2).fetchall())
 
 
 def _finish(conn, rows, status, token_hash=None, retry=None):
@@ -300,16 +311,22 @@ def _send_group(conn, rows, post):
         _finish(conn, rows, "late")
         _outcome(conn, first["subscription_id"], "late")
         return 0
-    stored = conn.execute("SELECT subscription_enc, lang, show_names FROM push_subscriptions JOIN push_settings USING (patient_id) WHERE id = %s",
+    stored = conn.execute("SELECT subscription_enc, lang, show_names, patient_id FROM push_subscriptions JOIN push_settings USING (patient_id) WHERE id = %s",
                           [first["subscription_id"]]).fetchone()
     if stored is None:
         return 0
     about = f"{first['subscription_id']}:{first['due_at'].astimezone(timezone.utc).isoformat()}{first['notice'] or ''}"
+    family = stored[3] != first["patient_id"]  # for someone they look after: a notice of its own that says so, never whose
+    if family:
+        about += str(first["patient_id"])
     token = pii.secret_hash("push-action:" + about)  # the same at every attempt: one that seemed to fail may have arrived
     message = {"k": "dose", "l": stored[1], "t": first["due_at"].astimezone(BD).strftime("%H:%M"), "a": token, "c": len(rows),
                "g": pii.secret_hash("push-tag:" + about)[:16], "r": [r["reminder_id"] for r in rows[:20]],
                **({"n": [names[r["id"]][:60] for r in rows[:5]]} if stored[2] else {})} if not first["notice"] else {
-               "k": first["notice"], "l": stored[1], "g": pii.secret_hash("push-tag:" + about)[:16]}  # a message holds 4 KB at most
+               "k": first["notice"], "l": stored[1], "g": pii.secret_hash("push-tag:" + about)[:16]}
+    if family:
+        message["f"] = 1
+    # a message holds 4 KB at most
     result = _result(post(json.loads(pii.decrypt(stored[0])), message, max(int((late_at - now).total_seconds()), 1),
                           pii.secret_hash("push-topic:" + about)[:32]))
     retry = now + BACKOFF * 2 ** (first["attempts"] - 1)
@@ -332,7 +349,7 @@ def send_due(conn, post=None, limit=500):
             break
         groups = {}
         for r in rows:
-            groups.setdefault((r["due_at"], r["attempts"], r["notice"]), []).append(r)
+            groups.setdefault((r["due_at"], r["attempts"], r["notice"], r["patient_id"]), []).append(r)
         for group in groups.values():
             sent += _send_group(conn, group, post or _post)
         conn.execute("DELETE FROM push_deliveries WHERE due_at < clock_timestamp() - interval '7 days'")
@@ -356,7 +373,7 @@ def use_action(conn, token, action):
     """The rows behind a lock-screen button, once: [] when that notice was already answered. LookupError for a token that is unknown,
     older than ACTION_TTL, or of a device that signed out. Several medicines in one notice cannot be marked taken together."""
     rows = conn.cursor(row_factory=dict_row).execute(
-        """SELECT d.id, d.reminder_id, d.patient_id, d.action, s.device_id FROM push_deliveries d JOIN push_subscriptions s ON s.id = d.subscription_id
+        """SELECT d.id, d.reminder_id, d.patient_id, d.action, s.device_id, s.patient_id AS phone_of FROM push_deliveries d JOIN push_subscriptions s ON s.id = d.subscription_id
            WHERE d.token_hash = %s AND d.due_at > clock_timestamp() - %s ORDER BY d.reminder_id FOR UPDATE OF d""",
         [pii.secret_hash(str(token)), ACTION_TTL]).fetchall()
     if not rows:

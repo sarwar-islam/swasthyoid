@@ -10,13 +10,41 @@ import psycopg
 from psycopg.rows import dict_row
 
 from swasthyoid import pii
-from swasthyoid.core import audit, consent_authz
+from swasthyoid.core import audit, consent_authz, guardians, notification
 from swasthyoid.identity import health_id, passwords, sessions
+
+
+def add_dependent(conn, guardian_id, *, relationship, name, dob, sex, language, **context):
+    """A record for someone without a phone, looked after by this patient (core/guardians.py). guardians.Refused when they may not."""
+    patient_id = uuid4()
+    with conn.transaction():
+        row = _insert_patient(conn, patient_id, f"dependent:{patient_id}", name, dob, sex, language)
+        guardians.add(conn, guardian_id, patient_id, relationship)
+        audit.append(conn, action="guardian.add", result="allow", reason=relationship, actor_id=guardian_id, actor_role="guardian",
+                     patient_id=patient_id, purpose="GUARDIAN", **context)
+    return row
+
+
+def take_over(conn, patient_id, *, phone, password_hash, policy_version, **context):
+    """The dependent has a number of their own now: the same record becomes their account and the guardian's access ends. Call only
+    after the guardian's code was checked. UniqueViolation when the number already has an account."""
+    phone = pii.normalize_phone(phone)
+    with conn.transaction():
+        conn.execute("UPDATE patients SET phone_hash = %s, phone_enc = %s, password_hash = %s, policy_version = %s, "
+                     "policy_accepted_at = clock_timestamp(), updated_at = clock_timestamp() WHERE id = %s",
+                     [pii.phone_hash(phone), pii.encrypt(phone), password_hash, policy_version, patient_id])
+        guardian_id = guardians.end(conn, patient_id)
+        audit.append(conn, action="guardian.handover", result="allow", actor_id=patient_id, actor_role="patient", patient_id=patient_id,
+                     purpose="GUARDIAN", **context)
+        notification.enqueue(conn, recipient_id=guardian_id, template_id="HANDOVER_PLACEHOLDER", payload={})
 
 
 def register_patient(conn, *, phone, name, dob, sex, language="bn", password_hash=None, policy_version=None):
     """Create a patient with a new Health ID. Raises UniqueViolation if the phone is already registered."""
-    phone = pii.normalize_phone(phone)
+    return _insert_patient(conn, uuid4(), pii.normalize_phone(phone), name, dob, sex, language, password_hash, policy_version)
+
+
+def _insert_patient(conn, patient_id, phone, name, dob, sex, language, password_hash=None, policy_version=None):
     for _ in range(5):  # a Health ID collision is retried with a fresh random ID
         try:
             with conn.transaction():
@@ -24,7 +52,7 @@ def register_patient(conn, *, phone, name, dob, sex, language="bn", password_has
                     """INSERT INTO patients (id, health_id, phone_hash, phone_enc, name_enc, dob, sex, language, password_hash,
                                              policy_version, policy_accepted_at)
                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s THEN clock_timestamp() END) RETURNING *""",
-                    [uuid4(), health_id.generate(), pii.phone_hash(phone), pii.encrypt(phone),
+                    [patient_id, health_id.generate(), pii.stored_hash(phone), pii.encrypt(phone),
                      pii.encrypt(name), dob, sex, language, password_hash, policy_version, policy_version is not None],
                 ).fetchone()
         except psycopg.errors.UniqueViolation as e:

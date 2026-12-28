@@ -62,7 +62,7 @@ def day_has_come(d):
 
 def rows_with(conn, text):
     """Every table that holds this text in any column: also finds a table somebody adds later and forgets in erasure.py."""
-    tables = [r[0] for r in conn.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")]
+    tables = [r[0] for r in conn.execute("SELECT tablename FROM pg_tables WHERE schemaname = current_schema()")]
     return {t for t in tables if conn.execute(f"SELECT 1 FROM {t} x WHERE x::text LIKE %s LIMIT 1", [f"%{text}%"]).fetchone()}
 
 

@@ -12,6 +12,7 @@ const SecondFactor = lazy(() => Promise.all([import("./pages/SecondFactor"), imp
 export interface Claims {
   sub: string;
   role: string;
+  guardian?: string; // set while a guardian has a dependent's record open: then `sub` is the dependent and this the person signed in
   second_factor?: "enrol" | "verify"; // a staff session that has only given the password: what it still owes
 }
 
@@ -48,6 +49,16 @@ const DEVICE_KEY = "swasthyoid.device";
 const sessionKey = (account: Account) => `swasthyoid.session.${account}`;
 const ACCOUNTS: Account[] = ["patient", "staff"];
 
+// 6.1: whose record this tab has open, only the id, so that a reload stays there; every other tab starts with one's own.
+const CARE_KEY = "swasthyoid.for";
+function caredFor(): string | null {
+  try {
+    return sessionStorage.getItem(CARE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /** Read a key, after setting it (a string) or removing it (null). Storage may be blocked: then nothing is kept. */
 function store(key: string, value?: string | null): string | null {
   try {
@@ -75,6 +86,8 @@ interface Session {
   claims: Claims | null;
   deviceId: string;
   signIn: (tokens: TokenPair) => void;
+  /** Open the record of someone this patient looks after (their id), or one's own again (null). The caller then leaves the page. */
+  careFor: (dependent: string | null) => void;
   signOut: () => Promise<void>;
   signOutEverywhere: () => Promise<void>;
   expired: boolean; // the session ended (idle, signed out elsewhere, suspended) and could not be renewed
@@ -91,6 +104,18 @@ export function SessionProvider({ transport, initialToken = null, children }:
   { transport: Transport; initialToken?: string | null; children: ReactNode }) {
   const tokenRef = useRef<string | null>(initialToken);
   const [token, setToken] = useState<string | null>(initialToken);
+  const careRef = useRef<string | null>(null); // read by every request, so it changes at once
+  const [caring, setCaring] = useState<string | null>(() => (careRef.current = caredFor()));
+  const careFor = useCallback((dependent: string | null) => {
+    careRef.current = dependent;
+    setCaring(dependent);
+    try {
+      if (dependent) sessionStorage.setItem(CARE_KEY, dependent);
+      else sessionStorage.removeItem(CARE_KEY);
+    } catch {
+      // storage is blocked: a reload then shows one's own record
+    }
+  }, []);
   const [expired, setExpired] = useState(false);
   const [idle, setIdle] = useState(false); // the warning is open
   const [restored, setRestored] = useState<Record<Account, boolean>>({ patient: false, staff: false });
@@ -144,7 +169,7 @@ export function SessionProvider({ transport, initialToken = null, children }:
     }
     end(role ? accountOf(role) : null);
     return response;
-  }, () => tokenRef.current), [transport, renew, end]);
+  }, () => tokenRef.current, () => (readClaims(tokenRef.current)?.role === "patient" ? careRef.current : null)), [transport, renew, end]);
 
   const restore = useCallback((account: Account) => {
     if (restored[account] || readClaims(tokenRef.current)) return; // a token that cannot be read counts as none
@@ -154,9 +179,10 @@ export function SessionProvider({ transport, initialToken = null, children }:
   const signIn = useCallback((tokens: TokenPair) => {
     const role = readClaims(tokens.access_token)?.role;
     if (role) store(sessionKey(accountOf(role)), "1");
+    careFor(null); // it may be somebody else who signs in
     setAccess(tokens.access_token);
     setExpired(false);
-  }, [setAccess]);
+  }, [setAccess, careFor]);
 
   // The server counts only requests as activity, so reading or typing without one must be reported, or it would end the
   // session before the warning. Any light request does; a refusal ends the session here too.
@@ -212,13 +238,18 @@ export function SessionProvider({ transport, initialToken = null, children }:
     } catch {
       // offline or already ended: the token still goes, and it runs out within 15 minutes
     }
+    careFor(null);
     setAccess(null);
-  }, [api, setAccess, settle]);
+  }, [api, setAccess, settle, careFor]);
   const signOut = useCallback(() => leave("/auth/logout"), [leave]);
   const signOutEverywhere = useCallback(() => leave("/auth/logout-all"), [leave]);
-  const value = useMemo(() => ({ api, claims: readClaims(token), deviceId, signIn, signOut, signOutEverywhere, expired, restore,
+  const claims = useMemo(() => {
+    const own = readClaims(token);
+    return own?.role === "patient" && caring ? { ...own, sub: caring, guardian: own.sub } : own;
+  }, [token, caring]);
+  const value = useMemo(() => ({ api, claims, deviceId, signIn, careFor, signOut, signOutEverywhere, expired, restore,
                                  restored }),
-    [api, token, deviceId, signIn, signOut, signOutEverywhere, expired, restore, restored]);
+    [api, claims, deviceId, signIn, careFor, signOut, signOutEverywhere, expired, restore, restored]);
   const { t } = useI18n();
   return (
     <SessionContext.Provider value={value}>

@@ -7,6 +7,7 @@ export { CareDocument, CaregiverFrame, CareIndex, CareRoute, Caregiving } from "
 export { ConsentCenter, QrConsentPage } from "./Consent";
 export { DocumentPage } from "./Document";
 export { EmergencyProfile } from "./EmergencyProfile";
+export { Family } from "./Family";
 export { HealthSummary } from "./HealthSummary";
 export { Home } from "./Home";
 export { Inbox } from "./Inbox";
