@@ -3,9 +3,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { ApiError } from "../api/client";
-import type { CheckedBy, DocStatus, Provenance, ReviewedText } from "../api/types";
+import type { CheckedBy, ContentSource, DocStatus, Provenance, ReviewedText } from "../api/types";
 import { EMERGENCY_MESSAGE } from "../content/reviewerPending";
-import { hasWord, useI18n } from "../i18n/i18n";
+import { formatDate, hasWord, useI18n } from "../i18n/i18n";
 import type { Key } from "../i18n/strings";
 
 /** Text for an error: the matching `err.<code>` string, or the generic one. Never a raw server message. */
@@ -156,6 +156,16 @@ export function Reviewed({ text, as: Tag = "p" }: { text: ReviewedText; as?: "p"
       {/* reviewer-authored copy is shown as written: drug names and IDs keep their English digits */}
       {lang === "bn" ? text.bn : text.en}
     </Tag>
+  );
+}
+
+/** Where approved content is from, and when a clinician approved it. */
+export function SourceLine({ source, approvedAt }: { source: ContentSource; approvedAt?: string | null }) {
+  const { t, lang } = useI18n();
+  const name = `${source.name}, ${formatDate(source.date, lang)}`;
+  return (
+    <p className="muted">{t("content.source")} {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{name}</a> : name}
+      {approvedAt && <> · {t("content.approved", { date: formatDate(approvedAt, lang) })}</>}</p>
   );
 }
 

@@ -1,5 +1,6 @@
 import { AlarmClock, Bell, BriefcaseMedical, CalendarClock, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, FlaskConical, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, ListChecks, MessageSquareText, NotebookPen, Pill, Siren, Stethoscope, Syringe, UserRound, UserRoundPen, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import type { FirstAidCard } from "../../api/types";
 import { LanguageToggle, ThemeSelect, useNarrow } from "../../components/Controls";
 import { Sessions } from "../../components/Sessions";
 import { ErrorNote, RowLink, Section } from "../../components/ui";
@@ -7,7 +8,7 @@ import { flags } from "../../flags";
 import { useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { saveFile } from "../../save";
-import { useSession } from "../../session";
+import { useLoad, useSession } from "../../session";
 import { SignOut } from "../../shells/Shells";
 import { Problem } from "./Account";
 import { OfflineSetup } from "./Offline";
@@ -25,7 +26,7 @@ const GROUPS: Array<{ id: string; title: Key; tiles: Tile[] }> = [
     { to: "/patient/symptoms", title: "sym.title", desc: "sym.desc", icon: NotebookPen },
     { to: "/patient/medicines", title: "med.title", desc: "med.desc", icon: Pill },
     { to: "/patient/lab-tests", title: "lt.title", desc: "lt.desc", icon: FlaskConical },
-    { to: "/patient/first-aid", title: "more.firstAid", desc: "more.firstAid.desc", icon: BriefcaseMedical, flag: "firstAid" },
+    { to: "/patient/first-aid", title: "more.firstAid", desc: "more.firstAid.desc", icon: BriefcaseMedical },
     { to: "/patient/emergency", title: "more.emergency", desc: "more.emergency.desc", icon: Siren },
     { to: "/patient/emergency-profile", title: "more.profile", desc: "more.profile.desc", icon: IdCard, flag: "emergencyAccess" },
   ] },
@@ -109,6 +110,7 @@ export function More() {
   const { t } = useI18n();
   const { api } = useSession();
   const narrow = useNarrow();
+  const cards = useLoad(() => api.request<FirstAidCard[]>("GET", "/first-aid"), []); // no way there until a clinician has approved one
   const [exported, setExported] = useState(false);
   const [error, setError] = useState<unknown>(null);
   // W2: the server builds the file; the browser saves it (nothing of it is kept in browser storage)
@@ -126,7 +128,7 @@ export function More() {
     <>
       <h1>{t("more.title")}</h1>
       {narrow && <div className="quick"><LanguageToggle /><ThemeSelect /><SignOut /></div>}
-      {GROUPS.map(({ id, title, tiles }) => <Section key={id} id={`more-${id}`} title={t(title)}><TileList tiles={tiles} /></Section>)}
+      {GROUPS.map(({ id, title, tiles }) => <Section key={id} id={`more-${id}`} title={t(title)}><TileList tiles={tiles.filter(({ to }) => to !== "/patient/first-aid" || cards.data?.length)} /></Section>)}
       <section className="card section" aria-labelledby="account-title">
         <h2 id="account-title">{t("more.account")}</h2>
         <p className="muted">{t("more.export.desc")}</p>

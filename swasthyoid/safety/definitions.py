@@ -17,6 +17,8 @@ the clinical reviewer's (or, for a threshold, the treating doctor's per-patient 
   schema 1, vital_plausibility: {"schema": 1, "vital_type", "unit", "component" (bp only), "at_least": n, "at_most": n}
 """
 import math
+from datetime import date
+from urllib.parse import urlsplit
 
 from swasthyoid.capture.drugmatch import normalize
 
@@ -120,3 +122,37 @@ def parse_triage(definition):
     if not isinstance(department, dict) or set(department) != {"en", "bn"} or not all(_text(v) for v in department.values()):
         raise Invalid()
     return {"terms": [t.strip().casefold() for t in terms], "questions": questions, "department": department}
+
+
+# What patients read as the reviewer wrote it (6.3). It is no rule: nothing is decided with it, so it can also be withdrawn (registry.py).
+CONTENT_TYPES = ("first_aid",)
+MAX_STEPS = 30
+
+
+def _both(value):
+    return isinstance(value, dict) and set(value) == {"en", "bn"} and all(_text(v) for v in value.values())
+
+
+def _source(value):
+    """Where the content is from: {"name", "date": "YYYY-MM-DD", "url": an https address or None}."""
+    if not isinstance(value, dict) or set(value) != {"name", "date", "url"} or not _text(value["name"]):
+        raise Invalid()
+    try:
+        ok = date.fromisoformat(value["date"]).isoformat() == value["date"]
+    except (TypeError, ValueError):
+        ok = False
+    url = value["url"]
+    if not ok or not (url is None or isinstance(url, str) and len(url) <= 500 and urlsplit(url).scheme == "https" and urlsplit(url).hostname):
+        raise Invalid()
+
+
+def parse_content(rule_type, definition):
+    """Raises Invalid when the content does not fit:
+      schema 1, first_aid: {"schema": 1, "title": {en, bn}, "steps": [{en, bn}, ...], "source": {name, date, url}}"""
+    if not isinstance(definition, dict) or definition.get("schema") != SCHEMA or isinstance(definition.get("schema"), bool):
+        raise Invalid()
+    if set(definition) != {"schema", "title", "steps", "source"} or not _both(definition["title"]):
+        raise Invalid()
+    if not isinstance(definition["steps"], list) or not 0 < len(definition["steps"]) <= MAX_STEPS or not all(_both(x) for x in definition["steps"]):
+        raise Invalid()
+    _source(definition["source"])

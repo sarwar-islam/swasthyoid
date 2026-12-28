@@ -1,3 +1,4 @@
+import type { CardContent, ContentSource, FirstAidCard } from "./types";
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, Appointment, AuditEntry, DeletionDue, DeletionTerms, SecondFactorState, TotpSecret, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
@@ -516,6 +517,14 @@ function templateSummary(events: TimelineEvent[], since: string | null = null): 
   };
 }
 
+/** As the server's definitions.py parse_content: both languages everywhere, and a source with a date. */
+function contentShapeOk(d: Record<string, unknown>): boolean {
+  const both = (v: unknown) => !!v && typeof v === "object" && ["en", "bn"].every((k) => typeof (v as Record<string, unknown>)[k] === "string" && (v as Record<string, string>)[k].trim());
+  const source = d.source as Partial<ContentSource> | undefined;
+  return d.schema === 1 && both(d.title) && Array.isArray(d.steps) && d.steps.length > 0 && d.steps.every(both)
+    && !!source?.name?.trim() && /^\d{4}-\d{2}-\d{2}$/.test(source.date ?? "") && (source.url === null || !!source.url?.startsWith("https://"));
+}
+
 /** Strict schema-1 shapes of the rule types the M6 engine runs (P3, D5), as the server's safety/definitions.py. */
 function engineShapeOk(type: RuleType, severity: Severity | null | undefined, def: Record<string, unknown>): boolean {
   const keys: Partial<Record<RuleType, string[]>> = { ddi: ["ingredients"], allergy: ["allergen_terms", "ingredients"], duplicate: ["ingredients"] };
@@ -775,7 +784,7 @@ export function mockTransport(): Transport {
   const staffAudit = (u: StaffMe, action: string, resource: string, reason: string | null = null) =>
     appendAudit({ actor_id: u.id, actor_role: u.role, action, result: "allow", reason, resource });
   const reasonOf = (r: ApiRequest) => String((r.body as { reason?: unknown } | undefined)?.reason ?? "").trim();
-  const RULE_TYPES: RuleType[] = ["ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility", "red_flag", "emergency_message", "triage_guide"];
+  const RULE_TYPES: RuleType[] = ["ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility", "red_flag", "emergency_message", "triage_guide", "first_aid"];
   const SEVERITIES: Severity[] = ["contraindicated", "major", "moderate", "minor"];
   const credentialView = (u: StaffMe): CredentialReview => ({ id: `cred-${u.id.slice(0, 8)}`, user_id: u.id, name: u.name, role: "doctor", type: "BMDC",
     number: u.credential!.number, status: u.credential!.status, user_status: u.status, has_document: u.credential!.has_document });
@@ -1765,6 +1774,7 @@ export function mockTransport(): Transport {
       if (!engineShapeOk(b.rule_type!, b.severity, def as Record<string, unknown>)) {
         return error(422, "invalid_rule_definition", "This rule type needs its schema-1 definition and a severity.");
       }
+      if (b.rule_type === "first_aid" && !contentShapeOk(def as Record<string, unknown>)) return error(422, "invalid_content", "Content needs both languages and its source.");
       const versions = b.rule_id ? s.rules.filter((x) => x.rule_id === b.rule_id) : [];
       if (b.rule_id && !versions.length) return error(404, "not_found", "No rule with this id.");
       if (versions.length && versions[0].rule_type !== b.rule_type) return error(422, "invalid_rule", "A new version keeps the rule's type.");
@@ -1796,6 +1806,22 @@ export function mockTransport(): Transport {
       staffAudit(u, `rule.${verb}`, rule.id);
       return ok(rule);
     }]),
+    ["POST", "/rules/{id}/withdraw", (r, p) => {
+      const u = consoleUser(r, "clinical_reviewer");
+      if (!isUser(u)) return u;
+      const rule = s.rules.find((x) => x.id === p.id);
+      if (!rule) return error(404, "not_found", "No rule with this id.");
+      if (!reasonOf(r)) return error(422, "reason_required", "Say why.");
+      if (rule.status !== "approved" || rule.rule_type !== "first_aid") return error(409, "not_published", "Only approved content can be withdrawn.");
+      Object.assign(rule, { status: "withdrawn", withdrawn_by_name: u.name, withdrawn_at: new Date().toISOString(), reason: reasonOf(r) });
+      staffAudit(u, "rule.withdraw", rule.id);
+      return ok(rule);
+    }],
+    ["GET", "/first-aid", (r) => (!authed(r) ? (who(r) ? roleDenied() : unauthenticated)
+      : ok(s.rules.filter((x) => x.rule_type === "first_aid" && x.status === "approved").map((x): FirstAidCard => {
+        const { schema: _, ...card } = x.definition as unknown as CardContent;
+        return { id: x.rule_id, version: x.version, about: x.explanation, approved_at: x.reviewed_at!, ...card };
+      })))],
     // ---- F5 clinical reviewer: break-glass post-hoc review (FRD M10)
     ["GET", "/admin/emergency/reviews", (r) => {
       const u = consoleUser(r, "clinical_reviewer");

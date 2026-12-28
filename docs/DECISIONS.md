@@ -3730,3 +3730,6 @@ password recovery for patients stay out, by the same request.
 - **Who runs the site is never made up**: `VITE_SITE_OPERATOR`, `VITE_SITE_EMAIL` and `VITE_SITE_TEAM` are empty until the owner fills them in.
 - **The export with photos** (6.4; replaces "no document images in the export"): `POST /me/export/zip` answers with the file itself, after the password. There is no download
   link, so none has to expire, and no decrypted copy is written to the server's disk. A photo that fails its integrity check is left out and named in the file.
+- **First-aid cards** (6.3; replaces the build-time placeholders in `web/src/content/reviewerPending.ts`): a card is a `first_aid` version in the M6 registry, so it has the same
+  drafts, four-eyes approval and kept history as a rule. Approval publishes it. It needs both languages and a dated source. One reviewer can withdraw it at once, with a reason;
+  a safety rule still cannot be withdrawn. None is seeded: until one is approved, no patient page links to first aid.

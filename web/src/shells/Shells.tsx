@@ -129,7 +129,7 @@ const PATIENT_COMMANDS: Command[] = [
   { to: "/patient/profile", label: "me.title" }, { to: "/patient/account", label: "account.title" }, { to: "/patient/inbox", label: "nav.inbox" },
   { to: "/patient/vitals", label: "more.vitals" }, { to: "/patient/trends", label: "tr.title" }, { to: "/patient/check", label: "rc.title" }, { to: "/patient/vaccinations", label: "vac.title" }, { to: "/patient/symptoms", label: "sym.title" }, { to: "/patient/own-history", label: "own.title" }, { to: "/patient/visit-note", label: "vn.title" }, { to: "/patient/medicines", label: "med.title" }, { to: "/patient/lab-tests", label: "lt.title" }, { to: "/patient/reminders", label: "more.reminders" }, { to: PHONE_PATH, label: "ph.title" }, { to: "/patient/medicine-log", label: "ml.title" },
   { to: "/patient/caregiving", label: "more.care" }, { to: "/patient/help", label: "more.help" },
-  ...(flags.firstAid ? [{ to: "/patient/first-aid", label: "more.firstAid" as Key }] : []), { to: "/patient/emergency", label: "more.emergency" },
+  { to: "/patient/emergency", label: "more.emergency" },
 ];
 
 /** The tab's title is the menu's own word for the page (or for the page it belongs to). */

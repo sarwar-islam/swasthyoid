@@ -23,7 +23,7 @@ MAY = [(r"/me$|/me/password|/auth/(sessions|logout)", "pdvra"), (r"/auth/2fa", "
        (r"GET /patients/{}/documents|GET /documents/{}(/images.*)?$", "pdv"), (r"/patients/{}/documents|/documents/", "pv"),
        (r"GET /patients/{}/timeline", "pd"), (r"POST /patients/{}/(vitals|triage)", "v"), (r"/reported-allergies", "pd"), (r"/patients/{}|/safety/alerts|/emergency/access", "d"),
        (r"/appointments(/{}/cancel)?$", "pd"), (r"/appointments/doctors", "p"), (r"/appointments", "d"),
-       (r"/me/|/consents|/caregiver|/documents|/notifications|/vitals|/triage|/reminders|/push|/medicines|/lab-tests|/vaccinations|/symptoms|/own-history", "p")]
+       (r"/me/|/consents|/caregiver|/documents|/notifications|/vitals|/triage|/reminders|/push|/medicines|/lab-tests|/vaccinations|/first-aid|/symptoms|/own-history", "p")]
 
 
 def routes():

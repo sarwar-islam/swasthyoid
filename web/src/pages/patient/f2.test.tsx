@@ -239,9 +239,9 @@ describe("M7 triage, emergency card and first aid", () => {
     expect(within(card).getByText("Contact your nearest health facility.")).toBeTruthy();
   });
 
-  it("shows no unapproved first-aid card or emergency message, links to none, and always offers 999", () => {
+  it("shows no unapproved first-aid card or emergency message, links to none, and always offers 999", async () => {
     open("/patient/first-aid");
-    expect(screen.getByText("These cards have not been approved by a clinician yet, so they are not shown.")).toBeTruthy();
+    expect(await screen.findByText("These cards have not been approved by a clinician yet, so they are not shown.")).toBeTruthy();
     expect(screen.queryByRole("article")).toBeNull();
     expect(screen.queryByText(/REVIEWER-PENDING/)).toBeNull();
     expect(screen.getByRole("link", { name: "Call 999" }).getAttribute("href")).toBe("tel:999");

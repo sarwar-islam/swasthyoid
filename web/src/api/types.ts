@@ -584,8 +584,8 @@ export interface AssistSession {
 // ---- F5 clinical reviewer console (staff role `clinical_reviewer`, the backend's name). Never a patient's record.
 
 export type RuleType = "ddi" | "allergy" | "duplicate" | "drug_disease" | "class_lookback" | "vital_threshold" | "vital_plausibility"
-  | "red_flag" | "emergency_message" | "triage_guide";
-export type RuleStatus = "draft" | "approved" | "rejected" | "superseded";
+  | "red_flag" | "emergency_message" | "triage_guide" | "first_aid";
+export type RuleStatus = "draft" | "approved" | "rejected" | "superseded" | "withdrawn"; // withdrawn: content only (6.3)
 
 /** One version of a rule in the one registry (FRD M6: every change is a new version; only `approved` runs). Shape GAP.
  * `definition` is the reviewer's own structured content; the UI never holds a clinical rule, it only shows what the server has. */
@@ -602,8 +602,17 @@ export interface Rule {
   created_at: string;
   reviewed_by_name: string | null;
   reviewed_at: string | null;
-  reason: string | null; // why it was rejected
+  withdrawn_by_name?: string | null;
+  withdrawn_at?: string | null;
+  reason: string | null; // why it was rejected or withdrawn
 }
+
+export interface BothLanguages { en: string; bn: string }
+export interface ContentSource { name: string; date: string; url: string | null }
+/** The definition of a `first_aid` version (safety/definitions.py parse_content). */
+export interface CardContent { schema: 1; title: BothLanguages; steps: BothLanguages[]; source: ContentSource }
+/** GET /first-aid: the approved cards, as the clinician wrote them. POST /rules/{id}/withdraw { reason } takes one away. */
+export interface FirstAidCard extends Omit<CardContent, "schema"> { id: string; version: number; about: BothLanguages; approved_at: string }
 
 /** GET /rules?type= : GAP (the FRD has no list route). POST /rules (a draft, or a new version of `rule_id`): FRD, body GAP.
  * POST /rules/{id}/approve: FRD. POST /rules/{id}/reject { reason }: GAP. Approving a version supersedes the rule's approved one. */

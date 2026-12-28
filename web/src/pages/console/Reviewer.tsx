@@ -1,15 +1,16 @@
 import { FilePlus2, ShieldOff } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
-import type { EmergencyReview, ReviewedText, Rule, RuleDraftBody, RuleType, Severity } from "../../api/types";
+import type { CardContent, EmergencyReview, ReviewedText, Rule, RuleDraftBody, RuleType, Severity } from "../../api/types";
 import { ConfirmDialog, ErrorNote, Loading, Reviewed, Section } from "../../components/ui";
 import { formatDate, formatDateTime, formatNumber, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 import { SeverityChip } from "../doctor/Workspace";
+import { CardFields, cardComplete, CardPreview, EMPTY_CARD } from "./CardFields";
 import { useAction } from "./console";
 
 const TYPES: RuleType[] = ["ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility",
-  "red_flag", "emergency_message", "triage_guide"];
+  "red_flag", "emergency_message", "triage_guide", "first_aid"];
 const SEVERITIES: Severity[] = ["contraindicated", "major", "moderate", "minor"];
 
 /** A rule's explanation counts as approved text only on an approved version that is not a placeholder; anything else is marked. */
@@ -18,7 +19,7 @@ const explanationOf = (r: Rule): ReviewedText => ({ ...r.explanation,
 
 function RuleStatusChip({ status }: { status: Rule["status"] }) {
   const { t } = useI18n();
-  const style = { draft: "chip-needs_review", approved: "chip-verified", rejected: "chip-extraction_failed", superseded: "" }[status];
+  const style = { draft: "chip-needs_review", approved: "chip-verified", rejected: "chip-extraction_failed", superseded: "", withdrawn: "chip-extraction_failed" }[status];
   return <span className={`chip ${style}`}>{t(`rule.status.${status}`)}</span>;
 }
 
@@ -32,13 +33,15 @@ function RuleForm({ initial, onDone, onCancel }: { initial: Partial<RuleDraftBod
   const [en, setEn] = useState(initial.explanation?.en ?? "");
   const [bn, setBn] = useState(initial.explanation?.bn ?? "");
   const [badJson, setBadJson] = useState(false);
+  const [card, setCard] = useState<CardContent>(initial.rule_type === "first_aid" && initial.definition ? initial.definition as unknown as CardContent : EMPTY_CARD);
+  const content = type === "first_aid"; // read by patients as written: fields instead of JSON, and no severity
   const act = useAction(onDone);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     let parsed: unknown;
     try {
-      parsed = JSON.parse(definition);
+      parsed = content ? card : JSON.parse(definition);
     } catch {
       parsed = null;
     }
@@ -46,7 +49,7 @@ function RuleForm({ initial, onDone, onCancel }: { initial: Partial<RuleDraftBod
     setBadJson(!isObject);
     if (!isObject) return;
     act.run(() => api.request("POST", "/rules", { body: { ...(initial.rule_id ? { rule_id: initial.rule_id } : {}), rule_type: type,
-      severity: severity || null, definition: parsed as Record<string, unknown>, explanation: { en: en.trim(), bn: bn.trim() } } satisfies RuleDraftBody }));
+      severity: content ? null : severity || null, definition: parsed as Record<string, unknown>, explanation: { en: en.trim(), bn: bn.trim() } } satisfies RuleDraftBody }));
   };
 
   return (
@@ -58,7 +61,7 @@ function RuleForm({ initial, onDone, onCancel }: { initial: Partial<RuleDraftBod
           {TYPES.map((x) => <option key={x} value={x}>{t(`rule.type.${x}`)}</option>)}
         </select>
       </div>
-      <div className="field">
+      {content ? <CardFields value={card} onChange={setCard} /> : <><div className="field">
         <label htmlFor="rule-severity">{t("rule.severity")}</label>
         <select id="rule-severity" value={severity} onChange={(e) => setSeverity(e.target.value as Severity | "")}>
           <option value="">{t("rule.noSeverity")}</option>
@@ -71,18 +74,18 @@ function RuleForm({ initial, onDone, onCancel }: { initial: Partial<RuleDraftBod
                   aria-describedby="rule-def-hint" onChange={(e) => { setDefinition(e.target.value); setBadJson(false); }} />
         <span id="rule-def-hint" className="hint">{t("rule.definitionHint")}</span>
         {badJson && <span className="error-note" role="alert">{t("rule.badJson")}</span>}
-      </div>
+      </div></>}
       <div className="field">
-        <label htmlFor="rule-bn">{t("rule.explanationBn")}</label>
+        <label htmlFor="rule-bn">{t(content ? "card.aboutBn" : "rule.explanationBn")}</label>
         <textarea id="rule-bn" rows={3} lang="bn" value={bn} onChange={(e) => setBn(e.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor="rule-en">{t("rule.explanationEn")}</label>
+        <label htmlFor="rule-en">{t(content ? "card.aboutEn" : "rule.explanationEn")}</label>
         <textarea id="rule-en" rows={3} lang="en" value={en} onChange={(e) => setEn(e.target.value)} />
       </div>
       <ErrorNote error={act.error} />
       <div className="actions">
-        <button type="submit" className="btn-primary" disabled={act.busy || !definition.trim() || !en.trim() || !bn.trim()}>{t("rule.saveDraft")}</button>
+        <button type="submit" className="btn-primary" disabled={act.busy || (content ? !cardComplete(card) : !definition.trim()) || !en.trim() || !bn.trim()}>{t("rule.saveDraft")}</button>
         <button type="button" onClick={onCancel}>{t("req.cancel")}</button>
       </div>
     </form>
@@ -98,7 +101,7 @@ export function RulesPage() {
   const rules = useLoad(() => api.request<Rule[]>("GET", `/rules${type ? `?type=${type}` : ""}`), [type]);
   const [form, setForm] = useState<Partial<RuleDraftBody> | null>(null);
   const [approving, setApproving] = useState<Rule | null>(null);
-  const [rejecting, setRejecting] = useState<string | null>(null);
+  const [rejecting, setRejecting] = useState<string | null>(null); // or withdrawing, when the version is approved
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
   const [saved, setSaved] = useState<Key | null>(null);
@@ -106,7 +109,7 @@ export function RulesPage() {
   const formTop = useRef<HTMLDivElement>(null);
 
   const list = [...(rules.data ?? [])].sort((a, b) => a.rule_id.localeCompare(b.rule_id) || b.version - a.version);
-  const latestApproved = (r: Rule) => r.status === "approved" && !list.some((x) => x.rule_id === r.rule_id && x.status === "draft");
+  const latestApproved = (r: Rule) => (r.status === "approved" || (r.status === "withdrawn" && !list.some((x) => x.rule_id === r.rule_id && x.version > r.version))) && !list.some((x) => x.rule_id === r.rule_id && x.status === "draft");
   const openForm = (initial: Partial<RuleDraftBody>) => {
     setForm(initial);
     setSaved(null);
@@ -123,11 +126,11 @@ export function RulesPage() {
       setMissing(true);
       return;
     }
-    act.run(() => api.request("POST", `/rules/${r.id}/reject`, { body: { reason: reason.trim() } })).then((ok) => {
+    act.run(() => api.request("POST", `/rules/${r.id}/${r.status === "approved" ? "withdraw" : "reject"}`, { body: { reason: reason.trim() } })).then((ok) => {
       if (!ok) return;
       setRejecting(null);
       setReason("");
-      setSaved("rule.rejected");
+      setSaved(r.status === "approved" ? "rule.withdrawn" : "rule.rejected");
     });
   };
 
@@ -143,7 +146,7 @@ export function RulesPage() {
             {TYPES.map((x) => <option key={x} value={x}>{t(`rule.type.${x}`)}</option>)}
           </select>
         </div>
-        {!form && <button type="button" className="btn-primary" onClick={() => openForm({})}><FilePlus2 size={18} aria-hidden="true" />{t("rule.draftTitle")}</button>}
+        {!form && <button type="button" className="btn-primary" onClick={() => openForm(type ? { rule_type: type } : {})}><FilePlus2 size={18} aria-hidden="true" />{t("rule.draftTitle")}</button>}
       </div>
       <div ref={formTop} className="section">
         {form && <RuleForm initial={form} onCancel={() => setForm(null)} onDone={() => { setForm(null); setSaved("rule.saved"); rules.reload(); }} />}
@@ -161,32 +164,33 @@ export function RulesPage() {
             </div>
             <p className="muted">{t(`rule.type.${r.rule_type}`)}{r.severity && <> · <SeverityChip severity={r.severity} /></>}</p>
             <Reviewed text={explanationOf(r)} />
-            <details>
+            {r.rule_type === "first_aid" ? <CardPreview card={r.definition as unknown as CardContent} /> : <details>
               <summary>{t("rule.definition")}</summary>
               <pre className="mono" lang="en">{JSON.stringify(r.definition, null, 2)}</pre>
-            </details>
+            </details>}
             <p className="muted">
               {t("rule.by", { name: r.created_by_name, date: formatDate(r.created_at, lang) })}
               {r.reviewed_by_name && r.reviewed_at && <> · {t("rule.reviewedBy", { name: r.reviewed_by_name, date: formatDate(r.reviewed_at, lang) })}</>}
             </p>
-            {r.reason && <p>{t("rule.rejectedBecause", { reason: r.reason })}</p>}
-            {r.status === "draft" && (rejecting === r.id ? (
+            {r.status === "withdrawn" && r.withdrawn_at && <p className="muted">{t("rule.withdrawnBy", { name: r.withdrawn_by_name ?? "", date: formatDate(r.withdrawn_at, lang) })}</p>}
+            {r.reason && <p>{t(r.status === "withdrawn" ? "rule.withdrawnBecause" : "rule.rejectedBecause", { reason: r.reason })}</p>}
+            {(r.status === "draft" || (r.status === "approved" && r.rule_type === "first_aid")) && (rejecting === r.id ? (
               <form className="stack" onSubmit={(e) => reject(e, r)} noValidate>
                 <div className="field">
-                  <label htmlFor={`reject-${r.id}`}>{t("rule.rejectReason")}</label>
+                  <label htmlFor={`reject-${r.id}`}>{t(r.status === "approved" ? "rule.withdrawReason" : "rule.rejectReason")}</label>
                   <textarea id={`reject-${r.id}`} rows={3} value={reason} aria-invalid={missing} aria-describedby={missing ? `reject-err-${r.id}` : undefined}
                             onChange={(e) => { setReason(e.target.value); setMissing(false); }} />
                   {missing && <span id={`reject-err-${r.id}`} className="error-note" role="alert">{t("common.reasonRequired")}</span>}
                 </div>
                 <div className="actions">
-                  <button type="submit" className="btn-danger" disabled={act.busy}>{t("rule.reject")}</button>
+                  <button type="submit" className="btn-danger" disabled={act.busy}>{t(r.status === "approved" ? "rule.withdraw" : "rule.reject")}</button>
                   <button type="button" onClick={() => { setRejecting(null); setReason(""); setMissing(false); }}>{t("req.cancel")}</button>
                 </div>
               </form>
             ) : (
               <div className="actions">
-                <button type="button" className="btn-primary" disabled={act.busy} onClick={() => setApproving(r)}>{t("rule.approve")}</button>
-                <button type="button" disabled={act.busy} onClick={() => { setRejecting(r.id); setReason(""); setMissing(false); }}>{t("rule.reject")}</button>
+                {r.status === "draft" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => setApproving(r)}>{t("rule.approve")}</button>}
+                <button type="button" disabled={act.busy} onClick={() => { setRejecting(r.id); setReason(""); setMissing(false); }}>{t(r.status === "approved" ? "rule.withdraw" : "rule.reject")}</button>
               </div>
             ))}
             {latestApproved(r) && !form && (
