@@ -66,7 +66,8 @@ def test_the_codes_are_those_of_rfc_6238(at, want):
 def _staff_routes():
     """Every route but the public ones and the few a password alone may reach."""
     open_to_password = {"/auth/2fa", "/auth/2fa/enrol", "/auth/2fa/confirm", "/auth/2fa/verify", "/auth/logout"}
-    public = {"/auth/password/register", "/auth/password/login", "/auth/refresh"}
+    public = {"/auth/password/register", "/auth/password/login", "/auth/password/take-over", "/auth/refresh",
+              "/push/answer", "/push/renew", "/internal/dispatch"}  # the last three: proved by a token of their own, a session changes nothing
     for path, methods in app.openapi()["paths"].items():
         if path.startswith(V1) and not path.startswith(f"{V1}/_") and path.removeprefix(V1) not in open_to_password | public:
             for method in methods:
