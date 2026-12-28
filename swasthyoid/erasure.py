@@ -63,7 +63,7 @@ _CONSENTS = "consent_id IN (SELECT id FROM consents WHERE patient_id = %(me)s)"
 _NOTICES = "notification_id IN (SELECT id FROM notifications WHERE recipient_id = %(me)s)"
 _PHONE = "phone_hash = (SELECT phone_hash FROM patients WHERE id = %(me)s)"
 # Every row about a patient, in an order the foreign keys allow. test_erasure.py looks through every table for what is left out.
-_ROWS = [("push_deliveries", None), ("push_subscriptions", None), ("push_settings", None), ("reminder_logs", None), ("reminders", None), ("vital_readings", None), ("appointments", None), ("triage_sessions", None),
+_ROWS = [("vaccine_notices", None), ("push_deliveries", None), ("push_subscriptions", None), ("push_settings", None), ("reminder_logs", None), ("reminders", None), ("vital_readings", None), ("appointments", None), ("triage_sessions", None),
          ("emergency_sessions", None), ("emergency_profiles", None), ("patient_thresholds", None), ("safety_checks", None),
          ("reported_allergy_checks", None),
          ("safety_check_jobs", None), ("safety_alerts", None), ("document_readings", _DOCS), ("verifications", _DOCS),

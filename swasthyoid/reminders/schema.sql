@@ -86,3 +86,15 @@ CREATE TABLE IF NOT EXISTS push_deliveries (
 );
 CREATE INDEX IF NOT EXISTS push_deliveries_due ON push_deliveries (status, next_attempt_at);
 CREATE INDEX IF NOT EXISTS push_deliveries_token ON push_deliveries (token_hash);
+
+-- 6.2: a date of an approved vaccination schedule, announced once (vaccines.py); on the phone it is a message with no reminder behind it.
+CREATE TABLE IF NOT EXISTS vaccine_notices (
+    patient_id  uuid NOT NULL REFERENCES patients (id),
+    dose_ref    text NOT NULL,
+    sent_at     timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (patient_id, dose_ref)
+);
+ALTER TABLE push_deliveries ALTER COLUMN reminder_id DROP NOT NULL;
+ALTER TABLE push_deliveries ADD COLUMN IF NOT EXISTS notice text CHECK (notice IN ('vaccine'));
+ALTER TABLE push_deliveries DROP CONSTRAINT IF EXISTS push_deliveries_about;
+ALTER TABLE push_deliveries ADD CONSTRAINT push_deliveries_about CHECK ((reminder_id IS NULL) <> (notice IS NULL));

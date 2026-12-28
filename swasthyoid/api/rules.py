@@ -15,7 +15,7 @@ from swasthyoid.safety import registry
 router = APIRouter()
 reviewer = require("clinical_reviewer")
 RuleType = Literal["ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "red_flag",
-                   "emergency_message", "triage_guide", "first_aid"]
+                   "emergency_message", "triage_guide", "first_aid", "vaccine_schedule"]
 _CONFLICTS = {"draft_exists": "This rule already has a draft waiting for review.", "not_draft": "Only a draft can be reviewed.",
               "not_published": "Only approved content can be withdrawn.",
               "four_eyes": "A draft must be approved by a reviewer other than its author."}

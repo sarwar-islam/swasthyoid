@@ -285,6 +285,7 @@ export interface VaccinationEntry {
   name_as_written: string;
   dose_label: string | null;
   facility_name: string | null;
+  schedule_dose?: string | null; // the `ref` of a VaccineSchedule dose; left out of a correction, the old one stays
   date: string;
   date_precision: "day" | "month" | "year";
   reason?: string;
@@ -584,7 +585,7 @@ export interface AssistSession {
 // ---- F5 clinical reviewer console (staff role `clinical_reviewer`, the backend's name). Never a patient's record.
 
 export type RuleType = "ddi" | "allergy" | "duplicate" | "drug_disease" | "class_lookback" | "vital_threshold" | "vital_plausibility"
-  | "red_flag" | "emergency_message" | "triage_guide" | "first_aid";
+  | "red_flag" | "emergency_message" | "triage_guide" | "first_aid" | "vaccine_schedule";
 export type RuleStatus = "draft" | "approved" | "rejected" | "superseded" | "withdrawn"; // withdrawn: content only (6.3)
 
 /** One version of a rule in the one registry (FRD M6: every change is a new version; only `approved` runs). Shape GAP.
@@ -611,6 +612,12 @@ export interface BothLanguages { en: string; bn: string }
 export interface ContentSource { name: string; date: string; url: string | null }
 /** The definition of a `first_aid` version (safety/definitions.py parse_content). */
 export interface CardContent { schema: 1; title: BothLanguages; steps: BothLanguages[]; source: ContentSource }
+/** The definition of a `vaccine_schedule` version. `value` is null only while it is being typed. */
+export interface ScheduleContent { schema: 1; source: ContentSource;
+  doses: Array<{ id: string; vaccine: BothLanguages; dose: BothLanguages; age: { unit: "days" | "weeks" | "months" | "years"; value: number | null } }> }
+/** GET /me/vaccine-schedule: the approved schedules with this patient's own dates. `reached` is not "missed": only the patient knows. */
+export interface VaccineSchedule { id: string; version: number; about: BothLanguages; source: ContentSource; approved_at: string;
+  doses: Array<{ ref: string; vaccine: BothLanguages; dose: BothLanguages; due: string; state: "recorded" | "upcoming" | "reached" }> }
 /** GET /first-aid: the approved cards, as the clinician wrote them. POST /rules/{id}/withdraw { reason } takes one away. */
 export interface FirstAidCard extends Omit<CardContent, "schema"> { id: string; version: number; about: BothLanguages; approved_at: string }
 
@@ -758,6 +765,7 @@ export type NotificationKind = "consent_request" | "consent_granted" | "assist_r
   | "appointment_approved" | "appointment_declined" | "appointment_cancelled" // what the doctor decided
   | "reminder" // M8: a clock time the patient picked has come
   | "reported_allergy" // an allergy the patient told of fits a medicine on their papers; not which one
+  | "vaccine_date" // a date of an approved vaccination schedule has come; not which one
   | "medicine_low" // the patient's own count of a medicine reached the number they chose; not which one
   | "vital_critical" | "vital_flagged"; // M13 (P6): a home reading an approved threshold rule fired on
 export interface PatientNotification {

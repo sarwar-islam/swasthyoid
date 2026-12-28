@@ -51,9 +51,11 @@ self.addEventListener("fetch", (event) => {
 // ---- reminders. The words are those of src/i18n/strings.ts (push.sw.*); push.test.tsx compares them.
 const SAY = {
   bn: { dose: "ওষুধের সময় হয়েছে", open: "বিস্তারিত দেখতে অ্যাপ খুলুন।", taken: "খেয়েছি", snoozed: "১০ মিনিট পরে",
-    failed: "লেখা যায়নি", failedBody: "অ্যাপ খুলে আবার চেষ্টা করুন।", test: "পরীক্ষার বিজ্ঞপ্তি", testBody: "এই ফোনে রিমাইন্ডার আসছে।" },
+    failed: "লেখা যায়নি", failedBody: "অ্যাপ খুলে আবার চেষ্টা করুন।", test: "পরীক্ষার বিজ্ঞপ্তি", testBody: "এই ফোনে রিমাইন্ডার আসছে।",
+    vaccine: "টিকার একটি তারিখ এসেছে" },
   en: { dose: "It is time for your medicine", open: "Open the app to see more.", taken: "Taken", snoozed: "In 10 minutes",
-    failed: "That was not saved", failedBody: "Open the app and try again.", test: "Test notification", testBody: "Reminders reach this device." },
+    failed: "That was not saved", failedBody: "Open the app and try again.", test: "Test notification", testBody: "Reminders reach this device.",
+    vaccine: "A vaccination date has come" },
 };
 const REMINDERS = "/patient/reminders";
 const LOOK = { icon: "/icon-192.png", badge: "/badge-96.png" };
@@ -63,6 +65,7 @@ self.addEventListener("push", (event) => {
   try { d = event.data.json(); } catch { /* the browser wants a notice for every message, so an unreadable one shows the plain words */ }
   const say = SAY[d.l] ?? SAY.bn;
   if (d.k === "test") return event.waitUntil(self.registration.showNotification(say.test, { ...LOOK, body: say.testBody, tag: "test", lang: d.l, data: { url: `${REMINDERS}/phone` } }));
+  if (d.k === "vaccine") return event.waitUntil(self.registration.showNotification(say.vaccine, { ...LOOK, body: say.open, tag: d.g, lang: d.l, data: { url: "/patient/vaccinations" } }));
   // a medicine's name comes only when the patient chose to see it on the lock screen
   const names = (d.n ?? []).join(", ") + (d.c > (d.n ?? []).length && d.n ? " …" : "");
   event.waitUntil(self.registration.showNotification(say.dose, { ...LOOK, body: names ? `${names}\n${say.open}` : say.open, tag: d.g, lang: d.l ?? "bn",

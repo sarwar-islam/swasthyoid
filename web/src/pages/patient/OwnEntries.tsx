@@ -1,9 +1,9 @@
 import { PenLine, Phone } from "lucide-react";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
-import type { EventType, TimelineEvent, VaccinationEntry } from "../../api/types";
-import { ErrorNote, Loading, ProvenanceBadge, Section } from "../../components/ui";
-import { formatEventDate, formatNumber, localDigits, partFromDayFirst, useI18n } from "../../i18n/i18n";
+import type { EventType, TimelineEvent, VaccinationEntry, VaccineSchedule } from "../../api/types";
+import { ErrorNote, Loading, ProvenanceBadge, Section, SourceLine } from "../../components/ui";
+import { formatDate, formatEventDate, formatNumber, localDigits, partFromDayFirst, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 import { DOB_MIN, dobMax } from "../../components/Fields";
@@ -19,11 +19,11 @@ const typedDate = (e: Pick<TimelineEvent, "date" | "date_precision">) => e.date.
 
 /** One thing asked: `key` is the server's field name ("date" is the event's own date). With `options` it is picked, else typed. */
 interface Field { key: string; label: Key; max?: number; hint?: Key; missing?: Key; options?: Array<[value: string, label: Key | number]> }
-interface Kind { type: EventType; path: string; words: "vac" | "sym" | "own"; named: string; fields: Field[]; children?: ReactNode; after?: (version: unknown) => ReactNode }
+interface Kind { type: EventType; path: string; words: "vac" | "sym" | "own"; named: string; fields: Field[]; children?: ReactNode; preset?: Record<string, string> | null; onSaved?: () => void; after?: (version: unknown) => ReactNode }
 
 /** What the patient writes in their own record, always shown as their own word. Append-only: a correction needs a reason and keeps the
  * earlier version. Nothing here says what an entry means or what to do about it (api/entries.py). */
-function OwnEntries({ type, path, words, named, fields, children, after }: Kind) {
+function OwnEntries({ type, path, words, named, fields, children, preset, onSaved, after }: Kind) {
   const { t, lang } = useI18n();
   const { api, claims } = useSession();
   const events = useLoad(() => api.request<TimelineEvent[]>("GET", `/patients/${claims?.sub}/timeline?type=${type}`), [claims?.sub, type]);
@@ -39,10 +39,18 @@ function OwnEntries({ type, path, words, named, fields, children, after }: Kind)
   // kept until the entry is saved, so a resend after a lost answer does not add it twice
   const [key, setKey] = useState(() => crypto.randomUUID());
 
+  useEffect(() => { // a dose picked from the schedule: the form with its name, for the patient to add the date
+    if (!preset) return;
+    start(null);
+    setDraft({ ...blank(), ...preset });
+    form.current?.scrollIntoView?.({ block: "start" });
+    form.current?.querySelector<HTMLElement>("#own-date")?.focus();
+  }, [preset]);
+
   const start = (e: TimelineEvent | null) => {
     setCorrecting(e);
     setDraft(e ? { ...Object.fromEntries(fields.map((f) => [f.key, f.key === "date" ? typedDate(e) : f.key === "severity" ? (e.payload.severity ?? "").split("/")[0]
-      : e.payload[f.key] ?? ""])), reason: "" } : blank());
+      : e.payload[f.key] ?? ""])), reason: "", ...(e.payload.schedule_dose ? { schedule_dose: e.payload.schedule_dose } : {}) } : blank());
     setBad(null);
     setError(null);
     setSaved(false);
@@ -57,13 +65,15 @@ function OwnEntries({ type, path, words, named, fields, children, after }: Kind)
     const wrong = asked.find((f) => f.missing && (f.key === "date" ? !readDate(draft.date) : !draft[f.key].trim()));
     setBad(wrong?.key ?? null);
     if (wrong) return;
-    const body = Object.assign({}, ...asked.map(({ key: k }) => (k === "date" ? readDate(draft.date) : { [k]: k === "severity" && draft[k] ? Number(draft[k]) : draft[k].trim() || null })));
+    const body = Object.assign({}, ...asked.map(({ key: k }) => (k === "date" ? readDate(draft.date) : { [k]: k === "severity" && draft[k] ? Number(draft[k]) : draft[k].trim() || null })),
+      draft.schedule_dose === undefined ? {} : { schedule_dose: draft.schedule_dose || null });
     setBusy(true);
     try {
       await api.request("POST", correcting ? `${path}/${correcting.event_id}/correct` : path, { body, idempotencyKey: key });
       start(null);
       setSaved(true);
       events.reload();
+      onSaved?.();
     } catch (e) {
       setError(e);
     } finally {
@@ -108,6 +118,10 @@ function OwnEntries({ type, path, words, named, fields, children, after }: Kind)
           <div className="row"><p className="notice">{t("vac.correcting")}</p>
             <button type="button" onClick={() => start(null)}>{t("vitals.cancelCorrect")}</button></div>
         )}
+        {draft.schedule_dose && (
+          <div className="row"><p className="notice">{t("vs.linked")}</p>
+            <button type="button" onClick={() => change("schedule_dose", "")}>{t("vs.unlink")}</button></div>
+        )}
         {asked.map(field)}
         <ErrorNote error={error} />
         <button type="submit" className="btn-primary" disabled={busy}>{t("vitals.save")}</button>
@@ -132,13 +146,45 @@ function OwnEntries({ type, path, words, named, fields, children, after }: Kind)
   );
 }
 
-/** Which vaccine is due, and when, is a clinical rule and is not here. */
-export const Vaccinations = () => <OwnEntries type="vaccination" path="/vaccinations" words="vac" named="name_as_written" fields={[
+/** The dates of the schedules a clinician approved. A date that has passed is never called missed: only the patient knows what they had. */
+function Schedule({ schedule, onHad }: { schedule: VaccineSchedule; onHad: (dose: VaccineSchedule["doses"][number]) => void }) {
+  const { t, lang } = useI18n();
+  const list = (state: VaccineSchedule["doses"][number]["state"], doses = schedule.doses.filter((d) => d.state === state)) => doses.length > 0 && (
+    <><h3>{t(`vs.${state}`)}</h3>
+      {state === "reached" && <p className="muted">{t("vs.reachedNote")}</p>}
+      <ul className="list">{doses.map((d) => (
+        <li key={d.ref} className="card row"><span><strong>{d.vaccine[lang]}</strong>, {d.dose[lang]}<br />{formatDate(d.due, lang)}</span>
+          {state === "reached" && <button type="button" onClick={() => onHad(d)} aria-label={t("vs.hadOne", { name: `${d.vaccine[lang]}, ${d.dose[lang]}` })}>{t("vs.had")}</button>}</li>
+      ))}</ul></>
+  );
+  return (
+    <section className="card section stack" aria-label={t("vs.title")}>
+      <h2>{t("vs.title")}</h2>
+      <p>{schedule.about[lang]}</p>
+      {list("upcoming")}{list("reached")}{list("recorded")}
+      <p className="muted">{t("vs.ask")}</p>
+      <SourceLine source={schedule.source} approvedAt={schedule.approved_at} />
+    </section>
+  );
+}
+
+/** Which vaccine is due, and when, is a clinical rule: it shows only from an approved schedule (vaccines.py), else the page says to ask. */
+export function Vaccinations() {
+  const { t, lang } = useI18n();
+  const { api } = useSession();
+  const schedules = useLoad(() => api.request<VaccineSchedule[]>("GET", "/me/vaccine-schedule"), []);
+  const [preset, setPreset] = useState<Record<string, string> | null>(null);
+  return <OwnEntries type="vaccination" path="/vaccinations" words="vac" named="name_as_written" preset={preset} onSaved={schedules.reload} fields={[
   { key: "name_as_written", label: "vac.name", max: 200, hint: "vac.nameHint", missing: "vac.nameMissing" },
   { key: "date", label: "vac.date", max: 10, hint: "vac.dateHint", missing: "vac.dateBad" },
   { key: "dose_label", label: "vac.dose", max: 100, hint: "vac.doseHint" },
   { key: "facility_name", label: "vac.place", max: 200 },
-]} />;
+  ]}>
+    <ErrorNote error={schedules.error} onRetry={schedules.reload} />
+    {schedules.data?.length === 0 && <p className="notice">{t("vac.noSchedule")}</p>}
+    {schedules.data?.map((s) => <Schedule key={s.id} schedule={s} onHad={(d) => setPreset({ name_as_written: d.vaccine[lang], dose_label: d.dose[lang].slice(0, 100), schedule_dose: d.ref })} />)}
+  </OwnEntries>;
+}
 
 /** How the patient feels, day by day, in their own words and their own number. Nobody watches it, and it says so. */
 export function Symptoms() {

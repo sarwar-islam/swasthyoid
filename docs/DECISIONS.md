@@ -3733,3 +3733,7 @@ password recovery for patients stay out, by the same request.
 - **First-aid cards** (6.3; replaces the build-time placeholders in `web/src/content/reviewerPending.ts`): a card is a `first_aid` version in the M6 registry, so it has the same
   drafts, four-eyes approval and kept history as a rule. Approval publishes it. It needs both languages and a dated source. One reviewer can withdraw it at once, with a reason;
   a safety rule still cannot be withdrawn. None is seeded: until one is approved, no patient page links to first aid.
+- **Vaccination dates** (6.2): a schedule is a `vaccine_schedule` version in the same registry, with the same approval and withdrawal. None is seeded, and without an approved one the
+  page still says to ask. A date is the birth date plus the schedule's age (`swasthyoid/vaccines.py`). A date that has passed is never called missed. A dose counts as recorded only
+  when the patient picked it from the schedule, never by a matching name. On its day, from 9 in the morning (an engineering choice), one notice goes to the inbox and, where
+  reminders are on, to the phone; it names no vaccine.

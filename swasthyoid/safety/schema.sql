@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS rules (
 -- P6 (owner decision V1): vital_plausibility; M7 triage_guide (2026-12-22); also for a database made before them.
 ALTER TABLE rules DROP CONSTRAINT IF EXISTS rules_rule_type_check;
 ALTER TABLE rules ADD CONSTRAINT rules_rule_type_check CHECK (rule_type IN ('ddi', 'allergy', 'duplicate', 'drug_disease',
-    'class_lookback', 'vital_threshold', 'vital_plausibility', 'red_flag', 'emergency_message', 'triage_guide', 'first_aid'));
+    'class_lookback', 'vital_threshold', 'vital_plausibility', 'red_flag', 'emergency_message', 'triage_guide', 'first_aid',
+    'vaccine_schedule'));
 -- 6.3 (2026-12-28): content that patients read can be withdrawn; who approved it stays on the row.
 ALTER TABLE rules DROP CONSTRAINT IF EXISTS rules_status_check;
 ALTER TABLE rules ADD CONSTRAINT rules_status_check CHECK (status IN ('draft', 'approved', 'rejected', 'superseded', 'withdrawn'));
@@ -50,7 +51,7 @@ BEGIN
     END IF;
     IF NOT ((OLD.status = 'draft' AND NEW.status IN ('approved', 'rejected'))
             OR (OLD.status = 'approved' AND NEW.status = 'superseded')
-            OR (OLD.status = 'approved' AND NEW.status = 'withdrawn' AND NEW.rule_type = 'first_aid' AND NEW.withdrawn_by IS NOT NULL)) THEN
+            OR (OLD.status = 'approved' AND NEW.status = 'withdrawn' AND NEW.rule_type IN ('first_aid', 'vaccine_schedule') AND NEW.withdrawn_by IS NOT NULL)) THEN
         RAISE EXCEPTION 'illegal rule transition: % -> %', OLD.status, NEW.status;
     END IF;
     RETURN NEW;

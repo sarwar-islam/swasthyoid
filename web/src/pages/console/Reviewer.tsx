@@ -1,16 +1,16 @@
 import { FilePlus2, ShieldOff } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
-import type { CardContent, EmergencyReview, ReviewedText, Rule, RuleDraftBody, RuleType, Severity } from "../../api/types";
+import type { EmergencyReview, ReviewedText, Rule, RuleDraftBody, RuleType, Severity } from "../../api/types";
 import { ConfirmDialog, ErrorNote, Loading, Reviewed, Section } from "../../components/ui";
 import { formatDate, formatDateTime, formatNumber, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 import { SeverityChip } from "../doctor/Workspace";
-import { CardFields, cardComplete, CardPreview, EMPTY_CARD } from "./CardFields";
+import { CONTENT } from "./ContentFields";
 import { useAction } from "./console";
 
 const TYPES: RuleType[] = ["ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility",
-  "red_flag", "emergency_message", "triage_guide", "first_aid"];
+  "red_flag", "emergency_message", "triage_guide", "first_aid", "vaccine_schedule"];
 const SEVERITIES: Severity[] = ["contraindicated", "major", "moderate", "minor"];
 
 /** A rule's explanation counts as approved text only on an approved version that is not a placeholder; anything else is marked. */
@@ -33,15 +33,15 @@ function RuleForm({ initial, onDone, onCancel }: { initial: Partial<RuleDraftBod
   const [en, setEn] = useState(initial.explanation?.en ?? "");
   const [bn, setBn] = useState(initial.explanation?.bn ?? "");
   const [badJson, setBadJson] = useState(false);
-  const [card, setCard] = useState<CardContent>(initial.rule_type === "first_aid" && initial.definition ? initial.definition as unknown as CardContent : EMPTY_CARD);
-  const content = type === "first_aid"; // read by patients as written: fields instead of JSON, and no severity
+  const [written, setWritten] = useState(() => initial.definition ?? CONTENT[type]?.empty() ?? {});
+  const content = CONTENT[type];
   const act = useAction(onDone);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     let parsed: unknown;
     try {
-      parsed = content ? card : JSON.parse(definition);
+      parsed = content ? written : JSON.parse(definition);
     } catch {
       parsed = null;
     }
@@ -57,11 +57,11 @@ function RuleForm({ initial, onDone, onCancel }: { initial: Partial<RuleDraftBod
       <h2 id="rule-form-title" tabIndex={-1}>{initial.rule_id ? t("rule.newVersionOf", { id: initial.rule_id }) : t("rule.draftTitle")}</h2>
       <div className="field">
         <label htmlFor="rule-type">{t("rule.type")}</label>
-        <select id="rule-type" value={type} disabled={!!initial.rule_id} onChange={(e) => setType(e.target.value as RuleType)}>
+        <select id="rule-type" value={type} disabled={!!initial.rule_id} onChange={(e) => { const next = e.target.value as RuleType; setType(next); setWritten(CONTENT[next]?.empty() ?? {}); }}>
           {TYPES.map((x) => <option key={x} value={x}>{t(`rule.type.${x}`)}</option>)}
         </select>
       </div>
-      {content ? <CardFields value={card} onChange={setCard} /> : <><div className="field">
+      {content ? <content.Fields value={written} onChange={setWritten} /> : <><div className="field">
         <label htmlFor="rule-severity">{t("rule.severity")}</label>
         <select id="rule-severity" value={severity} onChange={(e) => setSeverity(e.target.value as Severity | "")}>
           <option value="">{t("rule.noSeverity")}</option>
@@ -76,16 +76,16 @@ function RuleForm({ initial, onDone, onCancel }: { initial: Partial<RuleDraftBod
         {badJson && <span className="error-note" role="alert">{t("rule.badJson")}</span>}
       </div></>}
       <div className="field">
-        <label htmlFor="rule-bn">{t(content ? "card.aboutBn" : "rule.explanationBn")}</label>
+        <label htmlFor="rule-bn">{t(content ? type === "first_aid" ? "card.aboutBn" : "vs.aboutBn" : "rule.explanationBn")}</label>
         <textarea id="rule-bn" rows={3} lang="bn" value={bn} onChange={(e) => setBn(e.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor="rule-en">{t(content ? "card.aboutEn" : "rule.explanationEn")}</label>
+        <label htmlFor="rule-en">{t(content ? type === "first_aid" ? "card.aboutEn" : "vs.aboutEn" : "rule.explanationEn")}</label>
         <textarea id="rule-en" rows={3} lang="en" value={en} onChange={(e) => setEn(e.target.value)} />
       </div>
       <ErrorNote error={act.error} />
       <div className="actions">
-        <button type="submit" className="btn-primary" disabled={act.busy || (content ? !cardComplete(card) : !definition.trim()) || !en.trim() || !bn.trim()}>{t("rule.saveDraft")}</button>
+        <button type="submit" className="btn-primary" disabled={act.busy || (content ? !content.complete(written) : !definition.trim()) || !en.trim() || !bn.trim()}>{t("rule.saveDraft")}</button>
         <button type="button" onClick={onCancel}>{t("req.cancel")}</button>
       </div>
     </form>
@@ -156,7 +156,9 @@ export function RulesPage() {
       {rules.loading && !rules.data ? <Loading /> : <ErrorNote error={rules.error} />}
       {rules.data?.length === 0 && <p className="muted">{t("rule.none")}</p>}
       <ul className="list section">
-        {list.map((r) => (
+        {list.map((r) => {
+          const Preview = CONTENT[r.rule_type]?.Preview;
+          return (
           <li key={r.id} className="card stack">
             <div className="row">
               <span><strong className="mono" lang="en">{r.rule_id}</strong> · {t("rule.version", { n: formatNumber(r.version, lang) })}</span>
@@ -164,7 +166,7 @@ export function RulesPage() {
             </div>
             <p className="muted">{t(`rule.type.${r.rule_type}`)}{r.severity && <> · <SeverityChip severity={r.severity} /></>}</p>
             <Reviewed text={explanationOf(r)} />
-            {r.rule_type === "first_aid" ? <CardPreview card={r.definition as unknown as CardContent} /> : <details>
+            {Preview ? <Preview value={r.definition} /> : <details>
               <summary>{t("rule.definition")}</summary>
               <pre className="mono" lang="en">{JSON.stringify(r.definition, null, 2)}</pre>
             </details>}
@@ -174,7 +176,7 @@ export function RulesPage() {
             </p>
             {r.status === "withdrawn" && r.withdrawn_at && <p className="muted">{t("rule.withdrawnBy", { name: r.withdrawn_by_name ?? "", date: formatDate(r.withdrawn_at, lang) })}</p>}
             {r.reason && <p>{t(r.status === "withdrawn" ? "rule.withdrawnBecause" : "rule.rejectedBecause", { reason: r.reason })}</p>}
-            {(r.status === "draft" || (r.status === "approved" && r.rule_type === "first_aid")) && (rejecting === r.id ? (
+            {(r.status === "draft" || (r.status === "approved" && Preview)) && (rejecting === r.id ? (
               <form className="stack" onSubmit={(e) => reject(e, r)} noValidate>
                 <div className="field">
                   <label htmlFor={`reject-${r.id}`}>{t(r.status === "approved" ? "rule.withdrawReason" : "rule.rejectReason")}</label>
@@ -200,7 +202,8 @@ export function RulesPage() {
               </div>
             )}
           </li>
-        ))}
+          );
+        })}
       </ul>
       <ConfirmDialog open={!!approving} danger={false} title={approving ? t("rule.approveAsk", { id: approving.rule_id, n: formatNumber(approving.version, lang) }) : ""}
                      confirmLabel={t("rule.approve")} onCancel={() => setApproving(null)} onConfirm={approve} />

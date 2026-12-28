@@ -1,4 +1,4 @@
-import type { CardContent, ContentSource, FirstAidCard } from "./types";
+import type { CardContent, ContentSource, FirstAidCard, ScheduleContent, VaccineSchedule } from "./types";
 import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
 import type {
   AccessEntry, Appointment, AuditEntry, DeletionDue, DeletionTerms, SecondFactorState, TotpSecret, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
@@ -521,7 +521,9 @@ function templateSummary(events: TimelineEvent[], since: string | null = null): 
 function contentShapeOk(d: Record<string, unknown>): boolean {
   const both = (v: unknown) => !!v && typeof v === "object" && ["en", "bn"].every((k) => typeof (v as Record<string, unknown>)[k] === "string" && (v as Record<string, string>)[k].trim());
   const source = d.source as Partial<ContentSource> | undefined;
-  return d.schema === 1 && both(d.title) && Array.isArray(d.steps) && d.steps.length > 0 && d.steps.every(both)
+  const doses = d.doses as ScheduleContent["doses"] | undefined;
+  return d.schema === 1 && (doses ? doses.length > 0 && doses.every((x) => both(x.vaccine) && both(x.dose) && Number.isInteger(x.age?.value) && x.age.value! >= 0)
+    : both(d.title) && Array.isArray(d.steps) && d.steps.length > 0 && d.steps.every(both))
     && !!source?.name?.trim() && /^\d{4}-\d{2}-\d{2}$/.test(source.date ?? "") && (source.url === null || !!source.url?.startsWith("https://"));
 }
 
@@ -784,7 +786,7 @@ export function mockTransport(): Transport {
   const staffAudit = (u: StaffMe, action: string, resource: string, reason: string | null = null) =>
     appendAudit({ actor_id: u.id, actor_role: u.role, action, result: "allow", reason, resource });
   const reasonOf = (r: ApiRequest) => String((r.body as { reason?: unknown } | undefined)?.reason ?? "").trim();
-  const RULE_TYPES: RuleType[] = ["ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility", "red_flag", "emergency_message", "triage_guide", "first_aid"];
+  const RULE_TYPES: RuleType[] = ["ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility", "red_flag", "emergency_message", "triage_guide", "first_aid", "vaccine_schedule"];
   const SEVERITIES: Severity[] = ["contraindicated", "major", "moderate", "minor"];
   const credentialView = (u: StaffMe): CredentialReview => ({ id: `cred-${u.id.slice(0, 8)}`, user_id: u.id, name: u.name, role: "doctor", type: "BMDC",
     number: u.credential!.number, status: u.credential!.status, user_status: u.status, has_document: u.credential!.has_document });
@@ -1774,7 +1776,7 @@ export function mockTransport(): Transport {
       if (!engineShapeOk(b.rule_type!, b.severity, def as Record<string, unknown>)) {
         return error(422, "invalid_rule_definition", "This rule type needs its schema-1 definition and a severity.");
       }
-      if (b.rule_type === "first_aid" && !contentShapeOk(def as Record<string, unknown>)) return error(422, "invalid_content", "Content needs both languages and its source.");
+      if (["first_aid", "vaccine_schedule"].includes(b.rule_type!) && !contentShapeOk(def as Record<string, unknown>)) return error(422, "invalid_content", "Content needs both languages and its source.");
       const versions = b.rule_id ? s.rules.filter((x) => x.rule_id === b.rule_id) : [];
       if (b.rule_id && !versions.length) return error(404, "not_found", "No rule with this id.");
       if (versions.length && versions[0].rule_type !== b.rule_type) return error(422, "invalid_rule", "A new version keeps the rule's type.");
@@ -1812,11 +1814,23 @@ export function mockTransport(): Transport {
       const rule = s.rules.find((x) => x.id === p.id);
       if (!rule) return error(404, "not_found", "No rule with this id.");
       if (!reasonOf(r)) return error(422, "reason_required", "Say why.");
-      if (rule.status !== "approved" || rule.rule_type !== "first_aid") return error(409, "not_published", "Only approved content can be withdrawn.");
+      if (rule.status !== "approved" || !["first_aid", "vaccine_schedule"].includes(rule.rule_type)) return error(409, "not_published", "Only approved content can be withdrawn.");
       Object.assign(rule, { status: "withdrawn", withdrawn_by_name: u.name, withdrawn_at: new Date().toISOString(), reason: reasonOf(r) });
       staffAudit(u, "rule.withdraw", rule.id);
       return ok(rule);
     }],
+    ["GET", "/me/vaccine-schedule", (r) => (!authed(r) ? (who(r) ? roleDenied() : unauthenticated)
+      : ok(s.rules.filter((x) => x.rule_type === "vaccine_schedule" && x.status === "approved").map((x): VaccineSchedule => {
+        const { doses, source } = x.definition as unknown as ScheduleContent;
+        const had = new Set(s.timeline.filter((e) => !s.timeline.some((n) => n.supersedes === e.event_id)).map((e) => e.payload.schedule_dose));
+        return { id: x.rule_id, version: x.version, about: x.explanation, source, approved_at: x.reviewed_at!, doses: doses.map((d): VaccineSchedule["doses"][number] => {
+          const ref = `${x.rule_id}/${d.id}`, day = new Date(`${s.me.dob}T00:00:00Z`), n = d.age.value!;
+          // shortcut: a month too short runs over here; the server has the calendar's own rule (vaccines.py)
+          if (d.age.unit === "days" || d.age.unit === "weeks") day.setUTCDate(day.getUTCDate() + n * (d.age.unit === "weeks" ? 7 : 1));
+          else day.setUTCMonth(day.getUTCMonth() + n * (d.age.unit === "years" ? 12 : 1));
+          return { ref, vaccine: d.vaccine, dose: d.dose, due: day.toISOString().slice(0, 10), state: had.has(ref) ? "recorded" : day.getTime() > Date.now() ? "upcoming" : "reached" };
+        }).sort((a, b) => a.due.localeCompare(b.due)) };
+      })))],
     ["GET", "/first-aid", (r) => (!authed(r) ? (who(r) ? roleDenied() : unauthenticated)
       : ok(s.rules.filter((x) => x.rule_type === "first_aid" && x.status === "approved").map((x): FirstAidCard => {
         const { schema: _, ...card } = x.definition as unknown as CardContent;

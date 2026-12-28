@@ -139,7 +139,7 @@ describe("the switches", () => {
     expect(dialog.getByText(/fall in the quiet hours: 21:00/)).toBeTruthy();
     fireEvent.click(dialog.getByRole("button", { name: "Yes, keep quiet" }));
     expect(await screen.findByText("Quiet hours saved.")).toBeTruthy();
-    expect(screen.getByText(/not sent to your phone: 21:00/)).toBeTruthy();
+    expect(await screen.findByText(/not sent to your phone: 21:00/)).toBeTruthy();
     expect(sent("PUT", "/push/settings").at(-1)!.body).toMatchObject({ quiet_from: "20:00", quiet_to: "06:00", accept_muted: true });
     const night = { quiet_from: "22:00", quiet_to: "06:00" };
     expect(["21:59", "22:00", "00:10", "05:59", "06:00"].map((x) => isQuiet(x, night))).toEqual([false, true, true, true, false]);
@@ -182,8 +182,10 @@ describe("the service worker", () => {
     await w.push({ k: "dose", l: "en", c: 2, a: "token", g: "tag-2", r: ["r-1", "r-2"], n: ["SYNTH-DRUG-001"] });
     await w.push({ k: "test", l: "en" });
     await w.push("not json");
+    await w.push({ k: "vaccine", l: "bn", g: "tag-3" });
     const said = (lang: "bn" | "en", key: string) => ({ bn, en })[lang][`push.sw.${key}` as Key];
-    const [one, two, test, broken] = w.shown;
+    const [one, two, test, broken, vaccine] = w.shown;
+    expect([vaccine[0], vaccine[1].data]).toEqual([said("bn", "vaccine"), { url: "/patient/vaccinations" }]);
     expect(one[0]).toBe(said("bn", "dose"));
     expect(one[1]).toMatchObject({ body: said("bn", "open"), tag: "tag-1", data: { url: "/patient/reminders?now=r-1" } });
     expect(one[1].actions).toEqual([{ action: "taken", title: said("bn", "taken") }, { action: "snoozed", title: said("bn", "snoozed") }]);
