@@ -20,6 +20,12 @@ on the timeline, automated browser journeys, and an outside check of the FHIR fi
 Face Space was updated from the same commit on 2026-12-26, so the seven additions of that day (section 2L) are on the live site. The three small ones
 are not yet; they need no server update.
 
+**After this audit, on the branch `end-to-end-improvements` (2026-12-28, neither merged nor deployed):** the rows below still describe `main`. The branch
+adds deleting one's account (H-07; the legal rules are still open), a second step for staff sign-in, reminders on the phone's own screen by Web Push (S2 changed by
+the owner on 2026-12-26; SMS and email stay out), told allergies compared by a check of their own, first-aid cards and vaccination dates that appear only
+after a clinician approved them, the export with photos, family profiles, a privacy policy and terms marked as drafts, and a smaller first page.
+Reasons and limits: the last sections of `docs/DECISIONS.md`.
+
 **This is a demonstration prototype on synthetic data.** "Fixed" and "Complete" mean for the prototype; section 12 lists what a
 real-patient pilot would still need.
 

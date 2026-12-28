@@ -196,6 +196,20 @@ While the last three are empty the public site shows nothing in their place; the
   separate place; a dump without its keys cannot be read. Back up the `documents` volume at the same time.
 - A restore rehearsal is still to be done and written down (W4 exit condition).
 
+## Going back a release
+
+Every `schema.sql` only adds, and is applied again at each start, so a new release needs no migration step. To go back from the
+end-to-end improvements (December 2026) to the release before them:
+
+1. Stop the API and the workers, and take a backup (above).
+2. `PGOPTIONS='-c swasthyoid.backup_taken=yes' psql -1 -v ON_ERROR_STOP=1 "$DATABASE_URL" -f deploy/rollback/end-to-end-improvements.sql`
+3. Start the older release. It puts its own checks, triggers and functions back.
+
+**This loses** family links (the records stay, but nobody can open them), waiting deletions, accepted-policy dates, the staff's second
+step, phone-reminder devices, and first-aid and vaccination content. Without the setting in step 2 the script refuses while family links, waiting
+deletions, accepted policies or that content exist. Restoring the backup brings them back. The path is tested by
+`swasthyoid/tests/test_schema_rollback.py`.
+
 ## Free tier: Vercel (web) + Render (API) + Neon (database)
 
 Check each provider's current free-tier terms before relying on them; they change.
