@@ -53,7 +53,8 @@ function SetUp() {
   const [done, setDone] = useState<RecoveryCodes | null>(null);
   const [kept, setKept] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
-  const secret = useLoad(() => api.request<TotpSecret>("POST", "/auth/2fa/enrol"), []);
+  const asked = useRef<Promise<TotpSecret> | null>(null); // each request makes a new key and ends the one before: ask once, also where React runs effects twice
+  const secret = useLoad(() => (asked.current ??= api.request<TotpSecret>("POST", "/auth/2fa/enrol")), []);
   useEffect(() => {
     if (!secret.data) return;
     // dark on light whatever the theme: phone cameras need the contrast
@@ -71,7 +72,7 @@ function SetUp() {
     <label className="check"><input type="checkbox" checked={kept} onChange={(e) => setKept(e.target.checked)} /> {t("2fa.kept")}</label>
     <div className="actions"><button type="button" className="btn-primary" disabled={!kept} onClick={() => signIn(done)}>{t("2fa.continue")}</button></div>
   </>);
-  if (!secret.data) return secret.error ? <ErrorNote error={secret.error} onRetry={secret.reload} /> : <Loading lines={3} />;
+  if (!secret.data) return secret.error ? <ErrorNote error={secret.error} onRetry={() => { asked.current = null; secret.reload(); }} /> : <Loading lines={3} />;
   return (<>
     <p>{t("2fa.why")}</p>
     <ol className="stack">

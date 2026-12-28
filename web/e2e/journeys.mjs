@@ -8,7 +8,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +37,7 @@ const url = new URL(process.env.DATABASE_URL);
 url.pathname = `/${database}`;
 const env = { ...process.env, DATABASE_URL: url.href, APP_ENV: "development", PYTHONUTF8: "1", PYTHONPATH: ROOT, DOCUMENT_STORE: join(temp, "documents"),
   PII_KEY: fernet(), DOCUMENT_KEY: fernet(), EXTRACTION_KEY: fernet(), HMAC_KEY: randomBytes(32).toString("hex"), JWT_SECRET: randomBytes(32).toString("hex"),
+  VAPID_PRIVATE_KEY: `0${randomBytes(32).toString("base64url").slice(1)}`, // the first byte stays under 0xFF: always a valid P-256 key
   TIMELINE_CONSENT_HOURS: "24", SAFETY_POLL_SECONDS: "1", DRUG_CATALOG_PATH: join(ROOT, "swasthyoid/devtools/synthetic_catalog.csv"),
   DRUG_CATALOG_SOURCE: "SYNTHETIC catalog: made-up names", VITE_API_MODE: "live", SWASTHYOID_API_TARGET: `http://127.0.0.1:${API}` };
 for (const name of ["SWASTHYOID_TEST_MODE_CONFIRM", "EMERGENCY_ACCESS_ENABLED", "PROXY_SECRET", "OPENROUTER_API_KEY"]) delete env[name];
@@ -49,6 +50,16 @@ function start(name, command, args) {
   for (const out of [child.stdout, child.stderr]) out.on("data", (d) => { seen.said = (seen.said + d).slice(-2000); });
   running.push(seen);
 }
+
+const PAGES = ["", "/timeline", "/capture", "/consent", "/more", "/inbox", "/profile", "/account", "/records", "/appointments", "/ask", "/summary", "/trends", "/check", "/vitals",
+  "/care", "/vaccinations", "/symptoms", "/own-history", "/medicine-log", "/visit-note", "/medicines", "/lab-tests", "/reminders", "/reminders/phone", "/family", "/caregiving", "/help", "/emergency"];
+
+/** A list or a time field, which take no typed text over this protocol. */
+const setField = (who, field, chosen) => who.run((id, value) => {
+  const e = document.getElementById(id);
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), "value").set.call(e, value);
+  e.dispatchEvent(new Event(e.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+}, field, chosen);
 
 async function journeys(password, healthId, { person, step }) {
   const patient = await person("patient", 390, 844), doctor = await person("doctor", 1280, 800);
@@ -146,6 +157,84 @@ async function journeys(password, healthId, { person, step }) {
     await doctor.seeNot("E2E-MEDICINE", bn["ws.unknown"]);
     await patient.go("/patient/consent?tab=past");
     await patient.see("Dr. SYNTH Doctor");
+  });
+  await step("reminders on this phone are turned on, and the quiet hours are kept", async () => {
+    const quiet = () => ["quiet_from", "quiet_to"].map((id) => document.getElementById(id)?.value).join();
+    await patient.go("/patient/reminders/phone");
+    await patient.see(bn["ph.turnOn"]);
+    await patient.run(async () => { // the browser's own part only: no push service is asked, and no worker that sends runs here
+      const { publicKey } = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+      const text = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+      const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/e2e-synthetic",
+        keys: { p256dh: text(await crypto.subtle.exportKey("raw", publicKey)), auth: text(crypto.getRandomValues(new Uint8Array(16))) } };
+      Notification.requestPermission = async () => "granted";
+      PushManager.prototype.getSubscription = async () => null;
+      PushManager.prototype.subscribe = async () => ({ endpoint: sub.endpoint, toJSON: () => sub });
+    });
+    await patient.press(bn["ph.turnOn"]);
+    await patient.see(bn["ph.quietIntro"]);
+    for (const [id, value] of [["quiet_from", "23:00"], ["quiet_to", "05:00"]]) await setField(patient, id, value);
+    await patient.press(bn["vitals.save"], "form:has(#quiet_from)");
+    await patient.see(bn["ph.quietSaved"]);
+    await patient.go("/patient/reminders/phone");
+    await until("they are still there", async () => await patient.run(quiet) === "23:00,05:00");
+  });
+  await step("a child's record is kept apart, named on every page, and handed over", async () => {
+    await patient.go("/patient/family");
+    await patient.type("#fam-name", "E2E-CHILD");
+    for (const [part, value] of [["day", "29"], ["month", "2"], ["year", "2024"]]) await patient.type(`#dob-${part}`, value);
+    for (const [id, value] of [["fam-sex", "F"], ["fam-rel", "child"]]) await setField(patient, id, value);
+    await patient.pressAt("#fam-sure");
+    await patient.press(bn["fam.add"], "main form");
+    await patient.see(bn["fam.added"].replace("{name}", "E2E-CHILD"));
+    await wait(600); // the page glides up to that line; a press on the way would miss
+    await patient.press(bn["fam.see"].replace("{name}", "E2E-CHILD"));
+    await until("the bar", () => patient.run(() => document.querySelector(".care-bar strong")?.textContent === "E2E-CHILD"));
+    await patient.go("/patient/symptoms"); // a reload stays with the child
+    await patient.type("#own-symptom_text", "E2E-CHILD-SYMPTOM");
+    await patient.press(bn["vitals.save"], "form");
+    await patient.see(bn["sym.saved"]);
+    await patient.go("/patient/timeline");
+    await patient.seeNot("E2E-MEDICINE", "E2E-CHILD-SYMPTOM");
+    await patient.press(bn["fam.back"]);
+    await patient.press(bn["fam.handover"]);
+    await patient.type("#fam-password", password);
+    await patient.press(bn["fam.handoverGo"]);
+    const [childId, code] = await until("the code", () => patient.run(() => { const all = [...document.querySelectorAll("main ol strong")].map((e) => e.textContent); return all.length === 2 && all; }));
+    const child = await person("child", 390, 844);
+    await child.go("/patient/take-over");
+    for (const [id, value] of [["#healthId", childId], ["#code", code], ["#phone", "01700000999"], ["#password", "a synthetic pass 9"]]) await child.type(id, value);
+    await child.pressAt("#agree");
+    await child.press(bn["login.create"], "form");
+    await child.see(childId);
+    await child.go("/patient/timeline");
+    await child.see("E2E-CHILD-SYMPTOM");
+    await patient.go("/patient/family");
+    await patient.seeNot("E2E-CHILD", bn["fam.none"]);
+    await patient.go("/patient/timeline");
+    await patient.seeNot("E2E-CHILD-SYMPTOM", "E2E-MEDICINE");
+  });
+  await step(`${PAGES.length} patient pages: no serious accessibility problem in either theme, and nothing too wide at 320 and 375`, async () => {
+    const axe = readFileSync(join(ROOT, "web/node_modules/axe-core/axe.min.js"), "utf8"), wrong = [];
+    for (const page of PAGES) {
+      await patient.go(`/patient${page}`);
+      await until(`${page} is drawn`, () => patient.run((p) => location.pathname === `/patient${p}` && !!document.querySelector("main h1") && !document.querySelector("main .skeleton"), page));
+      await wait(200);
+      await patient.tell("Runtime.evaluate", { expression: axe });
+      for (const theme of ["dark", "light"]) {
+        wrong.push(...await patient.run(async (t) => {
+          document.documentElement.dataset.theme = t;
+          await new Promise((done) => setTimeout(done, 250)); // colours change over a moment
+          return (await window.axe.run(document)).violations.filter((v) => ["serious", "critical"].includes(v.impact)).map((v) => `${location.pathname} ${t} ${v.id}: ${v.nodes[0].target}`);
+        }, theme));
+      }
+      for (const width of [320, 375]) {
+        await patient.tell("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
+        const over = await patient.run(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (over > 0) wrong.push(`${page} is ${over}px too wide at ${width}`);
+      }
+    }
+    if (wrong.length) throw new Error(wrong.join("\n"));
   });
 }
 
