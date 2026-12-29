@@ -1,14 +1,17 @@
-import type { ApiRequest, ApiResponse, Method, Transport } from "./client";
+import type { CardContent, ContentSource, FirstAidCard, ScheduleContent, VaccineSchedule } from "./types";
+import { DEPENDENT_HEADER, type ApiRequest, type ApiResponse, type Method, type Transport } from "./client";
+import { RELATIONSHIPS, type Dependent, type HandoverCode, type NewDependent, type TakeOverBody } from "./types";
 import type {
-  AccessEntry, Appointment, AuditEntry, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
+  AccessEntry, Appointment, AuditEntry, DeletionDue, DeletionTerms, SecondFactorState, TotpSecret, Cited, Consent, ConsentQr, CredentialReview, StaffAccount, DocType, DocumentView, DoctorConsent, EmergencyProfile,
   ChangePasswordBody, ChangePhoneBody, EmergencyReview, EmergencySession, EventType, ExtractedField, ExtractionResponse, FieldRow, HistoryKind, Me, Medicine, MedicineInfo, MedicineSearch, LabTest, LabTestInfo, SameMedicines, SharedIngredients, SimilarMedicine, NotificationKind, PasswordLoginBody, PatientProfile, PatientNotification, SignUpBody, VisitNote,
-  QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, SafetyCheck, SearchHit, Severity, StaffMe,
+  PushView, QrConsentRequest, Reminder, ReminderLogAction, ReviewBody, ReviewResponse, ReviewedText, Rule, RuleType, SafetyAlert, ReportedAllergies, SafetyCheck, SearchHit, Severity, StaffMe,
   Summary, ThresholdField, TimelineEvent, TriageState, VitalContext, VitalEntry, VitalEvaluation, VitalReading,
   VitalThresholds, VitalType, VitalUnit,
   WorkerMetrics,
 } from "./types";
 import { flags } from "../flags";
 import { toAsciiDigits } from "../i18n/i18n";
+import { POLICY_VERSION } from "../policy";
 
 // In-memory stand-in for /api/v1 with SYNTHETIC data only (invariant 9): no real person, drug or clinic. It answers with the
 // backend's shapes and error format (types.ts says which routes are BUILT, FRD or GAP). An unknown route answers 501
@@ -68,8 +71,9 @@ function base64url(value: object): string {
 }
 
 /** An UNSIGNED token shaped like the backend's JWT (sub, role), so the client reads it the same way. Mock only. */
-function mockJwt(sub: string, role: string, sid = "s-0"): string {
-  return `${base64url({ alg: "none", typ: "JWT" })}.${base64url({ sub, role, device_id: "mock", sid })}.mock`;
+type Owes = "enrol" | "verify"; // what a staff session with only a password still owes
+function mockJwt(sub: string, role: string, sid = "s-0", second_factor?: Owes): string {
+  return `${base64url({ alg: "none", typ: "JWT" })}.${base64url({ sub, role, device_id: "mock", sid, second_factor })}.mock`;
 }
 
 const field = (value: string | null, confidence: number, raw = value, extra: Partial<ExtractedField> = {}): ExtractedField =>
@@ -229,16 +233,16 @@ function createState() {
   const vitals: VitalReading[] = [v1, reading("v-2", "e-bp-2", "bp", "130/85", "mmHg", "home", 119, v1, "SYNTH typed the wrong number"),
     reading("v-3", "e-v-3", "glucose", "6.1", "mmol/L", "fasting", 30)];
   const reminders: Reminder[] = [
-    { id: "r-proposed", kind: "medicine", status: "proposed", as_written: "SYNTH-DRUG-003 · 1+0+1 (as written)", times: [],
+    { id: "r-proposed", kind: "medicine", status: "proposed", as_written: "SYNTH-DRUG-003 · 1+0+1 (as written)", times: [], push: true,
       source_event_id: "e-med", stock: null, log: [] },
-    { id: "r-active", kind: "medicine", status: "active", as_written: "SYNTH-DRUG-001 · 0+0+1 (as written)", times: ["21:00"],
+    { id: "r-active", kind: "medicine", status: "active", as_written: "SYNTH-DRUG-001 · 0+0+1 (as written)", times: ["21:00"], push: true,
       source_event_id: "e-med", stock: null, log: [{ action: "taken", at: iso(-20) }] },
-    { id: "r-follow", kind: "follow_up", status: "paused", as_written: iso(24 * 14).slice(0, 10), times: [],
+    { id: "r-follow", kind: "follow_up", status: "paused", as_written: iso(24 * 14).slice(0, 10), times: [], push: true,
       source_event_id: "e-rx", stock: null, log: [] },
   ];
   const emergency: EmergencyProfile = { enabled: false, fields: [], contacts: [],
     // like the server (B7 decision 2): verified allergies as written; blood group, medications and conditions REVIEWER-PENDING
-    available: { blood_group: null, allergies: ["SYNTH-ALLERGEN-01"], active_medications: [], conditions: [] } };
+    available: { blood_group: null, allergies: ["SYNTH-ALLERGEN-01"], reported_allergies: [], active_medications: [], conditions: [] } };
 
   // every patient's records, by patient id; the mock patient's are the arrays above
   const records: Record<string, { health_id: string; name: string; documents: DocumentView[]; timeline: TimelineEvent[] }> = {
@@ -281,7 +285,8 @@ function createState() {
     capability_suspended: false });
 
   return { me, consents, history, documents, extractions, timeline, phones: new Set([MOCK_PHONE]), passwords: new Map([[MOCK_PHONE, MOCK_PASSWORD]]), account: MOCK_PHONE /* the number signed in last */, reviews: {} as Record<string, ReviewResponse["fields"]>, texts: {} as Record<string, { bn: string; en: string }>,
-           visitNote: { text: "", written_at: null } as VisitNote, reads: [] as Array<{ doctor: string; patient: string; consent: string; at: string }>, slots, appointments, vitals, reminders, emergency, triage: {} as Record<string, number>, records, histories, patientOf, codes,
+           visitNote: { text: "", written_at: null } as VisitNote, reads: [] as Array<{ doctor: string; patient: string; consent: string; at: string }>, slots, appointments, vitals, reminders, emergency,
+           push: { public_key: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", enabled: false, show_names: false, quiet_from: null, quiet_to: null, devices: [] } as PushView, triage: {} as Record<string, number>, records, histories, patientOf, codes,
            // P6: what each reading id was saved with (its fingerprint) and its evaluation, for idempotent retries
            vitalSaved: Object.fromEntries(vitals.map((v) => [v.id, { fingerprint: "", evaluation: notEvaluated("no_applicable_threshold") }])) as
              Record<string, { fingerprint: string; evaluation: VitalEvaluation }>,
@@ -513,6 +518,16 @@ function templateSummary(events: TimelineEvent[], since: string | null = null): 
   };
 }
 
+/** As the server's definitions.py parse_content: both languages everywhere, and a source with a date. */
+function contentShapeOk(d: Record<string, unknown>): boolean {
+  const both = (v: unknown) => !!v && typeof v === "object" && ["en", "bn"].every((k) => typeof (v as Record<string, unknown>)[k] === "string" && (v as Record<string, string>)[k].trim());
+  const source = d.source as Partial<ContentSource> | undefined;
+  const doses = d.doses as ScheduleContent["doses"] | undefined;
+  return d.schema === 1 && (doses ? doses.length > 0 && doses.every((x) => both(x.vaccine) && both(x.dose) && Number.isInteger(x.age?.value) && x.age.value! >= 0)
+    : both(d.title) && Array.isArray(d.steps) && d.steps.length > 0 && d.steps.every(both))
+    && !!source?.name?.trim() && /^\d{4}-\d{2}-\d{2}$/.test(source.date ?? "") && (source.url === null || !!source.url?.startsWith("https://"));
+}
+
 /** Strict schema-1 shapes of the rule types the M6 engine runs (P3, D5), as the server's safety/definitions.py. */
 function engineShapeOk(type: RuleType, severity: Severity | null | undefined, def: Record<string, unknown>): boolean {
   const keys: Partial<Record<RuleType, string[]>> = { ddi: ["ingredients"], allergy: ["allergen_terms", "ingredients"], duplicate: ["ingredients"] };
@@ -536,11 +551,25 @@ function syntheticPage(): Blob {
   return new Blob([svg], { type: "image/svg+xml" });
 }
 
-export function mockTransport(): Transport {
+type Kept = Dependent & { transport: Transport; mine: boolean }; // mine: still looked after by the mock patient
+/** `person`: the record of someone the mock patient looks after (6.1), empty at first; it answers as if they were the mock patient. */
+export function mockTransport(person?: NewDependent & { id: string; health_id: string }): Transport {
   const s = createState();
+  if (person) {
+    for (const list of [s.consents, s.history, s.documents, s.timeline, s.appointments, s.vitals, s.reminders, s.alerts, s.notifications]) list.length = 0;
+    s.records[MOCK_PATIENT_ID].documents = s.documents;
+    Object.assign(s.me, { id: person.id, health_id: person.health_id, name: person.name, dob: person.dob, sex: person.sex, phone_tail: null, created_at: new Date().toISOString() });
+  }
+  const family = new Map<string, Kept>();
+  const dependentView = async ({ transport, mine: _, ...d }: Kept): Promise<Dependent> => {
+    const ask = (path: string) => transport({ method: "GET", path, headers: { Authorization: `Bearer ${mockJwt(MOCK_PATIENT_ID, "patient")}` } });
+    const notes = (await ask("/notifications")).body as PatientNotification[];
+    return { ...d, unread: notes.filter((n) => !n.read_at).length, deletion_due_at: ((await ask("/me")).body as Me).deletion_due_at ?? null };
+  };
   const issued = new Map<string, string>(); // token -> account, so a new sign-in gets a token of its own
-  const issue = (sub: string, role: string) => {
-    const token = mockJwt(sub, role, `s-${issued.size + 1}`);
+  const secondFactor = new Set(Object.keys(s.staff)); // staff who set the second step up; the mock's app always shows MOCK_CODE
+  const issue = (sub: string, role: string, owes?: Owes) => {
+    const token = mockJwt(sub, role, `s-${issued.size + 1}`, owes);
     issued.set(token, sub);
     return token;
   };
@@ -548,16 +577,17 @@ export function mockTransport(): Transport {
   const ended = new Set<string>(); // W2: tokens of sessions that logged out (the server revokes the device's refresh tokens)
   // W2, as the server: the web (CSRF header) gets its refresh token as an HttpOnly cookie, one per kind of account; here the
   // "cookie" is the account it renews, kept in this mock instance
-  const cookies: Partial<Record<"patient" | "staff", { sub: string; role: string }>> = {};
+  const cookies: Partial<Record<"patient" | "staff", { sub: string; role: string; owes?: Owes }>> = {};
   const web = (r: ApiRequest) => r.headers["X-SwasthyoID-CSRF"] === "1";
-  const signedIn = (r: ApiRequest, sub: string, role: string) => {
-    const access_token = issue(sub, role);
-    if (!web(r)) return ok({ access_token, refresh_token: "synthetic-refresh-token" });
-    cookies[role === "patient" ? "patient" : "staff"] = { sub, role };
-    return ok({ access_token });
+  const signedIn = (r: ApiRequest, sub: string, role: string, owes?: Owes, more = {}) => {
+    const access_token = issue(sub, role, owes);
+    if (!web(r)) return ok({ access_token, refresh_token: "synthetic-refresh-token", ...more });
+    cookies[role === "patient" ? "patient" : "staff"] = { sub, role, owes };
+    return ok({ access_token, ...more });
   };
+  const owed = (sub: string): Owes => (secondFactor.has(sub) ? "verify" : "enrol"); // after a password alone
   const bearer = (r: ApiRequest) => (r.headers.Authorization ?? "").replace(/^Bearer /, "");
-  const who = (r: ApiRequest): { sub: string; role: string } | null => {
+  const who = (r: ApiRequest): { sub: string; role: string; second_factor?: Owes } | null => {
     try {
       if (ended.has(bearer(r))) return null;
       return JSON.parse(atob(bearer(r).split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
@@ -770,7 +800,7 @@ export function mockTransport(): Transport {
   const staffAudit = (u: StaffMe, action: string, resource: string, reason: string | null = null) =>
     appendAudit({ actor_id: u.id, actor_role: u.role, action, result: "allow", reason, resource });
   const reasonOf = (r: ApiRequest) => String((r.body as { reason?: unknown } | undefined)?.reason ?? "").trim();
-  const RULE_TYPES: RuleType[] = ["ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility", "red_flag", "emergency_message", "triage_guide"];
+  const RULE_TYPES: RuleType[] = ["ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility", "red_flag", "emergency_message", "triage_guide", "first_aid", "vaccine_schedule"];
   const SEVERITIES: Severity[] = ["contraindicated", "major", "moderate", "minor"];
   const credentialView = (u: StaffMe): CredentialReview => ({ id: `cred-${u.id.slice(0, 8)}`, user_id: u.id, name: u.name, role: "doctor", type: "BMDC",
     number: u.credential!.number, status: u.credential!.status, user_status: u.status, has_document: u.credential!.has_document });
@@ -940,7 +970,7 @@ export function mockTransport(): Transport {
       const body = r.body as { refresh_token?: string; account?: "patient" | "staff" } | undefined;
       if (body?.refresh_token === undefined && !web(r)) return error(403, "csrf_required", "This request must come from the SwasthyoID web app.");
       const held = body?.refresh_token === undefined ? cookies[body?.account ?? "patient"] : undefined;
-      return held ? signedIn(r, held.sub, held.role) : error(401, "invalid_session", "Log in again.");
+      return held ? signedIn(r, held.sub, held.role, held.owes) : error(401, "invalid_session", "Log in again.");
     }],
     // passwords, as the server (the mock does not count wrong ones)
     ["POST", "/auth/password/login", (r) => {
@@ -951,7 +981,7 @@ export function mockTransport(): Transport {
         const id = s.staffPhones.get(phone);
         if (!id || staffPassword(id) !== body.password) return error(401, "invalid_password", "The number or the password is wrong.");
         if (s.staff[id].status === "suspended") return error(403, "user_suspended", "This account is suspended.");
-        return signedIn(r, id, s.staff[id].role);
+        return signedIn(r, id, s.staff[id].role, owed(id));
       }
       if (s.passwords.get(phone) === body.password) s.account = phone;
       return s.passwords.get(phone) === body.password ? signedIn(r, MOCK_PATIENT_ID, "patient") : error(401, "invalid_password", "The number or the password is wrong.");
@@ -960,6 +990,7 @@ export function mockTransport(): Transport {
       const body = r.body as SignUpBody;
       const phone = bdMobile(body.phone);
       if (!phone) return error(422, "invalid_phone", "Enter a phone number.");
+      if (body.policy_version !== POLICY_VERSION) return error(422, "policy_not_accepted", "Read and accept the current privacy policy and terms.");
       if (body.account === "staff") {
         if (body.staff?.role !== "doctor" && body.staff?.role !== "verifier") return error(422, "invalid_role", "This role cannot register here.");
         if (s.staffPhones.has(phone)) return error(409, "phone_registered", "This number already has an account.");
@@ -967,13 +998,43 @@ export function mockTransport(): Transport {
         s.staffPhones.set(phone, id);
         s.staffPasswords.set(id, body.password);
         s.staff[id] = { id, role: body.staff.role, name: body.staff.name, status: "pending", emergency_enabled: false, credential: null };
-        return signedIn(r, id, body.staff.role);
+        return signedIn(r, id, body.staff.role, owed(id));
       }
       if (s.phones.has(phone)) return error(409, "phone_registered", "This number already has an account.");
       s.phones.add(phone); // shortcut: every mock registration signs in to the one synthetic patient
       s.passwords.set(phone, body.password);
       s.account = phone;
       return signedIn(r, MOCK_PATIENT_ID, "patient");
+    }],
+    // the staff's second step, as the server (wrong codes are not counted here)
+    ["GET", "/auth/2fa", (r) => {
+      const w = who(r);
+      if (!w || w.role === "patient") return w ? error(403, "role_not_allowed", "Only staff accounts have a second step.") : unauthenticated;
+      const on = secondFactor.has(w.sub);
+      return ok({ missing: w.second_factor ?? null, on, recovery_left: on ? 10 : 0 } satisfies SecondFactorState);
+    }],
+    ["POST", "/auth/2fa/enrol", (r) => {
+      const w = who(r);
+      if (!w) return unauthenticated;
+      if (secondFactor.has(w.sub)) return error(409, "second_factor_on", "The second step is already set up.");
+      const secret = "SYNTHETICSECRETSYNTHETICSECRETAA";
+      return ok({ secret, uri: `otpauth://totp/SwasthyoID:Synthetic?secret=${secret}&issuer=SwasthyoID` } satisfies TotpSecret);
+    }],
+    ...(["confirm", "verify"] as const).map((verb): [Method, string, Handler] => ["POST", `/auth/2fa/${verb}`, (r) => {
+      const w = who(r);
+      if (!w) return unauthenticated;
+      if (secondFactor.has(w.sub) !== (verb === "verify")) return error(409, verb === "verify" ? "second_factor_off" : "second_factor_on", "Not now.");
+      if ((r.body as { code?: string }).code !== MOCK_CODE) return error(403, "invalid_code", "The code is wrong, or was used already.");
+      secondFactor.add(w.sub);
+      const recovery_codes = Array.from({ length: 10 }, (_, i) => `SYNTH-CODE${"ABCDEFGHIJ"[i]}`);
+      return signedIn(r, w.sub, w.role, undefined, verb === "confirm" ? { recovery_codes } : { recovery_left: 10 });
+    }]),
+    ["POST", "/auth/2fa/disable", (r) => {
+      const u = s.staff[who(r)?.sub ?? ""];
+      if (!u) return unauthenticated;
+      if (staffPassword(u.id) !== (r.body as { current_password?: string }).current_password) return error(403, "invalid_password", "The current password is wrong.");
+      secondFactor.delete(u.id);
+      return signedIn(r, u.id, u.role, "enrol");
     }],
     // the account page, as the server: the current password again (no limits counted here)
     ["POST", "/me/password", (r) => {
@@ -991,6 +1052,59 @@ export function mockTransport(): Transport {
       s.passwords.set(s.account, body.new_password);
       notify("password_changed", null, []);
       return signedIn(r, MOCK_PATIENT_ID, "patient");
+    }],
+    // deleting the account, as the server; the day itself never comes in the mock
+    // 6.1, as the server (api/dependents.py); the code is always MOCK_CODE
+    ["GET", "/dependents", async (r) => (authed(r) ? ok(await Promise.all([...family.values()].filter((d) => d.mine).map(dependentView))) : who(r) ? roleDenied() : unauthenticated)],
+    ["POST", "/dependents", async (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const b = r.body as NewDependent;
+      if (!b.name?.trim() || !b.dob || !b.sex || !RELATIONSHIPS.includes(b.relationship) || b.declared !== true) return error(422, "invalid_request", "Check the fields.");
+      if (s.me.deletion_due_at) return error(409, "deletion_waiting", "You cannot add another person now.");
+      const id = crypto.randomUUID(), health_id = `SID-9100000${String(family.size + 1).padStart(3, "0")}`;
+      const d: Kept = { id, health_id, name: b.name, dob: b.dob, relationship: b.relationship, created_at: new Date().toISOString(), unread: 0, deletion_due_at: null,
+        mine: true, transport: mockTransport({ ...b, id, health_id }) };
+      family.set(id, d);
+      return ok(await dependentView(d), 201);
+    }],
+    ["POST", "/dependents/{id}/handover", (r, p) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      const d = family.get(p.id);
+      if (!d?.mine) return error(404, "not_found", "You do not look after this record.");
+      if (s.passwords.get(s.account) !== (r.body as { current_password?: string }).current_password) return error(403, "invalid_password", "The current password is wrong.");
+      issueCode(`handover:${d.id}`);
+      return ok({ code: MOCK_CODE, health_id: d.health_id, expires_at: new Date(Date.now() + 30 * 60_000).toISOString() } satisfies HandoverCode);
+    }],
+    ["POST", "/auth/password/take-over", (r) => {
+      const b = r.body as TakeOverBody;
+      const phone = bdMobile(b.phone);
+      if (!phone) return error(422, "invalid_phone", "Enter a phone number.");
+      if (b.policy_version !== POLICY_VERSION) return error(422, "policy_not_accepted", "Read and accept the current privacy policy and terms.");
+      const d = [...family.values()].find((x) => x.mine && x.health_id === b.health_id.toUpperCase());
+      if (d && s.phones.has(phone)) return error(409, "phone_registered", "This number already has an account.");
+      if (!d || !useCode(`handover:${d.id}`, b.code)) return invalidCode();
+      d.mine = false;
+      s.phones.add(phone);
+      notify("handover", null, []);
+      return signedIn(r, d.id, "patient");
+    }],
+    ["GET", "/me/deletion", (r) => (authed(r) ? ok({ days: 14 } satisfies DeletionTerms) : unauthenticated)],
+    ["POST", "/me/deletion", (r) => {
+      if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
+      if (s.passwords.get(s.account) !== (r.body as { current_password?: string }).current_password) return error(403, "invalid_password", "The current password is wrong.");
+      if (!s.me.deletion_due_at) {
+        s.me.deletion_due_at = new Date(Date.now() + 14 * 86_400_000).toISOString();
+        s.consents.forEach((c) => { c.status = c.status === "pending" ? "declined" : c.status === "active" || c.status === "suspended" ? "revoked" : c.status; });
+        s.reminders.forEach((m) => { if (m.status === "active") m.status = "paused"; });
+        notify("account_deletion", null, []);
+      }
+      return ok({ deletion_due_at: s.me.deletion_due_at } satisfies DeletionDue);
+    }],
+    ["POST", "/me/deletion/cancel", (r) => {
+      if (!authed(r)) return unauthenticated;
+      if (!s.me.deletion_due_at) return error(409, "not_allowed_state", "There is no deletion to take back.");
+      s.me.deletion_due_at = null;
+      return ok(null, 204);
     }],
     ["POST", "/me/phone", (r) => {
       if (!authed(r)) return who(r) ? error(403, "role_not_allowed", "You are not allowed to do this.") : unauthenticated;
@@ -1218,8 +1332,26 @@ export function mockTransport(): Transport {
         checked_at: s.alerts[0]?.created_at ?? null, alert_count: s.alerts.length,
         unrecognised: [{ event_id: "e-med-2", reason: "not_in_catalog", scope: "prescription", name_as_written: named ? "SYNTH-DRUG-UNLISTED 250 mg" : null }],
         not_run: [{ check: "drug_disease", reason: "diagnoses_not_recorded" }, { check: "allergy_class", reason: "class_data_unavailable" },
-                  { check: "duplicate_class", reason: "class_data_unavailable" }, { check: "class_lookback", reason: "class_data_unavailable" }, { check: "patient_reported_allergy", reason: "not_verified" }] }];
+                  { check: "duplicate_class", reason: "class_data_unavailable" }, { check: "class_lookback", reason: "class_data_unavailable" }] }];
       return ok(checks);
+    }],
+    // 3.1: the server compares names in its catalog. SYNTHETIC here: "SYNTH-INGREDIENT-C" and SYNTH-DRUG-003 are one ingredient
+    ["GET", "/patients/{id}/reported-allergies", (r, p) => {
+      const own = !!authed(r) && p.id === s.me.id;
+      const denied = own ? null : consentFor(r, p.id, "safety", "reported_allergies.read");
+      if (denied) return denied;
+      const named = own || covers(r, p.id, "timeline");
+      const now = s.timeline.filter((e) => !s.timeline.some((x) => x.supersedes === e.event_id));
+      const known = (text: string) => /SYNTH-(INGREDIENT-C|DRUG-003)/i.test(text);
+      const meds = now.filter((e) => e.event_type === "medication" && e.verification_status === "document_verified");
+      const view = (e: TimelineEvent) => ({ event_id: e.event_id, name_as_written: named ? e.payload.name_as_written ?? null : null });
+      const got: ReportedAllergies = { verified: false, checking: false, checked_at: new Date().toISOString(), reason: null,
+        allergies: now.filter((e) => e.event_type === "own_history" && e.payload.history_kind === "allergy").map((e) => {
+          const hits = known(e.payload.history_text) ? meds.filter((m) => known(m.payload.name_as_written ?? "")) : [];
+          return { event_id: e.event_id, text: named ? e.payload.history_text : null, since_text: named ? e.payload.since_text ?? null : null,
+                   status: hits.length ? "match" : known(e.payload.history_text) ? "no_match" : "not_checked", partly: false, medicines: hits.map(view) } as const;
+        }), unchecked_medicines: [] };
+      return ok({ ...got, unchecked_medicines: got.allergies.length ? meds.filter((m) => !known(m.payload.name_as_written ?? "")).map(view) : [] });
     }],
     ["POST", "/safety/alerts/{id}/ack", (r, p) => {
       const denied = consentFor(r, s.me.id, "safety", "safety.ack");
@@ -1246,7 +1378,7 @@ export function mockTransport(): Transport {
       const e = s.emergency;
       const pick = <K extends keyof NonNullable<EmergencySession["card"]>>(k: K, v: NonNullable<EmergencySession["card"]>[K]) =>
         (e.fields.includes(k as never) ? { [k]: v } : {});
-      const card = !e.enabled ? null : { ...pick("blood_group", e.available.blood_group ?? undefined), ...pick("allergies", e.available.allergies),
+      const card = !e.enabled ? null : { ...pick("blood_group", e.available.blood_group ?? undefined), ...pick("allergies", e.available.allergies), ...pick("reported_allergies", e.available.reported_allergies),
         ...pick("active_medications", e.available.active_medications), ...pick("conditions", e.available.conditions),
         ...pick("emergency_contacts", e.contacts) };
       const session: EmergencySession = { session_id: `es-${crypto.randomUUID().slice(0, 8)}`, expires_at: new Date(Date.now() + 2 * 3600_000).toISOString(), card };
@@ -1455,6 +1587,12 @@ export function mockTransport(): Transport {
                   patient_reported: { vitals: s.vitals, vaccinations, symptoms, own_history, visit_note: s.visitNote.text ? s.visitNote : null }, reminders: s.reminders, consents: s.consents.filter((c) => s.patientOf[c.id] === MOCK_PATIENT_ID),
                   access_history: s.history, appointments: s.appointments.filter((a) => a.patient_id === MOCK_PATIENT_ID).map(appointmentView), not_included: ["document_images"] });
     }],
+    // no real ZIP: the server makes it (swasthyoid/takeout.py)
+    ["POST", "/me/export/zip", (r) => {
+      if (!authed(r)) return who(r) ? roleDenied() : unauthenticated;
+      if (s.passwords.get(s.account) !== (r.body as { current_password?: string }).current_password) return error(403, "invalid_password", "The current password is wrong.");
+      return ok(new Blob(["SYNTHETIC ZIP"], { type: "application/zip" }));
+    }],
     // only the shape and the patient: the entries are made by swasthyoid/fhir.py
     ["GET", "/me/export/fhir", (r) => (authed(r) ? ok({ resourceType: "Bundle", type: "collection", timestamp: new Date().toISOString(),
       entry: [{ fullUrl: `urn:uuid:${s.me.id}`, resource: { resourceType: "Patient", id: s.me.id, name: [{ text: s.me.name }] } }] }) : who(r) ? roleDenied() : unauthenticated)],
@@ -1584,7 +1722,11 @@ export function mockTransport(): Transport {
       if (!authed(r)) return unauthenticated;
       const rem = s.reminders.find((x) => x.id === p.id);
       if (!rem) return error(404, "not_found", "No reminder with this id.");
-      const { status: next, times, stock } = r.body as { status?: string; times?: string[]; stock?: Reminder["stock"] };
+      const { status: next, times, stock, push } = r.body as { status?: string; times?: string[]; stock?: Reminder["stock"]; push?: boolean };
+      if (push !== undefined) {
+        rem.push = push;
+        return ok(rem);
+      }
       if (stock !== undefined) {
         if (rem.status !== "active" || rem.kind !== "medicine") return error(409, "not_allowed_state", "The reminder is not in a state that allows this.");
         if (stock && (![stock.left, stock.each, stock.warn_at].every((n) => typeof n === "number" && n >= 0 && n <= 9999) || !stock.each)) {
@@ -1604,6 +1746,42 @@ export function mockTransport(): Transport {
       rem.status = next as Reminder["status"];
       return ok(rem);
     }],
+    // no push service behind the mock: a device can be turned on and off, and nothing is sent
+    ["GET", "/push", (r) => (authed(r) ? ok(s.push) : unauthenticated)],
+    ["PUT", "/push/settings", (r) => {
+      if (!authed(r)) return unauthenticated;
+      const { enabled, show_names, quiet_from, quiet_to, accept_muted } = r.body as PushView & { accept_muted?: boolean };
+      const muted = [...new Set(s.reminders.filter((x) => x.status === "active" && x.push).flatMap((x) => x.times))].sort()
+        .filter((x) => quiet_from && quiet_to && (quiet_from < quiet_to ? quiet_from <= x && x < quiet_to : x >= quiet_from || x < quiet_to));
+      if (muted.length && !accept_muted && (quiet_from !== s.push.quiet_from || quiet_to !== s.push.quiet_to)) {
+        return error(409, "would_mute", "These dose times fall in the quiet hours. Send accept_muted to go on.", { times: muted });
+      }
+      s.push = { ...s.push, enabled, show_names, quiet_from, quiet_to };
+      return ok(s.push);
+    }],
+    ["POST", "/push/subscriptions", (r) => {
+      if (!authed(r)) return unauthenticated;
+      s.push = { ...s.push, devices: [{ id: "push-1", label: "Chrome · Android", current: true, created_at: new Date().toISOString(),
+                                        last_tried_at: null, last_success_at: null, last_result: null }, ...s.push.devices.filter((d) => !d.current)] };
+      return { status: 201, body: s.push };
+    }],
+    ["DELETE", "/push/subscriptions/{id}", (r, p) => {
+      if (!authed(r)) return unauthenticated;
+      if (!s.push.devices.some((d) => d.id === p.id)) return error(404, "not_found", "No such device.");
+      s.push = { ...s.push, devices: s.push.devices.filter((d) => d.id !== p.id) };
+      return { status: 204, body: null };
+    }],
+    ["POST", "/push/test", (r) => {
+      if (!authed(r)) return unauthenticated;
+      if (!s.push.devices.some((d) => d.current)) return error(409, "no_test", "This device is not turned on, or was tested a moment ago.");
+      const now = new Date().toISOString();
+      s.push = { ...s.push, devices: s.push.devices.map((d) => (d.current ? { ...d, last_tried_at: now, last_success_at: now, last_result: "sent" } : d)) };
+      return ok({ result: "sent" });
+    }],
+    // the service worker and a scheduler call these three, never the page
+    ["POST", "/push/answer", () => error(404, "not_found", "This notice can no longer be answered here. Open the app.")],
+    ["POST", "/push/renew", () => error(404, "not_found", "No such device.")],
+    ["POST", "/internal/dispatch", () => error(404, "not_found", "Not found.")],
     ["POST", "/reminders/{id}/log", (r, p) => {
       if (!authed(r)) return unauthenticated;
       const rem = s.reminders.find((x) => x.id === p.id);
@@ -1646,6 +1824,7 @@ export function mockTransport(): Transport {
       if (!engineShapeOk(b.rule_type!, b.severity, def as Record<string, unknown>)) {
         return error(422, "invalid_rule_definition", "This rule type needs its schema-1 definition and a severity.");
       }
+      if (["first_aid", "vaccine_schedule"].includes(b.rule_type!) && !contentShapeOk(def as Record<string, unknown>)) return error(422, "invalid_content", "Content needs both languages and its source.");
       const versions = b.rule_id ? s.rules.filter((x) => x.rule_id === b.rule_id) : [];
       if (b.rule_id && !versions.length) return error(404, "not_found", "No rule with this id.");
       if (versions.length && versions[0].rule_type !== b.rule_type) return error(422, "invalid_rule", "A new version keeps the rule's type.");
@@ -1677,6 +1856,34 @@ export function mockTransport(): Transport {
       staffAudit(u, `rule.${verb}`, rule.id);
       return ok(rule);
     }]),
+    ["POST", "/rules/{id}/withdraw", (r, p) => {
+      const u = consoleUser(r, "clinical_reviewer");
+      if (!isUser(u)) return u;
+      const rule = s.rules.find((x) => x.id === p.id);
+      if (!rule) return error(404, "not_found", "No rule with this id.");
+      if (!reasonOf(r)) return error(422, "reason_required", "Say why.");
+      if (rule.status !== "approved" || !["first_aid", "vaccine_schedule"].includes(rule.rule_type)) return error(409, "not_published", "Only approved content can be withdrawn.");
+      Object.assign(rule, { status: "withdrawn", withdrawn_by_name: u.name, withdrawn_at: new Date().toISOString(), reason: reasonOf(r) });
+      staffAudit(u, "rule.withdraw", rule.id);
+      return ok(rule);
+    }],
+    ["GET", "/me/vaccine-schedule", (r) => (!authed(r) ? (who(r) ? roleDenied() : unauthenticated)
+      : ok(s.rules.filter((x) => x.rule_type === "vaccine_schedule" && x.status === "approved").map((x): VaccineSchedule => {
+        const { doses, source } = x.definition as unknown as ScheduleContent;
+        const had = new Set(s.timeline.filter((e) => !s.timeline.some((n) => n.supersedes === e.event_id)).map((e) => e.payload.schedule_dose));
+        return { id: x.rule_id, version: x.version, about: x.explanation, source, approved_at: x.reviewed_at!, doses: doses.map((d): VaccineSchedule["doses"][number] => {
+          const ref = `${x.rule_id}/${d.id}`, day = new Date(`${s.me.dob}T00:00:00Z`), n = d.age.value!;
+          // shortcut: a month too short runs over here; the server has the calendar's own rule (vaccines.py)
+          if (d.age.unit === "days" || d.age.unit === "weeks") day.setUTCDate(day.getUTCDate() + n * (d.age.unit === "weeks" ? 7 : 1));
+          else day.setUTCMonth(day.getUTCMonth() + n * (d.age.unit === "years" ? 12 : 1));
+          return { ref, vaccine: d.vaccine, dose: d.dose, due: day.toISOString().slice(0, 10), state: had.has(ref) ? "recorded" : day.getTime() > Date.now() ? "upcoming" : "reached" };
+        }).sort((a, b) => a.due.localeCompare(b.due)) };
+      })))],
+    ["GET", "/first-aid", (r) => (!authed(r) ? (who(r) ? roleDenied() : unauthenticated)
+      : ok(s.rules.filter((x) => x.rule_type === "first_aid" && x.status === "approved").map((x): FirstAidCard => {
+        const { schema: _, ...card } = x.definition as unknown as CardContent;
+        return { id: x.rule_id, version: x.version, about: x.explanation, approved_at: x.reviewed_at!, ...card };
+      })))],
     // ---- F5 clinical reviewer: break-glass post-hoc review (FRD M10)
     ["GET", "/admin/emergency/reviews", (r) => {
       const u = consoleUser(r, "clinical_reviewer");
@@ -1806,6 +2013,16 @@ export function mockTransport(): Transport {
       staffAudit(u, "auth.password_set", target.id);
       return ok(null, 204);
     }],
+    ["POST", "/admin/users/{id}/2fa/reset", (r, p) => {
+      const u = consoleUser(r, "admin");
+      if (!isUser(u)) return u;
+      if (p.id === u.id) return error(403, "own_second_factor", "Another admin must reset your second step.");
+      if (!s.staff[p.id]) return error(404, "not_found", "No staff member with this id.");
+      secondFactor.delete(p.id);
+      issued.forEach((sub, token) => sub === p.id && ended.add(token));
+      staffAudit(u, "auth.2fa_reset", p.id);
+      return ok(null, 204);
+    }],
     ["POST", "/admin/staff/{id}/approve", (r, p) => {
       const u = consoleUser(r, "admin");
       if (!isUser(u)) return u;
@@ -1884,9 +2101,21 @@ export function mockTransport(): Transport {
   ];
 
   return async (request) => {
+    const w = who(request), named = request.headers[DEPENDENT_HEADER];
+    const theirs = family.get(named ?? w?.sub ?? "");
+    if (named && (!w || w.sub !== MOCK_PATIENT_ID || !theirs?.mine)) return w ? error(403, "not_guardian", "You do not look after this record.") : unauthenticated;
+    if (named && /^\/(auth\/|me\/(password|phone)$|push|dependents|caregiver-authorizations(\/confirm)?$)/.test(request.path)) return error(403, "own_account_only", "This is not possible for someone you look after.");
+    // the record answers as the mock patient's own does, to the guardian (header) or, once handed over, to the person (token)
+    if (theirs && w && (named || !theirs.mine) && !request.path.startsWith("/auth/")) return theirs.transport({ ...request, path: request.path.replace(theirs.id, MOCK_PATIENT_ID),
+      headers: { ...Object.fromEntries(Object.entries(request.headers).filter(([k]) => k !== DEPENDENT_HEADER)), Authorization: `Bearer ${mockJwt(MOCK_PATIENT_ID, "patient")}` } });
     for (const [method, pattern, handler] of routes) {
       const params = method === request.method ? match(pattern, request.path) : null;
-      if (params) return handler(request, params);
+      if (!params) continue;
+      const step = who(request)?.second_factor;
+      if (step && !/^\/auth\/(2fa(\/(enrol|confirm|verify))?|logout|refresh|password\/\w+)$/.test(request.path)) {
+        return { status: 403, body: { code: "second_factor_required", message: "Give the code from your authenticator app first.", details: { step } } };
+      }
+      return handler(request, params);
     }
     return error(501, "not_built_in_mock", `${request.method} ${request.path} has no mock yet.`);
   };

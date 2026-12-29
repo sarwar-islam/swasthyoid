@@ -80,7 +80,7 @@ describe("what the patient knows about their own health", () => {
   it("needs a kind, and shows an allergy as told, never as checked, wherever allergies are shown", async () => {
     const { transport, posted } = spy();
     const { container } = patient("/patient/own-history", transport);
-    expect(await screen.findByText(/is not used in the app's safety check/)).toBeTruthy();
+    expect(await screen.findByText(/It is not a verified fact, and not every name can be recognised/)).toBeTruthy();
     type("What it is", "SYNTH-ALLERGEN-77");
     click("Save");
     expect(screen.getByRole("alert").textContent).toBe("Choose what kind of information it is.");
@@ -110,7 +110,7 @@ describe("what the patient knows about their own health", () => {
     await tell(transport, "Operation", "SYNTH operation");
     await asDoctor(transport);
     const allergies = screen.getByRole("region", { name: /Allergies/ });
-    expect(allergies.textContent).toMatch(/Told by the patient\. Not verified, and not used in the automatic medicine check:SYNTH-ALLERGEN-77/);
+    expect(allergies.textContent).toMatch(/Told by the patient, not verified/);
     expect(screen.getByRole("region", { name: /Reported by patient/ }).textContent).toContain("Operation: SYNTH operation");
   });
 });

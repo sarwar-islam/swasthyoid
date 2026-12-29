@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MOCK_PASSWORD } from "../api/mockConstants";
 import { axeViolations, DOCTOR_TOKEN, renderApp } from "../test-utils";
 
 // W2 (owner decisions c and d, 2026-11-17): the patient downloads their own data as one JSON file; home vitals in a separate
@@ -36,6 +37,24 @@ describe("W2 download my data", () => {
       expect(await axeViolations(container)).toEqual([]);
     });
   }
+
+  it("everything with the photos asks for the password again, and saves one ZIP", async () => {
+    const { container } = renderApp("/patient/more", { lang: "en", signedIn: true });
+    const ask = async (password: string) => {
+      fireEvent.change(await screen.findByLabelText("Current password"), { target: { value: password } });
+      fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    };
+    fireEvent.click(await screen.findByRole("button", { name: "Download everything with photos (ZIP)" }));
+    await ask("not the password");
+    expect((await screen.findByRole("alert")).textContent).toContain("password");
+    expect(clicked).toEqual([]);
+    expect(await axeViolations(container)).toEqual([]);
+    await ask(MOCK_PASSWORD);
+    expect(await screen.findByText("File downloaded.")).toBeTruthy();
+    expect(clicked).toEqual(["swasthyoid-export.zip"]);
+    expect(saved[0].type).toBe("application/zip");
+    expect(screen.queryByLabelText("Current password")).toBeNull();
+  });
 
   it("a doctor cannot export (the mock refuses by role, as the server)", async () => {
     const { mockTransport } = await import("../api/mock");

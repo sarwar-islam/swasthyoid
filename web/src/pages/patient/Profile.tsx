@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { ApiError } from "../../api/client";
 import type { DocType, DocumentView, Me, PatientProfile } from "../../api/types";
 import { CopyButton, ErrorNote, Loading, StatusChip } from "../../components/ui";
 import { formatDate, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
-import { DOB_MIN, dobMax, isoFromDayFirst } from "./Login";
+import { BirthDate, birthDate, focusField } from "../../components/Fields";
 
 /** UX-1: the patient's own details. The phone shows only its last four digits. Name, date of birth, sex and language can be
  * edited; the Health ID and the phone cannot. */
@@ -18,6 +17,7 @@ export function Profile() {
   const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [leftDob, setLeftDob] = useState(false);
   const p = me.data;
   const sex = p && (["F", "M", "O"].includes(p.sex) ? t(`login.sex.${p.sex}` as Key) : p.sex);
 
@@ -27,16 +27,15 @@ export function Profile() {
     setDraft({ name: p.name, dob: `${d}/${m}/${y}`, sex: p.sex, language: p.language });
     setSaved(false);
     setError(null);
+    setLeftDob(false);
   };
 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!draft) return;
-    const dob = isoFromDayFirst(draft.dob);
-    if (!dob || dob < DOB_MIN || dob > dobMax()) {
-      setError(new ApiError(422, "invalid_dob", ""));
-      return;
-    }
+    const dob = birthDate(draft.dob);
+    setLeftDob(true);
+    if (!dob) return focusField("dob");
     setBusy(true);
     setError(null);
     try {
@@ -63,12 +62,8 @@ export function Profile() {
             <label htmlFor="name">{t("login.name")}</label>
             <input id="name" autoComplete="name" required maxLength={120} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           </div>
-          <div className="field">
-            <label htmlFor="dob">{t("login.dob")}</label>
-            <input id="dob" inputMode="numeric" autoComplete="off" required value={draft.dob} aria-describedby="dob-hint"
-                   onChange={(e) => setDraft({ ...draft, dob: e.target.value })} />
-            <span id="dob-hint" className="hint">{t("f.dateHint")}</span>
-          </div>
+          <BirthDate value={draft.dob} error={leftDob && !birthDate(draft.dob) && "err.invalid_dob"} onLeave={() => setLeftDob(true)}
+                     onChange={(dob) => setDraft({ ...draft, dob })} />
           <div className="field">
             <label htmlFor="sex">{t("login.sex")}</label>
             <select id="sex" value={draft.sex} onChange={(e) => setDraft({ ...draft, sex: e.target.value })}>

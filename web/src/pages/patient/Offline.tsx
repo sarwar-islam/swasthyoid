@@ -3,19 +3,17 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } fro
 import { Link, useLocation } from "react-router";
 import type { Client } from "../../api/client";
 import type { Appointment, Me, Reminder, TimelineEvent } from "../../api/types";
-import { LanguageToggle, ThemeSelect } from "../../components/Controls";
+import { LanguageToggle, ThemeSelect, usePageTitle } from "../../components/Controls";
 import { BoatMark } from "../../components/River";
 import { ConfirmDialog, ErrorNote, Section } from "../../components/ui";
 import { formatDateTime, formatNumber, formatSlot, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
-import { canKeepOffline, forget, kept, MIN_PIN, OFFLINE_CHANGED, OFFLINE_PATH, openCopy, renew, turnOn, weakPin, type Copy } from "../../offline";
+import { canKeepOffline, forget, kept, MIN_PIN, OFFLINE_PATH, openCopy, renew, turnOn, useKeptAt, weakPin, type Copy } from "../../offline";
 import { useSession } from "../../session";
 import { isLive } from "./Appointments";
 import { EntryLines, useEntryTitle } from "./Ask";
 import { byDate, currentOf } from "./Timeline";
 
 const listen = (event: string, change: () => void) => { window.addEventListener(event, change); return () => window.removeEventListener(event, change); };
-/** When the copy on this device was last renewed; null when there is none. */
-export const useKeptAt = () => useSyncExternalStore((change) => listen(OFFLINE_CHANGED, change), () => kept()?.at ?? null, () => null);
 const useOnline = () => useSyncExternalStore((change) => {
   const off = [listen("online", change), listen("offline", change)];
   return () => off.forEach((f) => f());
@@ -117,6 +115,7 @@ export function OfflinePage() {
   const { t, lang } = useI18n();
   const at = useKeptAt();
   const nameOf = useEntryTitle();
+  usePageTitle(t("off.title"));
   const [pin, setPin] = useState("");
   const [copy, setCopy] = useState<Copy | null>(null);
   const [left, setLeft] = useState<number | null>(null);

@@ -30,6 +30,24 @@ function ReasonForm({ id, label, submit, busy, onSubmit, onCancel }:
   );
 }
 
+/** A staff member who lost their phone and recovery codes: the admin clears the second step, and they set it up again. */
+function ResetSecondFactor({ id, name }: { id: string; name: string }) {
+  const { t } = useI18n();
+  const { api } = useSession();
+  const [ask, setAsk] = useState(false);
+  const [done, setDone] = useState(false);
+  const act = useAction(() => setDone(true));
+  return (<>
+    {done && <p className="ok-note" role="status">{t("2fa.resetDone", { name })}</p>}
+    <ErrorNote error={act.error} />
+    <div className="actions"><button type="button" disabled={act.busy} onClick={() => { setDone(false); setAsk(true); }}>{t("2fa.reset")}</button></div>
+    <ConfirmDialog open={ask} title={t("2fa.resetAsk", { name })} confirmLabel={t("2fa.reset")} onCancel={() => setAsk(false)}
+                   onConfirm={() => { setAsk(false); act.run(() => api.request("POST", `/admin/users/${id}/2fa/reset`)); }}>
+      <p>{t("2fa.resetBody")}</p>
+    </ConfirmDialog>
+  </>);
+}
+
 /** A staff member who forgot their password asks an admin, who sets a new one here and tells it to them. */
 function NewPassword({ id, name }: { id: string; name: string }) {
   const { t } = useI18n();
@@ -98,6 +116,7 @@ export function CredentialsPage() {
       {c.status === "pending" && <CredentialPhoto credential={c} />}
       {actions}
       <NewPassword id={c.user_id} name={c.name} />
+      <ResetSecondFactor id={c.user_id} name={c.name} />
     </li>
   );
   return (
@@ -193,6 +212,7 @@ export function StaffPage() {
               {line(a)}
               <div className="actions"><button type="button" className="btn-primary" disabled={act.busy} onClick={() => setApproving(a)}>{t("cr.approve")}</button></div>
               <NewPassword id={a.id} name={a.name} />
+              <ResetSecondFactor id={a.id} name={a.name} />
             </li>
           ))}
         </ul>
@@ -237,6 +257,7 @@ export function StaffPage() {
                 <div className="actions"><button type="button" disabled={act.busy} onClick={() => setSuspending(a.id)}>{t("cr.suspend")}</button></div>
               )}
               <NewPassword id={a.id} name={a.name} />
+              <ResetSecondFactor id={a.id} name={a.name} />
             </li>
           ))}
         </ul>

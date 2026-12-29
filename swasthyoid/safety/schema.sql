@@ -1,7 +1,7 @@
 -- M6 schema (B5; FRD M6, owner decisions 2026-11-16). Idempotent. Applied after capture/schema.sql.
 
 -- The one rule registry. One row per VERSION; a version's content never changes (guard below), only its status moves:
--- draft -> approved | rejected, approved -> superseded. At most one open draft and one approved version per rule, so exactly
+-- draft -> approved | rejected, approved -> superseded (content also: approved -> withdrawn). At most one open draft and one approved version per rule, so exactly
 -- one version runs. Four-eyes: a version is never approved by its author. No rule is seeded: only the clinical reviewer
 -- writes rules (FRD question 7; nothing clinical lives in code).
 CREATE TABLE IF NOT EXISTS rules (
@@ -27,7 +27,13 @@ CREATE TABLE IF NOT EXISTS rules (
 -- P6 (owner decision V1): vital_plausibility; M7 triage_guide (2026-12-22); also for a database made before them.
 ALTER TABLE rules DROP CONSTRAINT IF EXISTS rules_rule_type_check;
 ALTER TABLE rules ADD CONSTRAINT rules_rule_type_check CHECK (rule_type IN ('ddi', 'allergy', 'duplicate', 'drug_disease',
-    'class_lookback', 'vital_threshold', 'vital_plausibility', 'red_flag', 'emergency_message', 'triage_guide'));
+    'class_lookback', 'vital_threshold', 'vital_plausibility', 'red_flag', 'emergency_message', 'triage_guide', 'first_aid',
+    'vaccine_schedule'));
+-- 6.3 (2026-12-28): content that patients read can be withdrawn; who approved it stays on the row.
+ALTER TABLE rules DROP CONSTRAINT IF EXISTS rules_status_check;
+ALTER TABLE rules ADD CONSTRAINT rules_status_check CHECK (status IN ('draft', 'approved', 'rejected', 'superseded', 'withdrawn'));
+ALTER TABLE rules ADD COLUMN IF NOT EXISTS withdrawn_by uuid REFERENCES users (id);
+ALTER TABLE rules ADD COLUMN IF NOT EXISTS withdrawn_at timestamptz;
 CREATE UNIQUE INDEX IF NOT EXISTS rules_one_draft ON rules (rule_id) WHERE status = 'draft';
 CREATE UNIQUE INDEX IF NOT EXISTS rules_one_approved ON rules (rule_id) WHERE status = 'approved';
 CREATE INDEX IF NOT EXISTS rules_type ON rules (rule_type, status);
@@ -44,7 +50,8 @@ BEGIN
         RAISE EXCEPTION 'a rule version is immutable';
     END IF;
     IF NOT ((OLD.status = 'draft' AND NEW.status IN ('approved', 'rejected'))
-            OR (OLD.status = 'approved' AND NEW.status = 'superseded')) THEN
+            OR (OLD.status = 'approved' AND NEW.status = 'superseded')
+            OR (OLD.status = 'approved' AND NEW.status = 'withdrawn' AND NEW.rule_type IN ('first_aid', 'vaccine_schedule') AND NEW.withdrawn_by IS NOT NULL)) THEN
         RAISE EXCEPTION 'illegal rule transition: % -> %', OLD.status, NEW.status;
     END IF;
     RETURN NEW;
@@ -78,6 +85,9 @@ CREATE INDEX IF NOT EXISTS safety_alerts_patient ON safety_alerts (patient_id, c
 CREATE OR REPLACE FUNCTION safety_alerts_guard() RETURNS trigger AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
+        IF being_erased(OLD.patient_id::text) THEN
+            RETURN OLD;
+        END IF;
         RAISE EXCEPTION 'safety alerts cannot be deleted';
     END IF;
     IF TG_OP = 'INSERT' THEN
@@ -120,7 +130,7 @@ CREATE TABLE IF NOT EXISTS safety_check_jobs (
 );
 CREATE INDEX IF NOT EXISTS safety_check_jobs_due ON safety_check_jobs (next_attempt_at) WHERE status = 'queued';
 DROP TRIGGER IF EXISTS safety_check_jobs_no_delete ON safety_check_jobs;
-CREATE TRIGGER safety_check_jobs_no_delete BEFORE DELETE ON safety_check_jobs FOR EACH ROW EXECUTE FUNCTION append_only();
+CREATE TRIGGER safety_check_jobs_no_delete BEFORE DELETE ON safety_check_jobs FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS safety_check_jobs_no_truncate ON safety_check_jobs;
 CREATE TRIGGER safety_check_jobs_no_truncate BEFORE TRUNCATE ON safety_check_jobs
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();
@@ -148,7 +158,7 @@ CREATE TABLE IF NOT EXISTS safety_checks (
 CREATE UNIQUE INDEX IF NOT EXISTS safety_checks_one_completed ON safety_checks (document_id) WHERE outcome = 'completed';
 CREATE INDEX IF NOT EXISTS safety_checks_patient ON safety_checks (patient_id, created_at DESC);
 DROP TRIGGER IF EXISTS safety_checks_no_change ON safety_checks;
-CREATE TRIGGER safety_checks_no_change BEFORE UPDATE OR DELETE ON safety_checks FOR EACH ROW EXECUTE FUNCTION append_only();
+CREATE TRIGGER safety_checks_no_change BEFORE UPDATE OR DELETE ON safety_checks FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS safety_checks_no_truncate ON safety_checks;
 CREATE TRIGGER safety_checks_no_truncate BEFORE TRUNCATE ON safety_checks FOR EACH STATEMENT EXECUTE FUNCTION append_only();
 
@@ -165,7 +175,7 @@ CREATE TABLE IF NOT EXISTS patient_thresholds (
 );
 DROP TRIGGER IF EXISTS patient_thresholds_no_change ON patient_thresholds;
 CREATE TRIGGER patient_thresholds_no_change BEFORE UPDATE OR DELETE ON patient_thresholds
-    FOR EACH ROW EXECUTE FUNCTION append_only();
+    FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS patient_thresholds_no_truncate ON patient_thresholds;
 CREATE TRIGGER patient_thresholds_no_truncate BEFORE TRUNCATE ON patient_thresholds
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();
@@ -189,3 +199,14 @@ CREATE TRIGGER catalog_imports_no_change BEFORE UPDATE OR DELETE ON catalog_impo
 DROP TRIGGER IF EXISTS catalog_imports_no_truncate ON catalog_imports;
 CREATE TRIGGER catalog_imports_no_truncate BEFORE TRUNCATE ON catalog_imports
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();
+
+-- Allergies the patient told of (3.1, safety/reported.py): one row per patient who told of any. `result` holds event ids and
+-- codes only, never a name; `due` means that something changed since. Replaced at each check, so it is not a clinical record.
+CREATE TABLE IF NOT EXISTS reported_allergy_checks (
+    patient_id      uuid PRIMARY KEY REFERENCES patients (id),
+    due             boolean NOT NULL DEFAULT true,
+    next_attempt_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    result          jsonb,
+    catalog_version text,
+    checked_at      timestamptz
+);

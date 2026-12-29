@@ -11,7 +11,11 @@
   "rewrites": [
     {
       "source": "/:portal(portals|patient|doctor|verifier|console)/:path*",
-      "destination": "/index.html"
+      "destination": "/app.html"
+    },
+    {
+      "source": "/:page(bn|en|privacy|terms|demo)",
+      "destination": "/:page.html"
     }
   ],
   "headers": [
@@ -20,7 +24,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-GC1GPdSlMyRmy8PnlYijgoLrTky38YZMx3LorGrOITE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-IEjIKX2mx5cDTIc1Df+XkEgjaL9RC5zae/pF6VqBMdE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         },
         {
           "key": "Strict-Transport-Security",
@@ -33,6 +37,10 @@
         {
           "key": "Referrer-Policy",
           "value": "no-referrer"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(self), geolocation=()"
         },
         {
           "key": "Access-Control-Allow-Origin",

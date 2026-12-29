@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS emergency_profiles (
     contacts_enc text,
     updated_at   timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+ALTER TABLE emergency_profiles DROP CONSTRAINT IF EXISTS emergency_profiles_fields_check;  -- reported_allergies: 3.1
+ALTER TABLE emergency_profiles ADD CONSTRAINT emergency_profiles_fields_check
+    CHECK (fields <@ ARRAY['blood_group', 'allergies', 'reported_allergies', 'active_medications', 'conditions', 'emergency_contacts']);
 
 -- One row per break-glass session. Time-boxed: closed once ends_at has passed, then waiting for post-hoc review. Only the
 -- review fields change, only review_pending -> justified | unjustified, and only after the session has closed; an
@@ -39,6 +42,9 @@ CREATE INDEX IF NOT EXISTS emergency_sessions_ends ON emergency_sessions (ends_a
 CREATE OR REPLACE FUNCTION emergency_sessions_guard() RETURNS trigger AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
+        IF being_erased(OLD.patient_id::text) THEN
+            RETURN OLD;
+        END IF;
         RAISE EXCEPTION 'emergency sessions cannot be deleted';
     END IF;
     IF (NEW.id, NEW.doctor_id, NEW.patient_id, NEW.reason, NEW.facility, NEW.fields_shown, NEW.started_at, NEW.ends_at)

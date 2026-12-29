@@ -6,7 +6,7 @@ import type { ApiRequest, Transport } from "../api/client";
 import { mockTransport } from "../api/mock";
 import { I18nProvider } from "../i18n/i18n";
 import { homeOf, SessionProvider } from "../session";
-import { axeViolations, DOCTOR_TOKEN, PATIENT_TOKEN } from "../test-utils";
+import { axeViolations, cameBefore, DOCTOR_TOKEN, PATIENT_TOKEN } from "../test-utils";
 import { ThemeProvider } from "../theme";
 
 // Owner request 2026-12-15: the brand and the landing page's sign-in link follow the session, so a signed-in user is never
@@ -53,6 +53,30 @@ function cookieFor(account: "patient" | "staff", token: string) {
   return { asked, transport };
 }
 
+describe("the menu of the landing page", () => {
+  it("closes with Escape (the focus goes back to its button), a press outside and a link", async () => {
+    open("/");
+    const button = screen.getByRole("button", { name: "Menu" });
+    const isOpen = () => button.getAttribute("aria-expanded") === "true" && document.getElementById("land-menu")!.classList.contains("open");
+    expect(isOpen()).toBe(false);
+    fireEvent.click(button);
+    expect(isOpen()).toBe(true);
+    const menu = within(document.getElementById("land-menu")!);
+    menu.getByRole("combobox").focus(); // the language and the colours are in it
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    fireEvent.pointerDown(menu.getByRole("combobox"));
+    expect(isOpen()).toBe(true);
+    fireEvent.pointerDown(document.getElementById("main")!);
+    expect(isOpen()).toBe(false);
+    fireEvent.click(button);
+    fireEvent.click(menu.getAllByRole("link")[0]);
+    expect(isOpen()).toBe(false);
+  });
+});
+
 describe("the brand and the landing link follow the session", () => {
   it("each role's home is its own portal", () => {
     expect(["patient", "doctor", "verifier", "clinical_reviewer", "admin"].map(homeOf))
@@ -67,12 +91,49 @@ describe("the brand and the landing link follow the session", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("while a reload still looks for the session, neither link shows", async () => {
+  it("sign-in is there at once, also while a reload still looks for the session", () => {
+    cameBefore("patient");
     const inner = mockTransport();
     open("/", { transport: (r) => (r.path === "/auth/refresh" ? new Promise(() => {}) : inner(r)) });
-    await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    expect(header().getByRole("link", { name: "Sign in" })).toHaveProperty("pathname", "/patient/login");
     expect(screen.queryByRole("link", { name: "My page" })).toBeNull();
+  });
+
+  it("a first visit asks the server for no session, on any page", async () => {
+    for (const path of ["/", "/patient/login", "/patient/timeline", "/doctor", "/"]) {
+      const { asked, transport } = cookieFor("patient", PATIENT_TOKEN);
+      open(path, { transport });
+      await screen.findByRole("heading", { level: 1 });
+      expect(asked).toEqual([]);
+      cleanup();
+    }
+  });
+
+  it("a browser from before the note about sessions is asked once, then it is known", async () => {
+    localStorage.setItem("swasthyoid.device", "older");
+    const none = cookieFor("nobody" as "staff", "");
+    open("/", { transport: none.transport });
+    await waitFor(() => expect(none.asked).toEqual(["patient", "staff"]));
+    await waitFor(() => expect(localStorage.getItem("swasthyoid.session.staff")).toBe("0"));
+    cleanup();
+    const again = cookieFor("staff", DOCTOR_TOKEN);
+    open("/", { transport: again.transport });
+    await screen.findByRole("heading", { level: 1 });
+    expect(again.asked).toEqual([]);
+    cleanup();
+    localStorage.clear();
+    localStorage.setItem("swasthyoid.device", "older");
+    const patient = cookieFor("patient", PATIENT_TOKEN);
+    open("/", { transport: patient.transport });
+    expect(await header().findByRole("link", { name: "My page" })).toHaveProperty("pathname", "/patient");
+    expect(patient.asked).toEqual(["patient"]);
+  });
+
+  it("a server that cannot be reached is not taken for a no", async () => {
+    cameBefore("patient");
+    open("/", { transport: () => Promise.reject(new Error("offline")) });
+    await screen.findByRole("heading", { level: 1 });
+    await waitFor(() => expect(localStorage.getItem("swasthyoid.session.patient")).toBe("1"));
   });
 
   it("patient: the brand goes home; the landing page says My page and leads there; back and forward keep it", async () => {
@@ -104,17 +165,19 @@ describe("the brand and the landing link follow the session", () => {
   });
 
   it("after a reload the landing page finds the patient's session from the cookie", async () => {
+    cameBefore("patient");
     const { asked, transport } = cookieFor("patient", PATIENT_TOKEN);
     open("/", { transport });
     expect(await header().findByRole("link", { name: "My page" })).toHaveProperty("pathname", "/patient");
     expect(asked).toEqual(["patient"]);
   });
 
-  it("after a reload the landing page finds a doctor's session, asking for the patient's first", async () => {
+  it("after a reload the landing page finds a doctor's session, and asks for nothing else", async () => {
+    cameBefore("staff");
     const { asked, transport } = cookieFor("staff", DOCTOR_TOKEN);
     open("/", { transport });
     expect(await header().findByRole("link", { name: "My page" })).toHaveProperty("pathname", "/doctor");
-    expect(asked).toEqual(["patient", "staff"]); // one renewal at a time
+    expect(asked).toEqual(["staff"]);
   });
 
   it("an expired session: the sign-in page, then the brand leads to a landing page that offers sign-in", async () => {

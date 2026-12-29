@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { bn, en, type Key } from "./strings";
+import type { Key } from "./strings";
+import { bn, en } from "./strings.public";
 
 export type Lang = "bn" | "en";
 const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
@@ -36,6 +37,22 @@ export function formatEventDate(e: { date: string; date_precision: "day" | "mont
     ...(e.date_precision === "month" ? { month: "long" } : {}) }).format(new Date(e.date));
 }
 
+// audit M-05: typed day/month/year (Bangla or English digits), so the order never depends on the browser's locale
+export function isoFromDayFirst(text: string): string | null {
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(toAsciiDigits(text.trim()));
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) ? iso : null; // 31/02 is not a date
+}
+/** As much of a date as is known: "17/08/2021", "08/2021" or "2021", with the first day of what is left out. */
+export function partFromDayFirst(text: string): { date: string; date_precision: "day" | "month" | "year" } | null {
+  const typed = toAsciiDigits(text.trim());
+  const missing = ["", "01/", "01/01/"][[/^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/, /^\d{1,2}[/.-]\d{4}$/, /^\d{4}$/].findIndex((shape) => shape.test(typed))];
+  const date = missing === undefined ? null : isoFromDayFirst(missing + typed);
+  return date ? { date, date_precision: missing === "" ? "day" : missing === "01/" ? "month" : "year" } : null;
+}
+
 /** Date and time to the minute (audit and metrics), in the local digits. */
 export function formatDateTime(iso: string, lang: Lang): string {
   return localDigits(new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric",
@@ -58,7 +75,20 @@ export function formatTime(iso: string, lang: Lang): string {
 
 export const formatSlot = (iso: string, lang: Lang) => `${formatDay(iso, lang)}, ${formatTime(iso, lang)}`;
 
+const WORDS: Record<Lang, Partial<Record<Key, string>>> = { bn: { ...bn }, en: { ...en } };
+/** The portals' words join the first pages' (./all). */
+export function addWords(more: Record<Lang, Record<Key, string>>) {
+  Object.assign(WORDS.bn, more.bn);
+  Object.assign(WORDS.en, more.en);
+}
+export const hasWord = (key: string): key is Key => key in WORDS.bn;
+
+/** /bn and /en are the landing page in one language each; everywhere else the visitor's own choice counts. */
+export const langOfPath = (path: string): Lang | null => (/^\/(bn|en)\/?$/.exec(path)?.[1] as Lang | undefined) ?? null;
+
 function readLang(): Lang {
+  const named = typeof location === "undefined" ? null : langOfPath(location.pathname);
+  if (named) return named;
   try {
     return localStorage.getItem(LANG_KEY) === "en" ? "en" : "bn";
   } catch {
@@ -85,7 +115,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     }
   }, [lang]);
   const t = (key: Key, vars?: Record<string, string>) =>
-    (lang === "bn" ? bn : en)[key].replace(/\{(\w+)\}/g, (_, name: string) => vars?.[name] ?? `{${name}}`);
+    (WORDS[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => vars?.[name] ?? `{${name}}`);
   return <I18nContext.Provider value={{ lang, setLang: setLangState, t }}>{children}</I18nContext.Provider>;
 }
 

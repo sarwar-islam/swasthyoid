@@ -23,6 +23,25 @@ ALTER TABLE patients ADD COLUMN IF NOT EXISTS ai_chat_opt_in boolean NOT NULL DE
 -- what the patient wants to tell the next doctor (api/entries.py): one text, encrypted; NULL when there is none
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS visit_note_enc text;
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS visit_note_at timestamptz;
+-- the privacy policy and terms the person agreed to at sign-up, and when; NULL for an account from before, or made by an admin
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS policy_version text;
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS policy_accepted_at timestamptz;
+-- the patient asked for the account to be deleted (swasthyoid/erasure.py); both NULL when not, or when they took it back
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS deletion_requested_at timestamptz;
+ALTER TABLE patients ADD COLUMN IF NOT EXISTS deletion_due_at timestamptz;
+-- 6.1: who looks after whom (core/guardians.py). A dependent's record has no number: phone_enc holds "dependent:<id>", no password.
+CREATE TABLE IF NOT EXISTS guardianships (
+    id            uuid PRIMARY KEY,
+    patient_id    uuid NOT NULL REFERENCES patients (id),
+    guardian_id   uuid NOT NULL REFERENCES patients (id),
+    relationship  text NOT NULL CHECK (relationship IN ('child', 'parent', 'spouse', 'sibling', 'other')),  -- as the guardian says; nobody checks it
+    created_at    timestamptz NOT NULL DEFAULT clock_timestamp(),
+    ended_at      timestamptz,
+    CHECK (patient_id <> guardian_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS guardianships_one ON guardianships (patient_id) WHERE ended_at IS NULL;
+CREATE INDEX IF NOT EXISTS guardianships_guardian ON guardianships (guardian_id) WHERE ended_at IS NULL;
+
 -- Wrong passwords of the last 15 minutes per number, also for numbers without an account; known_device: the device had signed
 -- in to the account before
 CREATE TABLE IF NOT EXISTS password_failures (
@@ -33,6 +52,15 @@ CREATE TABLE IF NOT EXISTS password_failures (
 -- 'patient' or 'staff': one number may hold both, each with its own password
 ALTER TABLE password_failures ADD COLUMN IF NOT EXISTS account text NOT NULL DEFAULT 'patient';
 CREATE INDEX IF NOT EXISTS password_failures_phone ON password_failures (phone_hash, known_device);
+
+-- Sign-ups and wrong passwords per address and per device of the last hour (identity/passwords.py LIMITS); source: a keyed
+-- hash of the address or the device, never the address itself
+CREATE TABLE IF NOT EXISTS door_tries (
+    what   text NOT NULL CHECK (what IN ('sign_up', 'sign_in')),
+    source text NOT NULL,
+    at     timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS door_tries_source ON door_tries (source, what);
 
 CREATE TABLE IF NOT EXISTS users (
     id                uuid PRIMARY KEY,
@@ -75,6 +103,9 @@ ALTER TABLE credentials ADD CONSTRAINT credentials_status_check CHECK (status IN
 ALTER TABLE users ADD COLUMN IF NOT EXISTS status_reason text;
 -- As patients.password_hash (owner decision 2026-12-25). NULL: cannot sign in until an admin sets one.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text;
+-- As patients.policy_version.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS policy_version text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS policy_accepted_at timestamptz;
 
 -- One-time codes, checked by a keyed hash. code_enc is the code sealed for the patient's own app, NULL once used.
 CREATE TABLE IF NOT EXISTS otp_codes (
@@ -112,3 +143,22 @@ ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS last_seen_at timestamptz NOT
 ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS session_id uuid NOT NULL DEFAULT gen_random_uuid();
 ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS device_label text;
 CREATE INDEX IF NOT EXISTS refresh_tokens_session ON refresh_tokens (subject_id, session_id);
+
+-- The staff's second step (identity/second_factor.py). When this session gave its code (carried over when the token rotates):
+ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS second_factor_at timestamptz;
+CREATE TABLE IF NOT EXISTS staff_totp (
+    user_id      uuid PRIMARY KEY REFERENCES users (id),
+    secret_enc   text NOT NULL,                 -- the authenticator app's secret, encrypted
+    confirmed_at timestamptz,                   -- NULL until the first right code: not in force yet
+    last_step    bigint NOT NULL DEFAULT 0      -- the last 30-second step whose code was used: each works once
+);
+CREATE TABLE IF NOT EXISTS staff_recovery_codes (
+    user_id   uuid NOT NULL REFERENCES users (id),
+    code_hash text NOT NULL,
+    used_at   timestamptz,
+    PRIMARY KEY (user_id, code_hash)
+);
+CREATE TABLE IF NOT EXISTS second_factor_failures (
+    user_id uuid NOT NULL,
+    at      timestamptz NOT NULL DEFAULT clock_timestamp()
+);

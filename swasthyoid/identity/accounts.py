@@ -10,21 +10,50 @@ import psycopg
 from psycopg.rows import dict_row
 
 from swasthyoid import pii
-from swasthyoid.core import audit, consent_authz
+from swasthyoid.core import audit, consent_authz, guardians, notification
 from swasthyoid.identity import health_id, passwords, sessions
 
 
-def register_patient(conn, *, phone, name, dob, sex, language="bn", password_hash=None):
-    """Create a patient with a new Health ID. Raises UniqueViolation if the phone is already registered."""
+def add_dependent(conn, guardian_id, *, relationship, name, dob, sex, language, **context):
+    """A record for someone without a phone, looked after by this patient (core/guardians.py). guardians.Refused when they may not."""
+    patient_id = uuid4()
+    with conn.transaction():
+        row = _insert_patient(conn, patient_id, f"dependent:{patient_id}", name, dob, sex, language)
+        guardians.add(conn, guardian_id, patient_id, relationship)
+        audit.append(conn, action="guardian.add", result="allow", reason=relationship, actor_id=guardian_id, actor_role="guardian",
+                     patient_id=patient_id, purpose="GUARDIAN", **context)
+    return row
+
+
+def take_over(conn, patient_id, *, phone, password_hash, policy_version, **context):
+    """The dependent has a number of their own now: the same record becomes their account and the guardian's access ends. Call only
+    after the guardian's code was checked. UniqueViolation when the number already has an account."""
     phone = pii.normalize_phone(phone)
+    with conn.transaction():
+        conn.execute("UPDATE patients SET phone_hash = %s, phone_enc = %s, password_hash = %s, policy_version = %s, "
+                     "policy_accepted_at = clock_timestamp(), updated_at = clock_timestamp() WHERE id = %s",
+                     [pii.phone_hash(phone), pii.encrypt(phone), password_hash, policy_version, patient_id])
+        guardian_id = guardians.end(conn, patient_id)
+        audit.append(conn, action="guardian.handover", result="allow", actor_id=patient_id, actor_role="patient", patient_id=patient_id,
+                     purpose="GUARDIAN", **context)
+        notification.enqueue(conn, recipient_id=guardian_id, template_id="HANDOVER_PLACEHOLDER", payload={})
+
+
+def register_patient(conn, *, phone, name, dob, sex, language="bn", password_hash=None, policy_version=None):
+    """Create a patient with a new Health ID. Raises UniqueViolation if the phone is already registered."""
+    return _insert_patient(conn, uuid4(), pii.normalize_phone(phone), name, dob, sex, language, password_hash, policy_version)
+
+
+def _insert_patient(conn, patient_id, phone, name, dob, sex, language, password_hash=None, policy_version=None):
     for _ in range(5):  # a Health ID collision is retried with a fresh random ID
         try:
             with conn.transaction():
                 return conn.cursor(row_factory=dict_row).execute(
-                    """INSERT INTO patients (id, health_id, phone_hash, phone_enc, name_enc, dob, sex, language, password_hash)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
-                    [uuid4(), health_id.generate(), pii.phone_hash(phone), pii.encrypt(phone),
-                     pii.encrypt(name), dob, sex, language, password_hash],
+                    """INSERT INTO patients (id, health_id, phone_hash, phone_enc, name_enc, dob, sex, language, password_hash,
+                                             policy_version, policy_accepted_at)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s THEN clock_timestamp() END) RETURNING *""",
+                    [patient_id, health_id.generate(), pii.stored_hash(phone), pii.encrypt(phone),
+                     pii.encrypt(name), dob, sex, language, password_hash, policy_version, policy_version is not None],
                 ).fetchone()
         except psycopg.errors.UniqueViolation as e:
             if e.diag.constraint_name != "patients_health_id_key":
@@ -38,23 +67,24 @@ def update_patient_profile(conn, patient_id, *, name, dob, sex, language):
                  [pii.encrypt(name), dob, sex, language, patient_id])
 
 
-def _insert_user(conn, phone, role, name, status, password_hash):
+def _insert_user(conn, phone, role, name, status, password_hash, policy_version=None):
     phone = pii.normalize_phone(phone)
     return conn.cursor(row_factory=dict_row).execute(
-        "INSERT INTO users (id, role, name, status, phone_hash, phone_enc, password_hash) VALUES (%s, %s, %s, %s, %s, %s, %s) "
-        "RETURNING *", [uuid4(), role, name, status, pii.phone_hash(phone), pii.encrypt(phone), password_hash],
+        "INSERT INTO users (id, role, name, status, phone_hash, phone_enc, password_hash, policy_version, policy_accepted_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s THEN clock_timestamp() END) RETURNING *",
+        [uuid4(), role, name, status, pii.phone_hash(phone), pii.encrypt(phone), password_hash, policy_version, policy_version is not None],
     ).fetchone()
 
 
 SELF_REGISTER_ROLES = ("doctor", "verifier")  # console roles are created by an admin (owner decision 2026-11-16)
 
 
-def register_user(conn, *, phone, role, name, password_hash=None):
+def register_user(conn, *, phone, role, name, password_hash=None, policy_version=None):
     """Create a staff user as `pending`. They can do nothing until an admin approves them. Without a password (here and below)
     nobody can sign in until an admin sets one."""
     if role not in SELF_REGISTER_ROLES:
         raise PermissionError(f"{role} accounts cannot self-register")
-    return _insert_user(conn, phone, role, name, "pending", password_hash)
+    return _insert_user(conn, phone, role, name, "pending", password_hash, policy_version)
 
 
 def seed_admin(conn, *, phone, name, password_hash=None):

@@ -5,6 +5,7 @@ Reads of patient data by anyone but the patient then go through C1 (consent) and
 C2 (audit): use patient_read() on those routes.
 """
 import logging
+import re
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from uuid import UUID
@@ -13,10 +14,11 @@ from fastapi import Depends, Request
 from fastapi.encoders import jsonable_encoder
 from psycopg.types.json import Jsonb
 
-from swasthyoid import db, pii, runtime_mode
+from swasthyoid import db, erasure, pii, runtime_mode
 from swasthyoid.capture import extraction_crypto
-from swasthyoid.core import audit, consent_authz
+from swasthyoid.core import audit, consent_authz, guardians, push
 from swasthyoid.identity import sessions
+from swasthyoid.workers import dispatch
 
 IDEMPOTENCY_TTL = timedelta(hours=24)  # engineering default, not an FRD value
 
@@ -38,6 +40,10 @@ def get_conn():
 def check_config():
     """Refuse to start if APP_ENV=test lacks its confirmation (runtime_mode)."""
     runtime_mode.check_test_mode_config()
+    sessions.optional_second_factor()
+    erasure.waiting_days()
+    push.private_key()
+    dispatch.secret()
     try:  # extracted text is stored sealed (D2): refuse to start without the key
         extraction_crypto.check_key()
     except extraction_crypto.KeyError_ as problem:
@@ -65,10 +71,13 @@ class Actor:
     device_id: str
     is_verified: bool
     is_active: bool = True
+    session_id: UUID | None = None
+    guardian_id: UUID | None = None  # set when this person acts on a dependent's record: then `id` is the dependent (core/guardians.py)
 
 
-def actor(request: Request, conn=Depends(get_conn)) -> Actor:
-    """The caller, from a valid access token and an account that still exists and is not suspended."""
+def password_only(request: Request, conn=Depends(get_conn)) -> Actor:
+    """The caller, from a valid access token and an account that still exists and is not suspended. A staff member may not have
+    given the second step yet: only the routes for that step and signing out use this; every other one goes through actor()."""
     info = client_info(request)
     try:
         scheme, token = request.headers.get("authorization", "").split(" ", 1)
@@ -76,6 +85,7 @@ def actor(request: Request, conn=Depends(get_conn)) -> Actor:
             raise ValueError("not a bearer token")
         claims = sessions.read_access_token(token)
         who, role = UUID(claims["sub"]), claims["role"]
+        session_id = UUID(claims["sid"]) if "sid" in claims else None  # a token from before the second step has none
     except Exception:
         audit.append(conn, action="auth.token_rejected", result="deny", reason="invalid_token", **info)
         raise ApiError(401, "unauthenticated", "A valid access token is required.")
@@ -95,7 +105,38 @@ def actor(request: Request, conn=Depends(get_conn)) -> Actor:
                      reason="session_idle" if state == "idle" else "session_ended",
                      actor_id=who, actor_role=role, device_id=claims["device_id"], **info)
         raise ApiError(401, "unauthenticated", "This session has ended. Log in again.")
-    return Actor(who, role, claims["device_id"], is_verified=status == "verified")
+    return Actor(who, role, claims["device_id"], is_verified=status == "verified", session_id=session_id)
+
+
+def actor(request: Request, a: Actor = Depends(password_only), conn=Depends(get_conn)) -> Actor:
+    """The caller, fully signed in: staff have also given their second step (identity/second_factor.py)."""
+    missing = sessions.missing_factor(conn, a.id, a.role, a.session_id)
+    if missing:
+        audit.append(conn, action="auth.token_rejected", result="deny", reason=f"second_factor_{missing}",
+                     actor_id=a.id, actor_role=a.role, device_id=a.device_id, **client_info(request))
+        raise ApiError(403, "second_factor_required", "Give the code from your authenticator app first.", step=missing)
+    named = request.headers.get(DEPENDENT_HEADER)
+    guardians.act(conn)
+    return a if named is None else _for_dependent(request, conn, a, named)
+
+
+# 6.1: a guardian's request about a dependent names them here; everything after actor() then works on that record.
+DEPENDENT_HEADER = "x-swasthyoid-for"
+# what belongs to the person who signs in, not to the record: never with the header
+_OWN_ONLY = re.compile(r"^(/api/v1)?/(auth/|me/(password|phone)$|push|dependents|caregiver-authorizations(/confirm)?$)")
+
+
+def _for_dependent(request, conn, a, named):
+    if a.role != "patient" or _OWN_ONLY.match(request.scope["route"].path):
+        raise ApiError(403, "own_account_only", "This is not possible for someone you look after.")
+    try:
+        patient_id = UUID(named)
+    except ValueError:
+        raise ApiError(422, "invalid_dependent", f"{DEPENDENT_HEADER} must be an id.")
+    if not guardians.check(conn, a.id, patient_id, action=_endpoint(request), device_id=a.device_id, **client_info(request)):
+        raise ApiError(403, "not_guardian", "You do not look after this record.")
+    guardians.act(conn, a.id, patient_id)
+    return replace(a, id=patient_id, guardian_id=a.id)
 
 
 def require(*roles, verified=True):

@@ -3,6 +3,7 @@
 Handlers only orchestrate; the rules live in core/ and identity/.
 """
 import hashlib
+import json
 import os
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal
@@ -12,27 +13,28 @@ import psycopg
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
-from swasthyoid import fhir, pii
+from swasthyoid import erasure, fhir, pii, takeout
 from swasthyoid.api import entries, timeline
 from swasthyoid.api.deps import (
-    Actor, ApiError, actor, client_info, get_conn, idempotent, person_labels, require,
+    Actor, ApiError, actor, client_info, get_conn, idempotent, password_only, person_labels, require,
 )
 from swasthyoid.appointments import service as appointments
 from swasthyoid.capture import cloud_ai, documents, imaging, storage
-from swasthyoid.core import audit, consent_authz, events_provenance, notification
-from swasthyoid.identity import accounts, otp, passwords, sessions
+from swasthyoid.core import audit, consent_authz, events_provenance, guardians, notification, push
+from swasthyoid.identity import accounts, otp, passwords, second_factor, sessions
 from swasthyoid.reminders import service as reminders
 from swasthyoid.vitals import readings
 
 router = APIRouter()
 
-# LEGAL-PENDING (FRD open question 8): versions of the consent wording and policy the patient saw.
+# LEGAL-PENDING (FRD open question 8): versions of the consent wording and of the policy the patient saw. The policy is the web's
+# /privacy and /terms (web/src/content/legal.ts); change this with web/src/policy.ts whenever those texts change.
 CONSENT_VERSION = 0
-POLICY_VERSION = "PLACEHOLDER"
+POLICY_VERSION = "draft-2026-12-27"
 
 
 def _consent_hours():
@@ -99,6 +101,7 @@ class ChangePhoneBody(BaseModel):
 class SignUpBody(PasswordBody):
     profile: PatientProfile | None = None    # a patient
     staff: StaffProfile | None = None       # a doctor or a verifier
+    policy_version: str | None = Field(None, max_length=40)  # the version the person ticked
 
     @model_validator(mode="after")
     def _who(self):
@@ -159,20 +162,32 @@ def _strong_enough(password, phone):
         raise ApiError(422, "weak_password", "Choose a password of 8 characters or more that is not easy to guess.")
 
 
-def _signed_in(conn, request, response, who, device_id, role="patient"):
-    tokens = sessions.issue_tokens(conn, subject_id=who, role=role, device_id=device_id, **client_info(request))
+def _signed_in(conn, request, response, who, device_id, role="patient", second_factor=False):
+    tokens = sessions.issue_tokens(conn, subject_id=who, role=role, device_id=device_id, second_factor=second_factor,
+                                   **client_info(request))
     return _hand_over(request, response, tokens, _account(role))
+
+
+def _not_too_many(conn, request, what, device_id):
+    if passwords.too_many_tries(conn, what, device_id=device_id, **client_info(request)):
+        raise ApiError(429, "too_many_requests", "Too many tries. Wait a little and try again.")
 
 
 @router.post("/auth/password/register", status_code=201)
 def password_register(body: SignUpBody, request: Request, response: Response, conn=Depends(get_conn)):
     """A new patient, doctor or verifier: profile, number and password. The number is not checked (there is no SMS); 409 if it
-    has an account of this kind. A doctor or verifier can do nothing until an admin approves them."""
+    has an account of this kind. A doctor or verifier can do nothing until an admin approves them. The person must have agreed to
+    the current privacy policy and terms; the version and the time are kept."""
+    if body.policy_version != POLICY_VERSION:
+        raise ApiError(422, "policy_not_accepted", "Read and accept the current privacy policy and terms.")
     _strong_enough(body.password, body.phone)
+    _not_too_many(conn, request, "sign_up", body.device_id)
+    passwords.note_try(conn, "sign_up", device_id=body.device_id, **client_info(request))
     create, profile = ((accounts.register_patient, body.profile) if body.account == "patient"
                        else (accounts.register_user, body.staff))
     try:
-        row = create(conn, phone=body.phone, password_hash=passwords.hashed(body.password), **profile.model_dump())
+        row = create(conn, phone=body.phone, password_hash=passwords.hashed(body.password), policy_version=body.policy_version,
+                     **profile.model_dump())
     except psycopg.errors.UniqueViolation:
         raise ApiError(409, "phone_registered", "This number already has an account. Sign in.")
     return _signed_in(conn, request, response, row["id"], body.device_id, row.get("role", "patient"))
@@ -181,6 +196,7 @@ def password_register(body: SignUpBody, request: Request, response: Response, co
 @router.post("/auth/password/login")
 def password_login(body: PasswordBody, request: Request, response: Response, conn=Depends(get_conn)):
     """A number and its password, on any device. A number without an account is answered as a wrong password."""
+    _not_too_many(conn, request, "sign_in", body.device_id)
     try:
         who, failed = passwords.check(conn, body.phone, body.password, device_id=body.device_id, account=body.account,
                                       **client_info(request))
@@ -203,8 +219,8 @@ def password_login(body: PasswordBody, request: Request, response: Response, con
 def _recheck(conn, request, a, password):
     """The signed-in person's phone, once their current password is right: the account page asks for it again, so an
     unattended screen cannot change the password or the number. Wrong tries count as at sign-in (this device's own count)."""
-    phone_enc, stored = conn.execute(
-        f"SELECT phone_enc, password_hash FROM {'patients' if a.role == 'patient' else 'users'} WHERE id = %s", [a.id]).fetchone()
+    phone_enc, stored = conn.execute(  # for a dependent's record: the guardian's own password
+        f"SELECT phone_enc, password_hash FROM {'patients' if a.role == 'patient' else 'users'} WHERE id = %s", [a.guardian_id or a.id]).fetchone()
     if stored is None:
         raise ApiError(409, "password_not_set", "This account has no password.")
     phone = pii.decrypt(phone_enc)
@@ -227,7 +243,73 @@ def change_password(body: ChangePasswordBody, request: Request, response: Respon
     passwords.set_password(conn, a.id, body.new_password, role=a.role, device_id=a.device_id, **client_info(request))
     if a.role == "patient":
         notification.enqueue(conn, recipient_id=a.id, template_id="PASSWORD_CHANGED_PLACEHOLDER", payload={})
-    return _signed_in(conn, request, response, a.id, a.device_id, a.role)
+    return _signed_in(conn, request, response, a.id, a.device_id, a.role, second_factor=a.role != "patient")
+
+
+# ---- the staff's second step (identity/second_factor.py): the only routes, with signing out, open to a password alone
+
+class CodeBody(BaseModel):
+    code: str = Field(min_length=6, max_length=20)
+
+
+class CurrentPasswordBody(BaseModel):
+    current_password: str = Field(max_length=200)
+
+
+def _staff_only(a: Actor = Depends(password_only)) -> Actor:
+    if a.role == "patient":
+        raise ApiError(403, "role_not_allowed", "Only staff accounts have a second step.")
+    return a
+
+
+def _step(work, *args, **context):
+    try:
+        return work(*args, **context)
+    except second_factor.AlreadyEnrolled:
+        raise ApiError(409, "second_factor_on", "The second step is already set up.")
+    except second_factor.NotEnrolled:
+        raise ApiError(409, "second_factor_off", "Set the second step up first.")
+    except second_factor.TooManyCodes:
+        raise ApiError(429, "too_many_codes", "Too many wrong codes. Try again in 15 minutes.")
+    except second_factor.WrongCode:
+        raise ApiError(403, "invalid_code", "The code is wrong, or was used already.")
+
+
+def _next_token(conn, a):
+    return sessions.access_token(conn, a.id, a.role, a.device_id, a.session_id)
+
+
+@router.get("/auth/2fa")
+def second_factor_state(conn=Depends(get_conn), a: Actor = Depends(_staff_only)):
+    return {"missing": sessions.missing_factor(conn, a.id, a.role, a.session_id), "on": second_factor.is_on(conn, a.id),
+            "recovery_left": second_factor.recovery_left(conn, a.id)}
+
+
+@router.post("/auth/2fa/enrol")
+def second_factor_enrol(conn=Depends(get_conn), a: Actor = Depends(_staff_only)):
+    """A new secret for the authenticator app; in force only after its first right code (confirm)."""
+    return _step(second_factor.begin, conn, a.id)
+
+
+@router.post("/auth/2fa/confirm")
+def second_factor_confirm(body: CodeBody, request: Request, conn=Depends(get_conn), a: Actor = Depends(_staff_only)):
+    codes = _step(second_factor.confirm, conn, a, body.code, **client_info(request))
+    return {"recovery_codes": codes, "access_token": _next_token(conn, a)}
+
+
+@router.post("/auth/2fa/verify")
+def second_factor_verify(body: CodeBody, request: Request, conn=Depends(get_conn), a: Actor = Depends(_staff_only)):
+    _step(second_factor.verify, conn, a, body.code, **client_info(request))
+    return {"access_token": _next_token(conn, a), "recovery_left": second_factor.recovery_left(conn, a.id)}
+
+
+@router.post("/auth/2fa/disable")
+def second_factor_disable(body: CurrentPasswordBody, request: Request, conn=Depends(get_conn),
+                          a: Actor = Depends(require("doctor", "verifier", "clinical_reviewer", "admin", verified=False))):
+    """Off, with the password (to set it up on another phone). Where the role needs it, the session must set it up again."""
+    _recheck(conn, request, a, body.current_password)
+    second_factor.disable(conn, a, **client_info(request))
+    return {"access_token": _next_token(conn, a)}
 
 
 @router.post("/me/phone")
@@ -251,6 +333,28 @@ def change_phone(body: ChangePhoneBody, request: Request, conn=Depends(get_conn)
     except psycopg.errors.UniqueViolation:
         raise ApiError(409, "phone_registered", "This number already has an account.")
     return me(conn, a)
+
+
+@router.get("/me/deletion")
+def deletion_terms(a: Actor = Depends(require("patient"))):
+    """How many days the patient has to change their mind."""
+    return {"days": erasure.waiting_days()}
+
+
+@router.post("/me/deletion")
+def ask_deletion(body: CurrentPasswordBody, request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
+    """Delete this account after the waiting time (erasure.py), with the current password. 403 invalid_password."""
+    _recheck(conn, request, a, body.current_password)
+    try:
+        return {"deletion_due_at": erasure.request(conn, a, **client_info(request))}
+    except erasure.HasDependents:
+        raise ApiError(409, "has_dependents", "Hand over or delete the records you look after first.")
+
+
+@router.post("/me/deletion/cancel", status_code=204)
+def cancel_deletion(request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
+    if not erasure.cancel(conn, a, **client_info(request)):
+        raise ApiError(409, "not_allowed_state", "There is no deletion to take back.")
 
 
 class CloudAiBody(BaseModel):
@@ -297,9 +401,10 @@ def refresh(body: RefreshBody, request: Request, response: Response, conn=Depend
 
 
 @router.post("/auth/logout", status_code=204)
-def logout(request: Request, conn=Depends(get_conn), a: Actor = Depends(actor)):
+def logout(request: Request, conn=Depends(get_conn), a: Actor = Depends(password_only)):
     """End this device's session now: its refresh tokens are revoked and its access token stops working (W2)."""
     sessions.revoke_device(conn, a.id, a.device_id)
+    push.forget(conn, a.id, device_id=a.device_id)
     audit.append(conn, action="auth.logout", result="allow", actor_id=a.id, actor_role=a.role, device_id=a.device_id,
                  **client_info(request))
     response = Response(status_code=204)
@@ -311,6 +416,7 @@ def logout(request: Request, conn=Depends(get_conn), a: Actor = Depends(actor)):
 def logout_all(request: Request, conn=Depends(get_conn), a: Actor = Depends(actor)):
     """End every session of this account on every device (a lost phone)."""
     sessions.revoke_all(conn, a.id)
+    push.forget(conn, a.id)
     audit.append(conn, action="auth.logout_all", result="allow", actor_id=a.id, actor_role=a.role, device_id=a.device_id,
                  **client_info(request))
     response = Response(status_code=204)
@@ -612,13 +718,14 @@ def me(conn=Depends(get_conn),
     if a.role == "patient":
         p = conn.cursor(row_factory=dict_row).execute(
             "SELECT id, health_id, name_enc, phone_enc, dob, sex, language, cloud_ai_opt_in, ai_chat_opt_in, created_at, "
-            "password_hash IS NOT NULL AS has_password FROM patients WHERE id = %s",
+            "password_hash IS NOT NULL AS has_password, deletion_due_at FROM patients WHERE id = %s",
             [a.id]).fetchone()
+        phone = pii.decrypt(p["phone_enc"])
         # UX-1 profile: the phone leaves the server only as its last four digits
         return {"id": p["id"], "health_id": p["health_id"], "name": pii.decrypt(p["name_enc"]), "language": p["language"],
                 "cloud_ai_opt_in": p["cloud_ai_opt_in"], "ai_chat_opt_in": p["ai_chat_opt_in"], "dob": p["dob"], "sex": p["sex"],
-                "phone_tail": pii.decrypt(p["phone_enc"])[-4:], "created_at": p["created_at"],
-                "has_password": p["has_password"],
+                "phone_tail": None if pii.is_dependent(phone) else phone[-4:], "created_at": p["created_at"],
+                "has_password": p["has_password"] or a.guardian_id is not None, "deletion_due_at": p["deletion_due_at"],
                 # whether the cloud AI step is configured on this server (the worker reads the same variable)
                 "cloud_ai_available": cloud_ai.available()}
     u = conn.cursor(row_factory=dict_row).execute(
@@ -652,7 +759,7 @@ def access_history(conn=Depends(get_conn), a: Actor = Depends(require("patient")
     # People are named only if this patient has (or had) a caregiver request from them.
     known = [r[0] for r in conn.execute(
         "SELECT DISTINCT grantee_id FROM consents WHERE patient_id = %s AND purpose = 'CAREGIVER'", [a.id])]
-    names.update({k: v["name"] for k, v in person_labels(conn, known).items()})
+    names.update({k: v["name"] for k, v in person_labels(conn, known + guardians.ever(conn, a.id)).items()})
     return [{**r, "actor_name": names.get(r["actor_id"])} for r in rows]
 
 
@@ -662,15 +769,20 @@ def access_history(conn=Depends(get_conn), a: Actor = Depends(require("patient")
 def export(request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
     """Everything this patient may already see, in one JSON file: profile, timeline events, reminders with their log,
     appointments, consents and access history.
-    Home vitals are a separate `patient_reported` section, not mixed with verified events (c). Document images are left
-    out for now (d); deletion waits for the legal rules (S4). Audited before anything is read, so it fails closed."""
+    Home vitals are a separate `patient_reported` section, not mixed with verified events (c). The document images are in the ZIP
+    file below (d). Audited before anything is read, so it fails closed."""
     audit.append(conn, action="patient.export", result="allow", actor_id=a.id, actor_role=a.role, patient_id=a.id,
                  device_id=a.device_id, **client_info(request))
+    return JSONResponse(_record(conn, a, not_included=["document_images"]), headers={
+        "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="swasthyoid-export.json"'})
+
+
+def _record(conn, a, not_included):
     vitals = readings.listing(conn, a.id, limit=None)
     own = {key: [timeline.event_view(r) for r in events_provenance.timeline(conn, a.id, event_type=kind)]
            for key, kind in (("vaccinations", "vaccination"), ("symptoms", "symptom"), ("own_history", "own_history"))}
     home = {v["event_id"] for v in sum(own.values(), vitals)}
-    data = {
+    return jsonable_encoder({
         "format": "swasthyoid-export",
         "exported_at": conn.execute("SELECT clock_timestamp()").fetchone()[0],
         "profile": me(conn, a),
@@ -680,10 +792,8 @@ def export(request: Request, conn=Depends(get_conn), a: Actor = Depends(require(
         "appointments": appointments.for_patient(conn, a.id),
         "consents": [{k: v for k, v in c.items() if not k.startswith("code")} for c in list_consents(conn, a)],
         "access_history": access_history(conn, a),
-        "not_included": ["document_images"],
-    }
-    return JSONResponse(jsonable_encoder(data), headers={
-        "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="swasthyoid-export.json"'})
+        "not_included": not_included,
+    })
 
 
 @router.get("/me/export/fhir")
@@ -691,7 +801,23 @@ def export_fhir(request: Request, conn=Depends(get_conn), a: Actor = Depends(req
     """The current entries in the form other health software reads (swasthyoid/fhir.py). Audited first, as the export above."""
     audit.append(conn, action="patient.export", result="allow", reason="fhir", actor_id=a.id, actor_role=a.role, patient_id=a.id,
                  device_id=a.device_id, **client_info(request))
-    events = [e for e in events_provenance.current_events(conn, a.id) if e["verification_status"] in events_provenance.TIMELINE_STATUSES]
-    return JSONResponse(fhir.bundle(me(conn, a), events, conn.execute("SELECT clock_timestamp()").fetchone()[0]),
-                        media_type="application/fhir+json", headers={
+    return JSONResponse(_fhir(conn, a), media_type="application/fhir+json", headers={
         "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="swasthyoid-fhir.json"'})
+
+
+def _fhir(conn, a):
+    events = [e for e in events_provenance.current_events(conn, a.id) if e["verification_status"] in events_provenance.TIMELINE_STATUSES]
+    return fhir.bundle(me(conn, a), events, conn.execute("SELECT clock_timestamp()").fetchone()[0])
+
+
+@router.post("/me/export/zip")
+def export_zip(body: CurrentPasswordBody, request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
+    """Both files above and the original photos, as one ZIP (swasthyoid/takeout.py). It asks for the password again, because an unattended phone
+    would otherwise hand over every paper at once. The answer is the file itself: there is no link to keep or to share. Audited first."""
+    _recheck(conn, request, a, body.current_password)
+    audit.append(conn, action="patient.export", result="allow", reason="zip", actor_id=a.id, actor_role=a.role, patient_id=a.id,
+                 device_id=a.device_id, **client_info(request))
+    files = [(name, json.dumps(data, ensure_ascii=False, indent=1).encode()) for name, data in (
+        ("swasthyoid-export.json", _record(conn, a, not_included=[])), ("swasthyoid-fhir.json", _fhir(conn, a)))]
+    return StreamingResponse(takeout.zipped(files, documents.originals(conn, a.id)), media_type="application/zip", headers={
+        "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="swasthyoid-export.zip"'})

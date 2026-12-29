@@ -18,7 +18,7 @@ import unicodedata
 
 from swasthyoid.capture import letterhead
 
-VERSION = "structuring/2"
+VERSION = "structuring/3"
 MODEL = "layout-rules"
 UNSURE = 0.8  # Orus's own advice: check a line below this confidence (its README); not a clinical threshold
 
@@ -31,6 +31,7 @@ def _re(pattern):
     return re.compile(_nfc(pattern), re.IGNORECASE)
 
 
+_AS_NEEDED = r"(?:as|when|if) (?:needed|required)|প্রয়োজনে|প্রয়োজনমতো|প্রয়োজন মতো|প্রয়োজন হলে"
 N = r"(?:[0-9০-৯]{1,2}\s?/\s?[0-9০-৯]|[0-9০-৯]{1,2}|½)"
 D = r"[0-9০-৯]"
 _MARKER = _re(rf"^\s*(?:\(?{D}{{1,2}}\s*[.)।](?!{D})|[•·*➤\-–—])\s*")
@@ -99,7 +100,7 @@ _ATTRIBUTES = (
         rf"(?:(?:দিনে|দৈনিক|রোজ|সপ্তাহে|মাসে)\s*)?{D}+\s*বার|"
         rf"(?:প্রতি\s*)?{D}+\s*(?:ঘন্টা|ঘণ্টা)\s*(?:অন্তর|পর\s?পর|পরপর)|{D}+\s*times?(?:\s*(?:a day|daily|per day))?|"
         rf"(?:every\s*)?{D}+\s*(?:hourly|hrly)|every\s*{D}+\s*(?:hours?|hrs?)|(?:once|twice|thrice)(?:\s*(?:a day|daily|weekly))?|"
-        r"\b(?:od|bd|bid|tds|tid|qid|qds|hs|sos|prn|stat)\b|as needed|when needed|if needed|প্রয়োজনে|প্রয়োজনমতো|প্রয়োজন মতো|প্রয়োজন হলে")),
+        rf"\b(?:od|bd|bid|tds|tid|qid|qds|hs|sos|prn|stat)\b|{_AS_NEEDED}")),
     ("duration", _re(
         rf"(?<!{D}){D}{{1,3}}(?:\s*[-–]\s*{D}{{1,3}})?\s*(?:দিন(?!ে)|সপ্তাহ(?!ে)|মাস(?!ে)|বছর|days?|weeks?|wks?|months?|years?)(?!\s*(?:পর|later))|"
         r"চলবে(?!ন)|\bcontinued?\b")),
@@ -216,6 +217,12 @@ def _take(text, only=None):
             text = pattern.sub(" | ", text)
     left = " ".join(part.strip(_EDGE) for part in text.split("|") if part.strip(_EDGE))
     return found, left
+
+
+def only_rule(text):
+    """Whether the words are nothing but how to take something ("As required", "1+0+1"), so no medicine's name."""
+    found, left = _take(_nfc(text))
+    return bool(found) and not any(c.isalpha() for c in left)
 
 
 def _split_name(text):
@@ -369,6 +376,8 @@ def _finish(item):
         found, left = _take(text)
         for name, value in found.items():
             before = attributes.get(name)
+            if before and name == "frequency" and re.search(_nfc(_AS_NEEDED), value, re.IGNORECASE):
+                doubted.add(name)  # a second rule for a medicine that has one: it can be another medicine's
             attributes[name] = ("; ".join([before[0], value]), [*before[1], line]) if before else (value, [line])
             if _MISREAD.search(value) or (re.search(D, value) and (_GLUED.search(text) or _TWO_SCRIPTS.match(text))):
                 doubted.add(name)

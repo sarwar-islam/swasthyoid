@@ -28,6 +28,7 @@ export interface PasswordLoginBody {
 }
 
 export interface SignUpBody extends PasswordLoginBody {
+  policy_version: string; // of /privacy and /terms, as ticked (422 `policy_not_accepted` when it is not the current one)
   staff?: { role: "doctor" | "verifier"; name: string }; // with account "staff"
   profile?: PatientProfile;
 }
@@ -37,6 +38,14 @@ export interface TokenPair {
   access_token: string;
   refresh_token?: string; // the web gets it as an HttpOnly cookie instead (W2)
 }
+
+/** The staff's second step (identity/second_factor.py). Until it is given, the access token carries `second_factor`: "verify" or
+ * "enrol", and every other route answers 403 `second_factor_required`. Wrong codes: 403 `invalid_code`, then 429 `too_many_codes`.
+ * GET /auth/2fa; POST /auth/2fa/enrol, /confirm {code}, /verify {code}, /disable {current_password}; POST /admin/users/{id}/2fa/reset
+ * (204; the admin's own: 403 `own_second_factor`). */
+export interface SecondFactorState { missing: "enrol" | "verify" | null; on: boolean; recovery_left: number }
+export interface TotpSecret { secret: string; uri: string } // for the authenticator app: base32, and the otpauth:// address of the QR
+export interface RecoveryCodes extends TokenPair { recovery_codes: string[] } // shown this once
 
 /** GET /me. APPROVED contract (owner decision 2026-11-15), not built yet: the authenticated patient's own Health ID, profile
  * metadata and cloud-AI opt-in flag, for the Home card. Mocked until the backend implements it. */
@@ -49,11 +58,35 @@ export interface Me {
   ai_chat_opt_in: boolean; // questions to the cloud AI (PUT /me/ai-chat): a choice apart from the photos
   dob: string; // YYYY-MM-DD
   sex: string;
-  phone_tail: string; // the last four digits only (UX-1)
+  phone_tail: string | null; // the last four digits only (UX-1); null for someone without a number (6.1)
   created_at: string;
   has_password: boolean; // false only for an account from before passwords
+  deletion_due_at?: string | null; // the patient asked for the account to be deleted: the day it is done (erasure.py)
   cloud_ai_available?: boolean; // the server has a cloud AI (OpenRouter, Groq or Gemini) set up; only then can cloud_ai_opt_in be turned on
 }
+
+/** 6.1, someone without a phone whose record this patient keeps. GET, POST /dependents (201; 409 `too_many_dependents`, `deletion_waiting`);
+ * POST /dependents/{id}/handover {current_password} -> the code; POST /auth/password/take-over (no session; 403 `invalid_code`, 409
+ * `phone_registered`) -> TokenPair. Their record: every patient route with the header X-SwasthyoID-For. BUILT (api/dependents.py). */
+export const RELATIONSHIPS = ["child", "parent", "spouse", "sibling", "other"] as const; // what they are to the guardian
+export type Relationship = (typeof RELATIONSHIPS)[number];
+export interface Dependent {
+  id: string;
+  health_id: string;
+  name: string;
+  dob: string;
+  relationship: Relationship; // as the guardian said; nobody checked it
+  created_at: string;
+  unread: number; // notices in their inbox nobody has read
+  deletion_due_at: string | null;
+}
+export interface NewDependent extends PatientProfile { relationship: Relationship; declared: true }
+export interface HandoverCode { code: string; health_id: string; expires_at: string }
+export interface TakeOverBody extends PasswordLoginBody { health_id: string; code: string; policy_version: string }
+
+/** GET /me/deletion; POST /me/deletion { current_password } (403 `invalid_password`); POST /me/deletion/cancel (204). BUILT (erasure.py). */
+export interface DeletionTerms { days: number } // how long the patient has to take it back
+export interface DeletionDue { deletion_due_at: string }
 
 /** POST /me/ask { question, previous, language } (api/ask.py, owner decision 2026-12-26). BUILT. The AI only picks entries and words the
  * sentence; every {event_id, field, value} is what the record holds. `parts` is null when its wording did not pass the server's checks
@@ -118,6 +151,7 @@ export interface AccessEntry {
   result: "allow" | "deny";
   reason: string | null;
   consent_id: string | null;
+  document_id?: string | null; // the document the entry is about, e.g. the one whose photos went to a cloud AI
   actor_name: string | null;
 }
 
@@ -270,6 +304,7 @@ export interface VaccinationEntry {
   name_as_written: string;
   dose_label: string | null;
   facility_name: string | null;
+  schedule_dose?: string | null; // the `ref` of a VaccineSchedule dose; left out of a correction, the old one stays
   date: string;
   date_precision: "day" | "month" | "year";
   reason?: string;
@@ -361,10 +396,31 @@ export interface Reminder {
   status: ReminderStatus;
   as_written: string; // repeats the verified prescription; never a suggested dose
   times: string[]; // "08:00" in Bangladesh, picked by the patient; PATCH { times } while it is active
+  push: boolean; // may its times come to the phones that are turned on (PushView)? PATCH { push }
   source_event_id: string; // a document_verified event
   // the patient's own count, in tablets, spoons or puffs: every "taken" lowers `left` by `each`. PATCH { stock } while it is active; null stops
   stock: { left: number; each: number; warn_at: number } | null;
   log: Array<{ action: ReminderLogAction; at: string }>;
+}
+
+// ---- reminders on the phone's own screen (api/push.py). GET /push; PUT /push/settings, 409 would_mute { times } without accept_muted;
+// POST /push/subscriptions; DELETE /push/subscriptions/{id}; POST /push/test
+export interface PushDevice {
+  id: string;
+  label: string | null; // a family such as "Chrome · Android"
+  current: boolean;
+  created_at: string;
+  last_tried_at: string | null;
+  last_success_at: string | null;
+  last_result: "sent" | "failed" | "late" | null; // sent: the push service took it, which is not yet a notice on the screen
+}
+export interface PushView {
+  public_key: string | null; // null: this server sends none
+  enabled: boolean;
+  show_names: boolean;
+  quiet_from: string | null; // "22:00" in Bangladesh; both or neither
+  quiet_to: string | null;
+  devices: PushDevice[];
 }
 
 // ---- M10 emergency profile (FRD: PUT /me/emergency-profile. GAP: GET /me/emergency-profile, needed to show the current profile)
@@ -372,14 +428,14 @@ export interface Reminder {
 // The server keeps contacts' phones as Bangladesh mobile numbers (+880...); `available` holds only verified allergies, as
 // written: blood group, active medications and conditions stay empty (REVIEWER-PENDING, owner decision 2026-11-17).
 
-export type EmergencyField = "blood_group" | "allergies" | "active_medications" | "conditions" | "emergency_contacts";
+export type EmergencyField = "blood_group" | "allergies" | "reported_allergies" | "active_medications" | "conditions" | "emergency_contacts";
 
 export interface EmergencyProfile {
   enabled: boolean;
   fields: EmergencyField[];
   contacts: Array<{ name: string; phone: string }>;
   /** What the card could show, built from verified events only (null: nothing verified for it yet). */
-  available: { blood_group: string | null; allergies: string[]; active_medications: string[]; conditions: string[] };
+  available: { blood_group: string | null; allergies: string[]; reported_allergies: string[]; active_medications: string[]; conditions: string[] };
 }
 
 // ---- F3 doctor portal
@@ -467,6 +523,17 @@ export interface SafetyCheck {
   not_run: Array<{ check: string; reason: string }>;
 }
 
+/** GET /patients/{id}/reported-allergies (3.1): the patient's own, or a doctor's under `safety` (the words only with `timeline` too). */
+export interface ReportedAllergies {
+  verified: false;
+  checking: boolean; // something changed since the last check
+  checked_at: string | null;
+  reason: "catalog_unavailable" | null;
+  allergies: Array<{ event_id: string; text: string | null; since_text: string | null; status: "match" | "no_match" | "not_checked"; partly: boolean;
+    medicines: ReportedAllergies["unchecked_medicines"] }>;
+  unchecked_medicines: Array<{ event_id: string; name_as_written: string | null }>;
+}
+
 export type Severity = "contraindicated" | "major" | "moderate" | "minor";
 
 /** An M6 alert on a newly verified prescription. Ack: POST /safety/alerts/{id}/ack { action, reason } (FRD). Listing alerts:
@@ -491,7 +558,7 @@ export interface SafetyAlert {
 export interface EmergencySession {
   session_id: string;
   expires_at: string;
-  card: { blood_group?: string; allergies?: string[]; active_medications?: string[]; conditions?: string[];
+  card: { blood_group?: string; allergies?: string[]; reported_allergies?: string[]; active_medications?: string[]; conditions?: string[];
           emergency_contacts?: Array<{ name: string; phone: string }> } | null; // null: the patient has no emergency profile on
 }
 
@@ -537,8 +604,8 @@ export interface AssistSession {
 // ---- F5 clinical reviewer console (staff role `clinical_reviewer`, the backend's name). Never a patient's record.
 
 export type RuleType = "ddi" | "allergy" | "duplicate" | "drug_disease" | "class_lookback" | "vital_threshold" | "vital_plausibility"
-  | "red_flag" | "emergency_message" | "triage_guide";
-export type RuleStatus = "draft" | "approved" | "rejected" | "superseded";
+  | "red_flag" | "emergency_message" | "triage_guide" | "first_aid" | "vaccine_schedule";
+export type RuleStatus = "draft" | "approved" | "rejected" | "superseded" | "withdrawn"; // withdrawn: content only (6.3)
 
 /** One version of a rule in the one registry (FRD M6: every change is a new version; only `approved` runs). Shape GAP.
  * `definition` is the reviewer's own structured content; the UI never holds a clinical rule, it only shows what the server has. */
@@ -555,8 +622,23 @@ export interface Rule {
   created_at: string;
   reviewed_by_name: string | null;
   reviewed_at: string | null;
-  reason: string | null; // why it was rejected
+  withdrawn_by_name?: string | null;
+  withdrawn_at?: string | null;
+  reason: string | null; // why it was rejected or withdrawn
 }
+
+export interface BothLanguages { en: string; bn: string }
+export interface ContentSource { name: string; date: string; url: string | null }
+/** The definition of a `first_aid` version (safety/definitions.py parse_content). */
+export interface CardContent { schema: 1; title: BothLanguages; steps: BothLanguages[]; source: ContentSource }
+/** The definition of a `vaccine_schedule` version. `value` is null only while it is being typed. */
+export interface ScheduleContent { schema: 1; source: ContentSource;
+  doses: Array<{ id: string; vaccine: BothLanguages; dose: BothLanguages; age: { unit: "days" | "weeks" | "months" | "years"; value: number | null } }> }
+/** GET /me/vaccine-schedule: the approved schedules with this patient's own dates. `reached` is not "missed": only the patient knows. */
+export interface VaccineSchedule { id: string; version: number; about: BothLanguages; source: ContentSource; approved_at: string;
+  doses: Array<{ ref: string; vaccine: BothLanguages; dose: BothLanguages; due: string; state: "recorded" | "upcoming" | "reached" }> }
+/** GET /first-aid: the approved cards, as the clinician wrote them. POST /rules/{id}/withdraw { reason } takes one away. */
+export interface FirstAidCard extends Omit<CardContent, "schema"> { id: string; version: number; about: BothLanguages; approved_at: string }
 
 /** GET /rules?type= : GAP (the FRD has no list route). POST /rules (a draft, or a new version of `rule_id`): FRD, body GAP.
  * POST /rules/{id}/approve: FRD. POST /rules/{id}/reject { reason }: GAP. Approving a version supersedes the rule's approved one. */
@@ -698,9 +780,12 @@ export interface QrConsentRequest {
  * later closed stays as history. */
 export type NotificationKind = "consent_request" | "consent_granted" | "assist_request" | "caregiver_request" | "caregiver_granted" | "emergency_access"
   | "new_device" // a sign-in from a device new to the account
-  | "password_changed" | "phone_changed" // from the account page; security notices
+  | "password_changed" | "phone_changed" | "account_deletion" // from the account page; security notices
+  | "handover" // someone this patient looked after has their record now
   | "appointment_approved" | "appointment_declined" | "appointment_cancelled" // what the doctor decided
   | "reminder" // M8: a clock time the patient picked has come
+  | "reported_allergy" // an allergy the patient told of fits a medicine on their papers; not which one
+  | "vaccine_date" // a date of an approved vaccination schedule has come; not which one
   | "medicine_low" // the patient's own count of a medicine reached the number they chose; not which one
   | "vital_critical" | "vital_flagged"; // M13 (P6): a home reading an approved threshold rule fired on
 export interface PatientNotification {

@@ -12,6 +12,7 @@ import pytest
 from swasthyoid.api.deps import Actor
 from swasthyoid.capture import documents, extraction, gemini, ocr as ocr_module
 from swasthyoid.identity import accounts, sessions
+from swasthyoid.tests.test_api_m1 import give_second_factor
 from swasthyoid.tests.test_extraction_integration import V1, blank, broken, job, ocr, patient, prod, upload  # noqa: F401
 
 CHILD = dict(hard_timeout=timedelta(seconds=60), heartbeat=timedelta(seconds=1), max_attempts=2)
@@ -131,6 +132,7 @@ def test_another_patient_unauthenticated_and_staff_callers_cannot_use_either_end
     with c.connect() as conn:
         doctor = accounts.register_user(conn, phone="+8801900000002", role="doctor", name="Synthetic Doctor")
         token = sessions.issue_tokens(conn, subject_id=doctor["id"], role="doctor", device_id="dev-1")["access_token"]
+        give_second_factor(conn, "+8801900000002")
         before = snapshot(conn, doc_id)
     for what in (MANUAL, RETRY):
         assert post(c, doc_id, what, headers=stranger).status_code == 404  # someone else's document
@@ -292,7 +294,8 @@ def unread(c, monkeypatch):
 def ai_reader(error=None):
     item = {"category": "doctor", "label": "Doctor", "original_text": "Dr. SYNTH", "status": "present", "source": {"page": 1}}
 
-    def read(pages, prompt, check):
+    def read(pages, prompt, check, tell):
+        tell("fake")
         if error:
             raise error
         return check({"items": [item], "summary": None}), "synthetic/model:free", "synthetic"

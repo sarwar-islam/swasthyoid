@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from swasthyoid import db
-from swasthyoid.api import (admin, appointments, ask, caregivers, documents, emergency, entries, inbox, internal, m1, medicines, ratelimit, reminders, rules, safety, summary,
+from swasthyoid.api import (admin, appointments, ask, caregivers, dependents, documents, emergency, entries, inbox, internal, m1, medicines, push, ratelimit, reminders, rules, safety, summary,
                             timeline, verifier, vitals, triage)
 from swasthyoid.api.deps import ApiError, check_config
 
@@ -46,6 +46,7 @@ async def no_store(request, call_next):
 
 app.include_router(m1.router, prefix="/api/v1")
 app.include_router(caregivers.router, prefix="/api/v1")
+app.include_router(dependents.router, prefix="/api/v1")
 app.include_router(documents.router, prefix="/api/v1")
 app.include_router(internal.router, prefix="/api/v1")
 app.include_router(admin.router, prefix="/api/v1")
@@ -59,6 +60,7 @@ app.include_router(emergency.router, prefix="/api/v1")
 app.include_router(vitals.router, prefix="/api/v1")
 app.include_router(triage.router, prefix="/api/v1")
 app.include_router(reminders.router, prefix="/api/v1")
+app.include_router(push.router, prefix="/api/v1")
 app.include_router(medicines.router, prefix="/api/v1")
 app.include_router(entries.router, prefix="/api/v1")
 app.include_router(appointments.router, prefix="/api/v1")

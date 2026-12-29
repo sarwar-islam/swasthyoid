@@ -3,13 +3,12 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { apiMode } from "../../api";
 import { MOCK_RED_FLAG } from "../../api/mockConstants";
-import type { TriageState } from "../../api/types";
+import type { FirstAidCard, TriageState } from "../../api/types";
 import { ApiError } from "../../api/client";
-import { EmergencyCard, ErrorNote, Reviewed } from "../../components/ui";
-import { APPROVED_FIRST_AID } from "../../content/reviewerPending";
-import { flags } from "../../flags";
+import { usePageTitle } from "../../components/Controls";
+import { EmergencyCard, ErrorNote, Loading, Reviewed, SourceLine } from "../../components/ui";
 import { useI18n } from "../../i18n/i18n";
-import { useSession } from "../../session";
+import { useLoad, useSession } from "../../session";
 
 /** M7: the server checks red flags on the first message and on every answer; a match shows the emergency card and stops the
  * questions. If the triage service fails in any way, the emergency card and general advice show (FRD M7 fail-safe), never an
@@ -57,7 +56,7 @@ export function Triage({ patientId }: { patientId?: string } = {}) {
           <ErrorNote error={notBuilt} />
           {unavailable && <p className="error-note" role="status">{t("triage.unavailable")}</p>}
           <EmergencyCard advice={unavailable} />
-          <div className="actions">{flags.firstAid && !patientId && <Link className="btn" to="/patient/first-aid"><BriefcaseMedical size={18} aria-hidden="true" />{t("emergency.firstAid")}</Link>}
+          <div className="actions">{!patientId && <FirstAidLink />}
             <button type="button" onClick={restart}><RotateCcw size={18} aria-hidden="true" />{t("triage.again")}</button></div>
         </>
       ) : !state ? (
@@ -106,23 +105,41 @@ export function EmergencyPage() {
         <div className="actions"><a className="btn" href="https://www.google.com/maps/search/?api=1&query=hospital" target="_blank" rel="noopener noreferrer">
           <MapPin size={18} aria-hidden="true" />{t("emergency.nearby")}</a></div>
       </section>
-      {flags.firstAid && <div className="actions"><Link className="btn" to="/patient/first-aid"><BriefcaseMedical size={18} aria-hidden="true" />{t("emergency.firstAid")}</Link></div>}
+      <div className="actions"><FirstAidLink /></div>
     </>
   );
 }
 
-/** Static first-aid cards (M7): reviewer content only, from content/reviewerPending.ts. */
-export function FirstAid() {
+const useCards = () => {
+  const { api } = useSession();
+  return useLoad(() => api.request<FirstAidCard[]>("GET", "/first-aid"), []);
+};
+
+/** The way to the first-aid cards, only once a clinician has approved one; nothing while it is not known. */
+function FirstAidLink() {
   const { t } = useI18n();
+  return useCards().data?.length
+    ? <Link className="btn" to="/patient/first-aid"><BriefcaseMedical size={18} aria-hidden="true" />{t("emergency.firstAid")}</Link> : null;
+}
+
+/** First-aid cards (M7, 6.3): what one clinician wrote and another approved, as the server has it, with its source. 999 stays first. */
+export function FirstAid() {
+  const { t, lang } = useI18n();
+  usePageTitle(t("firstAid.title"));
+  const cards = useCards();
   return (
     <>
       <h1>{t("firstAid.title")}</h1>
-      {!flags.firstAid && <><p className="notice">{t("firstAid.none")}</p><EmergencyCard /></>}
-      <div className="list">
-        {APPROVED_FIRST_AID.map((card) => (
-          <article key={card.id} className="card" aria-labelledby={card.id}>
-            <h2 id={card.id}><Reviewed text={card.title} as="span" /></h2>
-            <ol>{card.steps.map((s, i) => <li key={i}><Reviewed text={s} as="span" /></li>)}</ol>
+      <EmergencyCard />
+      {cards.loading && !cards.data ? <Loading /> : <ErrorNote error={cards.error} onRetry={cards.reload} />}
+      {cards.data?.length === 0 && <p className="notice">{t("firstAid.none")}</p>}
+      <div className="list section">
+        {cards.data?.map((card) => (
+          <article key={card.id} className="card stack" aria-labelledby={card.id}>
+            <h2 id={card.id}>{card.title[lang]}</h2>
+            <p>{card.about[lang]}</p>
+            <ol>{card.steps.map((s, i) => <li key={i}>{s[lang]}</li>)}</ol>
+            <SourceLine source={card.source} approvedAt={card.approved_at} />
           </article>
         ))}
       </div>

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ADMIN_TOKEN, CAREGIVER_TOKEN, DOCTOR_TOKEN, PATIENT_TOKEN, PENDING_DOCTOR_TOKEN, REVIEWER_TOKEN, VERIFIER_TOKEN } from "../test-utils";
+import { POLICY_VERSION } from "../policy";
+import { ADMIN_TOKEN, CAREGIVER_TOKEN, DOCTOR_TOKEN, PATIENT_TOKEN, PENDING_DOCTOR_TOKEN, REVIEWER_TOKEN, VERIFIER_TOKEN, fullToken } from "../test-utils";
 import { ApiError, createClient, type Transport } from "./client";
 import { MOCK_CODE, MOCK_PASSWORD, MOCK_DOCTOR_ID, MOCK_HEALTH_ID, MOCK_PATIENT_ID, MOCK_PENDING_VERIFIER_ID, MOCK_PENDING_VERIFIER_PHONE, MOCK_SUBMITTED_DOCTOR_ID,
   MOCK_VERIFIER_ID, mockTransport } from "./mock";
@@ -264,7 +265,7 @@ describe("admin: credentials, catalog, audit, metrics", () => {
 
 describe("admin: staff provisioning (GAP routes; console roles never self-register)", () => {
   const signIn = (phone: string, staff?: object) => createClient(transport).request<TokenPair>("POST", staff ? "/auth/password/register" : "/auth/password/login",
-    { body: { phone, password: MOCK_PASSWORD, device_id: "t", account: "staff", ...(staff ? { staff } : {}) } });
+    { body: { phone, password: MOCK_PASSWORD, device_id: "t", account: "staff", ...(staff ? { staff, policy_version: POLICY_VERSION } : {}) } });
   const openSession = async (token: string) => {
     const s = await as(token).request<AssistSession>("POST", "/verifier/sessions", { body: { health_id: MOCK_HEALTH_ID } });
     return as(token).request<AssistSession>("POST", `/verifier/sessions/${s.id}/confirm`, { body: { code: MOCK_CODE } });
@@ -273,7 +274,7 @@ describe("admin: staff provisioning (GAP routes; console roles never self-regist
   it("approves a pending verifier registration, who can then start a session; nothing is left unapprovable", async () => {
     const pending = await admin().request<StaffAccount[]>("GET", "/admin/staff?status=pending");
     expect(pending).toEqual([{ id: MOCK_PENDING_VERIFIER_ID, role: "verifier", name: "সিনথেটিক নতুন স্বাস্থ্যকর্মী", status: "pending", phone_tail: "0007" }]);
-    const token = (await signIn(MOCK_PENDING_VERIFIER_PHONE)).access_token;
+    const token = await fullToken(transport, await signIn(MOCK_PENDING_VERIFIER_PHONE));
     expect(await failure(as(token).request("POST", "/verifier/sessions", { body: { health_id: MOCK_HEALTH_ID } }))).toEqual([403, "user_not_verified"]);
     await admin().request("POST", `/admin/staff/${MOCK_PENDING_VERIFIER_ID}/approve`);
     expect((await openSession(token)).status).toBe("active");
@@ -287,7 +288,7 @@ describe("admin: staff provisioning (GAP routes; console roles never self-regist
   it("creates verifier and reviewer accounts that can sign in at once, and refuses anything else", async () => {
     const reviewer2 = await admin().request<StaffAccount>("POST", "/admin/staff", { body: { role: "clinical_reviewer", name: "Synthetic Reviewer 2", phone: "+8801900000011", password: MOCK_PASSWORD } });
     expect(reviewer2).toMatchObject({ role: "clinical_reviewer", status: "verified", phone_tail: "0011" });
-    const token = (await signIn("+8801900000011")).access_token;
+    const token = await fullToken(transport, await signIn("+8801900000011"));
     expect((await as(token).request<Rule[]>("GET", "/rules")).length).toBeGreaterThan(0);
     for (const [body, code] of [[{ role: "admin", name: "x", phone: "+8801900000012" }, "invalid_role"], [{ role: "doctor", name: "x", phone: "+8801900000012" }, "invalid_role"],
       [{ role: "verifier", name: " ", phone: "+8801900000012" }, "invalid_name"], [{ role: "verifier", name: "x", phone: "+8801900000012", password: "short" }, "weak_password"], [{ role: "verifier", name: "x", phone: "phone" }, "invalid_phone"],

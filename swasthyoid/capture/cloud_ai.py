@@ -81,12 +81,16 @@ def _ask(name_, ai, pages, prompt, check, deadline, last, calls, chat=False):
         time.sleep(wait)
 
 
-def _read(chain, calls, pages, prompt, check, chat=False):
+def _read(chain, calls, pages, prompt, check, tell=None, chat=False):
+    """tell(name) is called before the first request to each provider, so that its audit entry is written before anything leaves;
+    when it fails, nothing is sent."""
     deadline, failure = time.monotonic() + (CHAT_SECONDS[0] if chat else CHAIN_SECONDS), ProviderError("all_resting")
     awake = [(n, ai) for n, ai in chain if _resting.get((n, chat), 0) <= time.monotonic()]
     for i, (name_, ai) in enumerate(awake):
         if deadline - time.monotonic() < LEAST_SECONDS:
             break
+        if tell is not None:
+            tell(name_)
         try:
             answer, model = _ask(name_, ai, pages, prompt, check, deadline, i == len(awake) - 1, calls, chat)
             return answer, model, name_
@@ -96,17 +100,17 @@ def _read(chain, calls, pages, prompt, check, chat=False):
 
 
 def reader():
-    """The whole-document reader over every configured provider, or None: {"read", "calls"}. read(pages, prompt, check) gives
+    """The whole-document reader over every configured provider, or None: {"read", "calls"}. read(pages, prompt, check, tell) gives
     (check(answer), model, provider name) from the first provider whose answer passes check, which raises ReadingInvalid for
     an unusable one; when all fail it raises the last failure. calls collects one entry per request for the caller to store."""
     chain, calls = configured(), []
-    return {"read": lambda pages, prompt, check: _read(chain, calls, pages, prompt, check), "calls": calls} if chain else None
+    return {"read": lambda pages, prompt, check, tell=None: _read(chain, calls, pages, prompt, check, tell), "calls": calls} if chain else None
 
 
 def asker():
-    """As reader(), for a typed question with no page: {"ask", "calls"}; ask(prompt, check)."""
+    """As reader(), for a typed question with no page: {"ask", "calls"}; ask(prompt, check, tell)."""
     chain, calls = configured(chat=True), []
-    return {"ask": lambda prompt, check: _read(chain, calls, [], prompt, check, chat=True), "calls": calls} if chain else None
+    return {"ask": lambda prompt, check, tell=None: _read(chain, calls, [], prompt, check, tell, chat=True), "calls": calls} if chain else None
 
 
 def record(conn, calls):

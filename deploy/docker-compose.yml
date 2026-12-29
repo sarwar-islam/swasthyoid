@@ -32,6 +32,11 @@ services:
     environment:
       <<: *env
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-300}
+      SECOND_FACTOR_OPTIONAL_ROLES: ${SECOND_FACTOR_OPTIONAL_ROLES:-}
+      ACCOUNT_DELETION_DAYS: ${ACCOUNT_DELETION_DAYS:-14}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      DISPATCH_SECRET: ${DISPATCH_SECRET:-}
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"], interval: 10s, retries: 10 }
 
   # exit 2 means a configuration error: compose's "on-failure:5" stops retrying rather than looping forever
@@ -51,7 +56,7 @@ services:
     <<: *app
     restart: on-failure:5
     depends_on: { api: { condition: service_healthy } }
-    environment: { <<: *env, NOTIFY_POLL_SECONDS: "5" }
+    environment: { <<: *env, NOTIFY_POLL_SECONDS: "5", VAPID_PRIVATE_KEY: "${VAPID_PRIVATE_KEY:-}", VAPID_SUBJECT: "${VAPID_SUBJECT:-}" }
     command: ["python", "-m", "swasthyoid.workers.deliver"]
 
   # synthetic demo data, on request only: docker compose ... --profile demo run --rm seed (needs APP_ENV=development)

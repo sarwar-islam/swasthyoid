@@ -225,10 +225,10 @@ describe("M4 timeline", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Filter" }));
     // audit C-05: what the patient checked never carries the verifier's mark, and each can be shown alone
     const [staff, own] = ["Checked by a verifier", "Checked by the patient"];
-    for (const [mark, other] of [[staff, own], [own, staff]]) {
+    for (const [mark, other, count] of [[staff, own, 4], [own, staff, 1]] as const) { // the patient's four are all of one paper
       fireEvent.click(screen.getByLabelText(mark));
       const cards = screen.getAllByRole("article");
-      expect(cards).toHaveLength(4);
+      expect(cards).toHaveLength(count);
       for (const card of cards) {
         expect(within(card).getByText(mark)).toBeTruthy();
         expect(within(card).queryByText(other)).toBeNull();
@@ -243,6 +243,33 @@ describe("M4 timeline", () => {
     expect(reported).toHaveLength(1);
     expect(within(reported[0]).getByText("Patient-reported · not verified")).toBeTruthy();
     expect(within(reported[0]).queryByText(/^Checked by/)).toBeNull();
+  });
+
+  it("one paper is one card: a prescription with its medicines, a lab report with its tests; a match on any shows the whole paper", async () => {
+    const inner = mockTransport();
+    const ev = (event_id: string, event_type: string, source_document_id: string | null, payload: Record<string, string>, n: number, date = "2026-12-29") => ({ event_id, event_type,
+      date, date_precision: "day", verification_status: "document_verified", checked_by: "patient", source_document_id,
+      recorded_at: `2026-12-29T10:00:0${n}Z`, version: 1, supersedes: null, payload });
+    const body = [ev("rx", "prescription", "p", { prescriber_name: "Dr. SYNTH" }, 0), ev("m1", "medication", "p", { name_as_written: "SYNTH-ONE", dose_instruction: "1+0+1" }, 1),
+      ev("m2", "medication", "p", { name_as_written: "SYNTH-TWO" }, 2), ev("fu", "follow_up", "p", { follow_up_date: "2027-01-05" }, 3, "2027-01-05"),
+      ev("t1", "lab_result", "l", { test_name: "SYNTH-TEST-X", result: "5", unit: "mg" }, 4), ev("t2", "lab_result", "l", { test_name: "SYNTH-TEST-Y", result: "6" }, 5),
+      ev("a1", "vaccination", null, {}, 6), ev("a2", "vaccination", null, {}, 7)];
+    renderApp("/patient/timeline", { lang: "en", signedIn: true,
+      transport: async (r) => (r.path.endsWith("/timeline") ? { status: 200, body } : r.path.endsWith("/documents") ? { status: 200, body: [] } : inner(r)) });
+    const paper = await screen.findByRole("article", { name: "Prescription" });
+    expect(screen.getAllByRole("article")).toHaveLength(4); // the two papers, and two entries that came from no paper
+    expect(within(paper).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual(["SYNTH-ONE", "SYNTH-TWO", "Follow-up"]);
+    expect(paper.textContent).toMatch("Dr. SYNTH");
+    expect(paper.textContent).toMatch("1+0+1");
+    expect(within(paper).getAllByText("Checked by the patient")).toHaveLength(1);
+    expect(within(paper).getAllByRole("link", { name: "View prescription" })).toHaveLength(1);
+    expect(paper.querySelector("#event-m2")).toBeTruthy(); // where a citation of one medicine lands
+    const report = screen.getByRole("article", { name: "Lab report" });
+    expect(within(report).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual(["SYNTH-TEST-X", "SYNTH-TEST-Y"]);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "synth-two" } });
+    expect(screen.getAllByRole("article")).toEqual([paper]);
+    expect(within(paper).getByText("SYNTH-ONE")).toBeTruthy();
+    expect(await axeViolations(document.body)).toEqual([]);
   });
 
   it("a verified entry links to its source document", async () => {
@@ -336,7 +363,7 @@ describe("M1/C1 Consent Center", () => {
       return r.method === "GET" && r.path === "/me" ? { ...res, body: { ...(res.body as object), cloud_ai_available: true } } : res;
     };
     renderApp("/patient/consent?tab=past", { lang: "en", signedIn: true, transport });
-    expect(await screen.findByText(/sent to a cloud AI service \(OpenRouter, Groq or Google Gemini\)/)).toBeTruthy();
+    expect(await screen.findByText(/sent to a cloud AI service \(Google Gemini, Cloudflare, Groq or OpenRouter\)/)).toBeTruthy();
     const toggle = (await screen.findAllByRole("switch"))[0] as HTMLInputElement;
     await waitFor(() => expect(toggle.disabled).toBe(false));
     fireEvent.click(toggle);
@@ -419,6 +446,24 @@ describe("M1/C1 Consent Center", () => {
     const items = await history.findAllByRole("listitem");
     expect(items).toHaveLength(1);
     expect(items[0].textContent).toMatch(/^Cloud AI3 times.*Photos sent$/);
+  });
+
+  it("access history names the cloud AI service and links the document, one line for each of both", async () => {
+    const inner = mockTransport();
+    const entry = (minute: number, reason: string, document_id: string) => ({ at: `2026-12-15T10:${minute}:00Z`, actor_id: null, actor_role: null,
+      action: "cloud_ai.send", purpose: "CLOUD_AI", result: "allow", reason, consent_id: null, actor_name: null, document_id });
+    const rows = [entry(40, "openrouter", "d-review"), entry(39, "openrouter", "d-review"), entry(38, "gemini", "d-review"), entry(37, "gemini", "d-other")];
+    const transport: Transport = async (r) => {
+      const res = await inner(r);
+      return r.path === "/me/access-history" ? { ...res, body: rows } : res;
+    };
+    renderApp("/patient/consent?tab=past", { lang: "en", signedIn: true, transport });
+    const history = within((await screen.findByText("Who saw your information, and when")).closest("section")!);
+    const items = await history.findAllByRole("listitem");
+    expect(items.map((x) => x.textContent!.replace(/·.*?(See|Photos)/, "·$1").slice(0, 26))).toEqual(
+      ["Cloud AI: OpenRouter2 time", "Cloud AI: Google Gemini15 ", "Cloud AI: Google Gemini15 "]);
+    expect(history.getAllByRole("link", { name: "See which document" }).map((a) => a.getAttribute("href")))
+      .toEqual(["/patient/documents/d-review", "/patient/documents/d-review", "/patient/documents/d-other"]);
   });
 });
 

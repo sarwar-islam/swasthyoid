@@ -3,8 +3,8 @@ feel, what they know about their own health, and one note for the next visit. Pa
 
 - POST /vaccinations, /symptoms, /own-history and POST .../{event_id}/correct: an append-only event, always `patient_reported`, with the
   words as typed. A correction supersedes the old event and needs a reason. Nothing here judges a word or a number: which vaccine is
-  due, what a symptom means and how bad is bad are clinical rules (FRD Q7). An allergy told here is not a verified one: no safety
-  check and no emergency card reads it. Read through the timeline, summary and search under the consent those need.
+  due comes only from a schedule a clinician approved (GET /me/vaccine-schedule, vaccines.py); what a symptom means and how bad is bad are clinical rules (FRD Q7). An allergy told here is not a verified one: it is checked
+  apart and labelled so (safety/reported.py). Read through the timeline, summary and search under the consent those need.
 - GET, PUT /me/visit-note: one text, encrypted. It is a draft for a conversation, not a record event: saving replaces it and
   clearing removes it. A doctor reads it at the top of the summary (api/summary.py), under a consent covering `timeline`.
 """
@@ -16,10 +16,11 @@ import psycopg
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer, model_validator
 
-from swasthyoid import pii
+from swasthyoid import pii, vaccines
 from swasthyoid.api.deps import Actor, ApiError, client_info, get_conn, idempotent, require
 from swasthyoid.api.timeline import event_view
 from swasthyoid.core import audit, events_provenance
+from swasthyoid.safety import reported
 
 router = APIRouter()
 patient_only = require("patient")
@@ -53,6 +54,7 @@ class Vaccination(Dated):
     name_as_written: _required(200)
     dose_label: _text(100) | None = None
     facility_name: _text(200) | None = None
+    schedule_dose: _text(120) | None = None  # the dose of an approved schedule this was (vaccines.py): the patient says so, never a guess by name
 
 
 class Symptom(Dated):
@@ -98,6 +100,8 @@ def _save(conn, request, a, event_type, body, day, supersedes=None):
         audit.append(conn, action=f"{event_type}.correct" if supersedes else f"{event_type}.create", result="allow", actor_id=a.id,
                      actor_role=a.role, device_id=a.device_id, patient_id=a.id, resource_type="event", resource_id=event["id"],
                      **client_info(request))
+        if event_type == "own_history":
+            reported.mark_due(conn, a.id)  # an allergy told, or one that is now something else
     return event_view(event)
 
 
@@ -122,15 +126,32 @@ def _correct(conn, request, a, event_type, event_id, body):
     return idempotent(conn, request, a, body, work)
 
 
+def _known_dose(conn, a, ref):
+    if ref and not vaccines.known(conn, a.id, ref):
+        raise ApiError(422, "unknown_dose", "This dose is not in an approved schedule.")
+
+
 @router.post("/vaccinations", status_code=201)
 def add_vaccination(body: Vaccination, request: Request, conn=Depends(get_conn), a: Actor = Depends(patient_only)):
+    _known_dose(conn, a, body.schedule_dose)
     return _add(conn, request, a, "vaccination", body)
 
 
 @router.post("/vaccinations/{event_id}/correct", status_code=201)
 def correct_vaccination(event_id: UUID, body: VaccinationCorrection, request: Request, conn=Depends(get_conn),
                         a: Actor = Depends(patient_only)):
+    before = conn.execute("SELECT payload->>'schedule_dose' FROM events WHERE id = %s AND patient_id = %s", [event_id, a.id]).fetchone()
+    if "schedule_dose" not in body.model_fields_set:
+        body.schedule_dose = before and before[0]
+    elif body.schedule_dose != (before and before[0]):
+        _known_dose(conn, a, body.schedule_dose)
     return _correct(conn, request, a, "vaccination", event_id, body)
+
+
+@router.get("/me/vaccine-schedule")
+def vaccine_schedule(conn=Depends(get_conn), a: Actor = Depends(patient_only)):
+    """The schedules a clinician approved, with this patient's own dates. Empty until there is one."""
+    return vaccines.schedule(conn, a.id)
 
 
 @router.post("/symptoms", status_code=201)

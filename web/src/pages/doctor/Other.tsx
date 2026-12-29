@@ -122,7 +122,7 @@ function Card({ session, onEnd }: { session: EmergencySession; onEnd: () => void
   if (!left) return <p className="notice">{t("bg.expired")}</p>;
   const c = session.card;
   const rows: Array<[Key, string | undefined]> = c ? [
-    ["profile.f.blood_group", c.blood_group], ["profile.f.allergies", c.allergies?.join(", ")],
+    ["profile.f.blood_group", c.blood_group], ["profile.f.allergies", c.allergies?.join(", ")], ["bg.reportedAllergies", c.reported_allergies?.join(", ")],
     ["profile.f.active_medications", c.active_medications?.join(", ")], ["profile.f.conditions", c.conditions?.join(", ")],
     ["profile.f.emergency_contacts", c.emergency_contacts?.map((x) => `${x.name} · ${localDigits(x.phone, lang)}`).join(", ")],
   ] : [];

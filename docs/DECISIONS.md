@@ -3658,10 +3658,99 @@ choice below is Claude's; the owner can take any of it back.
   audited. This replaces "no system to receive it" (2026-12-23): the file is for the patient to keep or hand over; nothing is sent anywhere. Names
   and results stay text as written; the only codes are the unit and the LOINC code of a home blood pressure, pulse or weight. Each entry
   says whether it was checked against a paper. Prescriptions, visits, admissions, discharges, follow-up dates and photos are left out (`swasthyoid/fhir.py`
-  says why), and a diagnosis read from a paper is never an entry (D7 Q4). **Not checked with an outside FHIR validator.**
+  says why), and a diagnosis read from a paper is never an entry (D7 Q4). Checked the same day with the public HAPI FHIR R4 validator:
+  no error (below).
 - **Help that is not an emergency** (emergency page): the government health line 16263 and a link that searches Google Maps for a hospital
   nearby. 999 stays first and largest. The link carries only the search words. News reports said that 16263 was suspended on 12 November 2026
   and working again by 11 December 2026: **call it once before a demo.**
 
 Left out: several family members in one account (guardian consent, S10; caregiver access exists), a blood donor network, body mass index and pregnancy
 trackers (clinical rules), smart watches, and electronic prescribing.
+
+## A date range, browser journeys and an outside FHIR check (2026-12-26)
+
+The owner asked for the three small open items to be done.
+
+- **Date range on the timeline.** Two boxes, "from" and "up to", for a day, a month or a year, in Bangla or English digits. An entry whose date is known only
+  to its month or year is shown when it may lie in the range, so a filter never hides it without a word. A date that cannot be read is said and not used.
+  It filters what the page has already loaded; the server's own `from` and `to` are unchanged.
+- **Browser journeys** (`web/e2e/journeys.mjs`, `npm --prefix web run journeys`, a CI job): the main steps of FRD 1.4 in a real Chrome with the real API, on a
+  database that the script makes and removes. No package was added: Node drives Chrome over its own protocol. The camera and the OCR are not in it; the
+  patient types what the paper says.
+- **FHIR check.** A made-up file with every kind of entry, under a neutral address, was sent once to the public HAPI FHIR R4 test server's `$validate`: no error, 30
+  warnings. They ask for a readable text in each entry and a named performer, which are recommendations, or say that this server has no LOINC list. The file was left as it is.
+
+## The outside audit's task list (2026-12-26)
+
+The owner gave a list of fixes and new features made from an outside audit (branch `end-to-end-improvements`). Where it asks for something ruled out
+before, the new request is the decision now. It replaces: no push notifications (2026-12-25; still no SMS, email, IVR or WhatsApp), no second factor for
+staff, no family profiles (S10), no document photos in the export, and "deletion waits for the legal rules" (2026-11). Phone verification and
+password recovery for patients stay out, by the same request.
+
+- **Two-step sign-in for staff** (`identity/second_factor.py`): after the password, a code from any free authenticator app (TOTP, RFC 6238). Needed for an
+  admin and a clinical reviewer always, and for a doctor and a health worker unless `SECOND_FACTOR_OPTIONAL_ROLES` (a comma list of `doctor`, `verifier`)
+  says otherwise. A session with only the password opens nothing but this step: the server answers `403 second_factor_required`. Existing staff set it up at
+  their next sign-in. The key is stored encrypted, a code works once, ten recovery codes are stored hashed and work once each, and after five wrong codes in
+  15 minutes the account waits. Setting up, use, failure, switching off and an admin's reset are in the audit log. An admin can clear anyone's but
+  their own. **An only admin who lost phone and codes**: whoever runs the server runs
+  `python -m swasthyoid.identity.second_factor reset +8801XXXXXXXXX`. A step that a session has given lasts as long as that session, renewals included.
+- **Deleting a patient account** (`swasthyoid/erasure.py`, "Password and number" page): asked for with the password; `ACCOUNT_DELETION_DAYS` (14) to take it back;
+  then the images and every row about the patient are deleted. On the request, at once: every consent ends in both directions, appointments are
+  cancelled, reminders pause, other devices are signed out. These stay ended when the request is taken back. The append-only tables allow a `DELETE`
+  only for a patient whose day has come and who is named in that transaction; the database checks it, not only the code. **The audit log stays whole**,
+  because it is append-only and hash-chained: it keeps a random patient id that no other row explains. LEGAL-PENDING: the 14 days, and whether the log may keep
+  the device id and address of past sign-ins.
+- **Privacy policy and terms** (`/privacy`, `/terms`; text in `web/src/content/legal.ts`): written from what the code does, marked "Draft, pending legal
+  review". A new account must tick an empty box; the server refuses the sign-up without the current version and keeps the version and the time
+  (`patients.policy_version`, `users.policy_version`). When the text changes, change the version in `web/src/policy.ts` and `api/m1.py` together (a test
+  compares them). Accounts from before, and staff an admin adds, have no version: whether they must be asked is part of the legal question.
+- **What goes to a cloud AI** (2.4; provider terms in `docs/CLOUD_AI_PROVIDERS.md`): copies without metadata, and with the lines covered that hold only the
+  patient's own name, number or Health ID, where our own OCR found them (`capture/masking.py`). The access history names the service and the document;
+  one entry is written before each service's first request. The page is never called anonymous.
+- **Finding out who has an account** (2.5): signing in never tells; signing up must (no codes, owner decision), after the same password work either way.
+  So one device may try 10 sign-ups an hour and one address 60, and 20 and 100 wrong passwords in 15 minutes (`identity/passwords.py` `LIMITS`; the
+  addresses are kept only as keyed hashes, for an hour). Behind the web's proxy the address is the visitor's only with `PROXY_SECRET` set. **What remains:**
+  somebody patient, or with many addresses, can still learn that a number has an account.
+- **Allergies the patient told of** (3.1; owner request 2026-12-26, replaces "A told allergy is not used by the safety check"): compared with the medicines
+  on verified papers by `safety/reported.py`, a class of its own with no severity, always labelled "told by the patient, not verified". Matching is by known
+  names only: the drug catalog's ingredients and unambiguous brands, and the terms of approved allergy rules, where the clinical reviewer adds other
+  spellings (Bangla too). No similarity: a misspelt or unknown name is "could not be checked automatically", a known one with no such medicine is "that
+  does not mean it is safe". The patient is told once per new match to ask a doctor or pharmacist, never to stop. On the emergency card only if the patient picks it.
+  REVIEWER-PENDING: whether sharing an ingredient is the right test, and which spellings to approve.
+- **Reminders on the phone's own screen** (owner request 2026-12-26; replaces "no push" of 2026-12-25, SMS and email stay out): Web Push from `core/push.py`
+  with the libraries already here. The notice says only that it is time; a medicine's name is the patient's own choice, with a warning. One message per device and due
+  time, so "Taken" is offered only when one medicine is due, and pressing it needs no session but the token of that notice (2 hours). A late dose (30
+  minutes) is dropped. The end of an idle session does not stop reminders; signing out by hand, anyone else signing in on the device, and deleting the account do.
+  A missed dose is never commented on beyond "ask your doctor or pharmacist". The scheduler is the delivery worker (docs/DEPLOYMENT.md).
+- **The first page is small, the portals come later** (Phase 5; owner request 2026-12-26): the landing page downloads 107 KB of compressed JavaScript (209 KB
+  before) and no portal code; the words are in two files (`i18n/strings.public.ts`, `i18n/strings.ts`), and every other page loads with the second. A file that a new release has
+  taken away makes the page load again, once a minute at most; then the error page says so. Fonts: weights 500 and 600 of Hind Siliguri are gone (700 stands in).
+- **Portals are kept out of search by `noindex`**, no longer by robots.txt: a blocked address can still be listed, and the search engine never sees the `noindex`.
+- **/demo is a walkthrough of its own**, with made-up words in `content/demo.ts`, and not the app on the mock server: it asks the server nothing, and there is no shared demo account.
+- **Who runs the site is never made up**: `VITE_SITE_OPERATOR`, `VITE_SITE_EMAIL` and `VITE_SITE_TEAM` are empty until the owner fills them in.
+- **The export with photos** (6.4; replaces "no document images in the export"): `POST /me/export/zip` answers with the file itself, after the password. There is no download
+  link, so none has to expire, and no decrypted copy is written to the server's disk. A photo that fails its integrity check is left out and named in the file.
+- **First-aid cards** (6.3; replaces the build-time placeholders in `web/src/content/reviewerPending.ts`): a card is a `first_aid` version in the M6 registry, so it has the same
+  drafts, four-eyes approval and kept history as a rule. Approval publishes it. It needs both languages and a dated source. One reviewer can withdraw it at once, with a reason;
+  a safety rule still cannot be withdrawn. None is seeded: until one is approved, no patient page links to first aid.
+- **Vaccination dates** (6.2): a schedule is a `vaccine_schedule` version in the same registry, with the same approval and withdrawal. None is seeded, and without an approved one the
+  page still says to ask. A date is the birth date plus the schedule's age (`swasthyoid/vaccines.py`). A date that has passed is never called missed. A dose counts as recorded only
+  when the patient picked it from the schedule, never by a matching name. On its day, from 9 in the morning (an engineering choice), one notice goes to the inbox and, where
+  reminders are on, to the phone; it names no vaccine.
+- **Someone without a phone** (6.1; replaces "no family profiles"): a dependent is a patient record of its own, with no number and no password, linked to one guardian
+  (`core/guardians.py`). The guardian stays signed in as themself and names the dependent in a header on each request; the link is checked and written to the dependent's audit
+  trail before anything is read, and every entry of that request names the guardian, not the dependent. It is a table of its own and not a CAREGIVER consent: a consent needs somebody
+  who can give it and expires after 90 days at most. The relationship is what the guardian says. **Handover:** the guardian's password gives a code of 30 minutes; the dependent
+  sends it with their own number and password, the same record becomes their account, and the guardian's access ends. Someone who already has an account cannot take a record over: two
+  records are never merged. **Deletion:** a guardian's own account can be deleted only when each dependent is handed over or also about to be deleted. Reminders and
+  vaccination notices go to the guardian's phone and say "a family member", never who. An event the guardian writes still says "told by the patient"; the trail says who wrote it.
+  LEGAL-PENDING: who may keep whose record, from what age a person decides alone, and proof of the relationship. At most 10 dependents (an engineering limit).
+
+## One paper, one card (owner decision 2026-12-29)
+
+- **On the timeline, everything read from one document stands on one card**: a prescription with its medicines, a lab report with its tests, a discharge summary with its admission.
+  Only the page groups them (`papersOf` in `web/src/pages/patient/Timeline.tsx`; the doctor's, the caregiver's and the home page use the same): the entries stay separate in the record,
+  because reminders, safety checks, the summary and a citation each use one entry. A search or filter that matches anything on a paper shows the whole paper.
+- **A rule is no medicine** (`structuring.only_rule`): when the words read as a medicine's name are only how to take it ("As required", "1+0+1"), the check page shows a medicine with no
+  name and the rule under it, and the paper cannot be saved until the patient says whose it is or removes it. The code never picks the medicine. A second "as required" below a
+  medicine that already has a rule is marked unclear for the same reason. The stored reading is not changed, and nor is a paper that was already confirmed.

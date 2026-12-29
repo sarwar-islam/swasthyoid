@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from swasthyoid import pii
 from swasthyoid.api import deps
+from swasthyoid.api.m1 import POLICY_VERSION
 from swasthyoid.api.main import app
 from swasthyoid.core import consent_authz as c1
 from swasthyoid.identity import accounts, otp, passwords
@@ -44,7 +45,15 @@ PASSWORD = "synthetic pass 1"
 def enter(http, way, phone, device="dev-1", headers=None, **extra):
     """Sign in ("login") or sign up ("register") with PASSWORD."""
     return http.post(f"{V1}/auth/password/{way}", headers=headers,
-                     json={"phone": phone, "password": PASSWORD, "device_id": device, **extra})
+                     json={"phone": phone, "password": PASSWORD, "device_id": device, "policy_version": POLICY_VERSION, **extra})
+
+
+def give_second_factor(conn, phone):
+    """A staff member's second step is set up and every session of theirs has given it (the step itself: test_second_factor.py)."""
+    who = conn.execute("SELECT id FROM users WHERE phone_hash = %s", [pii.phone_hash(phone)]).fetchone()[0]
+    conn.execute("INSERT INTO staff_totp (user_id, secret_enc, confirmed_at) VALUES (%s, %s, clock_timestamp()) ON CONFLICT DO NOTHING",
+                 [who, pii.encrypt("A" * 32)])
+    conn.execute("UPDATE refresh_tokens SET second_factor_at = clock_timestamp() WHERE subject_id = %s", [who])
 
 
 def login(api, phone, account="patient", **profile):
@@ -56,6 +65,8 @@ def login(api, phone, account="patient", **profile):
                      [passwords.hashed(PASSWORD), pii.phone_hash(phone)])
     r = enter(api.http, "login", phone, account=account) if known else enter(api.http, "register", phone, account=account, **profile)
     assert r.status_code in (200, 201), r.text
+    if account == "staff":
+        give_second_factor(api.conn, phone)
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 

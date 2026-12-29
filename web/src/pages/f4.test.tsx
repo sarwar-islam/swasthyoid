@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiRequest, Transport } from "../api/client";
 import { MOCK_CODE, MOCK_HEALTH_ID, MOCK_PASSWORD, MOCK_OTHERS, MOCK_VERIFIER_PHONE, mockTransport } from "../api/mock";
-import { axeViolations, renderApp, VERIFIER_TOKEN } from "../test-utils";
+import { axeViolations, renderApp, VERIFIER_TOKEN, secondStep } from "../test-utils";
 
 // F4 screens: the verifier/CHW app and caregiver mode, in Bangla and English, on the in-memory mock (no network). jsdom has no
 // layout engine and does not draw focus rings: the 375px, desktop and visible-focus checks happen in the browser pane.
@@ -40,6 +40,7 @@ describe("verifier/CHW app", () => {
     type("Mobile number", MOCK_VERIFIER_PHONE);
     type("Password", MOCK_PASSWORD);
     click("Sign in");
+    await secondStep();
     expect(await screen.findByRole("heading", { name: "Start with the patient present" })).toBeTruthy();
     expect((seen.find((r) => r.path === "/auth/password/login")!.body as { account: string }).account).toBe("staff");
     expect(screen.queryByRole("checkbox")).toBeNull(); // no tick-box stands in for the patient's code
@@ -57,7 +58,7 @@ describe("verifier/CHW app", () => {
     expect(screen.getByLabelText(/Page photos/)).toBeTruthy();
     // no request ever carried the code back, and no screen shows the code outside the mock-mode notice
     const confirm = seen.find((r) => r.path.endsWith("/confirm"))!;
-    expect(seen.filter((r) => JSON.stringify(r.body ?? "").includes(MOCK_CODE)).map((r) => r.path)).toEqual([confirm.path]);
+    expect(seen.filter((r) => JSON.stringify(r.body ?? "").includes(MOCK_CODE)).map((r) => r.path)).toEqual(["/auth/2fa/verify", confirm.path]); // the first: the verifier's own app, whose mock code has the same digits
   });
 
   it("the patient's own app shows who asks and the code to read out, until it runs out", async () => {

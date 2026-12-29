@@ -84,7 +84,7 @@ def test_the_profile_is_the_patients_own_and_off_until_turned_on(api, m10):
     allergy(api, m10, "SYNTH-ALLERGEN-SAID", status="patient_reported")  # never on the card
     p = api.http.get(PROFILE, headers=m10.patient).json()
     assert (p["enabled"], p["fields"], p["contacts"]) == (False, [], [])
-    assert p["available"] == {"blood_group": None, "allergies": ["SYNTH-ALLERGEN-01"], "active_medications": [],
+    assert p["available"] == {"blood_group": None, "allergies": ["SYNTH-ALLERGEN-01"], "reported_allergies": [], "active_medications": [],
                               "conditions": []}  # REVIEWER-PENDING: only allergies come from events
     for headers in (m10.doctor, m10.verifier, m10.reviewer, m10.admin):
         r = api.http.get(PROFILE, headers=headers)

@@ -209,3 +209,35 @@ def test_a_paper_nothing_was_read_from_has_an_empty_text_and_can_be_typed(b):  #
     assert confirm(b, doc_id).status_code == 200
     assert ("medication", "2026-11-12", {"name_as_written": "Tab. SYNTH-DRUG 5 mg", "dose_instruction": "1+0+1"}) in [
         (t, d, p) for t, d, p, *_ in events(b, doc_id)]
+
+
+@pytest.mark.parametrize("words", ["As required", "when needed", "প্রয়োজনে", "1+0+1", "After meal"])
+def test_a_rule_read_as_a_medicine_is_nobodys_until_the_patient_says_whose(words):
+    item = {**reading_text._item("medication", words, "present", words), "id": "i1"}
+    shown = [reading_text._nameless(item)]
+    assert (shown[0]["id"], shown[0]["original_text"], shown[0]["status"]) == ("i1", "", "illegible")
+    assert item["original_text"] == words and item["attributes"] == {}  # the reading itself stays as it was
+    for lang in ("bn", "en"):
+        text = reading_text.write(shown, "prescription")[lang]
+        assert reading_text._nfc(words) in text and back(text, shown)[1]
+    assert reading_text.read("Prescribed Medicines, Dosage and Instructions\n1. " + words, [item], "prescription")[1]  # an older check too
+
+
+def test_a_rule_read_as_a_name_keeps_what_was_read_beside_it():
+    item = {**reading_text._item("medication", "As required", "present", "As required"), "id": "i1"}
+    reading_text._add(item, "frequency", "1+0+1", "present")
+    got = reading_text._nameless(item)["attributes"]["frequency"]
+    assert (got["original_text"], got["status"]) == ("1+0+1; As required", "conflicting")
+
+
+@pytest.mark.parametrize("name", ["Tab. Synthol 500 mg", "Synthol", "Normal Saline Nasal Spray", "Syp. Synthol 15 mg/ 5 ml", "Synthol 1+0+1"])
+def test_a_medicines_name_is_never_taken_for_a_rule(name):
+    item = {**reading_text._item("medication", name, "present", name), "id": "i1"}
+    assert reading_text._nameless(item) is item
+
+
+def test_as_required_below_a_medicine_is_its_rule_and_a_second_rule_is_asked_about():
+    alone, both = (next(i for i in items_of(["Rx", "Tab. Synthol 500 mg", *more]) if i["category"] == "medication")["attributes"]["frequency"]
+                   for more in (["As required"], ["1+0+1", "As required"]))
+    assert (alone["original_text"], alone["status"]) == ("As required", "present")
+    assert (both["original_text"], both["status"]) == ("1+0+1; As required", "ambiguous")

@@ -8,18 +8,19 @@
   a medicine reminder ends only when the patient stops it.
 - The patient may count a medicine (stock): "taken" lowers their own count, and one inbox notice says when it reaches the number they
   chose. Nothing is worked out from the prescription, and the notice does not name the medicine.
-- No SMS, email or push: the inbox and the phone's own calendar only (owner decision 2026-12-25).
+- The same notice goes to the phone's own screen where the patient turned that on (core/push.py). No SMS or email.
 - PLACEHOLDER: no `test` proposals. The verified fields hold test results, not advised tests.
 """
 import re
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from types import SimpleNamespace
 from uuid import uuid4
 
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from swasthyoid.core import audit, events_provenance, notification
+from swasthyoid.core import audit, events_provenance, guardians, notification, push
 from swasthyoid.vitals.readings import BD, CLOCK_SKEW
 
 ALLOWED = {"proposed": ("active", "ended"), "active": ("paused", "ended"), "paused": ("active", "ended"), "ended": ()}
@@ -31,7 +32,7 @@ _MEDICINE_FIELDS = ("name_as_written", "strength", "form", "dose_instruction", "
 
 
 class Invalid(Exception):
-    """422: invalid_action, invalid_time, invalid_times, invalid_stock."""
+    """422: invalid_action, invalid_time, invalid_times, invalid_stock, invalid_push."""
 
 
 class Conflict(Exception):
@@ -94,7 +95,7 @@ def generate_proposals(conn, patient_id):
 def list_reminders(conn, patient_id):
     """The patient's reminders, newest first, each with its log, newest first."""
     return conn.cursor(row_factory=dict_row).execute(
-        """SELECT r.id, r.kind, r.status, r.as_written, r.times, r.source_event_id,
+        """SELECT r.id, r.kind, r.status, r.as_written, r.times, r.push, r.source_event_id,
                   CASE WHEN r.stock_left IS NOT NULL THEN
                       jsonb_build_object('left', r.stock_left, 'each', r.stock_each, 'warn_at', r.stock_warn_at) END AS stock,
                   coalesce((SELECT jsonb_agg(jsonb_build_object('action', l.action, 'at', l.at) ORDER BY l.at DESC, l.created_at DESC)
@@ -127,6 +128,11 @@ def update_status(conn, reminder_id, patient_id, next_status, actor):
         return _view(conn, reminder_id, patient_id)
 
 
+def pause_all(conn, patient_id, actor):
+    for (reminder_id,) in conn.execute("SELECT id FROM reminders WHERE patient_id = %s AND status = 'active'", [patient_id]).fetchall():
+        update_status(conn, reminder_id, patient_id, "paused", actor)
+
+
 def _next_fire(times, after=None):
     """The first of the "HH:MM" times (Bangladesh) after `after` (now)."""
     after = (after or datetime.now(BD)).astimezone(BD)
@@ -148,6 +154,17 @@ def set_times(conn, reminder_id, patient_id, times, actor):
         conn.execute("UPDATE reminders SET times = %s, next_fire_at = %s, updated_at = clock_timestamp() WHERE id = %s",
                      [Jsonb(times), _next_fire(times), reminder_id])
         _record(conn, "reminders.times_change", row, patient_id, actor.id, actor.role, actor.device_id)
+        return _view(conn, reminder_id, patient_id)
+
+
+def set_push(conn, reminder_id, patient_id, on, actor):
+    """May this medicine's times come to the phone's own screen? The inbox gets them either way."""
+    with conn.transaction():
+        row = _locked(conn, reminder_id, patient_id)
+        if not isinstance(on, bool):
+            raise Invalid("invalid_push")
+        conn.execute("UPDATE reminders SET push = %s, updated_at = clock_timestamp() WHERE id = %s", [on, reminder_id])
+        _record(conn, "reminders.push_change", row, patient_id, actor.id, actor.role, actor.device_id, "on" if on else "off")
         return _view(conn, reminder_id, patient_id)
 
 
@@ -202,6 +219,7 @@ def fire_due(conn):
                 "AND next_fire_at <= clock_timestamp() ORDER BY id FOR UPDATE SKIP LOCKED", [patient_id]).fetchall()
             for r in due:
                 conn.execute("UPDATE reminders SET next_fire_at = %s WHERE id = %s", [_next_fire(r["times"]), r["id"]])
+                push.enqueue(conn, patient_id, r["id"], r["next_fire_at"])
             for time in sorted({r["next_fire_at"].astimezone(BD).strftime("%H:%M") for r in due}):
                 # the time only: which medicine stays on the reminders page
                 notification.enqueue(conn, recipient_id=patient_id, template_id="REMINDER_PLACEHOLDER", payload={"time": time})
@@ -226,5 +244,24 @@ def log_adherence(conn, reminder_id, patient_id, action, at, actor):
                      [reminder_id, patient_id, action, when])
         if action == "taken":
             _use_stock(conn, row, patient_id)
+        elif action == "snoozed" and row["kind"] == "medicine":
+            # to the minute, so that two presses in a row give one notice
+            again = (datetime.now(timezone.utc) + push.SNOOZE).replace(second=0, microsecond=0)
+            push.enqueue(conn, patient_id, reminder_id, again, asked_for=True)
         _record(conn, "reminders.adherence_log", row, patient_id, actor.id, actor.role, actor.device_id, action)
         return _view(conn, reminder_id, patient_id)
+
+
+def answer(conn, token, action):
+    """A button on the phone's lock screen, without a session: "taken" or "snoozed" through the token of that one notice. Written to the log
+    once however often it is sent. Returns whether this call wrote it."""
+    with conn.transaction():
+        rows = push.use_action(conn, token, action)
+        for r in rows:
+            if r["phone_of"] != r["patient_id"]:
+                if guardians.guardian_of(conn, r["patient_id"]) != r["phone_of"]:
+                    raise LookupError("no longer theirs")
+                guardians.act(conn, r["phone_of"], r["patient_id"])
+            actor = SimpleNamespace(id=r["patient_id"], role="patient", device_id=r["device_id"])
+            log_adherence(conn, r["reminder_id"], r["patient_id"], action, datetime.now(timezone.utc).isoformat(), actor)
+        return bool(rows)

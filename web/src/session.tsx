@@ -1,14 +1,19 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { CSRF_HEADER, createClient, type Client, type Transport } from "./api/client";
 import type { TokenPair } from "./api/types";
 import { ConfirmDialog, Loading } from "./components/ui";
 import { useI18n } from "./i18n/i18n";
 import { forget } from "./offline";
+import { dropPush } from "./push";
+
+const SecondFactor = lazy(() => Promise.all([import("./pages/SecondFactor"), import("./i18n/all")]).then(([m]) => m)); // staff only
 
 export interface Claims {
   sub: string;
   role: string;
+  guardian?: string; // set while a guardian has a dependent's record open: then `sub` is the dependent and this the person signed in
+  second_factor?: "enrol" | "verify"; // a staff session that has only given the password: what it still owes
 }
 
 /** The token's claims for routing and display only. The server checks every request; nothing here is trusted. */
@@ -17,7 +22,9 @@ export function readClaims(token: string | null): Claims | null {
     const part = token?.split(".")[1];
     if (!part) return null;
     const json = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
-    return typeof json.sub === "string" && typeof json.role === "string" ? { sub: json.sub, role: json.role } : null;
+    if (typeof json.sub !== "string" || typeof json.role !== "string") return null;
+    const owes = json.second_factor;
+    return { sub: json.sub, role: json.role, ...(owes === "enrol" || owes === "verify" ? { second_factor: owes } : {}) };
   } catch {
     return null;
   }
@@ -37,9 +44,20 @@ const TELL_MS = 60_000; // input reaches the server's clock within this time
 
 // Not secret (the refresh cookie is): the device id ties that cookie to this browser, so every tab shares it.
 const DEVICE_KEY = "swasthyoid.device";
-// Set by sign-out, cleared by sign-in: a sign-out that could not reach the server leaves the cookie behind, and this keeps a
-// reload from bringing that session back.
-const signedOutKey = (account: Account) => `swasthyoid.signedOut.${account}`;
+// Not secret either: whether this browser may hold a session of this kind ("1") or not ("0"), so a first visit asks the server for
+// nothing. "0" from sign-out also keeps a reload from bringing back a session whose cookie the server could not clear.
+const sessionKey = (account: Account) => `swasthyoid.session.${account}`;
+const ACCOUNTS: Account[] = ["patient", "staff"];
+
+// 6.1: whose record this tab has open, only the id, so that a reload stays there; every other tab starts with one's own.
+const CARE_KEY = "swasthyoid.for";
+function caredFor(): string | null {
+  try {
+    return sessionStorage.getItem(CARE_KEY);
+  } catch {
+    return null;
+  }
+}
 
 /** Read a key, after setting it (a string) or removing it (null). Storage may be blocked: then nothing is kept. */
 function store(key: string, value?: string | null): string | null {
@@ -52,11 +70,24 @@ function store(key: string, value?: string | null): string | null {
   }
 }
 
+/** Worth asking for? A browser from before sessionKey has a device id and no answer yet: asked once, then it is known. */
+const maySignIn = (account: Account) => (store(sessionKey(account)) ?? (store(DEVICE_KEY) && store(`swasthyoid.signedOut.${account}`) !== "1" ? "1" : "0")) === "1";
+
+/** This browser's id; a new one starts with no session of either kind. */
+function openDevice(): string {
+  const known = store(DEVICE_KEY);
+  if (known) return known;
+  ACCOUNTS.forEach((account) => store(sessionKey(account), "0"));
+  return store(DEVICE_KEY, crypto.randomUUID()) ?? crypto.randomUUID();
+}
+
 interface Session {
   api: Client;
   claims: Claims | null;
   deviceId: string;
   signIn: (tokens: TokenPair) => void;
+  /** Open the record of someone this patient looks after (their id), or one's own again (null). The caller then leaves the page. */
+  careFor: (dependent: string | null) => void;
   signOut: () => Promise<void>;
   signOutEverywhere: () => Promise<void>;
   expired: boolean; // the session ended (idle, signed out elsewhere, suspended) and could not be renewed
@@ -73,10 +104,22 @@ export function SessionProvider({ transport, initialToken = null, children }:
   { transport: Transport; initialToken?: string | null; children: ReactNode }) {
   const tokenRef = useRef<string | null>(initialToken);
   const [token, setToken] = useState<string | null>(initialToken);
+  const careRef = useRef<string | null>(null); // read by every request, so it changes at once
+  const [caring, setCaring] = useState<string | null>(() => (careRef.current = caredFor()));
+  const careFor = useCallback((dependent: string | null) => {
+    careRef.current = dependent;
+    setCaring(dependent);
+    try {
+      if (dependent) sessionStorage.setItem(CARE_KEY, dependent);
+      else sessionStorage.removeItem(CARE_KEY);
+    } catch {
+      // storage is blocked: a reload then shows one's own record
+    }
+  }, []);
   const [expired, setExpired] = useState(false);
   const [idle, setIdle] = useState(false); // the warning is open
   const [restored, setRestored] = useState<Record<Account, boolean>>({ patient: false, staff: false });
-  const deviceId = useMemo(() => store(DEVICE_KEY) ?? store(DEVICE_KEY, crypto.randomUUID()) ?? crypto.randomUUID(), []);
+  const deviceId = useMemo(openDevice, []);
   const setAccess = useCallback((access: string | null) => {
     tokenRef.current = access;
     setToken(access);
@@ -85,23 +128,26 @@ export function SessionProvider({ transport, initialToken = null, children }:
 
   // One renewal at a time, in this tab (`pending`) and across tabs (navigator.locks): a refresh token works once, and two tabs
   // sending the same one would look like a stolen token and end the session.
-  const pending = useRef<Promise<boolean> | null>(null);
+  const pending = useRef<Partial<Record<Account, Promise<boolean>>>>({});
   const renew = useCallback((account: Account): Promise<boolean> => {
-    if (store(signedOutKey(account)) === "1") return Promise.resolve(false);
+    // a browser that keeps nothing has no answer: it still renews while the page holds a token
+    if (store(sessionKey(account)) === "0" || (!tokenRef.current && !maySignIn(account))) return Promise.resolve(false);
     const run = async () => {
       const response = await transport({ method: "POST", path: "/auth/refresh", body: { device_id: deviceId, account },
                                          headers: { Accept: "application/json", [CSRF_HEADER]: "1" } });
       const access = response.status === 200 ? (response.body as Partial<TokenPair> | null)?.access_token : undefined;
       const role = readClaims(access ?? null)?.role;
+      if (response.status === 401) store(sessionKey(account), "0"); // only a clear no: a server that cannot be reached may say yes later
       if (!access || !role || accountOf(role) !== account) return false;
+      store(sessionKey(account), "1");
       setAccess(access);
       return true;
     };
-    pending.current ??= (typeof navigator !== "undefined" && navigator.locks
+    pending.current[account] ??= (typeof navigator !== "undefined" && navigator.locks
       ? navigator.locks.request(`swasthyoid-refresh-${account}`, run) : run())
       .catch(() => false)
-      .finally(() => { pending.current = null; });
-    return pending.current;
+      .finally(() => { delete pending.current[account]; });
+    return pending.current[account];
   }, [transport, deviceId, setAccess]);
 
   const end = useCallback((account: Account | null) => {
@@ -111,17 +157,19 @@ export function SessionProvider({ transport, initialToken = null, children }:
   }, [setAccess, settle]);
 
   // a 401 on a signed-in request: renew once and send it again; if that fails the session is over, and RequireRole sends the
-  // user to sign in again with a note saying why
+  // user to sign in again with a note saying why. The same when the second step is asked for and this token does not say so
+  // (it is from before the step was switched on): the new one does, and RequireRole then asks for the code
   const api = useMemo(() => createClient(async (request) => {
     const response = await transport(request);
-    if (response.status !== 401 || !request.headers.Authorization) return response;
-    const role = readClaims(tokenRef.current)?.role;
+    const { role, second_factor } = readClaims(tokenRef.current) ?? {};
+    const unsaid = response.status === 403 && !second_factor && (response.body as { code?: string } | null)?.code === "second_factor_required";
+    if ((response.status !== 401 && !unsaid) || !request.headers.Authorization) return response;
     if (role && await renew(accountOf(role)) && tokenRef.current) {
       return transport({ ...request, headers: { ...request.headers, Authorization: `Bearer ${tokenRef.current}` } });
     }
     end(role ? accountOf(role) : null);
     return response;
-  }, () => tokenRef.current), [transport, renew, end]);
+  }, () => tokenRef.current, () => (readClaims(tokenRef.current)?.role === "patient" ? careRef.current : null)), [transport, renew, end]);
 
   const restore = useCallback((account: Account) => {
     if (restored[account] || readClaims(tokenRef.current)) return; // a token that cannot be read counts as none
@@ -130,10 +178,11 @@ export function SessionProvider({ transport, initialToken = null, children }:
 
   const signIn = useCallback((tokens: TokenPair) => {
     const role = readClaims(tokens.access_token)?.role;
-    if (role) store(signedOutKey(accountOf(role)), null);
+    if (role) store(sessionKey(accountOf(role)), "1");
+    careFor(null); // it may be somebody else who signs in
     setAccess(tokens.access_token);
     setExpired(false);
-  }, [setAccess]);
+  }, [setAccess, careFor]);
 
   // The server counts only requests as activity, so reading or typing without one must be reported, or it would end the
   // session before the warning. Any light request does; a refusal ends the session here too.
@@ -179,22 +228,28 @@ export function SessionProvider({ transport, initialToken = null, children }:
   const leave = useCallback(async (path: "/auth/logout" | "/auth/logout-all") => {
     const role = readClaims(tokenRef.current)?.role;
     if (role) {
-      store(signedOutKey(accountOf(role)), "1");
+      store(sessionKey(accountOf(role)), "0");
       settle(accountOf(role));
-      if (role === "patient") forget(); // the offline copy goes with a sign-out by hand, not with the idle one
+      // the offline copy and the reminders on this phone go with a sign-out by hand, not with the idle one
+      if (role === "patient") { dropPush(); forget(); }
     }
     try {
       if (tokenRef.current) await api.request("POST", path);
     } catch {
       // offline or already ended: the token still goes, and it runs out within 15 minutes
     }
+    careFor(null);
     setAccess(null);
-  }, [api, setAccess, settle]);
+  }, [api, setAccess, settle, careFor]);
   const signOut = useCallback(() => leave("/auth/logout"), [leave]);
   const signOutEverywhere = useCallback(() => leave("/auth/logout-all"), [leave]);
-  const value = useMemo(() => ({ api, claims: readClaims(token), deviceId, signIn, signOut, signOutEverywhere, expired, restore,
+  const claims = useMemo(() => {
+    const own = readClaims(token);
+    return own?.role === "patient" && caring ? { ...own, sub: caring, guardian: own.sub } : own;
+  }, [token, caring]);
+  const value = useMemo(() => ({ api, claims, deviceId, signIn, careFor, signOut, signOutEverywhere, expired, restore,
                                  restored }),
-    [api, token, deviceId, signIn, signOut, signOutEverywhere, expired, restore, restored]);
+    [api, claims, deviceId, signIn, careFor, signOut, signOutEverywhere, expired, restore, restored]);
   const { t } = useI18n();
   return (
     <SessionContext.Provider value={value}>
@@ -217,15 +272,15 @@ export function useSession(): Session {
  * the page asked for (a QR link opened before signing in). After a reload it first tries the refresh cookie. */
 export function RequireRole({ role, login }: { role: string | string[]; login: string }) {
   const { claims, restore, restored } = useSession();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const roles = [role].flat();
   const account = accountOf(roles[0]);
   useEffect(() => {
     if (!claims) restore(account);
   }, [claims, account, restore]);
-  if (claims && roles.includes(claims.role)) return <Outlet />;
+  if (claims && roles.includes(claims.role)) return claims.second_factor ? <SecondFactor key={claims.second_factor} step={claims.second_factor} /> : <Outlet />;
   if (!claims && !restored[account]) return <Loading />;
-  return <Navigate to={login} replace state={{ from: pathname }} />;
+  return <Navigate to={login} replace state={{ from: pathname + search }} />;
 }
 
 /** The signed-in user's home page; null when signed out; undefined while a reload still looks for a session in the cookie,

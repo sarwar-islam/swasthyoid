@@ -70,7 +70,10 @@ def append(conn, **fields):
         conn.execute("SELECT pg_advisory_xact_lock(hashtext('audit_logs'))")
         head = conn.execute("SELECT entry_hash FROM audit_logs ORDER BY seq DESC LIMIT 1").fetchone()
         row["id"] = uuid4()
-        row["at"] = conn.execute("SELECT clock_timestamp()").fetchone()[0]  # server time only
+        row["at"], acting = conn.execute("SELECT clock_timestamp(), current_setting('swasthyoid.acting', true)").fetchone()  # server time only
+        guardian, _, dependent = (acting or "").partition(":")
+        if guardian and str(row["actor_id"]) == dependent:  # guardians.act: whoever writes the entry need not know
+            row.update(actor_id=UUID(guardian), actor_role="guardian")
         entry = chain(head[0] if head else GENESIS, _hashable(row))
         row.update(prev_hash=entry["prev_hash"], entry_hash=entry["entry_hash"])
         conn.execute(
@@ -139,5 +142,5 @@ def admin_page(conn, *, action=None, result=None, role=None, limit=PAGE_SIZE):
 def history_for_patient(conn, patient_id):
     """Patient transparency: who did what with this patient's data and when, newest first."""
     cols = ("at", "actor_id", "actor_role", "action", "purpose", "result", "reason", "consent_id")
-    cur = conn.execute(f"SELECT {', '.join(cols)} FROM audit_logs WHERE patient_id = %s ORDER BY seq DESC", [patient_id])
-    return [dict(zip(cols, r)) for r in cur]
+    cur = conn.execute(f"SELECT {', '.join(cols)}, CASE WHEN resource_type = 'document' THEN resource_id END FROM audit_logs WHERE patient_id = %s ORDER BY seq DESC", [patient_id])
+    return [dict(zip((*cols, "document_id"), r)) for r in cur]

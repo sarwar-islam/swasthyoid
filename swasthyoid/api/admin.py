@@ -17,7 +17,7 @@ from swasthyoid import pii
 from swasthyoid.api.deps import Actor, ApiError, client_info, get_conn, idempotent, require
 from swasthyoid.capture import drugcatalog, storage
 from swasthyoid.core import audit
-from swasthyoid.identity import accounts, passwords
+from swasthyoid.identity import accounts, passwords, second_factor
 
 router = APIRouter()
 admin = require("admin")
@@ -137,6 +137,19 @@ async def reset_password(user_id: UUID, request: Request, conn=Depends(get_conn)
         raise ApiError(404, "not_found", "No staff member with this id.")
     except ValueError:
         raise ApiError(422, "weak_password", WEAK)
+    return Response(status_code=204)
+
+
+@router.post("/admin/users/{user_id}/2fa/reset", status_code=204)
+def reset_second_factor(user_id: UUID, request: Request, conn=Depends(get_conn), a: Actor = Depends(admin)):
+    """For a staff member who lost their phone and recovery codes, another admin too; never the admin's own. Their sessions end
+    and they set it up again at the next sign-in."""
+    try:
+        second_factor.reset(conn, user_id, admin=a, **client_info(request))
+    except PermissionError:
+        raise ApiError(403, "own_second_factor", "Another admin must reset your second step.")
+    except LookupError:
+        raise ApiError(404, "not_found", "No staff member with this id.")
     return Response(status_code=204)
 
 

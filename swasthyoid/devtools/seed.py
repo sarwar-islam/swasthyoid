@@ -25,8 +25,9 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from swasthyoid import db
+from swasthyoid.api.m1 import POLICY_VERSION
 from swasthyoid.api.main import app
-from swasthyoid.identity import accounts, passwords
+from swasthyoid.identity import accounts, passwords, second_factor
 from swasthyoid.vitals.readings import BD
 
 V1 = "/api/v1"
@@ -102,18 +103,23 @@ def run(out=print):
         return r.json() if r.content else None
 
     def enter(way, phone, account="staff", **extra):
-        tokens = call("POST", f"/auth/password/{way}", json={"phone": phone, "password": password, "device_id": "seed",
+        tokens = call("POST", f"/auth/password/{way}", json={"phone": phone, "password": password, "device_id": "seed", "policy_version": POLICY_VERSION,
                                                              "account": account, **extra})
         return {"Authorization": f"Bearer {tokens['access_token']}"}
 
-    admin = enter("login", PHONES.admin)
+    def staff(way, phone, **extra):
+        headers = enter(way, phone, **extra)
+        code = second_factor.code_at(call("POST", "/auth/2fa/enrol", headers)["secret"])
+        return {"Authorization": f"Bearer {call('POST', '/auth/2fa/confirm', headers, json={'code': code})['access_token']}"}
+
+    admin = staff("login", PHONES.admin)
     for phone, role, name in ((PHONES.reviewer, "clinical_reviewer", "SYNTH Reviewer One"),
                               (PHONES.reviewer2, "clinical_reviewer", "SYNTH Reviewer Two"),
                               (PHONES.verifier, "verifier", "SYNTH Health Worker")):
         call("POST", "/admin/staff", admin, json={"role": role, "name": name, "phone": phone, "password": password})
-    rule = call("POST", "/rules", enter("login", PHONES.reviewer), json=DEMO_RULE)
-    call("POST", f"/rules/{rule['id']}/approve", enter("login", PHONES.reviewer2))
-    doctor = enter("register", PHONES.doctor, staff={"role": "doctor", "name": "Dr. SYNTH Doctor"})
+    rule = call("POST", "/rules", staff("login", PHONES.reviewer), json=DEMO_RULE)
+    call("POST", f"/rules/{rule['id']}/approve", staff("login", PHONES.reviewer2))
+    doctor = staff("register", PHONES.doctor, staff={"role": "doctor", "name": "Dr. SYNTH Doctor"})
     credential = call("POST", "/credentials", doctor, json={"type": "BMDC", "number": "SYNTH-BMDC-0105"})
     call("POST", f"/credentials/{credential['id']}/document", doctor,
          files={"file": ("credential.jpg", _page(
@@ -167,13 +173,16 @@ def run(out=print):
         call("POST", "/symptoms", patient, json={"symptom_text": "SYNTH headache", "severity": severity, "date": day(ago)})
     call("PUT", "/me/visit-note", patient, json={"text": NOTE})
     me = call("GET", "/me", patient)
+    with db.connect(autocommit=True) as conn:  # whoever is given a staff account sets the second step up on their own phone
+        for (who,) in conn.execute("SELECT id FROM users").fetchall():
+            second_factor.reset(conn, who)
 
     summary = {"health_id": me["health_id"], "phones": vars(PHONES), "password": password, "confirmed_documents": confirmed,
                "document_in_review": waiting}
     out("seed: synthetic accounts created, all with the password below")
     for role, phone in vars(PHONES).items():
         out(f"  {role:10} {phone}")
-    out(f"  password   {password} (synthetic accounts only)")
+    out(f"  password   {password} (synthetic accounts only); staff also set up an authenticator app at the first sign-in")
     out(f"  patient Health ID {me['health_id']}; {len(confirmed)} documents confirmed, 2 waiting in review, "
         f"{len(BP) + len(GLUCOSE)} home readings; one made-up safety rule, no clinical rule")
     return summary

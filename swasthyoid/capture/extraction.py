@@ -50,7 +50,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from swasthyoid import runtime_mode
-from swasthyoid.capture import (crosscheck, documents, drugmatch, extraction_crypto, imaging, ocr, parsers, reading,
+from swasthyoid.capture import (crosscheck, documents, drugmatch, extraction_crypto, imaging, masking, ocr, parsers, reading,
                                 structuring)
 from swasthyoid.core import audit
 
@@ -255,6 +255,23 @@ def _slots(spec, fields):
             yield name, kind, fields, name
 
 
+def _outgoing(conn, doc, pages, own=None):
+    """What leaves the server: copies of this one document's pages, without metadata (EXIF, the place it was taken) and with the lines
+    covered that hold only the patient's name, number or Health ID, when this server's own reading found them (capture/masking.py)."""
+    from swasthyoid import pii  # here, not on top: the OCR child processes load this module and need no keys
+    covers = {}
+    if own is not None:
+        phone, health_id = conn.execute("SELECT phone_enc, health_id FROM patients WHERE id = %s", [doc["patient_id"]]).fetchone()
+        covers = masking.covers(own["checked"]["lines"], pii.decrypt(phone), health_id)
+    return [imaging.strip_metadata(page, covers.get(n, ()))[0] for n, page in enumerate(pages, 1)]
+
+
+def _sent(conn, doc, provider=None):
+    """The audit entry the patient sees in the access history, written before the photos go to that provider."""
+    audit.append(conn, action="cloud_ai.send", result="allow", reason=provider, patient_id=doc["patient_id"], purpose="CLOUD_AI",
+                 resource_type="document", resource_id=doc["id"])
+
+
 def _cloud_ai(conn, doc, pages, spec, fields, ai, threshold, ai_threshold):
     """Send fields below ai_threshold to the cloud AI, only if the patient opted in. An answer
     is judged against the review threshold like any other reading, and never replaces an
@@ -271,11 +288,10 @@ def _cloud_ai(conn, doc, pages, spec, fields, ai, threshold, ai_threshold):
         log.info("cloud_ai: code=skipped reason=%s document=%s",
                  "not_opted_in" if opted_in is not True else "nothing_to_ask", doc["id"])
         return
-    audit.append(conn, action="cloud_ai.send", result="allow", patient_id=doc["patient_id"], purpose="CLOUD_AI",
-                 resource_type="document", resource_id=doc["id"])
+    _sent(conn, doc)
     asked = empty + [s[0] for s in low]
     try:
-        answers = ai(pages, doc["doc_type"], asked)
+        answers = ai(_outgoing(conn, doc, pages), doc["doc_type"], asked)
     except Exception as e:
         # provider error: those fields simply stay for manual entry. A ProviderError's argument is a fixed reason code.
         reason = type(e).__name__ + (f":{e.args[0]}" if type(e).__name__ == "ProviderError" and e.args else "")
@@ -352,7 +368,7 @@ def _organised(read):
 
 def _cloud_read(conn, doc, pages, reader, own=None, transcribe=False):
     """The cloud reading for a patient who opted in (DECISIONS Q5a R3), checked by reading.validate, returned for storing with
-    the extraction. The `cloud_ai.send` audit entry comes first. Logs ids, counts and codes only.
+    the extraction. A `cloud_ai.send` audit entry comes before each provider's first request. Logs ids, counts and codes only.
     With transcribe (a prescription this server can read itself, Q5b) the cloud only copies the text and is compared with
     `own`; otherwise it reads the whole document. A failure leaves `own` as it is, saying so, or None (the fixed fields and
     manual entry then apply)."""
@@ -360,13 +376,10 @@ def _cloud_read(conn, doc, pages, reader, own=None, transcribe=False):
     if opted_in is not True:
         log.info("cloud_ai: code=skipped reason=not_opted_in document=%s", doc["id"])
         return own
-    audit.append(conn, action="cloud_ai.send", result="allow", patient_id=doc["patient_id"], purpose="CLOUD_AI",
-                 resource_type="document", resource_id=doc["id"])
     try:
-        if transcribe:
-            checked, model, name = reader["read"](pages, reading.TRANSCRIBE, lambda raw: _from_transcription(raw, len(pages)))
-        else:
-            checked, model, name = reader["read"](pages, reading.PROMPT, lambda raw: reading.validate(raw, pages=len(pages)))
+        prompt, check = (reading.TRANSCRIBE, lambda raw: _from_transcription(raw, len(pages))) if transcribe \
+            else (reading.PROMPT, lambda raw: reading.validate(raw, pages=len(pages)))
+        checked, model, name = reader["read"](_outgoing(conn, doc, pages, own), prompt, check, functools.partial(_sent, conn, doc))
     except Exception as e:
         log.info("cloud_ai: code=failed document=%s reason=%s", doc["id"], _code_of(e))
         if own is not None:
@@ -383,6 +396,10 @@ def _cloud_read(conn, doc, pages, reader, own=None, transcribe=False):
     if own is None or not _organised(own):  # nothing to compare it with
         return cloud
     first, second = (cloud, own) if _unsure(own) else (own, cloud)
+    if first is cloud:  # the patient's lines were covered on the photo, so only our own reading has them
+        there = {i["label"] for i in checked["items"] if i["category"] == "patient"}
+        checked["items"] += [{**i, "id": f"p{n}"} for n, i in enumerate(own["checked"]["items"], 1)
+                             if i["category"] == "patient" and i["label"] not in there]
     marked = crosscheck.compare(first["checked"], second["checked"])
     first["checked"].update(second={"state": "compared", "differences": marked}, summary=structuring.summary(first["checked"]["items"]))
     log.info("reading: code=compared document=%s first=%s differences=%d", doc["id"], first["provider"], marked)

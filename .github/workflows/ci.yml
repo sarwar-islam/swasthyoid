@@ -40,4 +40,35 @@ jobs:
       - run: npm --prefix web ci
       - run: npm --prefix web test
       - run: npm --prefix web run typecheck
-      - run: npx --prefix web vite build web
+      - run: npm --prefix web run build
+      # the built open pages in the runner's own Chrome: tags, first download, widths, keyboard, accessibility, demo, no internet
+      - run: npm --prefix web run site
+
+  # the main journeys (FRD 1.4) in the runner's own Chrome, against the real API on a throwaway database. Synthetic data only.
+  journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: pip install -e ".[dev]"
+      - run: npm --prefix web ci
+      - run: npm --prefix web run journeys

@@ -17,7 +17,7 @@ def test_one_pass_delivers_the_queue(connect, monkeypatch, capsys):
     n = c3.enqueue(conn, recipient_id=uuid4(), template_id="PLACEHOLDER_TEMPLATE", payload={"synthetic": "SECRET-PAYLOAD"})
     monkeypatch.setattr(notify.db, "connect_worker", lambda: contextlib.nullcontext(conn))
     fired = []
-    monkeypatch.setattr(notify.reminders, "fire_due", fired.append)
+    monkeypatch.setattr(notify.dispatch.reminders, "fire_due", fired.append)
     assert notify.main(["--once"]) == 0
     assert fired == [conn]  # M8: due reminders join the queue on every pass
     assert conn.execute("SELECT status FROM notifications WHERE id = %s", [n["id"]]).fetchone()[0] == "delivered"

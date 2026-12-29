@@ -44,12 +44,28 @@ describe("W1 landing page", () => {
     cleanup();
     vi.stubEnv("VITE_FEATURE_EMERGENCY_ACCESS", "1");
     renderApp("/", { lang: "en" });
-    expect(screen.getByText(/only the emergency card you set up may be seen, and you are told/)).toBeTruthy();
+    expect(screen.getAllByText(/only the emergency card you set up may be seen, and you are told/)).toHaveLength(2); // the promise and the common question
   });
 
   it("the preview's access chip is not coloured as a verification (audit L-04)", () => {
     renderApp("/", { lang: "en" });
     expect(screen.getByText("Viewing with your permission").closest(".chip")!.className).toBe("chip");
+  });
+
+  it("says who runs the site only from the build's settings, and leaves it out of the public site while they are empty", () => {
+    vi.stubEnv("DEV", false);
+    renderApp("/en", { lang: "en" });
+    const about = () => screen.getByRole("region", { name: "About this project" });
+    expect(within(about()).queryByText("Contact")).toBeNull();
+    expect(about().textContent).not.toMatch(/VITE_|\[/);
+    cleanup();
+    vi.stubEnv("VITE_SITE_EMAIL", "synthetic@example.org");
+    vi.stubEnv("VITE_SITE_TEAM", "SYNTH One, design; SYNTH Two, code");
+    renderApp("/en", { lang: "en" });
+    expect(within(about()).getByRole("link", { name: "synthetic@example.org" }).getAttribute("href")).toBe("mailto:synthetic@example.org");
+    expect(within(about()).getByText("SYNTH Two, code")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Apply to be a verifier" }).getAttribute("href")).toBe("/verifier/register");
+    expect(document.body.textContent).not.toContain("SYNTH-DRUG");
   });
 
   it("the developer portal list moved to /portals", () => {

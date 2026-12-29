@@ -6,10 +6,12 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from swasthyoid.capture import documents, extraction
+from swasthyoid.capture import documents, extraction, imaging
 from swasthyoid.tests.authz_matrix.test_caregiver import SCOPES, grant, w  # noqa: F401
 from swasthyoid.tests.test_api_m1 import V1, api, login  # noqa: F401
 from swasthyoid.tests.test_documents import JPEG, PNG, d, upload  # noqa: F401
+
+SENT = imaging.strip_metadata(JPEG)[0]  # what a cloud AI gets: a copy without metadata
 
 SPEC = {"prescription": {"visit_date": "date", "prescriber": "text",
                          "items": [{"name": "text", "amount": "number"}]}}
@@ -206,7 +208,7 @@ def test_with_opt_in_only_low_confidence_fields_go_to_the_cloud_ai_and_it_is_aud
     answers = {"prescriber": high("Synthetic Prescriber"), "items[0].name": low("still unsure"),
                "visit_date": high("01/01/2000")}  # an answer nobody asked for is ignored
     extraction.run_due(x.conn, engine_returning(MIXED), ai_spy(calls, answers), ai_threshold=0.85)
-    assert calls == [([JPEG], "prescription", ["items[0].name", "prescriber"])]
+    assert calls == [([SENT], "prescription", ["items[0].name", "prescriber"])]
     f = stored(x, doc_id)["fields"]
     assert (f["prescriber"]["value"], f["prescriber"]["source"]) == ("Synthetic Prescriber", "cloud_ai")
     assert f["items"][0]["name"]["manual_entry"] is True and f["items"][0]["name"]["source"] == "cloud_ai"
@@ -434,7 +436,8 @@ def test_every_cloud_ai_outcome_leaves_one_log_line_without_content(x, caplog):
 # ---- whole-document reading for an opted-in patient (DECISIONS Q5a R3, docs/PRESCRIPTION_READING_PLAN.md step 3)
 
 def reader_spy(calls, answer=None, fail=False):
-    def read(pages, prompt, check):
+    def read(pages, prompt, check, tell):
+        tell("fake")
         calls.append((pages, prompt))
         if fail:
             raise ConnectionError("provider down")
@@ -453,7 +456,7 @@ def test_an_opted_in_patients_document_is_read_whole_stored_and_audited_and_the_
     doc_id, calls, field_calls = new_doc(x), [], []
     extraction.run_due(x.conn, engine_returning(MIXED), ai_spy(field_calls), ai_threshold=0.85,
                        reader=reader_spy(calls, READ))
-    assert calls == [([JPEG], reading.PROMPT)] and field_calls == []
+    assert calls == [([SENT], reading.PROMPT)] and field_calls == []
     got = reading.latest(x.conn, doc_id)
     assert (got["provider"], got["model"], got["prompt_version"]) == ("synthetic", "synthetic/model:free",
                                                                        reading.PROMPT_VERSION)

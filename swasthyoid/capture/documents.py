@@ -201,19 +201,29 @@ def list_for_patient(conn, patient_id):
 
 def read_image(conn, document_id, n):
     """(content_type, original bytes), or None. Raises Corrupted if the file was altered."""
-    row = conn.execute(
-        "SELECT storage_key, content_type, sha256 FROM document_images WHERE document_id = %s AND n = %s",
+    row = conn.cursor(row_factory=dict_row).execute(
+        "SELECT document_id, storage_key, content_type, sha256 FROM document_images WHERE document_id = %s AND n = %s",
         [document_id, n],
     ).fetchone()
-    if row is None:
-        return None
+    return row and (row["content_type"], original(row))
+
+
+def original(row):
+    """The original bytes of a document_images row. Raises Corrupted if the file is missing or was altered."""
     try:
-        data = storage.get(row[0])
+        data = storage.get(row["storage_key"])
     except Exception as e:  # missing file, or it does not decrypt
-        raise Corrupted(str(document_id)) from e
-    if hashlib.sha256(data).hexdigest() != row[2]:
-        raise Corrupted(str(document_id))
-    return row[1], data
+        raise Corrupted(str(row["document_id"])) from e
+    if hashlib.sha256(data).hexdigest() != row["sha256"]:
+        raise Corrupted(str(row["document_id"]))
+    return data
+
+
+def originals(conn, patient_id):
+    """Every page of every document of this patient, oldest first: what `original` needs, without the files themselves."""
+    return conn.cursor(row_factory=dict_row).execute(
+        "SELECT i.document_id, i.n, i.storage_key, i.content_type, i.sha256, d.doc_type, d.created_at FROM document_images i "
+        "JOIN documents d ON d.id = i.document_id WHERE d.patient_id = %s ORDER BY d.created_at, d.id, i.n", [patient_id]).fetchall()
 
 
 def set_status(conn, document_id, target):

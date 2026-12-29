@@ -17,6 +17,9 @@ CREATE INDEX IF NOT EXISTS documents_patient ON documents (patient_id, status);
 CREATE OR REPLACE FUNCTION documents_guard() RETURNS trigger AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
+        IF being_erased(OLD.patient_id::text) THEN
+            RETURN OLD;
+        END IF;
         RAISE EXCEPTION 'documents cannot be deleted';
     END IF;
     IF (NEW.id, NEW.patient_id, NEW.doc_type, NEW.uploaded_by, NEW.created_at)
@@ -49,7 +52,7 @@ CREATE TABLE IF NOT EXISTS document_images (
 
 DROP TRIGGER IF EXISTS document_images_no_change ON document_images;
 CREATE TRIGGER document_images_no_change BEFORE UPDATE OR DELETE ON document_images
-    FOR EACH ROW EXECUTE FUNCTION append_only();
+    FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS document_images_no_truncate ON document_images;
 CREATE TRIGGER document_images_no_truncate BEFORE TRUNCATE ON document_images
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();
@@ -185,7 +188,7 @@ CREATE TRIGGER extraction_raw_texts_retention AFTER UPDATE OF status ON document
 
 DROP TRIGGER IF EXISTS extractions_no_change ON extractions;
 CREATE TRIGGER extractions_no_change BEFORE UPDATE OR DELETE ON extractions
-    FOR EACH ROW EXECUTE FUNCTION append_only();
+    FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS extractions_no_truncate ON extractions;
 CREATE TRIGGER extractions_no_truncate BEFORE TRUNCATE ON extractions
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();
@@ -222,13 +225,13 @@ CREATE TABLE IF NOT EXISTS verifications (
 
 DROP TRIGGER IF EXISTS document_reviews_no_change ON document_reviews;
 CREATE TRIGGER document_reviews_no_change BEFORE UPDATE OR DELETE ON document_reviews
-    FOR EACH ROW EXECUTE FUNCTION append_only();
+    FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS document_reviews_no_truncate ON document_reviews;
 CREATE TRIGGER document_reviews_no_truncate BEFORE TRUNCATE ON document_reviews
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();
 DROP TRIGGER IF EXISTS verifications_no_change ON verifications;
 CREATE TRIGGER verifications_no_change BEFORE UPDATE OR DELETE ON verifications
-    FOR EACH ROW EXECUTE FUNCTION append_only();
+    FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS verifications_no_truncate ON verifications;
 CREATE TRIGGER verifications_no_truncate BEFORE TRUNCATE ON verifications
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();
@@ -263,7 +266,7 @@ CREATE INDEX IF NOT EXISTS cloud_ai_calls_recent ON cloud_ai_calls (provider, at
 
 DROP TRIGGER IF EXISTS document_readings_no_change ON document_readings;
 CREATE TRIGGER document_readings_no_change BEFORE UPDATE OR DELETE ON document_readings
-    FOR EACH ROW EXECUTE FUNCTION append_only();
+    FOR EACH ROW EXECUTE FUNCTION append_only_until_erased();
 DROP TRIGGER IF EXISTS document_readings_no_truncate ON document_readings;
 CREATE TRIGGER document_readings_no_truncate BEFORE TRUNCATE ON document_readings
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();

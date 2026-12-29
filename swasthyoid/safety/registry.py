@@ -1,8 +1,9 @@
 """M6 rule registry (B5; FRD M6, owner decisions 2026-11-16): versions, approval with four-eyes, rejection.
 
 The registry stores what the clinical reviewer writes; it holds no clinical rule of its own and seeds none. Only an
-`approved` version ever runs (the M6 engine, P3). Engine rule types must fit the strict shapes in definitions.py (D5). The database guard in safety/schema.sql keeps every version's
-content unchanged and allows only draft -> approved | rejected and approved -> superseded.
+`approved` version ever runs (the M6 engine, P3). Content that patients read (first-aid cards) goes through the same steps, and can also be
+withdrawn: approved -> withdrawn, at once and by one reviewer, because taking a text away must never wait. Engine rule types must fit the strict shapes in definitions.py (D5). The database guard in safety/schema.sql keeps every version's
+content unchanged and allows only draft -> approved | rejected, approved -> superseded and, for content, approved -> withdrawn.
 """
 import secrets
 from uuid import uuid4
@@ -12,10 +13,10 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from swasthyoid.core import audit
-from swasthyoid.safety import definitions
+from swasthyoid.safety import definitions, reported
 
 RULE_TYPES = ("ddi", "allergy", "duplicate", "drug_disease", "class_lookback", "vital_threshold", "vital_plausibility",
-              "red_flag", "emergency_message", "triage_guide")
+              "red_flag", "emergency_message", "triage_guide", *definitions.CONTENT_TYPES)
 SEVERITIES = ("contraindicated", "major", "moderate", "minor")
 
 
@@ -24,7 +25,7 @@ class Invalid(Exception):
 
 
 class Conflict(Exception):
-    """args[0]: draft_exists, not_draft or four_eyes."""
+    """args[0]: draft_exists, not_draft, four_eyes or not_published."""
 
 
 def _check(body):
@@ -47,6 +48,11 @@ def _check(body):
             definitions.parse_triage(definition)
         except definitions.Invalid:
             raise Invalid("invalid_rule_definition") from None
+    if rule_type in definitions.CONTENT_TYPES:
+        try:
+            definitions.parse_content(rule_type, definition)
+        except definitions.Invalid:
+            raise Invalid("invalid_content") from None
     if rule_type in definitions.ENGINE_TYPES:  # P3 (D5): the strict shapes the M6 engine reads
         try:
             definitions.parse(rule_type, severity, definition)
@@ -111,6 +117,8 @@ def approve(conn, version_id, *, reviewer):
             [reviewer.id, version_id]).fetchone()
         audit.append(conn, action="rule.approve", result="allow", actor_id=reviewer.id, actor_role=reviewer.role,
                      resource_type="rule", resource_id=version_id)
+        if row["rule_type"] == "allergy":  # its terms are the approved names that patients' own words are matched with
+            reported.mark_due(conn)
         return row
 
 
@@ -128,11 +136,35 @@ def reject(conn, version_id, *, reviewer, reason):
         return row
 
 
+def withdraw(conn, version_id, *, reviewer, reason):
+    """approved -> withdrawn: patients no longer see it. Only content; a safety rule is replaced by a new approved version, never just taken away."""
+    if not isinstance(reason, str) or not reason.strip():
+        raise Invalid("reason_required")
+    with conn.transaction():
+        row = conn.cursor(row_factory=dict_row).execute("SELECT * FROM rules WHERE id = %s FOR UPDATE", [version_id]).fetchone()
+        if row is None:
+            raise LookupError("rule version not found")
+        if row["status"] != "approved" or row["rule_type"] not in definitions.CONTENT_TYPES:
+            raise Conflict("not_published")
+        conn.execute("UPDATE rules SET status = 'withdrawn', withdrawn_by = %s, withdrawn_at = clock_timestamp(), reason = %s WHERE id = %s",
+                     [reviewer.id, reason.strip(), version_id])
+        audit.append(conn, action="rule.withdraw", result="allow", actor_id=reviewer.id, actor_role=reviewer.role,
+                     resource_type="rule", resource_id=version_id, reason="reason_given")
+
+
+def published(conn, rule_type):
+    """The approved versions of one kind of content, as patients read them: {id, version, about, approved_at, ...the definition}."""
+    return [{"id": rule_id, "version": version, "about": {"en": en, "bn": bn}, "approved_at": at, **{k: v for k, v in definition.items() if k != "schema"}}
+            for rule_id, version, en, bn, at, definition in conn.execute(
+                "SELECT rule_id, version, explanation_en, explanation_bn, reviewed_at, definition FROM rules "
+                "WHERE rule_type = %s AND status = 'approved' ORDER BY definition->'title'->>'bn', rule_id", [rule_type]).fetchall()]
+
+
 def listing(conn, rule_type=None):
     """Every version, newest rule first, with the author's and reviewer's names."""
     return conn.cursor(row_factory=dict_row).execute(
-        "SELECT r.*, a.name AS created_by_name, v.name AS reviewed_by_name FROM rules r "
-        "JOIN users a ON a.id = r.created_by LEFT JOIN users v ON v.id = r.reviewed_by "
+        "SELECT r.*, a.name AS created_by_name, v.name AS reviewed_by_name, w.name AS withdrawn_by_name FROM rules r "
+        "JOIN users a ON a.id = r.created_by LEFT JOIN users v ON v.id = r.reviewed_by LEFT JOIN users w ON w.id = r.withdrawn_by "
         "WHERE (%s::text IS NULL OR r.rule_type = %s) ORDER BY r.created_at DESC, r.rule_id, r.version DESC",
         [rule_type, rule_type]).fetchall()
 
@@ -144,4 +176,5 @@ def view(row, names=None):
             "explanation": {"en": row["explanation_en"], "bn": row["explanation_bn"]},
             "created_by_name": row.get("created_by_name") or names.get(row["created_by"]), "created_at": row["created_at"],
             "reviewed_by_name": row.get("reviewed_by_name") or names.get(row["reviewed_by"]),
-            "reviewed_at": row["reviewed_at"], "reason": row["reason"]}
+            "reviewed_at": row["reviewed_at"], "withdrawn_by_name": row.get("withdrawn_by_name"), "withdrawn_at": row["withdrawn_at"],
+            "reason": row["reason"]}

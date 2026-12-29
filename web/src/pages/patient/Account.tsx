@@ -4,28 +4,33 @@ import type { ChangePhoneBody, Me, TokenPair } from "../../api/types";
 import { ErrorNote, Loading } from "../../components/ui";
 import { localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
 import { useLoad, useSession } from "../../session";
+import { DeleteAccount, DeletionNotice } from "./Deletion";
 import { weakPassword } from "./Login";
 
-/** The patient's password and sign-in number. Each needs the current password again. Changing the password signs out every other
+/** The patient's password, sign-in number and deleting the account. Each needs the current password again. Changing the password signs out every other
  * device (api/m1.py). */
 export function Account() {
   const { t } = useI18n();
-  const { api } = useSession();
+  const { api, claims } = useSession();
   const me = useLoad(() => api.request<Me>("GET", "/me"), []);
   return (
     <>
       <h1>{t("account.title")}</h1>
-      <p className="muted">{t("account.intro")}</p>
+      <p className="muted">{t(claims?.guardian ? "fam.accountIntro" : "account.intro")}</p>
       {me.loading ? <Loading lines={2} /> : <ErrorNote error={me.error} onRetry={me.reload} />}
       {me.data && (me.data.has_password
-        ? <><PasswordForm phone={me.data.phone_tail} /><PhoneForm tail={me.data.phone_tail} reload={me.reload} /></>
+        ? <>
+          {me.data.deletion_due_at && <DeletionNotice due={me.data.deletion_due_at} onCancelled={me.reload} />}
+          {!claims?.guardian && <><PasswordForm phone={me.data.phone_tail ?? ""} /><PhoneForm tail={me.data.phone_tail ?? ""} reload={me.reload} /></>}
+          {!me.data.deletion_due_at && <DeleteAccount onAsked={() => { me.reload(); window.scrollTo(0, 0); }} />}
+        </>
         : <p className="card">{t("err.password_not_set")}</p>)}
     </>
   );
 }
 
 /** A wrong current password gets its own words: the sign-in page's text speaks of the number. */
-function Problem({ error }: { error: unknown }) {
+export function Problem({ error }: { error: unknown }) {
   const { t } = useI18n();
   return error instanceof ApiError && error.code === "invalid_password"
     ? <p className="error-note" role="alert">{t("account.wrongCurrent")}</p> : <ErrorNote error={error} />;

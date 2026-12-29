@@ -164,6 +164,12 @@ def close(conn, consent_id, status):
                  [status, consent_id, list(LIVE)])
 
 
+def close_all(conn, patient_id):
+    """The patient's account is to be deleted: their live appointments go (the consents end with core/consent_authz.end_all_of)."""
+    conn.execute("UPDATE appointments SET status = 'cancelled_by_patient', updated_at = clock_timestamp() WHERE patient_id = %s "
+                 "AND status = ANY(%s)", [patient_id, list(LIVE)])
+
+
 def answer(conn, appointment_id, status, *, actor_id, actor_role, **context):
     """Move a live appointment to `status`. The patient is told of what the doctor decided; the doctor sees a cancelled one
     leave the list. A `no` from either side ends the consent at once."""

@@ -17,7 +17,7 @@ describe("UX-1 timeline", () => {
       fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Filter" : "বাছাই" }));
       const all = screen.getAllByRole("article").length;
       expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0); // one per month
-      expect(screen.getAllByText(lang === "en" ? "Event" : "ইভেন্ট", { exact: false, selector: ".id-chip" }).length).toBe(screen.getAllByRole("article").filter((a) => a.id).length);
+      expect(screen.getAllByText(lang === "en" ? "Event" : "ইভেন্ট", { exact: false, selector: ".id-chip" }).length).toBe(container.querySelectorAll("[id^=event-]").length); // each entry, also one on a paper's card
       expect(await axeViolations(container)).toEqual([]);
       fireEvent.click(within(screen.getByRole("group", { name: lang === "en" ? "Show by type" : "ধরন অনুযায়ী দেখান" }))
         .getByLabelText(med));
@@ -43,7 +43,8 @@ describe("UX-1 timeline", () => {
       const input = screen.getByRole("searchbox", { name: box });
       for (const value of queries) {
         fireEvent.change(input, { target: { value } });
-        expect(titles()).toEqual(["event-e-med"]);
+        expect(titles()).toEqual(["event-e-rx"]); // the paper it stands on
+        expect(container.querySelector("#event-e-rx #event-e-med")).toBeTruthy();
       }
       fireEvent.change(input, { target: { value: "document_verified" } }); // an internal code, not on the card
       expect(screen.queryAllByRole("article")).toHaveLength(0);
@@ -57,7 +58,7 @@ describe("UX-1 timeline", () => {
   it("a day number finds that day, not the same digit inside an id or another number", async () => {
     const real = mockTransport();
     const at = (event_id: string, date: string, allergy_text: string) => ({ event_id, event_type: "allergy", date, date_precision: "day",
-      verification_status: "document_verified", source_document_id: "fb2a9c08-6039-4d06-bee6-c384f99d15cd", recorded_at: `${date}T00:00:00Z`,
+      verification_status: "document_verified", source_document_id: `fb2a9c08-6039-4d06-bee6-c384f99d15${date.slice(-2)}`, recorded_at: `${date}T00:00:00Z`,
       version: 1, supersedes: null, payload: { allergy_text } });
     const transport: typeof real = async (r) => (r.path.endsWith("/timeline") ? { status: 200, body: [
       at("139e75fd-0bdd-4122-8a60-c2949b274404", "2026-12-05", "SYNTH-A"), at("53c5698b-3c8f-42e6-a07b-538b1ab19282", "2026-12-15", "SYNTH-B"),
@@ -83,7 +84,7 @@ describe("UX-1 timeline", () => {
     await screen.findAllByRole("article");
     while (screen.queryByRole("button", { name: "Show older" })) fireEvent.click(screen.getByRole("button", { name: "Show older" }));
     const newest = titles();
-    expect(newest.filter(Boolean)).toHaveLength(9);
+    expect(newest.filter(Boolean)).toHaveLength(6); // nine entries, four of them on one paper
     const months = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     const newestMonths = months();
     fireEvent.click(screen.getByRole("button", { name: "Filter" }));
@@ -92,6 +93,43 @@ describe("UX-1 timeline", () => {
     expect(titles()).toEqual([...newest].reverse());
     expect(months()).toEqual([...newestMonths].reverse());
   });
+
+  it("shows only the entries of the dates typed, says so, and never takes a date it cannot read for a filter", async () => {
+    const real = mockTransport();
+    const at = (event_id: string, date: string, date_precision = "day") => ({ event_id, event_type: "allergy", date, date_precision,
+      verification_status: "document_verified", source_document_id: null, recorded_at: "2026-12-01T00:00:00Z", version: 1, supersedes: null, payload: { allergy_text: "SYNTH" } });
+    const transport: typeof real = async (r) => (r.path.endsWith("/timeline") ? { status: 200, body: [
+      at("later", "2027-01-05"), at("nov", "2026-11-08"), at("some-nov", "2026-11-01", "month"), at("oct", "2026-10-31"), at("some-2026", "2026-01-01", "year"), at("old", "2021-03-02")] }
+      : r.path.endsWith("/documents") ? { status: 200, body: [] } : real(r));
+    const { container } = renderApp("/patient/timeline", { lang: "en", signedIn: true, transport });
+    await screen.findAllByRole("article");
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    const between = (from: string, to: string) => {
+      fireEvent.change(screen.getByLabelText("From"), { target: { value: from } });
+      fireEvent.change(screen.getByLabelText("Up to"), { target: { value: to } });
+      return screen.queryAllByRole("article").map((a) => a.id.slice(6)).sort();
+    };
+    const unfiltered = between("", ""); // the oldest months are folded, as always
+    expect(unfiltered).toEqual(["later", "nov", "oct", "some-nov"]);
+    expect(between("08/11/2026", "08/11/2026")).toEqual(["nov", "some-2026", "some-nov"]); // known only to the month or year: it may be that day
+    expect(between("১১/২০২৬", "")).toEqual(["later", "nov", "some-2026", "some-nov"]); // a date to come counts too
+    expect(between("", "10/2026")).toEqual(["oct", "old", "some-2026"]);
+    expect(between("2026", "2026")).toEqual(["nov", "oct", "some-2026", "some-nov"]);
+    expect(between("2027", "2021")).toEqual([]);
+    expect(between("31/02/2026", "")).toEqual(unfiltered);
+    expect(screen.getByRole("alert").textContent).toBe("This date could not be read, so it is not used.");
+    expect(await axeViolations(container)).toEqual([]);
+    fireEvent.focus(screen.getByLabelText("From")); // still typing: no complaint yet
+    expect(screen.queryByRole("alert")).toBeNull();
+    // with the filters closed again, the page still says that it shows only a part
+    between("2021", "2021");
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(screen.getByText("From 2021 · Up to 2021", { selector: "p strong" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show everything" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(between("", "")).toContain("nov");
+    expect((screen.getByLabelText("From") as HTMLInputElement).value).toBe("");
+  }, 15_000);
 
   it("shows a hospital stay as an admission and a discharge, each with its own filter", async () => {
     renderApp("/patient/timeline", { lang: "en", signedIn: true });
@@ -178,7 +216,7 @@ describe("UX-1 landing, profile and records", () => {
       expect(screen.getByText(`•••••••${MOCK_PHONE.slice(-4)}`)).toBeTruthy();
       expect(screen.queryByRole("textbox")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Edit details" : "তথ্য বদলান" }));
-      expect(screen.getAllByRole("textbox").length).toBe(2); // name and date of birth; never the Health ID or the phone
+      expect(screen.getAllByRole("textbox").length).toBe(4); // name, and day, month and year of birth; never the Health ID or the phone
       expect(await axeViolations(container)).toEqual([]);
     });
 
@@ -200,7 +238,7 @@ describe("UX-1 profile editing", () => {
     renderApp("/patient/profile", { lang: "en", signedIn: true, transport: async (r) => { seen.push(r); return inner(r); } });
     fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Synthetic Renamed" } });
-    fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "30/06/1985" } });
+    fireEvent.change(screen.getByLabelText("Day"), { target: { value: "30/06/1985" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Synthetic Renamed")).toBeTruthy();
     expect(screen.getByText("Saved your details.")).toBeTruthy();
@@ -213,9 +251,9 @@ describe("UX-1 profile editing", () => {
     const inner = mockTransport();
     renderApp("/patient/profile", { lang: "en", signedIn: true, transport: async (r) => { seen.push(r.method); return inner(r); } });
     fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
-    fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "31/02/1985" } });
+    fireEvent.change(screen.getByLabelText("Day"), { target: { value: "31/02/1985" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByText(/That date of birth isn.t right/)).toBeTruthy();
     expect(seen).not.toContain("PUT");
   });
 });

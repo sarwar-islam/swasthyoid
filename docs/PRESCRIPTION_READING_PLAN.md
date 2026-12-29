@@ -279,5 +279,5 @@ history: each medicine, and each of its lines with a number, is matched on its o
 
 ### 7.10 Letterhead, medicine cards and near names (owner, 2026-12-25)
 
-DECISIONS Q5d. Sorting is `structuring/2` with `capture/letterhead.py`; the reading item category `unread` holds what nobody could
+DECISIONS Q5d. Sorting is `structuring/3` (2, until 2026-12-29) with `capture/letterhead.py`; the reading item category `unread` holds what nobody could
 read. The set in `tests/evaluation/rx_samples.py` has five made-up letterhead papers more (57 images).

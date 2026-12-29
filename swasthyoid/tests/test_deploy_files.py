@@ -10,11 +10,12 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 def test_csp_hash_matches_the_prerender_script():
     src = (ROOT / "web/scripts/prerender.mjs").read_text(encoding="utf-8")
-    script = re.search(r"<script>(.*?)</script>", src).group(1)
+    script = re.search(r"const before = `<script>(.*?)</script>`", src).group(1)
     pin = "sha256-" + base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     assert pin in (ROOT / "deploy/nginx.conf").read_text(encoding="utf-8")
-    vercel = json.loads((ROOT / "deploy/vercel.json").read_text(encoding="utf-8"))
-    assert any(pin in h["value"] for rule in vercel["headers"] for h in rule["headers"])
+    for name in ("web/vercel.json", "deploy/vercel.json"):
+        vercel = json.loads((ROOT / name).read_text(encoding="utf-8"))
+        assert any(pin in h["value"] for rule in vercel["headers"] for h in rule["headers"]), name
 
 
 def test_the_web_proxy_proves_itself_to_the_api():
@@ -45,8 +46,8 @@ def test_every_web_route_is_served_by_the_hosts():
     routes = set(re.findall(r'<Route path="/([a-z-]+)', app))
     assert {"patient", "doctor"} <= routes
     for name in ("web/vercel.json", "deploy/vercel.json", "deploy/web.conf"):
-        listed = re.search(r"\(([a-z|-]+)\)", (ROOT / name).read_text(encoding="utf-8")).group(1)
-        assert set(listed.split("|")) == routes, name
+        portals, pages = [set(names.split("|")) for names in re.findall(r"\(([a-z-]+(?:\|[a-z-]+)+)\)", (ROOT / name).read_text(encoding="utf-8"))]
+        assert portals | pages == routes and pages == {"bn", "en", "privacy", "terms", "demo"}, name  # app.html is kept out of search, the pages are not
 
 
 def test_code_the_space_runs_never_imports_the_tests():

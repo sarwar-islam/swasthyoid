@@ -16,7 +16,7 @@ const CLOSED = ["expired", "revoked", "declined"];
  * "GET /patients/{patient_id}/timeline"); null when it is not a part of the record. */
 const PARTS: Array<[RegExp, Key]> = [[/summary/, "history.part.summary"], [/timeline/, "history.part.timeline"],
   [/search/, "history.part.search"], [/safety/, "history.part.safety"], [/vital-thresholds/, "history.part.thresholds"],
-  [/document/, "history.part.documents"], [/^cloud_ai\.ask$/, "ask.title"], [/appointment/, "cat.appointment"]];
+  [/document/, "history.part.documents"], [/^cloud_ai\.ask/, "ask.title"], [/appointment/, "cat.appointment"]];
 export const partOf = (action: string): Key | null => PARTS.find(([re]) => re.test(action))?.[1] ?? null;
 
 /** What an entry did. Every audit entry that succeeded has result "allow", also a request and an ended access, and neither of those
@@ -25,14 +25,18 @@ export const outcomeOf = (h: AccessEntry): "allow" | "deny" | "asked" | "ended" 
   h.result !== "allow" ? "deny"
     : /^(consent\.create|caregiver\.request)$/.test(h.action) ? "asked"
     : /^(consent\.(end|expire|revoke|suspend)|appointment\.(declined|cancelled_by_doctor))$/.test(h.action) ? "ended"
-    : h.action === "cloud_ai.send" ? "sent" : h.action === "cloud_ai.ask" ? "told" : "allow";
+    : h.action === "cloud_ai.send" ? "sent" : h.action.startsWith("cloud_ai.ask") ? "told" : "allow";
+
+/** The cloud AI service an entry names (the server's own names for them); an entry from before they were named has none. */
+const SERVICES: Record<string, string> = { gemini: "Google Gemini", cloudflare: "Cloudflare Workers AI", groq: "Groq", openrouter: "OpenRouter" };
 
 /** Repeated entries in a row (same person, same part, same answer, same day) become one line with a count. */
 function fold(entries: AccessEntry[]) {
   const lines: Array<{ entry: AccessEntry; count: number }> = [];
   for (const e of entries) {
     const last = lines[lines.length - 1];
-    if (last && last.entry.actor_id === e.actor_id && outcomeOf(last.entry) === outcomeOf(e) && partOf(last.entry.action) === partOf(e.action)
+    if (last && last.entry.actor_id === e.actor_id && (outcomeOf(e) !== "sent" || last.entry.document_id === e.document_id)
+        && (e.actor_id !== null || last.entry.reason === e.reason) && outcomeOf(last.entry) === outcomeOf(e) && partOf(last.entry.action) === partOf(e.action)
         && last.entry.at.slice(0, 10) === e.at.slice(0, 10)) last.count += 1;
     else lines.push({ entry: e, count: 1 });
   }
@@ -179,7 +183,7 @@ export function ConsentCenter() {
   // "who saw your information" is about other people: the patient's own actions (uploads, approvals) are left out
   // not the patient's own actions, nor the app's own safety checks (a check that could not finish is recorded as "deny"): nobody looked
   const history = useLoad(async () => (await api.request<AccessEntry[]>("GET", "/me/access-history"))
-    .filter((h) => h.actor_id !== claims?.sub && !h.action.startsWith("safety.check.")), []);
+    .filter((h) => h.actor_id !== claims?.sub && h.actor_id !== claims?.guardian && !h.action.startsWith("safety.check.")), []);
   const [revoking, setRevoking] = useState<Consent[] | null>(null); // every active consent of one doctor
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -310,9 +314,10 @@ export function ConsentCenter() {
               const part = partOf(h.action);
               return (
               <li key={`${h.at}-${i}`} className="card row">
-                <span><strong>{outcome === "sent" || outcome === "told" ? t("history.cloudAi") : h.actor_name ?? (h.actor_id ? t("history.someone") : "SwasthyoID")}</strong><br />
+                <span><strong>{outcome === "sent" || outcome === "told" ? [t("history.cloudAi"), SERVICES[h.reason ?? ""]].filter(Boolean).join(": ") : h.actor_name ?? (h.actor_id ? t("history.someone") : "SwasthyoID")}</strong><br />
                   {(part || count > 1) && <>{[part && t(part), count > 1 && t("history.times", { n: formatNumber(count, lang) })].filter(Boolean).join(" · ")}<br /></>}
-                  <span className="muted">{formatDateTime(h.at, lang)}</span></span>
+                  <span className="muted">{formatDateTime(h.at, lang)}</span>
+                  {outcome === "sent" && h.document_id && <><br /><Link className="history-doc" to={`/patient/documents/${h.document_id}`}>{t("history.whichDocument")}</Link></>}</span>
                 <span className={`chip ${outcome === "allow" ? "chip-verified" : outcome === "deny" ? "chip-extraction_failed" : ""}`}>
                   {outcome === "allow" && <CheckCircle2 size={14} aria-hidden="true" />}
                   {outcome === "deny" && <Ban size={14} aria-hidden="true" />}

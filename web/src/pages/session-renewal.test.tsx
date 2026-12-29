@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiRequest, Transport } from "../api/client";
 import { MOCK_PASSWORD, MOCK_PHONE, mockTransport } from "../api/mock";
 import { IDLE_MS, IDLE_WARNING_MS } from "../session";
-import { axeViolations, DOCTOR_TOKEN, PATIENT_TOKEN, renderApp } from "../test-utils";
+import { axeViolations, cameBefore, DOCTOR_TOKEN, PATIENT_TOKEN, renderApp } from "../test-utils";
 
 // W2 (owner decisions a and S8, 2026-11-17): the refresh token is an HttpOnly cookie the page never sees; a refused request
 // renews the access token once, a reload renews it from the cookie, and an idle screen signs out (30 min patient, 15 staff).
@@ -57,7 +57,7 @@ describe("W2 session renewal", () => {
     await signInAsPatient();
     expect(seen.find((r) => r.path === "/auth/password/login")!.headers["X-SwasthyoID-CSRF"]).toBe("1");
     refuseNext = true;
-    const before = refreshes().length; // the sign-in page tried the cookie once
+    const before = refreshes().length;
     fireEvent.click(screen.getAllByRole("link", { name: "Timeline" })[0]);
     expect(await screen.findByRole("heading", { level: 1, name: "Medical history" })).toBeTruthy();
     expect(refreshes()).toHaveLength(before + 1);
@@ -68,6 +68,7 @@ describe("W2 session renewal", () => {
   for (const lang of ["bn", "en"] as const) {
     it(`after a reload the patient stays signed in through the refresh cookie (${lang})`, async () => {
       const { seen, transport } = cookieFor("patient", PATIENT_TOKEN);
+      cameBefore("patient");
       const { container } = renderApp("/patient", { lang, transport });
       expect(await screen.findByText("SID-4827190356")).toBeTruthy();
       const refresh = seen.find((r) => r.path === "/auth/refresh")!;
@@ -78,6 +79,7 @@ describe("W2 session renewal", () => {
   }
 
   it("a doctor's page is restored from the staff cookie, never the patient's", async () => {
+    cameBefore("staff");
     renderApp("/doctor", { lang: "en", transport: cookieFor("staff", DOCTOR_TOKEN).transport });
     expect(await screen.findByRole("button", { name: "Sign out" })).toBeTruthy(); // the doctor's shell, signed in
     cleanup();
@@ -105,6 +107,7 @@ describe("W2 session renewal", () => {
 
   it("after sign-out a reload does not bring the session back, even if the server could not clear the cookie", async () => {
     const { seen, transport } = cookieFor("patient", PATIENT_TOKEN);
+    cameBefore("patient");
     renderApp("/patient/more", { lang: "en", transport });
     fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     fireEvent.click(await screen.findByRole("button", { name: "Yes, sign out" }));

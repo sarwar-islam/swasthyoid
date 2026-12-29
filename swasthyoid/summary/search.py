@@ -56,7 +56,7 @@ def _rows(conn, patient_id, where="", params=()):
 def _snippet(e):
     """The values as written, in the summary's field order (jsonb keeps no key order), then any other field."""
     known = build.FIELDS.get(e["event_type"], ())
-    keys = [k for k in known if k in e["payload"]] + sorted(k for k in e["payload"] if k not in known)
+    keys = [k for k in known if k in e["payload"]] + sorted(k for k in e["payload"] if k not in known and k != "schedule_dose")
     values = (e["payload"][k] for k in keys)
     return " · ".join(str(v).strip() for v in values if isinstance(v, (str, int, float)) and str(v).strip())
 

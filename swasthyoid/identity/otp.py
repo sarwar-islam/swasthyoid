@@ -33,11 +33,10 @@ def _code_hash(phone_hash, kind, ref, code):
     return pii.secret_hash(f"otp:{phone_hash}:{kind}:{ref}:{code}")
 
 
-def create_code(conn, phone, kind, ref="", max_per_ref=None):
+def create_code(conn, phone, kind, ref="", max_per_ref=None, ttl=CODE_TTL):
     """Store a new code for the patient's app to show (waiting_codes). It is returned to nobody, so no caller can leak it.
     Older codes for the same thing stop working. max_per_ref caps codes per reference."""
-    phone = pii.normalize_phone(phone)
-    h = pii.phone_hash(phone)
+    h = pii.stored_hash(phone)
     code = _new_code()
     with conn.transaction():
         recent = conn.execute(
@@ -60,7 +59,7 @@ def create_code(conn, phone, kind, ref="", max_per_ref=None):
         conn.execute(
             "INSERT INTO otp_codes (id, phone_hash, kind, ref, code_hash, code_enc, expires_at) "
             "VALUES (%s, %s, %s, %s, %s, %s, clock_timestamp() + %s)",
-            [uuid4(), h, kind, ref, _code_hash(h, kind, ref, code), pii.encrypt(code), CODE_TTL],
+            [uuid4(), h, kind, ref, _code_hash(h, kind, ref, code), pii.encrypt(code), ttl],
         )
 
 
@@ -69,14 +68,14 @@ def waiting_codes(conn, phone, refs):
     return {ref: (pii.decrypt(sealed), expires_at) for ref, sealed, expires_at in conn.execute(
         "SELECT ref, code_enc, expires_at FROM otp_codes WHERE phone_hash = %s AND ref = ANY(%s) AND code_enc IS NOT NULL "
         "AND used_at IS NULL AND attempts < %s AND expires_at > clock_timestamp()",
-        [pii.phone_hash(phone), refs, MAX_ATTEMPTS])}
+        [pii.stored_hash(phone), refs, MAX_ATTEMPTS])}
 
 
 def verify_code(conn, phone, code, kind, ref="", **who):
     """True once for the right, unexpired code. Every failure is audited, without the phone or the code. `who` adds audit
     context such as actor_id and patient_id."""
     try:
-        h = pii.phone_hash(phone)
+        h = pii.stored_hash(phone)
     except ValueError:
         h = None
     with conn.transaction():

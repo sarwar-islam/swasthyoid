@@ -112,6 +112,8 @@ INBOX_KINDS = {
     "NEW_DEVICE_PLACEHOLDER": "new_device",  # a sign-in from a device new to the account (identity/sessions.py)
     "PASSWORD_CHANGED_PLACEHOLDER": "password_changed",  # from the account page (api/m1.py)
     "PHONE_CHANGED_PLACEHOLDER": "phone_changed",
+    "ACCOUNT_DELETION_PLACEHOLDER": "account_deletion",  # the patient asked for the account to be deleted (erasure.py)
+    "HANDOVER_PLACEHOLDER": "handover",  # to the guardian: the person they looked after has the record now (identity/accounts.py)
     # M13 (P6): a home reading an approved threshold rule called critical or flagged. The text is that rule version's own
     # approved explanation, read when shown. No quiet-hours bypass: there is no approved policy (safeguard 2).
     "VITAL_CRITICAL_PLACEHOLDER": "vital_critical",
@@ -120,6 +122,8 @@ INBOX_KINDS = {
     "APPOINTMENT_DECLINED_PLACEHOLDER": "appointment_declined",
     "APPOINTMENT_CANCELLED_PLACEHOLDER": "appointment_cancelled",
     "REMINDER_PLACEHOLDER": "reminder",  # M8: a clock time the patient picked has come (reminders/service.py fire_due)
+    "REPORTED_ALLERGY_PLACEHOLDER": "reported_allergy",  # an allergy the patient told of fits a medicine on their papers (safety/reported.py)
+    "VACCINE_DATE_PLACEHOLDER": "vaccine_date",  # a date of an approved vaccination schedule has come (vaccines.py); not which one
     "MEDICINE_LOW_PLACEHOLDER": "medicine_low",  # the patient's own count of a medicine reached the number they chose
 }
 INBOX_LIMIT = 100

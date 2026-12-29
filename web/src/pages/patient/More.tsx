@@ -1,5 +1,6 @@
-import { AlarmClock, Bell, BriefcaseMedical, CalendarClock, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, FlaskConical, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, ListChecks, MessageSquareText, NotebookPen, Pill, Siren, Stethoscope, Syringe, UserRound, UserRoundPen, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { AlarmClock, Bell, BriefcaseMedical, CalendarClock, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, FlaskConical, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, ListChecks, MessageSquareText, NotebookPen, Pill, Siren, Stethoscope, Syringe, UserRound, UserRoundPen, Users, type LucideIcon } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import type { FirstAidCard } from "../../api/types";
 import { LanguageToggle, ThemeSelect, useNarrow } from "../../components/Controls";
 import { Sessions } from "../../components/Sessions";
 import { ErrorNote, RowLink, Section } from "../../components/ui";
@@ -7,8 +8,9 @@ import { flags } from "../../flags";
 import { useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
 import { saveFile } from "../../save";
-import { useSession } from "../../session";
-import { SignOut } from "../../shells/Shells";
+import { useLoad, useSession } from "../../session";
+import { OWN_PAGES, SignOut } from "../../shells/Shells";
+import { Problem } from "./Account";
 import { OfflineSetup } from "./Offline";
 
 export interface Tile { to: string; title: Key; desc: Key; icon: LucideIcon; flag?: keyof typeof flags }
@@ -24,7 +26,7 @@ const GROUPS: Array<{ id: string; title: Key; tiles: Tile[] }> = [
     { to: "/patient/symptoms", title: "sym.title", desc: "sym.desc", icon: NotebookPen },
     { to: "/patient/medicines", title: "med.title", desc: "med.desc", icon: Pill },
     { to: "/patient/lab-tests", title: "lt.title", desc: "lt.desc", icon: FlaskConical },
-    { to: "/patient/first-aid", title: "more.firstAid", desc: "more.firstAid.desc", icon: BriefcaseMedical, flag: "firstAid" },
+    { to: "/patient/first-aid", title: "more.firstAid", desc: "more.firstAid.desc", icon: BriefcaseMedical },
     { to: "/patient/emergency", title: "more.emergency", desc: "more.emergency.desc", icon: Siren },
     { to: "/patient/emergency-profile", title: "more.profile", desc: "more.profile.desc", icon: IdCard, flag: "emergencyAccess" },
   ] },
@@ -41,6 +43,7 @@ const GROUPS: Array<{ id: string; title: Key; tiles: Tile[] }> = [
   { id: "me", title: "more.me", tiles: [
     { to: "/patient/inbox", title: "nav.inbox", desc: "more.inbox.desc", icon: Bell },
     { to: "/patient/profile", title: "me.title", desc: "me.desc", icon: UserRound },
+    { to: "/patient/family", title: "fam.title", desc: "fam.desc", icon: Users },
     { to: "/patient/caregiving", title: "more.care", desc: "more.care.desc", icon: HeartHandshake },
     { to: "/patient/account", title: "account.title", desc: "account.desc", icon: KeyRound },
   ] },
@@ -57,12 +60,58 @@ export function TileList({ tiles }: { tiles: Tile[] }) {
   );
 }
 
+/** Both files and every original photo as one ZIP. The server asks for the password again and sends the file itself, never a link. */
+function PhotosExport() {
+  const { t } = useI18n();
+  const { api } = useSession();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [state, setState] = useState<"" | "busy" | "done">("");
+  const [error, setError] = useState<unknown>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (state === "busy") return;
+    setState("busy");
+    setError(null);
+    try {
+      const file = await api.request<Blob>("POST", "/me/export/zip", { body: { current_password: password }, binary: true });
+      saveFile("swasthyoid-export.zip", "application/zip", file);
+      setState("done");
+      setOpen(false);
+    } catch (err) {
+      setError(err);
+      setState("");
+    }
+    setPassword("");
+  };
+  return (
+    <>
+      <p className="muted">{t("more.zip.desc")}</p>
+      {!open ? <button type="button" onClick={() => { setOpen(true); setState(""); }}>{t("more.zip")}</button> : (
+        <form onSubmit={submit}>
+          <div className="field">
+            <label htmlFor="zip-password">{t("account.current")}</label>
+            <input id="zip-password" type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <Problem error={error} />
+          <div className="actions">
+            <button type="submit" className="btn-primary" disabled={state === "busy"}>{t(state === "busy" ? "more.zip.busy" : "more.zip.go")}</button>
+            <button type="button" onClick={() => { setOpen(false); setPassword(""); setError(null); }}>{t("req.cancel")}</button>
+          </div>
+        </form>
+      )}
+      <div role="status">{state === "done" && <p className="ok-note">{t("more.export.done")}</p>}</div>
+    </>
+  );
+}
+
 /** Every page of the patient's app that is not in the bottom bar, in three groups; on a phone also the language, the colours
  * and sign-out, which the top bar has on wide screens. */
 export function More() {
   const { t } = useI18n();
-  const { api } = useSession();
+  const { api, claims } = useSession();
   const narrow = useNarrow();
+  const cards = useLoad(() => api.request<FirstAidCard[]>("GET", "/first-aid"), []); // no way there until a clinician has approved one
   const [exported, setExported] = useState(false);
   const [error, setError] = useState<unknown>(null);
   // W2: the server builds the file; the browser saves it (nothing of it is kept in browser storage)
@@ -80,7 +129,7 @@ export function More() {
     <>
       <h1>{t("more.title")}</h1>
       {narrow && <div className="quick"><LanguageToggle /><ThemeSelect /><SignOut /></div>}
-      {GROUPS.map(({ id, title, tiles }) => <Section key={id} id={`more-${id}`} title={t(title)}><TileList tiles={tiles} /></Section>)}
+      {GROUPS.map(({ id, title, tiles }) => <Section key={id} id={`more-${id}`} title={t(title)}><TileList tiles={tiles.filter(({ to }) => (to !== "/patient/first-aid" || cards.data?.length) && !(claims?.guardian && OWN_PAGES.includes(to)))} /></Section>)}
       <section className="card section" aria-labelledby="account-title">
         <h2 id="account-title">{t("more.account")}</h2>
         <p className="muted">{t("more.export.desc")}</p>
@@ -89,9 +138,9 @@ export function More() {
         <button type="button" onClick={() => download("/me/export/fhir", "swasthyoid-fhir.json")}>{t("more.fhir")}</button>
         {exported && <p className="ok-note" role="status">{t("more.export.done")}</p>}
         <ErrorNote error={error} />
+        <PhotosExport />
       </section>
-      <OfflineSetup />
-      <Sessions />
+      {!claims?.guardian && <><OfflineSetup /><Sessions /></>}
     </>
   );
 }

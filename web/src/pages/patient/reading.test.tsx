@@ -317,7 +317,7 @@ describe("into the history", () => {
     fireEvent.change(await box(), { target: { value: `${CLEAN}\nAllergy: SYNTH-ALLERGEN` } });
     press("Save to patient history");
     const heading = await screen.findByRole("heading", { name: "What goes into the history" });
-    expect(document.activeElement).toBe(heading);
+    await waitFor(() => expect(document.activeElement).toBe(heading)); // an effect moves it, a moment after the heading is there
     expect(sent(seen)).toEqual([`${CLEAN}\nAllergy: SYNTH-ALLERGEN`]);
     expect(confirmed(seen)).toBe(false); // saving the check is not saving to the history
     const panel = within(heading.closest("section")!);
@@ -337,6 +337,14 @@ describe("into the history", () => {
       fireEvent.click(tick);
     }
     expect(button("They match, save").disabled).toBe(false);
+  });
+
+  it("a rule with no medicine's name asks whose it is", async () => {
+    const text = `${CLEAN}\n\n2. [Unclear]\n- How often: As required`;
+    open({ text: { bn: text, en: text } });
+    await box();
+    expect(screen.getByText(/It isn't clear which medicine this belongs to/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^The paper says this/ })).toBeNull();
   });
 
   it("through the mock's server: the confirmed medicine reaches the timeline", async () => {

@@ -6,10 +6,12 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { CommandMenu, type Command } from "../components/CommandMenu";
 import { BoatMark } from "../components/River";
 import { Listen } from "../components/Voice";
+import { CareBar } from "../pages/patient/Family";
 import { OfflineKeeper } from "../pages/patient/Offline";
+import { PHONE_PATH, PushKeeper } from "../pages/patient/PhoneReminders";
 import { ConfirmDialog, Loading } from "../components/ui";
 import { leaveReasons } from "../leave";
-import { LanguageToggle, ThemeSelect, useNarrow } from "../components/Controls";
+import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle, useNarrow } from "../components/Controls";
 import { flags } from "../flags";
 import { useI18n } from "../i18n/i18n";
 import { homeOf, useSession } from "../session";
@@ -111,6 +113,7 @@ function TopBar({ subtitle, commands, patient = false }: { subtitle?: Key; comma
         <div className="controls">{claims && <CommandMenu items={commands} />}<LanguageToggle /><ThemeSelect />{claims && <SignOut />}</div>
       )}
       {patient && <Emergency />}
+      {patient && claims?.guardian && <CareBar key={claims.sub} />}
     </header>
   );
 }
@@ -121,29 +124,44 @@ export function Emergency() {
   return <a className="sos" href="tel:999"><Phone size={18} strokeWidth={2.4} aria-hidden="true" />{t("emergency.bar")}</a>;
 }
 
-export function SkipLink() {
-  const { t } = useI18n();
-  return <a className="skip-link" href="#main">{t("a11y.skip")}</a>;
-}
-
 // the patient's pages for the command menu: the bottom bar, then the More pages (all the patient's own)
 const PATIENT_COMMANDS: Command[] = [
   ...PATIENT_NAV.map(({ to, label }) => ({ to, label })),
   { to: "/patient/appointments", label: "nav.appointments" }, { to: "/patient/ask", label: "ask.title" }, { to: "/patient/summary", label: "hs.title" }, { to: "/patient/records", label: "records.title" },
   { to: "/patient/profile", label: "me.title" }, { to: "/patient/account", label: "account.title" }, { to: "/patient/inbox", label: "nav.inbox" },
-  { to: "/patient/vitals", label: "more.vitals" }, { to: "/patient/trends", label: "tr.title" }, { to: "/patient/check", label: "rc.title" }, { to: "/patient/vaccinations", label: "vac.title" }, { to: "/patient/symptoms", label: "sym.title" }, { to: "/patient/own-history", label: "own.title" }, { to: "/patient/visit-note", label: "vn.title" }, { to: "/patient/medicines", label: "med.title" }, { to: "/patient/lab-tests", label: "lt.title" }, { to: "/patient/reminders", label: "more.reminders" }, { to: "/patient/medicine-log", label: "ml.title" },
-  { to: "/patient/caregiving", label: "more.care" }, { to: "/patient/help", label: "more.help" },
-  ...(flags.firstAid ? [{ to: "/patient/first-aid", label: "more.firstAid" as Key }] : []), { to: "/patient/emergency", label: "more.emergency" },
+  { to: "/patient/vitals", label: "more.vitals" }, { to: "/patient/trends", label: "tr.title" }, { to: "/patient/check", label: "rc.title" }, { to: "/patient/vaccinations", label: "vac.title" }, { to: "/patient/symptoms", label: "sym.title" }, { to: "/patient/own-history", label: "own.title" }, { to: "/patient/visit-note", label: "vn.title" }, { to: "/patient/medicines", label: "med.title" }, { to: "/patient/lab-tests", label: "lt.title" }, { to: "/patient/reminders", label: "more.reminders" }, { to: PHONE_PATH, label: "ph.title" }, { to: "/patient/medicine-log", label: "ml.title" },
+  { to: "/patient/family", label: "fam.title" }, { to: "/patient/caregiving", label: "more.care" }, { to: "/patient/help", label: "more.help" },
+  { to: "/patient/emergency", label: "more.emergency" },
 ];
+
+/** The tab's title is the menu's own word for the page (or for the page it belongs to). */
+function useMenuTitle(pages: Command[]) {
+  const { t } = useI18n();
+  const { pathname } = useLocation();
+  const here = pages.filter(({ to }) => pathname === to || pathname.startsWith(`${to}/`)).sort((a, b) => b.to.length - a.to.length)[0];
+  usePageTitle(here && t(here.label));
+}
+
+/** Pages about the person who signs in, not about a record: closed while somebody else's is open. The server refuses them too. */
+export const OWN_PAGES = ["/patient/caregiving", PHONE_PATH];
+function OwnOnly() {
+  const { t } = useI18n();
+  return <p className="notice">{t("fam.ownOnly")}</p>;
+}
 
 /** Patient app: mobile-first, the 999 call on every screen, a bottom bar of five (a side menu on wide screens). */
 export function PatientShell() {
   const { t } = useI18n();
+  useMenuTitle(PATIENT_COMMANDS);
+  const { claims } = useSession();
+  const { pathname } = useLocation();
   return (
     <div className="shell" data-portal="patient">
       <SkipLink />
-      <TopBar commands={PATIENT_COMMANDS} patient />
-      <main id="main" className="content" tabIndex={-1}><OfflineKeeper /><Listen /><Outlet /></main>
+      <TopBar commands={claims?.guardian ? PATIENT_COMMANDS.filter(({ to }) => !OWN_PAGES.includes(to)) : PATIENT_COMMANDS} patient />
+      <main id="main" className="content" tabIndex={-1}>{/* the offline copy and this phone's reminders are the signed-in person's own; a page of one record never lives on into another's */}
+        {!claims?.guardian && <><OfflineKeeper /><PushKeeper /></>}<Listen />
+        {claims?.guardian && OWN_PAGES.includes(pathname) ? <OwnOnly /> : <Outlet key={claims?.sub} />}</main>
       <nav className="bottom-nav" aria-label={t("a11y.mainNav")}>
         <ul>
           {PATIENT_NAV.map(({ to, label, icon: Icon }) => (
@@ -161,6 +179,7 @@ export function StaffShell({ portal }: { portal: keyof typeof STAFF_NAV }) {
   const { claims } = useSession();
   const { title } = STAFF_NAV[portal];
   const items = visible(STAFF_NAV[portal].items, claims?.role);
+  useMenuTitle(items);
   return (
     <div className="shell" data-portal="staff">
       <SkipLink />

@@ -1,15 +1,15 @@
 import { Activity, ArrowRight, ArrowUp, Camera, Check, ClipboardList, Eye, FileCheck2, FileText, HeartPulse, History, Info, Menu,
   ScrollText, ShieldCheck, Siren, Stethoscope, UserCheck, UserRound } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
 import { BoatMark, Scene } from "../components/River";
-import { LanguageToggle, ThemeSelect } from "../components/Controls";
+import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle } from "../components/Controls";
 import { ProvenanceBadge, StatusChip } from "../components/ui";
 import { flags } from "../flags";
-import { SkipLink } from "../shells/Shells";
 import { useHome } from "../session";
 import { useI18n } from "../i18n/i18n";
 import type { Key } from "../i18n/strings";
+import { missing, site } from "../site";
 
 type Icon = typeof Camera;
 const STEPS: Array<{ title: Key; text: Key; icon: Icon }> = [
@@ -26,6 +26,13 @@ const FEATURES: Array<{ title: Key; text: Key; icon: Icon }> = [
   { title: "cap.vitals.t", text: "land.can.vitals", icon: HeartPulse },
   { title: "cap.history.t", text: "land.yours.history", icon: History },
 ];
+// who may look at a document, and what each of them sees: what the server enforces (docs/FRD.md M1, M3)
+const CHECKERS: Array<{ title: Key; text: Key; icon: Icon }> = [
+  { title: "land.who.you.t", text: "land.who.you", icon: UserRound },
+  { title: "land.who.verifier.t", text: "land.who.verifier", icon: FileCheck2 },
+  { title: "land.who.doctor.t", text: "land.who.doctor", icon: Stethoscope },
+  { title: "land.who.admin.t", text: "land.who.admin", icon: ClipboardList },
+];
 const SECTIONS: Array<{ href: string; label: Key }> = [
   { href: "#how", label: "land.how" }, { href: "#patients", label: "land.forPatients" },
   { href: "#doctors", label: "land.doctors" }, { href: "#yours", label: "land.privacy" },
@@ -41,17 +48,17 @@ function Preview() {
       <ol className="preview-rail">
         <li>
           <span className="tl-category">{t("tl.medication")}</span>
-          <strong lang="en">SYNTH-DRUG-003</strong>
+          <strong>{t("land.sample.medicine")}</strong>
           <ProvenanceBadge value="staff" />
         </li>
         <li>
           <span className="tl-category">{t("tl.lab_result")}</span>
-          <strong lang="en">SYNTH-TEST-A</strong>
+          <strong>{t("land.sample.test")}</strong>
           <ProvenanceBadge value="patient" />
         </li>
         <li className="reported">
           <span className="tl-category">{t("tl.vital_reading")}</span>
-          <strong lang="en">SYNTH-READING-1</strong>
+          <strong>{t("land.sample.reading")}</strong>
           <ProvenanceBadge value="patient_reported" />
         </li>
       </ol>
@@ -67,21 +74,55 @@ function Preview() {
   );
 }
 
+/** Sign in, at once; the signed-in user's own home when a reload has found the session (the sign-in page sends them on until then).
+ * Both labels hold the space, so nothing moves when they change places. */
+function AccountLink({ home, className = "" }: { home: string | null | undefined; className?: string }) {
+  const { t } = useI18n();
+  const [shown, other] = home ? ["land.myPage", "land.login"] as const : ["land.login", "land.myPage"] as const;
+  return <Link className={`${className} either`} to={home ?? "/patient/login"}><span>{t(shown)}</span><span aria-hidden="true">{t(other)}</span></Link>;
+}
+
+/** Who runs the site and how to reach them, from the build's settings (site.ts). */
+function About() {
+  const { t } = useI18n();
+  const operator = site.operator ?? missing("VITE_SITE_OPERATOR"), email = site.email ?? missing("VITE_SITE_EMAIL");
+  const team = site.team.length ? site.team : [missing("VITE_SITE_TEAM")].filter((x) => x !== null);
+  return (
+    <section id="about" className="land-wrap land-section" aria-labelledby="about-title">
+      <h2 id="about-title" className="land-h2">{t("land.about")}</h2>
+      <p className="about-text">{t("land.about.text")}</p>
+      <dl className="about">
+        {operator && <div><dt>{t("land.about.operator")}</dt><dd>{operator}</dd></div>}
+        {team.length > 0 && <div><dt>{t("land.about.team")}</dt>{team.map((person) => <dd key={person}>{person}</dd>)}</div>}
+        {email && <div><dt>{t("land.contact")}</dt><dd>{site.email ? <a href={`mailto:${email}`}>{email}</a> : email}</dd></div>}
+      </dl>
+    </section>
+  );
+}
+
 /** W1, refined: what a first-time visitor sees at `/`. One page in the app's own design system: header, a calm emergency
  * strip, the hero with a demo preview, how it works, what it does, privacy, the two audiences, footer. Every claim is
  * something the code does today; no numbers, badges, certifications or medical claims (owner plan, 2026-11-17). */
-/** Sign in, or the signed-in user's own home. Nothing while a reload still looks for the session, so the wrong one never shows;
- * the space stays, so the header does not move. */
-function AccountLink({ home, className }: { home: string | null | undefined; className?: string }) {
-  const { t } = useI18n();
-  if (home === undefined) return <span className={className} style={{ visibility: "hidden" }} aria-hidden="true">{t("land.login")}</span>;
-  return <Link className={className} to={home ?? "/patient/login"}>{t(home ? "land.myPage" : "land.login")}</Link>;
-}
-
 export function Landing() {
   const home = useHome();
   const { t } = useI18n();
+  usePageTitle(t("land.title"));
   const [menu, setMenu] = useState(false);
+  const top = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const { key } = useLocation();
+  useEffect(() => setMenu(false), [key]); // another page, or another part of this one
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setMenu(false); toggle.current?.focus(); } };
+    const onPointer = (e: PointerEvent) => { if (!top.current?.contains(e.target as Node)) setMenu(false); };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [menu]);
   const [scrolled, setScrolled] = useState(0);
   // reading progress and the back-to-top button; one passive listener, no layout reads beyond the scroll position
   useEffect(() => {
@@ -96,17 +137,18 @@ export function Landing() {
     <div className="shell landing" data-portal="patient">
       <SkipLink />
       <div className="scroll-progress" aria-hidden="true" style={{ "--progress": scrolled } as React.CSSProperties} />
-      <header className="topbar land-top">
+      <header ref={top} className="topbar land-top">
         <Link to={home ?? "/"} className="brand"><BoatMark />{t("app.name")}</Link>
-        <nav id="land-nav" aria-label={t("land.nav")} className={`land-nav${menu ? " open" : ""}`} onClick={() => setMenu(false)}>
-          {SECTIONS.map(({ href, label }) => <a key={href} href={href}>{t(label)}</a>)}
-        </nav>
-        <div className="controls">
-          <LanguageToggle /><ThemeSelect />
-          <AccountLink home={home} className="btn" />
-          <button type="button" className="menu-toggle icon-btn" aria-expanded={menu} aria-controls="land-nav"
-                  onClick={() => setMenu((m) => !m)}><Menu size={20} aria-hidden="true" /><span className="menu-label">{t("land.menu")}</span></button>
+        {/* one row from 1160px; below that the links, the language and the colours are behind the menu button */}
+        <div id="land-menu" className={`land-menu${menu ? " open" : ""}`}>
+          <nav aria-label={t("land.nav")} className="land-nav" onClick={() => setMenu(false)}>
+            {SECTIONS.map(({ href, label }) => <a key={href} href={href}>{t(label)}</a>)}
+          </nav>
+          <div className="controls"><LanguageToggle /><ThemeSelect /></div>
         </div>
+        <AccountLink home={home} className="btn" />
+        <button ref={toggle} type="button" className="menu-toggle icon-btn" aria-expanded={menu} aria-controls="land-menu"
+                onClick={() => setMenu((m) => !m)}><Menu size={20} aria-hidden="true" /><span className="menu-label">{t("land.menu")}</span></button>
       </header>
       <div role="region" aria-label={t("emergency.title")} className="emergency-strip">
         <a href="tel:999"><Siren size={16} aria-hidden="true" />{t("emergency.bar")}</a>
@@ -120,8 +162,9 @@ export function Landing() {
             <p className="lead">{t("land.lead")}</p>
             <div className="actions">
               <Link className="btn btn-primary btn-lg" to="/patient/register">{t("land.create")}<ArrowRight size={18} aria-hidden="true" /></Link>
-              <a className="btn btn-lg" href="#doctors">{t("land.areDoctor")}</a>
+              <Link className="btn btn-lg" to="/demo">{t("land.demo")}</Link>
             </div>
+            <p className="hero-doctor"><a href="#doctors">{t("land.areDoctor")}</a></p>
             <p className="disclaimer"><Info size={16} aria-hidden="true" /><span>{t("land.prototype")}</span></p>
           </div>
           <Preview />
@@ -174,6 +217,19 @@ export function Landing() {
           </div>
         </section>
 
+        <section id="who" className="land-wrap land-section" aria-labelledby="who-title">
+          <h2 id="who-title" className="land-h2">{t("land.who")}</h2>
+          <ul className="features">
+            {CHECKERS.map(({ title, text, icon: PersonIcon }) => (
+              <li key={title}>
+                <span className="feature-icon"><PersonIcon size={20} aria-hidden="true" /></span>
+                <div><h3>{t(title)}</h3><p>{t(text)}</p></div>
+              </li>
+            ))}
+          </ul>
+          <div className="actions"><Link className="btn" to="/verifier/register">{t("land.who.apply")}</Link></div>
+        </section>
+
         <div className="land-wrap land-section audiences">
           <section id="patients" className="card audience" aria-labelledby="patients-title">
             <h2 id="patients-title"><UserRound size={22} aria-hidden="true" /> {t("land.forPatients")}</h2>
@@ -195,6 +251,19 @@ export function Landing() {
             </div>
           </section>
         </div>
+        <section id="faq" className="land-band" aria-labelledby="faq-title">
+          <div className="land-wrap faq">
+            <h2 id="faq-title" className="land-h2">{t("land.faq")}</h2>
+            <details><summary>{t("land.faq.real.q")}</summary><p>{t("land.faq.real")}</p></details>
+            <details><summary>{t("land.faq.see.q")}</summary>
+              <p>{t(flags.emergencyAccess ? "land.yours.consentEmergency" : "land.yours.consent")} {t("land.yours.history")}</p></details>
+            {(["unclear", "advice", "password", "delete"] as const).map((k) => (
+              <details key={k}><summary>{t(`land.faq.${k}.q`)}</summary><p>{t(`land.faq.${k}`)}</p></details>
+            ))}
+          </div>
+        </section>
+
+        <About />
       </main>
 
       {scrolled > 0.25 && (
@@ -210,6 +279,9 @@ export function Landing() {
           </div>
           <nav aria-label={t("land.footerNav")} className="footer-links">
             {SECTIONS.map(({ href, label }) => <a key={href} href={href}>{t(label)}</a>)}
+            <a href="#faq">{t("land.faq")}</a>
+            <a href="#about">{t("land.about")}</a>
+            <Link to="/demo">{t("land.demo")}</Link>
             <AccountLink home={home} />
           </nav>
           <nav aria-label={t("land.staff")} className="footer-links">
@@ -219,7 +291,8 @@ export function Landing() {
             {flags.devPortals && <Link to="/portals">{t("land.dev")}</Link>}
           </nav>
         </div>
-        <p className="land-wrap muted footer-note">{t("land.policy")}</p>
+        <p className="land-wrap muted footer-note"><Link to="/privacy">{t("legal.privacy")}</Link> <Link to="/terms">{t("legal.terms")}</Link>
+          <span>{t("legal.draft")}</span></p>
       </footer>
     </div>
   );

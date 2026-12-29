@@ -182,6 +182,13 @@ def _change_all(conn, where, params, target, action, actor_id):
         return len(ids)
 
 
+def end_all_of(conn, person_id):
+    """This person's account is to be deleted: what others may see of them ends now, and what they may see as a caregiver."""
+    mine = "(patient_id = %s OR grantee_id = %s)"
+    _change_all(conn, f"{mine} AND status = 'pending'", [person_id] * 2, "declined", "decline", person_id)
+    _change_all(conn, f"{mine} AND status IN ('active', 'suspended')", [person_id] * 2, "revoked", "revoke", person_id)
+
+
 def suspend_grantee(conn, grantee_id, *, actor_id):
     """Grantee's credential was suspended: all their active consents stop working."""
     return _change_all(conn, "grantee_id = %s AND status = 'active'", [grantee_id], "suspended", "suspend", actor_id)
