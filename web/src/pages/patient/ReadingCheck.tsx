@@ -241,7 +241,7 @@ function Place({ n, lines, only, onText, onShow, medicine = false }: Edit & { n:
   const { t } = useI18n();
   const line = lines[n];
   const two = DIFFERS.exec(line);
-  const shown = line.replace(UNCLEAR, "").replace(line.startsWith("- ") ? "- " : NUMBER, "").trim();
+  const shown = line.replace(line.startsWith("- ") ? "- " : NUMBER, "").replace(UNCLEAR, "").trim();
   const put = (next: string) => onText(lines.map((x, i) => (i === n ? next : x)).join("\n"));
   const show = onShow(line.startsWith("- ") ? above(lines, n) : shown);
   return (
@@ -258,7 +258,7 @@ function Place({ n, lines, only, onText, onShow, medicine = false }: Edit & { n:
       <Fix line={line} medicine={medicine} onSave={put} />
       <button type="button" aria-label={`${t("reading.removeLine")}: ${shown}`} onClick={() => onText(without(lines, n).join("\n"))}>{t("reading.removeLine")}</button>
       {show && <button type="button" className="btn-link" aria-label={`${t("reading.show")}: ${shown}`} onClick={show}>{t("reading.show")}</button>}
-      {!marked(line) && only.includes(line) && <p className="hint">{t("reading.noOwner")}</p>}
+      {(!shown || (!marked(line) && only.includes(line))) && <p className="hint">{t("reading.noOwner")}</p>}
     </div>
   );
 }

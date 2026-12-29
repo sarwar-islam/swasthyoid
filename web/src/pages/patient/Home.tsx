@@ -8,7 +8,7 @@ import type { Key } from "../../i18n/strings";
 import { useLoad, useSession } from "../../session";
 import { DeletionNotice } from "./Deletion";
 import { Empty, EmergencyInfo, HealthOverview, MedicinesToday, Privacy, RecentPapers, UpcomingVisits } from "./HomeSections";
-import { byDate, currentOf, LOOK, titleOf } from "./Timeline";
+import { byDate, currentOf, LOOK, papersOf, titleOf } from "./Timeline";
 
 const CARE: Array<{ to: string; label: Key; icon: LucideIcon }> = [
   { to: "/patient/vitals", label: "home.care.vitals", icon: HeartPulse },
@@ -32,7 +32,7 @@ export function Home() {
   const toVerify = docs.data?.filter((d) => d.status === "needs_review") ?? [];
   const waiting = consents.data?.filter((c) => c.status === "pending").length ?? 0;
   const unread = notes.data?.filter((n) => !n.read_at).length ?? 0;
-  const recent = currentOf(events.data ?? []).sort((a, b) => byDate(b, a)).slice(0, 4);
+  const recent = papersOf(currentOf(events.data ?? [])).sort((a, b) => byDate(b, a)).slice(0, 4);
   const paper = toVerify[0]; // the paper that waits longest for the patient's eyes comes first
 
   return (
@@ -102,8 +102,8 @@ export function Home() {
         <ul className="rows">
           {recent.map((e) => (
             <li key={e.event_id}>
-              <RowLink to={`/patient/timeline#event-${e.event_id}`} icon={LOOK[e.event_type]} title={<bdi>{titleOf(e) ?? t(`tl.${e.event_type}` as Key)}</bdi>}>
-                <span className="muted">{t(`tl.${e.event_type}` as Key)} · {formatEventDate(e, lang)}</span><br /><ProvenanceBadge value={markOf(e)} chw={byChw(e)} />
+              <RowLink to={`/patient/timeline#event-${e.event_id}`} icon={LOOK[e.event_type]} title={e.paper ? t(e.paper) : <bdi>{titleOf(e) ?? t(`tl.${e.event_type}` as Key)}</bdi>}>
+                <span className="muted">{e.parts ? <bdi>{e.parts.map(titleOf).filter(Boolean).join(", ")}</bdi> : t(`tl.${e.event_type}` as Key)} · {formatEventDate(e, lang)}</span><br /><ProvenanceBadge value={markOf(e)} chw={byChw(e)} />
               </RowLink>
             </li>
           ))}

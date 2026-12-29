@@ -3745,3 +3745,12 @@ password recovery for patients stay out, by the same request.
   records are never merged. **Deletion:** a guardian's own account can be deleted only when each dependent is handed over or also about to be deleted. Reminders and
   vaccination notices go to the guardian's phone and say "a family member", never who. An event the guardian writes still says "told by the patient"; the trail says who wrote it.
   LEGAL-PENDING: who may keep whose record, from what age a person decides alone, and proof of the relationship. At most 10 dependents (an engineering limit).
+
+## One paper, one card (owner decision 2026-12-29)
+
+- **On the timeline, everything read from one document stands on one card**: a prescription with its medicines, a lab report with its tests, a discharge summary with its admission.
+  Only the page groups them (`papersOf` in `web/src/pages/patient/Timeline.tsx`; the doctor's, the caregiver's and the home page use the same): the entries stay separate in the record,
+  because reminders, safety checks, the summary and a citation each use one entry. A search or filter that matches anything on a paper shows the whole paper.
+- **A rule is no medicine** (`structuring.only_rule`): when the words read as a medicine's name are only how to take it ("As required", "1+0+1"), the check page shows a medicine with no
+  name and the rule under it, and the paper cannot be saved until the patient says whose it is or removes it. The code never picks the medicine. A second "as required" below a
+  medicine that already has a rule is marked unclear for the same reason. The stored reading is not changed, and nor is a paper that was already confirmed.

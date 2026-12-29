@@ -17,7 +17,7 @@ describe("UX-1 timeline", () => {
       fireEvent.click(screen.getByRole("button", { name: lang === "en" ? "Filter" : "বাছাই" }));
       const all = screen.getAllByRole("article").length;
       expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0); // one per month
-      expect(screen.getAllByText(lang === "en" ? "Event" : "ইভেন্ট", { exact: false, selector: ".id-chip" }).length).toBe(screen.getAllByRole("article").filter((a) => a.id).length);
+      expect(screen.getAllByText(lang === "en" ? "Event" : "ইভেন্ট", { exact: false, selector: ".id-chip" }).length).toBe(container.querySelectorAll("[id^=event-]").length); // each entry, also one on a paper's card
       expect(await axeViolations(container)).toEqual([]);
       fireEvent.click(within(screen.getByRole("group", { name: lang === "en" ? "Show by type" : "ধরন অনুযায়ী দেখান" }))
         .getByLabelText(med));
@@ -43,7 +43,8 @@ describe("UX-1 timeline", () => {
       const input = screen.getByRole("searchbox", { name: box });
       for (const value of queries) {
         fireEvent.change(input, { target: { value } });
-        expect(titles()).toEqual(["event-e-med"]);
+        expect(titles()).toEqual(["event-e-rx"]); // the paper it stands on
+        expect(container.querySelector("#event-e-rx #event-e-med")).toBeTruthy();
       }
       fireEvent.change(input, { target: { value: "document_verified" } }); // an internal code, not on the card
       expect(screen.queryAllByRole("article")).toHaveLength(0);
@@ -57,7 +58,7 @@ describe("UX-1 timeline", () => {
   it("a day number finds that day, not the same digit inside an id or another number", async () => {
     const real = mockTransport();
     const at = (event_id: string, date: string, allergy_text: string) => ({ event_id, event_type: "allergy", date, date_precision: "day",
-      verification_status: "document_verified", source_document_id: "fb2a9c08-6039-4d06-bee6-c384f99d15cd", recorded_at: `${date}T00:00:00Z`,
+      verification_status: "document_verified", source_document_id: `fb2a9c08-6039-4d06-bee6-c384f99d15${date.slice(-2)}`, recorded_at: `${date}T00:00:00Z`,
       version: 1, supersedes: null, payload: { allergy_text } });
     const transport: typeof real = async (r) => (r.path.endsWith("/timeline") ? { status: 200, body: [
       at("139e75fd-0bdd-4122-8a60-c2949b274404", "2026-12-05", "SYNTH-A"), at("53c5698b-3c8f-42e6-a07b-538b1ab19282", "2026-12-15", "SYNTH-B"),
@@ -83,7 +84,7 @@ describe("UX-1 timeline", () => {
     await screen.findAllByRole("article");
     while (screen.queryByRole("button", { name: "Show older" })) fireEvent.click(screen.getByRole("button", { name: "Show older" }));
     const newest = titles();
-    expect(newest.filter(Boolean)).toHaveLength(9);
+    expect(newest.filter(Boolean)).toHaveLength(6); // nine entries, four of them on one paper
     const months = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     const newestMonths = months();
     fireEvent.click(screen.getByRole("button", { name: "Filter" }));

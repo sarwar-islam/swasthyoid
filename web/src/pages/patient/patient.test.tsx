@@ -225,10 +225,10 @@ describe("M4 timeline", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Filter" }));
     // audit C-05: what the patient checked never carries the verifier's mark, and each can be shown alone
     const [staff, own] = ["Checked by a verifier", "Checked by the patient"];
-    for (const [mark, other] of [[staff, own], [own, staff]]) {
+    for (const [mark, other, count] of [[staff, own, 4], [own, staff, 1]] as const) { // the patient's four are all of one paper
       fireEvent.click(screen.getByLabelText(mark));
       const cards = screen.getAllByRole("article");
-      expect(cards).toHaveLength(4);
+      expect(cards).toHaveLength(count);
       for (const card of cards) {
         expect(within(card).getByText(mark)).toBeTruthy();
         expect(within(card).queryByText(other)).toBeNull();
@@ -243,6 +243,33 @@ describe("M4 timeline", () => {
     expect(reported).toHaveLength(1);
     expect(within(reported[0]).getByText("Patient-reported · not verified")).toBeTruthy();
     expect(within(reported[0]).queryByText(/^Checked by/)).toBeNull();
+  });
+
+  it("one paper is one card: a prescription with its medicines, a lab report with its tests; a match on any shows the whole paper", async () => {
+    const inner = mockTransport();
+    const ev = (event_id: string, event_type: string, source_document_id: string | null, payload: Record<string, string>, n: number, date = "2026-12-29") => ({ event_id, event_type,
+      date, date_precision: "day", verification_status: "document_verified", checked_by: "patient", source_document_id,
+      recorded_at: `2026-12-29T10:00:0${n}Z`, version: 1, supersedes: null, payload });
+    const body = [ev("rx", "prescription", "p", { prescriber_name: "Dr. SYNTH" }, 0), ev("m1", "medication", "p", { name_as_written: "SYNTH-ONE", dose_instruction: "1+0+1" }, 1),
+      ev("m2", "medication", "p", { name_as_written: "SYNTH-TWO" }, 2), ev("fu", "follow_up", "p", { follow_up_date: "2027-01-05" }, 3, "2027-01-05"),
+      ev("t1", "lab_result", "l", { test_name: "SYNTH-TEST-X", result: "5", unit: "mg" }, 4), ev("t2", "lab_result", "l", { test_name: "SYNTH-TEST-Y", result: "6" }, 5),
+      ev("a1", "vaccination", null, {}, 6), ev("a2", "vaccination", null, {}, 7)];
+    renderApp("/patient/timeline", { lang: "en", signedIn: true,
+      transport: async (r) => (r.path.endsWith("/timeline") ? { status: 200, body } : r.path.endsWith("/documents") ? { status: 200, body: [] } : inner(r)) });
+    const paper = await screen.findByRole("article", { name: "Prescription" });
+    expect(screen.getAllByRole("article")).toHaveLength(4); // the two papers, and two entries that came from no paper
+    expect(within(paper).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual(["SYNTH-ONE", "SYNTH-TWO", "Follow-up"]);
+    expect(paper.textContent).toMatch("Dr. SYNTH");
+    expect(paper.textContent).toMatch("1+0+1");
+    expect(within(paper).getAllByText("Checked by the patient")).toHaveLength(1);
+    expect(within(paper).getAllByRole("link", { name: "View prescription" })).toHaveLength(1);
+    expect(paper.querySelector("#event-m2")).toBeTruthy(); // where a citation of one medicine lands
+    const report = screen.getByRole("article", { name: "Lab report" });
+    expect(within(report).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual(["SYNTH-TEST-X", "SYNTH-TEST-Y"]);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "synth-two" } });
+    expect(screen.getAllByRole("article")).toEqual([paper]);
+    expect(within(paper).getByText("SYNTH-ONE")).toBeTruthy();
+    expect(await axeViolations(document.body)).toEqual([]);
   });
 
   it("a verified entry links to its source document", async () => {

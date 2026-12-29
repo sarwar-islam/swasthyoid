@@ -52,7 +52,7 @@ describe("know your medicine", () => {
 
   it("opens from a timeline medicine with its name searched, and never puts the name in an address", async () => {
     const { seen } = open("/patient/timeline");
-    const card = (await screen.findByRole("heading", { name: "SYNTH-DRUG-003" })).closest("article") as HTMLElement;
+    const card = (await screen.findByRole("heading", { name: "SYNTH-DRUG-003" })).closest("li") as HTMLElement;
     const link = within(card).getByRole("link", { name: "What is this medicine?" });
     expect(link.getAttribute("href")).toBe("/patient/medicines");
     fireEvent.click(link);

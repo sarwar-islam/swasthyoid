@@ -339,6 +339,14 @@ describe("into the history", () => {
     expect(button("They match, save").disabled).toBe(false);
   });
 
+  it("a rule with no medicine's name asks whose it is", async () => {
+    const text = `${CLEAN}\n\n2. [Unclear]\n- How often: As required`;
+    open({ text: { bn: text, en: text } });
+    await box();
+    expect(screen.getByText(/It isn't clear which medicine this belongs to/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^The paper says this/ })).toBeNull();
+  });
+
   it("through the mock's server: the confirmed medicine reaches the timeline", async () => {
     const { seen } = open({ text: { bn: CLEAN, en: CLEAN.replace("10/05/2018", "12/11/2026") } }); // a month the timeline does not fold
     await box();

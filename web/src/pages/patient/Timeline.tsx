@@ -40,7 +40,7 @@ const monthLabel = (group: string, lang: "bn" | "en") =>
 /** Text as searched: Bangla digits as ASCII, case, accents' encoding and extra spaces aside. */
 const plain = (s: string) => toAsciiDigits(s.normalize("NFC")).toLowerCase();
 type Dated = Pick<TimelineEvent, "date" | "recorded_at" | "event_id">;
-type Item = TimelineEvent | (Dated & { doc: DocumentView });
+type Item = Shown | (Dated & { doc: DocumentView });
 /** Newest last: the date, then when it was recorded, then the id, so same-day entries keep one order. */
 export const byDate = (a: Dated, b: Dated) =>
   a.date.localeCompare(b.date) || a.recorded_at.localeCompare(b.recorded_at) || a.event_id.localeCompare(b.event_id);
@@ -62,6 +62,22 @@ export const titleOf = (e: TimelineEvent) => {
   return titleKey ? withUnit(titleKey) : null;
 };
 
+/** An entry, or a paper with everything read from it: `paper` is its name, `parts` what stands on it. */
+export type Shown = TimelineEvent & { paper?: Key; parts?: TimelineEvent[] };
+/** One paper, one card: the entries that came from the same document stand together (they stay separate entries in the record,
+ * as reminders and safety checks read them one by one). A document with a single entry is that entry. */
+export const papersOf = (events: TimelineEvent[]): Shown[] => {
+  const byDoc = new Map<string, TimelineEvent[]>();
+  for (const e of events) byDoc.set(e.source_document_id ?? `-${e.event_id}`, [...(byDoc.get(e.source_document_id ?? `-${e.event_id}`) ?? []), e]);
+  return [...byDoc.values()].map((all) => {
+    if (all.length === 1) return all[0];
+    const parts = all.sort((a, b) => a.recorded_at.localeCompare(b.recorded_at)); // as they stand on the paper
+    const own = parts.find((e) => e.event_type === "prescription" || e.event_type === "discharge");
+    if (own) return { ...own, paper: own.event_type === "prescription" ? "tl.prescription" : "doc.discharge_summary", parts: parts.filter((e) => e !== own) };
+    return { ...parts[0], paper: parts.some((e) => e.event_type === "lab_result") ? "doc.lab_report" : "doc.other", parts };
+  });
+};
+
 /** Today in Bangladesh, as an event date. */
 export const dhakaDay = (at: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(at));
 
@@ -79,62 +95,123 @@ function DateLine({ date, precision }: { date: string; precision: string }) {
   );
 }
 
-function EventCard({ event, older, docBase, own }: { event: TimelineEvent; older: TimelineEvent[]; docBase: string | null; own: boolean }) {
+/** What an entry says besides its name: the values the paper or the patient gave, as written. */
+function useFacts(event: TimelineEvent) {
   const { t, lang } = useI18n();
-  const Icon = LOOK[event.event_type];
   const { payload } = event;
-  const category = t(kindKey(event));
   const { titleKey, unitOf, withUnit } = valuesOf(event);
   const rest = Object.keys(payload).filter((k) => k !== titleKey && k !== "facility_name" && k !== "history_kind" && !(k === "unit" && unitOf) && payload[k] !== event.date);
   const named = rest.filter((k) => hasWord(`f.${k}`));
-  const internal = rest.filter((k) => !named.includes(k));
+  return {
+    internal: rest.filter((k) => !named.includes(k)),
+    facts: <>
+      {payload.facility_name && <span><MapPin size={16} aria-hidden="true" /> <bdi>{payload.facility_name}</bdi></span>}
+      {named.map((k) => <span key={k}>{t(`f.${k}` as Key)}: <bdi>{withUnit(k)}</bdi></span>)}
+      {event.event_type === "own_history" && <span>{t("own.dateIsTold")}</span>}
+      {event.version > 1 && <span>{t("tl.corrected", { n: formatNumber(event.version, lang) })}</span>}
+    </>,
+  };
+}
+
+/** "What is this medicine / test?", on the patient's own page. */
+function WhatIsIt({ event }: { event: TimelineEvent }) {
+  const { t } = useI18n();
+  const { payload } = event;
+  // the name goes in the router state, not the address: a URL ends up in logs and history
+  return <>
+    {event.event_type === "medication" && payload.name_as_written && (
+      <Link className="tl-open" to="/patient/medicines" state={{ query: payload.name_as_written }} aria-describedby={`ev-${event.event_id}`}>{t("med.what")}</Link>)}
+    {event.event_type === "lab_result" && payload.test_name && (
+      <Link className="tl-open" to="/patient/lab-tests" state={{ query: payload.test_name }} aria-describedby={`ev-${event.event_id}`}>{t("lt.what")}</Link>)}
+  </>;
+}
+
+function Older({ older }: { older: TimelineEvent[] }) {
+  const { t, lang } = useI18n();
+  return older.length === 0 ? null : (
+    <details className="tl-history">
+      <summary>{t("tl.history")}</summary>
+      <ul className="list">
+        {older.map((o) => (
+          <li key={o.event_id} className="muted">
+            {formatDate(o.recorded_at, lang)}: <bdi>{Object.values(o.payload).join(", ")}</bdi>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+const chipsOf = (internal: string[], { payload }: TimelineEvent) =>
+  internal.map((k) => <span key={k} className="id-chip">{k}: <bdi>{payload[k]}</bdi></span>);
+
+/** One medicine, test or date of a paper, on the paper's card. */
+function PaperPart({ event, older, day, own }: { event: TimelineEvent; older: TimelineEvent[]; day: string; own: boolean }) {
+  const { t, lang } = useI18n();
+  const Icon = LOOK[event.event_type];
+  const title = titleOf(event);
+  const { facts, internal } = useFacts(event);
+  return (
+    <li id={`event-${event.event_id}`} tabIndex={-1} className="tl-part">
+      <Icon size={20} aria-hidden="true" />
+      <div>
+        <h4 id={`ev-${event.event_id}`}>{title ? <bdi>{title}</bdi> : t(kindKey(event))}</h4>
+        <p className="tl-meta">
+          {title && event.event_type === "allergy" && <span>{t(kindKey(event))}</span>}
+          {event.date !== day && <span>{formatEventDate(event, lang)}</span>}
+          {facts}
+        </p>
+        {own && <WhatIsIt event={event} />}
+        <Older older={older} />
+        {internal.length > 0 && <div className="tl-ids muted">{chipsOf(internal, event)}</div>}
+      </div>
+    </li>
+  );
+}
+
+function EventCard({ event, olderOf, docBase, own }: { event: Shown; olderOf: (e: TimelineEvent) => TimelineEvent[]; docBase: string | null; own: boolean }) {
+  const { t } = useI18n();
+  const Icon = event.paper ? FileText : LOOK[event.event_type];
+  const { paper, parts = [] } = event;
+  const headless = parts.some((p) => p.event_id === event.event_id); // a lab report has no entry of its own, only its tests
+  const id = headless ? `paper-${event.source_document_id}` : event.event_id;
+  const category = t(paper ?? kindKey(event));
+  const title = paper ? null : titleOf(event);
+  const { facts, internal } = useFacts(event);
   const verified = event.verification_status === "document_verified";
   const [open, OpenIcon]: [Key, LucideIcon] = event.event_type === "prescription" ? ["tl.openPrescription", FileText]
     : event.event_type === "lab_result" ? ["tl.openReport", ChartColumn]
     : event.event_type === "admission" || event.event_type === "discharge" ? ["tl.openDischarge", FileText] : ["tl.open", FileText];
   return (
-    <article id={`event-${event.event_id}`} tabIndex={-1} className={`card event ${markOf(event)}${event.source_document_id ? " sheet" : ""}`} aria-labelledby={`ev-${event.event_id}`}>
+    <article id={headless ? id : `event-${id}`} tabIndex={-1} className={`card event ${markOf(event)}${event.source_document_id ? " sheet" : ""}`} aria-labelledby={`ev-${id}`}>
       <span className="tl-icon" aria-hidden="true"><Icon size={24} /></span>
       <DateLine date={event.date} precision={event.date_precision} />
       {/* the record's own words, as written; nothing is made up when there is none. Values keep their own digits (owner decision 2026-11-17) */}
-      <h3 id={`ev-${event.event_id}`} className="tl-heading">{titleKey ? <bdi>{withUnit(titleKey)}</bdi> : category}</h3>
+      <h3 id={`ev-${id}`} className="tl-heading">{title ? <bdi>{title}</bdi> : category}</h3>
       <p className="tl-meta">
-        {titleKey && <span>{category}</span>}
-        {payload.facility_name && <span><MapPin size={16} aria-hidden="true" /> <bdi>{payload.facility_name}</bdi></span>}
-        {named.map((k) => <span key={k}>{t(`f.${k}` as Key)}: <bdi>{withUnit(k)}</bdi></span>)}
-        {event.event_type === "own_history" && <span>{t("own.dateIsTold")}</span>}
-        {event.version > 1 && <span>{t("tl.corrected", { n: formatNumber(event.version, lang) })}</span>}
+        {title && <span>{category}</span>}
+        {!headless && facts}
         {verified && !event.source_document_id && <span>{t("tl.sourceUnavailable")}</span>}
       </p>
       <ProvenanceBadge value={markOf(event)} chw={byChw(event)} />
+      {parts.length > 0 && (
+        <ul className="tl-parts">
+          {parts.map((p) => <PaperPart key={p.event_id} event={p} older={olderOf(p)} day={event.date} own={own} />)}
+        </ul>
+      )}
       <div className="tl-links">
         {event.source_document_id && docBase && (
-          <Link className="tl-open" to={`${docBase}/${event.source_document_id}`} aria-describedby={`ev-${event.event_id}`}>
+          <Link className="tl-open" to={`${docBase}/${event.source_document_id}`} aria-describedby={`ev-${id}`}>
             <OpenIcon size={18} aria-hidden="true" />{t(open)}</Link>
         )}
-        {/* the name goes in the router state, not the address: a URL ends up in logs and history */}
-        {own && event.event_type === "medication" && payload.name_as_written && (
-          <Link className="tl-open" to="/patient/medicines" state={{ query: payload.name_as_written }} aria-describedby={`ev-${event.event_id}`}>{t("med.what")}</Link>)}
-        {own && event.event_type === "lab_result" && payload.test_name && (
-          <Link className="tl-open" to="/patient/lab-tests" state={{ query: payload.test_name }} aria-describedby={`ev-${event.event_id}`}>{t("lt.what")}</Link>)}
+        {own && !paper && <WhatIsIt event={event} />}
       </div>
-      {older.length > 0 && (
-        <details className="tl-history">
-          <summary>{t("tl.history")}</summary>
-          <ul className="list">
-            {older.map((o) => (
-              <li key={o.event_id} className="muted">
-                {formatDate(o.recorded_at, lang)}: <bdi>{Object.values(o.payload).join(", ")}</bdi>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      {!headless && <Older older={olderOf(event)} />}
       <details className="tl-more">
         <summary><EllipsisVertical size={20} aria-hidden="true" /><span className="sr-only">{t("tl.details")}</span></summary>
         <div className="tl-ids muted">
-          {internal.map((k) => <span key={k} className="id-chip">{k}: <bdi>{payload[k]}</bdi></span>)}
-          <span className="id-chip">{t("tl.eventId")} <bdi>{event.event_id}</bdi></span>
+          {!headless && chipsOf(internal, event)}
+          {(headless ? parts : [event, ...parts]).map((e) => <span key={e.event_id} className="id-chip">{t("tl.eventId")} <bdi>{e.event_id}</bdi></span>)}
           {event.source_document_id && <span className="id-chip">{t("tl.docId")} <bdi>{event.source_document_id}</bdi></span>}
         </div>
       </details>
@@ -212,8 +289,10 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
   const [from, to] = ENDS.map((k) => partFromDayFirst(range[k])).map((d) => d && known(d));
   // compared as far as both dates are known, so an entry known only to its month is in when a part of that month is
   const inRange = (day: string) => (!from || day.slice(0, from.length) >= from.slice(0, day.length)) && (!to || day.slice(0, to.length) <= to.slice(0, day.length));
-  const entries = current.filter((e) => inRange(known(e)) && (filter === "all" || markOf(e) === filter) && (type === "all" || e.event_type === type)
-    && found([t(`tl.${e.event_type}` as Key), ...Object.values(e.payload)], e.date, [e.event_id, e.source_document_id ?? ""], e.date_precision));
+  const matches = (e: TimelineEvent) => inRange(known(e)) && (filter === "all" || markOf(e) === filter) && (type === "all" || e.event_type === type)
+    && found([t(`tl.${e.event_type}` as Key), ...Object.values(e.payload)], e.date, [e.event_id, e.source_document_id ?? ""], e.date_precision);
+  // a paper is shown whole when anything on it is looked for: half a prescription would look like all of it
+  const entries = papersOf(current).filter((e) => matches(e) || e.parts?.some(matches));
   const waiting = (docs.data ?? []).filter((d) => d.status !== "verified" && d.status !== "rejected")
     .map((doc) => ({ doc, event_id: doc.id, date: dhakaDay(doc.created_at), recorded_at: doc.created_at }));
   const items: Item[] = [...entries, ...waiting.filter(({ doc, date }) => inRange(date) && filter === "all" && (type === "all" || DOC_AS[doc.doc_type] === type)
@@ -311,7 +390,7 @@ export function TimelineView({ patientId, docBase, title = false, own = false }:
               <h2 id={`m-${m}`} className="tl-month-title" tabIndex={-1}>{monthLabel(m, lang)}</h2>
               <div className="tl-rail">
                 {inMonth(m).map((e) => ("doc" in e ? <WaitingCard key={e.event_id} doc={e.doc} date={e.date} />
-                  : <EventCard key={e.event_id} event={e} older={history(e)} docBase={docBase} own={own} />))}
+                  : <EventCard key={e.event_id} event={e} olderOf={history} docBase={docBase} own={own} />))}
               </div>
             </section>
           ))}

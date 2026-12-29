@@ -92,6 +92,23 @@ def _with_name(item):
     return {**item, "label": whole} if whole and (not short or _clean(short).casefold() in _clean(whole).casefold()) else item
 
 
+def _nameless(item):
+    """How to take something ("As required") that a reader took for a medicine: it becomes the rule of a medicine nobody named, so
+    the patient is asked whose it is. The code does not guess, and the stored reading stays as it was."""
+    words = item["label"] or item["original_text"]
+    if item["category"] != "medication" or not words or not structuring.only_rule(words):
+        return item
+    made = _medicine([_clean(words)])
+    out = {**item, **{k: made[k] for k in ("label", "original_text", "status")}, "attributes": dict(item["attributes"])}
+    for name, value in made["attributes"].items():
+        before = out["attributes"].get(name)
+        if not before or not before["original_text"]:
+            out["attributes"][name] = value
+        elif value["original_text"] not in before["original_text"]:
+            _add(out, name, value["original_text"], value["status"])
+    return out
+
+
 def _head(item, lang):
     category, label, text = item["category"], _clean(item["label"] or ""), item["original_text"]
     if category == "medication":
@@ -250,6 +267,8 @@ def _needed(doc_type):
 def _unsettled(item):
     if item["category"] == "doctor":  # only the name goes into the record, not the degrees or the chamber
         return item["status"] in UNSURE
+    if item["category"] == "medication" and structuring.only_rule(item["label"] or item["original_text"] or ""):
+        return True  # a check saved before this rule was known
     return item["status"] in UNSURE or any(a["status"] in UNSURE for name, a in item["attributes"].items() if name != "quantity")
 
 
@@ -362,9 +381,9 @@ def read_items(conn, document_id):
     """What was read from the paper, unverified: the reading's items, or the fixed fields' when it has none."""
     got = reading.latest(conn, document_id)
     if got is not None:
-        return [_with_name(i) for i in got["reading"]["items"]]
+        return [_nameless(_with_name(i)) for i in got["reading"]["items"]]
     last = extraction.latest(conn, document_id)
-    return from_fields(last["fields"], last["raw_text"]) if last else []
+    return [_nameless(i) for i in from_fields(last["fields"], last["raw_text"])] if last else []
 
 
 def last_check(conn, document_id):

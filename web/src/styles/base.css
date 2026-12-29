@@ -408,6 +408,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-2) 0 0
 .tl-meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); margin: 0 0 var(--space-1); overflow-wrap: anywhere; line-height: 1.6; }
 .tl-meta svg { vertical-align: -2px; }
 .tl-meta span + span::before { content: "•"; margin-right: var(--space-2); }
+.tl-parts { list-style: none; margin: var(--space-2) 0; padding: 0; border-top: 1px solid var(--line); }
+.tl-part { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+.tl-part > svg { margin-top: 4px; }
+.tl-part h4 { margin: 0; font-size: 1.05em; line-height: 1.5; overflow-wrap: anywhere; }
 .tl-links { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
 .tl-open { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target); color: var(--accent); font-weight: 600; font-size: .95em; }
 .event .btn-primary { justify-content: center; width: 100%; margin-top: var(--space-2); }
