@@ -1,4 +1,4 @@
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { mockTransport } from "../api/mock";
 import { axeViolations, renderApp } from "../test-utils";
@@ -29,5 +29,21 @@ describe("document page waits for the reader", () => {
       await screen.findByRole("button", { name: lang === "en" ? "Save to patient history" : "ইতিহাসে রাখুন" }, { timeout: 6000 });
       expect(screen.queryByText(waiting)).toBeNull();
     }, 15_000);
+  }
+});
+
+describe("document page when the document does not come", () => {
+  for (const [lang, title, again, save] of [["bn", "নথি", "আবার চেষ্টা করুন", "ইতিহাসে রাখুন"], ["en", "Document", "Try again", "Save to patient history"]] as const) {
+    it(`keeps a heading over the reason, and can be tried again (${lang})`, async () => {
+      const real = mockTransport();
+      let down = true;
+      const transport: typeof real = async (r) => down && r.path.startsWith("/documents/d-review") ? { status: 503, body: { code: "unavailable", message: "synthetic" } } : real(r);
+      const { container } = renderApp("/patient/documents/d-review", { lang, signedIn: true, transport });
+      expect(await screen.findByRole("heading", { level: 1, name: title })).toBeTruthy();
+      expect(await axeViolations(container)).toEqual([]);
+      down = false;
+      fireEvent.click(screen.getByRole("button", { name: again }));
+      expect(await screen.findByRole("button", { name: save })).toBeTruthy();
+    });
   }
 });

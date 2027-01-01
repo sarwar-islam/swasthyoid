@@ -11,7 +11,7 @@ import { useLoad, useSession } from "../../session";
  * security notices (FRD C3): there is no setting to switch them off, only "mark as read". */
 export function Inbox() {
   const { t, lang } = useI18n();
-  const { api } = useSession();
+  const { api, claims } = useSession();
   const list = useLoad(() => api.request<PatientNotification[]>("GET", "/notifications"), []);
   const [error, setError] = useState<unknown>(null);
 
@@ -30,7 +30,7 @@ export function Inbox() {
   const TEXT: Record<Exclude<PatientNotification["kind"], "emergency_access">, Key> = {
     consent_request: "inbox.consent", consent_granted: "inbox.consentGranted",
     assist_request: "inbox.assist", caregiver_request: "inbox.caregiver", caregiver_granted: "inbox.caregiverGranted",
-    new_device: "inbox.newDevice", password_changed: "inbox.passwordChanged", phone_changed: "inbox.phoneChanged", account_deletion: "inbox.accountDeletion", handover: "inbox.handover",
+    new_device: "inbox.newDevice", password_changed: "inbox.passwordChanged", phone_changed: "inbox.phoneChanged", account_deletion: claims?.guardian ? "fam.del.notice" : "inbox.accountDeletion", handover: "inbox.handover",
     reminder: "inbox.reminder", medicine_low: "inbox.medicineLow", vaccine_date: "inbox.vaccineDate", reported_allergy: "inbox.reportedAllergy",
     appointment_approved: "inbox.aptApproved", appointment_declined: "inbox.aptDeclined", appointment_cancelled: "inbox.aptCancelled",
     vital_critical: "vitals.critical", vital_flagged: "vitals.flagged", // M13: the approved rule text follows (P6)

@@ -3797,3 +3797,17 @@ password recovery for patients stay out, by the same request.
 - **First paint:** the small script in `web/scripts/prerender.mjs` sets both before anything is drawn; its CSP hash is in `web/vercel.json`, `deploy/vercel.json`
   and `deploy/nginx.conf`.
 - **Not done:** no person with low vision and no screen reader user has tried it. An accessibility statement (audit L-08) still needs the owner's text.
+
+## What a click through every page changed (2027-01-01)
+
+Every page that is switched on was opened in a real browser against a local server with made-up data, as a patient, a caregiver, a doctor, a verifier, a reviewer and an admin.
+
+- **A sign-out reaches every page of the browser** (`web/src/session.tsx`). Another tab kept the record on its screen, and Back could bring back a whole page that the browser had kept in
+  its memory. Now the other tab ends its session at once, and a page that comes back starts as after a reload: with the session the cookie has now, or none.
+- **A form the server refuses** is answered in the API's own shape (`invalid_request` and the names of the fields), so the page has words for it. FastAPI's own answer has no code and
+  repeats what was typed, a password too.
+- **The ZIP has no `Content-Disposition`**: with it, Internet Download Manager takes the answer away from the page, which then waits in vain. The page names the file itself.
+- **Appointment times that cannot be opened** say why: the end before the start (`slot_end`), or more than 90 days ahead (`slot_too_far`).
+- **Deleting a family member's record** speaks of their record; it said "your account" before.
+- **The audit page's example** is one that finds something: reading a record is stored as `GET /patients/...`, never as `timeline`.
+- **A document that does not come** (a broken address, no internet) keeps a heading over the reason and can be tried again; the page was one red line before.

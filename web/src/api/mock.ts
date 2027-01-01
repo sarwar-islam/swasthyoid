@@ -877,7 +877,9 @@ export function mockTransport(person?: NewDependent & { id: string; health_id: s
       const b = r.body as { date: string; start: string; end: string; minutes: number };
       const [from, to] = [b.start, b.end].map((x) => Date.parse(`${b.date}T${x}:00+06:00`));
       const step = b.minutes * 60_000;
-      if (!(from + step <= to) || ![10, 15, 20, 30, 60].includes(b.minutes) || from > Date.now() + 90 * 86_400_000) return error(422, "invalid_request", "Check the times.");
+      if (!from || !to || ![10, 15, 20, 30, 60].includes(b.minutes)) return error(422, "invalid_request", "Check the times.");
+      if (to - from < step) return error(422, "slot_end", "The end must be at least one slot after the start.");
+      if (from > Date.now() + 90 * 86_400_000) return error(422, "slot_too_far", "Slots can be opened up to 90 days ahead.");
       const starts = Array.from({ length: Math.floor((to - from) / step) }, (_, i) => from + i * step).filter((x) => x > Date.now());
       if (!starts.length) return error(422, "slot_in_past", "This time has passed.");
       if (s.slots.some((x) => x.doctor_id === doctor.id && Date.parse(x.starts_at) < starts.at(-1)! + step && Date.parse(x.ends_at) > starts[0])) {

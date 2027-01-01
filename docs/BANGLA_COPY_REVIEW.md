@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1808 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1822 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -13,7 +13,7 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1808 strings).
 
 ## Groups
 
-[`app`](#app) (2) · [`a11y`](#a11y) (2) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (11) · [`land`](#land) (78) · [`legal`](#legal) (6) · [`demo`](#demo) (2) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`idle`](#idle) (3) · [`common`](#common) (9) · [`home`](#home) (51) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`tl`](#tl) (52) · [`prov`](#prov) (4) · [`reviewer`](#reviewer) (1) · [`notFound`](#notFound) (2) · [`crash`](#crash) (3) · [`problem`](#problem) (1) · [`portal`](#portal) (10) · [`login`](#login) (43) · [`err`](#err) (102) · [`more`](#more) (30) · [`sessions`](#sessions) (8) · [`nav`](#nav) (20) · [`cmd`](#cmd) (8) · [`logout`](#logout) (4) · [`hs`](#hs) (17) · [`vac`](#vac) (20) · [`sym`](#sym) (16) · [`told`](#told) (15) · [`own`](#own) (23) · [`ml`](#ml) (9) · [`vn`](#vn) (10) · [`tr`](#tr) (14) · [`rc`](#rc) (27) · [`2fa`](#2fa) (30) · [`vitals`](#vitals) (36) · [`apt`](#apt) (29) · [`dapt`](#dapt) (27) · [`inbox`](#inbox) (27) · [`cat`](#cat) (9) · [`consent`](#consent) (38) · [`ask`](#ask) (24) · [`history`](#history) (18) · [`say`](#say) (9) · [`listen`](#listen) (3) · [`off`](#off) (24) · [`capture`](#capture) (21) · [`q`](#q) (5) · [`docpage`](#docpage) (11) · [`verify`](#verify) (9) · [`reading`](#reading) (94) · [`f`](#f) (27) · [`cloud`](#cloud) (3) · [`me`](#me) (10) · [`records`](#records) (3) · [`account`](#account) (15) · [`del`](#del) (14) · [`triage`](#triage) (8) · [`pc`](#pc) (5) · [`med`](#med) (26) · [`lt`](#lt) (8) · [`vf`](#vf) (19) · [`firstAid`](#firstAid) (2) · [`rem`](#rem) (31) · [`ph`](#ph) (56) · [`push`](#push) (11) · [`stk`](#stk) (10) · [`cal`](#cal) (4) · [`profile`](#profile) (20) · [`bg`](#bg) (13) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (7) · [`ws`](#ws) (6) · [`sum`](#sum) (23) · [`chk`](#chk) (20) · [`srch`](#srch) (4) · [`al`](#al) (18) · [`cred`](#cred) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`rule`](#rule) (49) · [`card`](#card) (12) · [`content`](#content) (2) · [`fam`](#fam) (39) · [`over`](#over) (9) · [`vs`](#vs) (25) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (24) · [`staff`](#staff) (15) · [`role`](#role) (6) · [`met`](#met) (33) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`th`](#th) (13)
+[`app`](#app) (2) · [`a11y`](#a11y) (10) · [`lang`](#lang) (2) · [`theme`](#theme) (4) · [`emergency`](#emergency) (11) · [`land`](#land) (78) · [`legal`](#legal) (6) · [`demo`](#demo) (2) · [`cap`](#cap) (8) · [`aud`](#aud) (6) · [`idle`](#idle) (3) · [`common`](#common) (9) · [`home`](#home) (51) · [`doc`](#doc) (4) · [`status`](#status) (6) · [`tl`](#tl) (52) · [`prov`](#prov) (4) · [`reviewer`](#reviewer) (1) · [`notFound`](#notFound) (2) · [`crash`](#crash) (3) · [`problem`](#problem) (1) · [`portal`](#portal) (10) · [`login`](#login) (43) · [`err`](#err) (105) · [`more`](#more) (30) · [`sessions`](#sessions) (8) · [`nav`](#nav) (20) · [`cmd`](#cmd) (8) · [`logout`](#logout) (4) · [`hs`](#hs) (17) · [`vac`](#vac) (20) · [`sym`](#sym) (16) · [`told`](#told) (15) · [`own`](#own) (23) · [`ml`](#ml) (9) · [`vn`](#vn) (10) · [`tr`](#tr) (14) · [`rc`](#rc) (27) · [`2fa`](#2fa) (30) · [`vitals`](#vitals) (36) · [`apt`](#apt) (29) · [`dapt`](#dapt) (27) · [`inbox`](#inbox) (27) · [`cat`](#cat) (9) · [`consent`](#consent) (38) · [`ask`](#ask) (24) · [`history`](#history) (18) · [`say`](#say) (9) · [`listen`](#listen) (3) · [`off`](#off) (24) · [`capture`](#capture) (21) · [`q`](#q) (5) · [`docpage`](#docpage) (11) · [`verify`](#verify) (9) · [`reading`](#reading) (95) · [`f`](#f) (27) · [`cloud`](#cloud) (3) · [`me`](#me) (10) · [`records`](#records) (3) · [`account`](#account) (15) · [`del`](#del) (14) · [`triage`](#triage) (8) · [`pc`](#pc) (5) · [`med`](#med) (26) · [`lt`](#lt) (8) · [`vf`](#vf) (19) · [`firstAid`](#firstAid) (2) · [`rem`](#rem) (45) · [`ph`](#ph) (56) · [`push`](#push) (14) · [`stk`](#stk) (10) · [`cal`](#cal) (4) · [`profile`](#profile) (20) · [`bg`](#bg) (13) · [`dstatus`](#dstatus) (7) · [`req`](#req) (15) · [`open`](#open) (3) · [`bar`](#bar) (7) · [`ws`](#ws) (6) · [`sum`](#sum) (23) · [`chk`](#chk) (20) · [`srch`](#srch) (4) · [`al`](#al) (19) · [`cred`](#cred) (11) · [`dview`](#dview) (1) · [`care`](#care) (22) · [`rule`](#rule) (49) · [`card`](#card) (12) · [`content`](#content) (2) · [`fam`](#fam) (49) · [`over`](#over) (9) · [`vs`](#vs) (25) · [`bgr`](#bgr) (16) · [`cr`](#cr) (19) · [`catalog`](#catalog) (16) · [`audit`](#audit) (24) · [`staff`](#staff) (15) · [`role`](#role) (6) · [`met`](#met) (33) · [`qr`](#qr) (8) · [`pqr`](#pqr) (12) · [`th`](#th) (13)
 
 ## app
 
@@ -488,6 +488,8 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1808 strings).
 | `err.invalid_dob` | জন্ম তারিখ ঠিক নেই। ১৯০০ সাল থেকে আজকের মধ্যে একটি তারিখ দিন। | That date of birth isn't right. Enter a date from 1900 to today. |  |
 | `err.slot_overlap` | এই সময়ের মধ্যে আপনার আগে থেকেই সময় খোলা আছে। | You already have times open in this period. |  |
 | `err.slot_in_past` | এই সময় পেরিয়ে গেছে। | This time has already passed. |  |
+| `err.slot_end` | শেষের সময় শুরুর পরে দিন, অন্তত একজন রোগীর সময় রেখে। | The end must come after the start, with room for at least one patient. |  |
+| `err.slot_too_far` | সর্বোচ্চ ৯০ দিন পরের তারিখ দেওয়া যায়। | You can open times at most 90 days ahead. |  |
 | `err.slot_taken` | এই সময়টি আরেকজন নিয়ে ফেলেছেন। অন্য সময় বেছে নিন। | Someone else has taken this time. Please pick another. |  |
 | `err.slot_not_open` | এই সময়টি আর খালি নেই। অন্য সময় বেছে নিন। | This time is no longer open. Please pick another. |  |
 | `err.already_booked` | এই ডাক্তারের কাছে আপনার একটি অনুরোধ বা অ্যাপয়েন্টমেন্ট আগে থেকেই আছে। | You already have a request or an appointment with this doctor. |  |
@@ -1274,6 +1276,7 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1808 strings).
 | `reading.fixHint` | দিনে কতবার আর কতদিন একসাথে লেখা যায়, যেমন: ১+০+১ ৭ দিন | How often and for how long can go together, for example: 1+0+1 7 days |  |
 | `reading.fixDone` | এটাই ঠিক | This is right |  |
 | `reading.removeLine` | মুছে দিন | Remove |  |
+| `reading.toAdvice` | এটি সাধারণ পরামর্শ | This is general advice |  |
 | `reading.show` | ছবিতে দেখুন | See it on the photo |  |
 | `reading.noOwner` | এটি কোন ওষুধের, তা বোঝা যাচ্ছে না। উপরের লেখায় ওষুধের নামের ঠিক নিচে রাখুন। | It isn't clear which medicine this belongs to. Put it right under its medicine in the text above. |  |
 | `reading.addDate` | তারিখ লিখুন | Write the date |  |
@@ -1905,6 +1908,7 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1808 strings).
 | `al.acknowledged` | স্বীকার করা হয়েছে | Acknowledged |  |
 | `al.overridden` | উপেক্ষা করা হয়েছে · কারণ: {reason} | Overridden · reason: {reason} |  |
 | `al.allPatients` | এই সেশনে খোলা রোগীদের সতর্কতা | Alerts for patients opened in this session |  |
+| `al.noneOpen` | নিরাপত্তা তথ্য দেখার সম্মতিসহ কোনো রোগী এখন খোলা নেই। সম্মতি চাইতে যান: | No patient is open now whose consent covers safety information. Ask for consent here: |  |
 
 ## cred
 
@@ -2076,6 +2080,16 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1808 strings).
 | `fam.done` | ঠিক আছে | Done |  |
 | `fam.ownOnly` | এই পাতাটি শুধু আপনার নিজের জন্য। দেখতে হলে নিজের রেকর্ডে ফিরুন। | This page is only about you. Go back to your own record to see it. |  |
 | `fam.accountIntro` | তাঁর আলাদা পাসওয়ার্ড বা নম্বর নেই। এখান থেকে শুধু তাঁর রেকর্ড মুছে ফেলা যায়। | They have no password or number of their own. Here you can only delete their record. |  |
+| `fam.del.title` | তাঁর রেকর্ড মুছে ফেলা | Delete their record |  |
+| `fam.del.intro` | তাঁর রেকর্ড স্থায়ীভাবে মুছে ফেলতে পারেন। আপনার নিজের রেকর্ড যেমন আছে তেমনই থাকবে। | You can delete their record for good. Your own record stays as it is. |  |
+| `fam.del.nowBody` | তাঁর তথ্য দেখার সব অনুমতি শেষ হবে, শুধু আপনি দেখতে পাবেন। তাঁর অ্যাপয়েন্টমেন্ট বাতিল হবে, আর ওষুধের রিমাইন্ডার থামবে। | Everyone's permission to see their record ends; only you can still see it. Their appointments are cancelled, and their medicine reminders stop. |  |
+| `fam.del.afterBody` | তাঁর সব রেকর্ড আর নথির ছবি স্থায়ীভাবে মুছে যাবে। তখন আর ফেরত আনা যাবে না। এর আগে যেকোনো দিন তাঁর রেকর্ড খুলে সিদ্ধান্ত বদলাতে পারবেন। | Everything in their record and their document photos are deleted for good. They can't be brought back then. Until that day you can open their record and change your mind. |  |
+| `fam.del.kept` | শুধু একটি জিনিস থাকবে: কে কখন তথ্য দেখেছেন তার খাতা। সেখানে তাঁর নাম নেই, আছে শুধু একটি এলোমেলো চিহ্ন। | One thing stays: the log of who looked at a record and when. It does not have their name, only a random mark. |  |
+| `fam.del.exportFirst` | আগে তাঁর তথ্যের একটি ফাইল রেখে দিন: | Keep a file of their data first: |  |
+| `fam.del.sure` | বুঝেছি, {days} দিন পর তাঁর সব তথ্য মুছে যাবে | I understand that all their data is deleted after {days} days |  |
+| `fam.del.waiting` | তাঁর রেকর্ড {date} তারিখে মুছে যাবে | Their record will be deleted on {date} |  |
+| `fam.del.cancel` | মুছবেন না, রেকর্ডটি রাখুন | Don't delete, keep the record |  |
+| `fam.del.notice` | তাঁর রেকর্ড মুছে ফেলার অনুরোধ করা হয়েছে। আপনি না করে থাকলে এখনই তাঁর অ্যাকাউন্ট পাতায় গিয়ে বাতিল করুন, আর নিজের পাসওয়ার্ড বদলান। | Deletion of their record was requested. If that wasn't you, go to their account page now, stop it, and change your own password. |  |
 
 ## over
 
@@ -2196,7 +2210,7 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1808 strings).
 | `audit.broken` | হ্যাশ চেইন ভাঙা, এন্ট্রি {id} থেকে। এখনই তদন্ত করুন। | The hash chain is broken from entry {id}. Investigate now. |  |
 | `audit.filters` | অডিট ছাঁকনি | Audit filters |  |
 | `audit.action` | কাজের নাম শুরু হয় | Action starts with |  |
-| `audit.actionHint` | যেমন timeline বা rule | For example timeline or rule |  |
+| `audit.actionHint` | যেমন rule, auth বা GET /patients (রেকর্ড দেখা) | For example rule, auth or GET /patients (reading a record) |  |
 | `audit.result` | ফল | Result |  |
 | `audit.role` | ভূমিকা | Role |  |
 | `audit.any` | যেকোনো | Any |  |

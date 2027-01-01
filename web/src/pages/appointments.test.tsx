@@ -99,6 +99,20 @@ describe("appointments", () => {
     expect((await screen.findByLabelText<HTMLInputElement>(/Health ID/)).value).toBe(MOCK_OTHERS.full.health_id);
   });
 
+  it("says what is wrong with times that cannot be opened", async () => {
+    renderApp("/doctor/appointments", { lang: "en", token: DOCTOR_TOKEN });
+    const day = (ahead: number) => new Date(Date.now() + ahead * 86_400_000).toISOString().slice(0, 10);
+    for (const [date, from, to, why] of [[day(5), "15:00", "14:00", /The end must come after the start/], [day(5), "15:00", "15:05", /The end must come after the start/],
+      [day(-3), "15:00", "16:00", /This time has already passed/], [day(200), "15:00", "16:00", /at most 90 days ahead/]] as const) {
+      fireEvent.change(await screen.findByLabelText("Date"), { target: { value: date } });
+      fireEvent.change(screen.getByLabelText("From"), { target: { value: from } });
+      fireEvent.change(screen.getByLabelText("To"), { target: { value: to } });
+      await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Open these times" }).disabled).toBe(false));
+      click("Open these times");
+      await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(why));
+    }
+  });
+
   it("gives a booking no way into the record, and an unverified doctor no list", async () => {
     const api = mockTransport();
     await call(api, "POST", "/appointments", PATIENT_TOKEN, { slot_id: "slot-2" });

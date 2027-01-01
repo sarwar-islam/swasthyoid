@@ -20,6 +20,7 @@ def take(d, headers=None, password=None):
 def test_the_zip_has_the_record_the_fhir_file_and_every_original_photo(demo):  # noqa: F811
     r = take(demo)
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store" and r.headers["content-type"] == "application/zip"
+    assert "content-disposition" not in r.headers  # a download manager on the computer would take the answer away from the page
     files = zipfile.ZipFile(io.BytesIO(r.content))
     assert files.testzip() is None
     record, bundle = (json.loads(files.read(n)) for n in ("swasthyoid-export.json", "swasthyoid-fhir.json"))

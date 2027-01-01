@@ -236,6 +236,22 @@ async function journeys(password, healthId, { person, step }) {
     }
     if (wrong.length) throw new Error(wrong.join("\n"));
   });
+  await step("after sign-out, Back does not bring back the record that the browser kept in its memory", async () => {
+    // the dev server's own connection keeps a page out of that memory, so this page opens none
+    await patient.tell("Page.addScriptToEvaluateOnNewDocument", { source: `window.WebSocket = class extends EventTarget {};
+      addEventListener("pageshow", (e) => { window.kept = e.persisted; });` });
+    await patient.go("/patient/timeline");
+    await patient.see("E2E-MEDICINE");
+    await wait(500); // a page with a request still open is not kept either
+    await patient.go("/patient/more");
+    await patient.press(bn["common.signOut"], "main");
+    await patient.press(bn["logout.yes"]);
+    await until("the sign-in page", () => patient.run(() => location.pathname === "/patient/login"));
+    await patient.run(() => history.back());
+    await until("the page from the browser's memory", () => patient.run(() => window.kept));
+    await until("the sign-in page again", () => patient.run(() => location.pathname === "/patient/login" && !!document.querySelector("#password")));
+    await patient.seeNot("E2E-MEDICINE", bn["login.verify"]);
+  });
 }
 
 let failure = null;

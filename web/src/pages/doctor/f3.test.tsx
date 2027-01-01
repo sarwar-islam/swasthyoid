@@ -381,6 +381,12 @@ describe("M6 safety alerts", () => {
     expect(screen.queryByText(/^Open alerts|could not be loaded/)).toBeNull();
   });
 
+  it("the Safety alerts menu with nobody open leads to where consent is asked", async () => {
+    asDoctor("/doctor/alerts");
+    fireEvent.click(await within(await screen.findByRole("main")).findByRole("link", { name: "Find patient" }));
+    expect(await screen.findByText("Request patient consent")).toBeTruthy();
+  });
+
   it("the Safety alerts menu lists alerts for open patients with the safety category", async () => {
     asDoctor("/doctor", "en");
     await openPatient(["Timeline", "Safety information"]);

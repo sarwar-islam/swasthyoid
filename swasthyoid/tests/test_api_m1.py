@@ -140,6 +140,13 @@ def test_an_impossible_profile_is_refused(api, bad):
     assert ok.status_code == 201
 
 
+def test_a_form_the_server_refuses_gets_a_code_the_page_has_words_for_and_nothing_typed_back(api):
+    r = api.http.post(f"{V1}/auth/password/login", json={"phone": PATIENT, "password": ["synthetic secret 77"]})
+    assert r.status_code == 422 and r.json()["code"] == "invalid_request"
+    assert r.json()["details"]["fields"] == ["body.device_id", "body.password"]
+    assert "synthetic secret" not in r.text and PATIENT not in r.text
+
+
 def test_requests_without_a_valid_token_are_rejected_and_audited(api):
     for headers in ({}, {"Authorization": "Bearer garbage"}, {"Authorization": "Basic abc"}):
         r = api.http.get(f"{V1}/consents", headers=headers)
