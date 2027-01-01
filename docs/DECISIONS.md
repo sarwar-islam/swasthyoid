@@ -3596,8 +3596,8 @@ The owner asked for all four together: "the doctor approves" for appointments, a
   current confirmed entries. **Never** the name, phone, Health ID, or the names of doctors and clinics; diagnoses are not sent. At most 150
   entries; the page says when older ones were left out.
 - **Consent.** Off by default and apart from the photo reading. The page says what leaves and that a free service may keep it: **made-up
-  data only**. Each question is audited (`cloud_ai.ask`) before it is sent and shown in the access history. Neither the question nor the
-  answer is stored or logged.
+  data only**. Each question is audited (`cloud_ai.ask`, then `cloud_ai.ask_next` for every further model) before it is sent and shown in
+  the access history. Neither the question nor the answer is stored or logged.
 - **Provider.** OpenRouter's free models, because its key is the only one the server has and nothing may be paid: GLM 5.3, then Gemma 4 31B, then
   INTELLECT-4. They were chosen by OpenRouter's public list and uptime of 2026-12-26. No key
   exists on the development computer, so `swasthyoid/devtools/chat_eval.py` compares them on the Space with ten made-up questions: set
@@ -3605,8 +3605,21 @@ The owner asked for all four together: "the doctor approves" for appointments, a
 - **First run, 2026-12-26: no comparison yet.** The questions were sent without a pause and 25 of 30 came back as 429 (too many
   requests). Right answers: INTELLECT-4 4 of 4 answered (three in Bangla), Gemma 1 of 1, GLM answered none; no wrong answer. INTELLECT-4 is asked first
   for now (`OPENROUTER_CHAT_MODEL` on the Space). The script now waits 12 seconds between questions; run it again on another day.
-- **Limits.** 15 questions a day per patient and 30 for the whole server, since the free plan allows about 50 requests a day and reading
-  papers needs some. When the AI fails or the limit is reached, the page searches by words as before and says so.
+- **Second run, 2027-01-01, with that pause: INTELLECT-4 stays first.** 23 of 30 came back as 429 again, now because the free services themselves were busy
+  ("temporarily rate-limited upstream"). Right answers: INTELLECT-4 5 of 5 answered, GLM 2 of 2, Gemma answered none. No model gave a wrong answer in either
+  run, so what counts is which one answers at all.
+- **The page no longer depends on the AI (2027-01-01).** The owner asked "What medicines was I given?" half a minute after a prescription had
+  been saved, and saw a large note that the AI could not answer and then "nothing found". Since then:
+  - The server asks the models one after the other, each by itself, and only the busy one rests for a minute. Before, one request named all
+    three and came back with the first one's 429; the log shows no sign that the others were asked.
+  - What the words find stands there at once and stays. The AI only adds its sentence; what it leaves out is one press away ("Also found"), and
+    its failure is one small line below the answer.
+  - Every question reads the record again: a paper may have been saved after the page was opened.
+  - A checked prescription, discharge summary or lab report with no medicine or result of its own in the record is listed with a link. Which
+    of these last two the owner had met is not known.
+  - "Last" or "latest" shows the newest day of each kind of entry, the older ones under "Also found"; more everyday spellings are understood.
+- **Limits.** 15 questions a day per patient and 30 requests for the whole server (a question counts there once for each model asked), since the
+  free plan allows about 50 requests a day and reading papers needs some.
 
 ### Voice
 

@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 
 PROVIDERS = {"gemini": gemini.provider, "cloudflare": cloudflare.provider, "groq": groq.provider,
              "openrouter": openrouter.provider}
-CHAT_PROVIDERS = {"openrouter": openrouter.chat}  # another model for a typed question; the others use the same one
+CHAT_PROVIDERS = {"openrouter": openrouter.chats}  # models of its own for a typed question, asked in turn; the others use the same one
 CHAIN_SECONDS = 240.0     # all providers together; the extraction lease is 5 minutes
 PROVIDER_SECONDS = 100.0  # one provider, while another is still waiting behind it
 CHAT_SECONDS = (45.0, 20.0)  # the same two for a typed question (swasthyoid/ask.py): someone is waiting for it
@@ -29,7 +29,7 @@ _AGAIN = {"status_500", "status_502", "status_503", "status_504", "ConnectError"
           "ReadError"}
 REFUSED = {"status_400", "status_401", "status_403", "status_404"}
 # shortcut: kept in this process, so two workers each learn it on their own; move to the database with more workers
-_resting = {}  # (provider, for a question?) -> the monotonic time it may be asked again; a busy chat never stops a paper being read
+_resting = {}  # (provider, model, for a question?) -> the monotonic time it may be asked again; a busy chat never stops a paper being read
 
 
 def order():
@@ -42,9 +42,10 @@ def order():
 
 
 def configured(chat=False):
-    """[(name, provider)] of the providers whose key is set, in order. A key says nothing about whether the provider works."""
-    makers = {**PROVIDERS, **CHAT_PROVIDERS} if chat else PROVIDERS
-    return [(name, ai) for name in order() if (ai := makers[name]()) is not None]
+    """[(name, provider)] of the providers whose key is set, in order; for a question one name may come with several models. A key says
+    nothing about whether the provider works."""
+    made = [(n, CHAT_PROVIDERS[n]() if chat and n in CHAT_PROVIDERS else [PROVIDERS[n]()]) for n in order()]
+    return [(n, ai) for n, ais in made for ai in ais if ai is not None]
 
 
 def name():
@@ -72,7 +73,7 @@ def _ask(name_, ai, pages, prompt, check, deadline, last, calls, chat=False):
             outcome = str(e.args[0]) if isinstance(e, (ProviderError, ReadingInvalid)) and e.args else type(e).__name__
             if outcome not in _AGAIN or wait is None or deadline - time.monotonic() < LEAST_SECONDS + wait:
                 rest = 3600 if outcome in REFUSED else 60 if outcome == "status_429" or outcome in _AGAIN else 0
-                _resting[name_, chat] = time.monotonic() + rest
+                _resting[name_, ai.model, chat] = time.monotonic() + rest
                 raise
         finally:
             ms = round((time.monotonic() - started) * 1000)
@@ -82,10 +83,10 @@ def _ask(name_, ai, pages, prompt, check, deadline, last, calls, chat=False):
 
 
 def _read(chain, calls, pages, prompt, check, tell=None, chat=False):
-    """tell(name) is called before the first request to each provider, so that its audit entry is written before anything leaves;
-    when it fails, nothing is sent."""
+    """tell(name) is called before the first request to each provider (for a question: to each model), so that its audit entry is
+    written before anything leaves; when it fails, nothing is sent."""
     deadline, failure = time.monotonic() + (CHAT_SECONDS[0] if chat else CHAIN_SECONDS), ProviderError("all_resting")
-    awake = [(n, ai) for n, ai in chain if _resting.get((n, chat), 0) <= time.monotonic()]
+    awake = [(n, ai) for n, ai in chain if _resting.get((n, ai.model, chat), 0) <= time.monotonic()]
     for i, (name_, ai) in enumerate(awake):
         if deadline - time.monotonic() < LEAST_SECONDS:
             break

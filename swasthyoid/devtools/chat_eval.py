@@ -78,7 +78,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--models", default=",".join(openrouter.FREE_TEXT_MODELS))
     for model in parser.parse_args().models.split(","):
-        ai = openrouter.chat(only=model.strip())
+        ai = openrouter.chat(model.strip())
         if ai is None:
             sys.exit("chat_eval: OPENROUTER_API_KEY is not set")
 

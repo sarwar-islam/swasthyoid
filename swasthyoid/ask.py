@@ -66,7 +66,7 @@ recommend* advis* need* take taking active* current* ongoing* diagnos* disease* 
 not no never none without isn aren wasn weren don doesn didn hasn haven cannot
 two three four five six seven eight nine ten total both
 """.split()
-_LAST = ("শেষ", "সর্বশেষ", "সাম্প্রতিক", "নতুন", "last", "latest", "newest", "recent", "current")
+_LAST = ("শেষ", "সর্বশেষ", "সাম্প্রতিক", "নতুন", "লেটেস্ট", "last", "latest", "newest", "recent", "current", "shesh", "sesh")
 
 
 def _plain(text):

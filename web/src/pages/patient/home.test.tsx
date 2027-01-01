@@ -2,9 +2,9 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApiRequest, Transport } from "../../api/client";
 import { mockTransport } from "../../api/mock";
-import type { TimelineEvent } from "../../api/types";
+import type { DocumentView, TimelineEvent } from "../../api/types";
 import { axeViolations, renderApp } from "../../test-utils";
-import { answerFrom } from "./Ask";
+import { answerFrom, lastOf, papersFor } from "./Ask";
 
 afterEach(() => {
   cleanup();
@@ -110,12 +110,23 @@ describe("ask your record", () => {
     event("bp-new", "vital_reading", "2026-12-01", { vital_type: "bp", value: "130/85", unit: "mmHg" }),
     event("sugar", "vital_reading", "2026-12-02", { vital_type: "glucose", value: "6.1", unit: "mmol/L" }),
     event("med-a", "medication", "2026-10-01", { name_as_written: "Synthol 250 mg", duration: "7 days" }),
-    event("med-b", "medication", "2026-10-02", { name_as_written: "Madeupin" }),
+    event("med-b", "medication", "2026-10-02", { name_as_written: "Madeupin" }, { source_document_id: "rx-read" }),
+    event("hb", "lab_result", "2026-09-01", { test_name: "Synthoglobin", result: "12" }),
   ];
-  const ids = (q: string) => answerFrom(q, events).map((e) => e.event_id);
-  it.each([["আমার শেষ প্রেশার কত ছিল?", ["bp-new", "bp-old"]], ["What was my last blood pressure?", ["bp-new", "bp-old"]], ["my BP", ["bp-new", "bp-old"]],
+  const ids = (q: string) => lastOf(q, answerFrom(q, events)).map((e) => e.event_id);
+  it.each([["আমার শেষ প্রেশার কত ছিল?", ["bp-new"]], ["What was my last blood pressure?", ["bp-new"]], ["my latest blood pressure", ["bp-new"]], ["my BP", ["bp-new", "bp-old"]],
+    ["আমার প্রেসার", ["bp-new", "bp-old"]], ["লেটেস্ট প্রেসার", ["bp-new"]], ["amar oshud ki ki", ["med-b", "med-a"]], ["বিশেষ কোন ওষুধ?", ["med-b", "med-a"]],
     ["আমাকে কী কী ওষুধ দেওয়া হয়েছে?", ["med-b", "med-a"]], ["how long do I take Synthol", ["med-a"]], ["Synthol-এর ওষুধ কত দিন", ["med-a"]],
     ["do I have an allergy", []], ["কেমন আছি", []], ["250 mg", []]])("%s", (q, expected) => expect(ids(q)).toEqual(expected));
+
+  it("names the checked papers whose medicines or results are not entries of their own", () => {
+    const doc = (id: string, doc_type: DocumentView["doc_type"], status: DocumentView["status"] = "verified") => ({ id, doc_type, status }) as DocumentView;
+    const docs = [doc("rx-read", "prescription"), doc("rx-text", "prescription"), doc("rx-new", "prescription", "needs_review"), doc("lab-text", "lab_report"), doc("out", "discharge_summary")];
+    const papers = (q: string) => papersFor(q, events, docs).map((d) => d.id);
+    expect(papers("আমাকে কী কী ওষুধ দেওয়া হয়েছে?")).toEqual(["rx-text", "out"]);
+    expect(papers("my test reports")).toEqual(["lab-text"]);
+    expect(papers("my latest blood pressure")).toEqual([]);
+  });
 
   it("shows the entries as written with their source, says what is missing, sends the question nowhere", async () => {
     const { seen, transport } = server();

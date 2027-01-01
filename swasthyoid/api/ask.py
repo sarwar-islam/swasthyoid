@@ -21,7 +21,8 @@ router = APIRouter()
 patient_only = require("patient")
 
 # shortcut: counted for the whole server because OpenRouter's free plan gives one key about 50 requests a day and reading papers needs
-# some of them; raise both when a provider with more room has a key
+# some of them; raise both when a provider with more room has a key. A question is one of the patient's, but one of the server's for
+# every model it went to.
 PER_PATIENT_A_DAY = 15
 ALL_A_DAY = 30
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=ask.MAX_QUESTION)]
@@ -49,7 +50,8 @@ def ask_record(body: AskBody, conn=Depends(get_conn), a: Actor = Depends(patient
     asker = cloud_ai.asker()
     if asker is None:
         raise ApiError(503, "ai_unavailable", "The AI is not available now.")
-    if audit.count_last_day(conn, "cloud_ai.ask", a.id) >= PER_PATIENT_A_DAY or audit.count_last_day(conn, "cloud_ai.ask") >= ALL_A_DAY:
+    sent = sum(audit.count_last_day(conn, action) for action in ("cloud_ai.ask", "cloud_ai.ask_next"))
+    if audit.count_last_day(conn, "cloud_ai.ask", a.id) >= PER_PATIENT_A_DAY or sent >= ALL_A_DAY:
         raise ApiError(429, "ai_limit_reached", "No more questions to the AI today.")
     known, left_out = ask.entries(permitted_events(conn, a.id))
     if not known:  # nothing to answer from, so nothing is sent
@@ -57,8 +59,8 @@ def ask_record(body: AskBody, conn=Depends(get_conn), a: Actor = Depends(patient
     told = []
 
     def tell(provider):
-        """Before anything leaves; no actor, as cloud_ai.send: the patient sees in the access history which service it went to. The
-        question counts once (above), however many services were asked."""
+        """Before anything leaves; no actor, as cloud_ai.send: the patient sees in the access history which service it went to, once
+        for each model asked."""
         audit.append(conn, action="cloud_ai.ask_next" if told else "cloud_ai.ask", result="allow", reason=provider, patient_id=a.id, purpose="CLOUD_AI")
         told.append(provider)
     try:

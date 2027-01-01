@@ -13,11 +13,11 @@ from swasthyoid.tests.test_cloud_ai import waits  # noqa: F401
 
 @pytest.fixture
 def model(waits, monkeypatch):  # noqa: F811
-    """A fake provider for questions; `model.turns` is what it answers, `model.asked` what it was sent."""
+    """Fake models for questions, asked in turn; `model.turns` is what they answer, `model.asked` what they were sent."""
     class Model:
-        turns, asked = [], []
+        turns, asked, names = [], [], []
     m = Model()
-    m.turns, m.asked = [], []
+    m.turns, m.asked, m.names = [], [], ["fake-1"]
 
     def read(pages, prompt, limit):
         m.asked.append((pages, prompt, limit))
@@ -26,11 +26,13 @@ def model(waits, monkeypatch):  # noqa: F811
             raise turn
         return turn, "fake-1"
 
-    def ai(*_):
-        raise AssertionError("not used here")
-    ai.read, ai.model = read, "fake-1"
+    def make(name):
+        def ai(*_):
+            raise AssertionError("not used here")
+        ai.read, ai.model = read, name
+        return ai
     monkeypatch.setattr(cloud_ai, "PROVIDERS", {"openrouter": lambda: None})
-    monkeypatch.setattr(cloud_ai, "CHAT_PROVIDERS", {"openrouter": lambda: ai})
+    monkeypatch.setattr(cloud_ai, "CHAT_PROVIDERS", {"openrouter": lambda: [make(name) for name in m.names]})
     return m
 
 
@@ -99,6 +101,19 @@ def test_the_daily_limits_and_the_length(api, b5, model, monkeypatch):  # noqa: 
     for bad in ({"question": " "}, {"question": "x" * 301}, {"previous": ["a"] * 4}, {"language": "fr"}):
         assert ask(api, b5.patient, **bad).status_code == 422
     assert len(model.asked) == 1
+
+
+def test_every_model_asked_is_audited_and_counts_for_the_server_but_the_question_counts_once(api, b5, model, monkeypatch):  # noqa: F811
+    turn(api, b5.patient)
+    api.http.post(f"{V1}/vaccinations", headers=b5.patient, json=SHOT)
+    monkeypatch.setattr(api_ask, "PER_PATIENT_A_DAY", 2)
+    monkeypatch.setattr(api_ask, "ALL_A_DAY", 3)
+    model.names, model.turns = ["fake-1", "fake-2"], [ProviderError("status_429"), {"kind": "none"}, {"kind": "none"}]
+    assert ask(api, b5.patient).json()["kind"] == "none" and len(model.asked) == 2  # the first is busy, the second answers
+    assert (audited(api, "cloud_ai.ask"), audited(api, "cloud_ai.ask_next")) == (1, 1)
+    assert ask(api, b5.patient).status_code == 200  # the patient's second question, the server's third request
+    monkeypatch.setattr(api_ask, "PER_PATIENT_A_DAY", 9)
+    assert ask(api, b5.patient).json()["code"] == "ai_limit_reached" and len(model.asked) == 3
 
 
 def test_only_a_patient_and_only_with_a_provider(api, b5, model, monkeypatch):  # noqa: F811

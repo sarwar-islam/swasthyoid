@@ -4,6 +4,8 @@ over the same OpenAI-style request as Groq (groq.chat_provider), with the same c
 Off unless OPENROUTER_API_KEY is set; OPENROUTER_MODEL picks the model (default google/gemma-4-31b-it:free; the free list
 changes, see https://openrouter.ai/models). Free models' providers may log what is sent: synthetic documents only.
 """
+import os
+
 from swasthyoid.capture.groq import chat_provider
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -21,11 +23,17 @@ def provider(*, client=None, schemas=None):
                          fallbacks=FREE_VISION_MODELS, client=client, schemas=schemas)
 
 
-def chat(*, only=None, client=None):
-    """For typed questions: no photo goes out, so models that read none may answer. OPENROUTER_CHAT_MODEL picks the first one asked;
-    `only` asks exactly that model (devtools/chat_eval.py)."""
-    return chat_provider("openrouter", URL, "OPENROUTER_API_KEY", None if only else "OPENROUTER_CHAT_MODEL", only or FREE_TEXT_MODELS[0],
-                         fallbacks=() if only else FREE_TEXT_MODELS, extra={"reasoning": {"effort": "low"}}, client=client)
+def chat(model, *, client=None):
+    """Exactly this model for a typed question: no photo goes out, so models that read none may answer."""
+    return chat_provider("openrouter", URL, "OPENROUTER_API_KEY", None, model, extra={"reasoning": {"effort": "low"}}, client=client)
+
+
+def chats(*, client=None):
+    """The free text models, each to be asked by itself, OPENROUTER_CHAT_MODEL first. Not one request that names them all: on
+    2027-01-01 such a request came back with the first model's 429 and no sign that the others had been asked."""
+    first = os.environ.get("OPENROUTER_CHAT_MODEL", "").strip()
+    models = dict.fromkeys(m for m in (first, *FREE_TEXT_MODELS) if m)
+    return [ai for m in models if (ai := chat(m, client=client)) is not None]
 
 
 def single(model, *, reasoning=True, client=None):
