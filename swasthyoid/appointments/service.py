@@ -23,8 +23,8 @@ NOTICES = {"approved": "APPOINTMENT_APPROVED_PLACEHOLDER", "declined": "APPOINTM
 
 
 class Refused(Exception):
-    """args[0] is the error code: slot_overlap, slot_in_past, slot_taken, slot_not_open, already_booked, too_many_open,
-    appointment_closed."""
+    """args[0] is the error code: slot_overlap, slot_in_past, slot_end, slot_too_far, slot_taken, slot_not_open, already_booked,
+    too_many_open, appointment_closed."""
 
 
 def _rows(conn, sql, params):
@@ -37,6 +37,10 @@ def open_slots(conn, doctor_id, day, start: time, end: time, minutes):
     """Slots of `minutes` from start to end on one day in Bangladesh; those already past are left out. Returns the new ones."""
     first, last, step = datetime.combine(day, start, BD), datetime.combine(day, end, BD), timedelta(minutes=minutes)
     now = datetime.now(BD)
+    if last - first < step:
+        raise Refused("slot_end")
+    if day > now.date() + timedelta(days=DAYS_AHEAD):
+        raise Refused("slot_too_far")
     starts = [at for i in range((last - first) // step) if (at := first + i * step) > now]
     if not starts:
         raise Refused("slot_in_past")

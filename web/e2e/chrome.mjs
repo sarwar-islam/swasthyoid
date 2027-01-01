@@ -107,6 +107,7 @@ export async function openChrome(temp, web) {
 
 /** Runs in the page: where to click for this text (or selector), or why that is not possible yet. */
 function place(text, within, byText) {
+  if (document.fonts.status !== "loaded") throw new Error("the fonts are still coming, and the page moves when they do");
   const said = (e) => [e.textContent, e.getAttribute("aria-label")].map((s) => (s ?? "").replace(/\s+/g, " ").trim());
   const root = within ? document.querySelector(within) : document;
   const all = byText ? [...(root?.querySelectorAll("a, button, summary, label") ?? [])] : [root?.querySelector(text)].filter(Boolean);

@@ -1,5 +1,6 @@
 import { Siren } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import type { DoctorConsent, EmergencySession } from "../../api/types";
 import { ErrorNote, Loading, Section } from "../../components/ui";
 import { localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
@@ -25,7 +26,7 @@ export function AllAlerts() {
     <>
       <h1>{t("nav.alerts")}</h1>
       <p className="muted">{t("al.allPatients")}</p>
-      {covered.length === 0 && <p className="muted">{t("open.none")}</p>}
+      {covered.length === 0 && <p className="muted">{t("al.noneOpen")} <Link to="/doctor">{t("nav.patients")}</Link></p>}
       {covered.map((c) => <PatientAlerts key={c.id} consent={c} />)}
     </>
   );

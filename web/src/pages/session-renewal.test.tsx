@@ -122,6 +122,49 @@ describe("W2 session renewal", () => {
 
 const WARNING = { bn: "আপনি কি এখনো আছেন?", en: "Are you still there?" };
 
+describe("a sign-out this page did not see itself", () => {
+  const signedOut = (account: "patient" | "staff") => act(() => {
+    localStorage.setItem(`swasthyoid.session.${account}`, "0");
+    window.dispatchEvent(new StorageEvent("storage", { key: `swasthyoid.session.${account}`, newValue: "0" }));
+  });
+  /** Back to a page that the browser had kept whole in its memory. */
+  const shownAgain = () => act(() => { window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
+
+  for (const lang of ["bn", "en"] as const) {
+    it(`in another tab: the record leaves this screen at once, and the page says why (${lang})`, async () => {
+      renderApp("/patient/timeline", { lang, signedIn: true });
+      await screen.findAllByText(/SYNTH-DRUG/);
+      signedOut("staff"); // the other kind of account, in the same browser
+      expect(screen.getAllByText(/SYNTH-DRUG/).length).toBeGreaterThan(0);
+      signedOut("patient");
+      expect(screen.queryByText(/SYNTH-DRUG/)).toBeNull();
+      expect(await screen.findByText(ENDED[lang])).toBeTruthy();
+    });
+  }
+
+  it("on a later page: Back does not bring the record back", async () => {
+    const { seen, transport } = cookieFor("patient", PATIENT_TOKEN);
+    renderApp("/patient/timeline", { lang: "en", signedIn: true, transport });
+    await screen.findAllByText(/SYNTH-DRUG/);
+    localStorage.setItem("swasthyoid.session.patient", "0");
+    shownAgain();
+    expect(screen.queryByText(/SYNTH-DRUG/)).toBeNull();
+    expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+    expect(seen.filter((r) => r.path === "/auth/refresh")).toEqual([]);
+  });
+
+  it("Back while still signed in opens the page again with the cookie's session", async () => {
+    cameBefore("patient");
+    const { seen, transport } = cookieFor("patient", PATIENT_TOKEN);
+    renderApp("/patient/timeline", { lang: "en", signedIn: true, transport });
+    await screen.findAllByText(/SYNTH-DRUG/);
+    shownAgain();
+    expect(screen.queryByText(/SYNTH-DRUG/)).toBeNull(); // not before it is known whose session it is now
+    await screen.findAllByText(/SYNTH-DRUG/);
+    expect(seen.filter((r) => r.path === "/auth/refresh")).toHaveLength(1);
+  });
+});
+
 describe("W2 idle timeout on screen", () => {
   for (const [lang, token, ms] of [["bn", PATIENT_TOKEN, IDLE_MS.patient], ["en", DOCTOR_TOKEN, IDLE_MS.staff]] as const) {
     it(`${token === PATIENT_TOKEN ? "a patient" : "a doctor"} is signed out after ${ms / 60_000} idle minutes, not before (${lang})`,

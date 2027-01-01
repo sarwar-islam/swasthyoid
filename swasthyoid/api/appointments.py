@@ -4,7 +4,7 @@ Patient: GET /appointments/doctors, POST /appointments, GET /appointments, POST 
 Doctor: GET and POST /appointments/slots, DELETE /appointments/slots/{id}, GET /appointments, POST /appointments/{id}/approve,
 /decline and /cancel. A doctor's read or answer goes RBAC -> C1 (APPOINTMENT) -> C2 for each patient in it.
 """
-from datetime import date, datetime, time, timedelta
+from datetime import date, time
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -21,6 +21,8 @@ patient_only, doctor_only, either = require("patient"), require("doctor"), requi
 REFUSED = {
     "slot_overlap": (409, "You already have slots in this time."),
     "slot_in_past": (422, "This time has passed."),
+    "slot_end": (422, "The end must be at least one slot after the start."),
+    "slot_too_far": (422, f"Slots can be opened up to {service.DAYS_AHEAD} days ahead."),
     "slot_taken": (409, "Someone already holds this slot."),
     "slot_not_open": (409, "This slot is no longer open."),
     "already_booked": (409, "You already have an appointment or a request with this doctor."),
@@ -46,13 +48,8 @@ class SlotsBody(BaseModel):
 
     @model_validator(mode="after")
     def _possible(self):
-        today = datetime.now(service.BD).date()
-        if not today <= self.date <= today + timedelta(days=service.DAYS_AHEAD):
-            raise ValueError("the day must be from today to 90 days ahead")
         if self.start.tzinfo or self.end.tzinfo or self.start.second or self.end.second:
             raise ValueError("write the times as HH:MM, in Bangladesh time")
-        if (self.end.hour * 60 + self.end.minute) - (self.start.hour * 60 + self.start.minute) < self.minutes:
-            raise ValueError("the end must be at least one slot after the start")
         return self
 
 

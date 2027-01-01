@@ -9,9 +9,18 @@ import { dropPush } from "../../push";
 import { useLoad, useSession } from "../../session";
 import { Problem } from "./Account";
 
+/** Whose record goes: a guardian deletes the record of the person they look after, never their own account with it. */
+function useWords() {
+  const { t } = useI18n();
+  const { claims } = useSession();
+  return (key: "title" | "intro" | "nowBody" | "afterBody" | "kept" | "exportFirst" | "sure" | "waiting" | "cancel", vars?: Record<string, string>) =>
+    t(`${claims?.guardian ? "fam." : ""}del.${key}` as const, vars);
+}
+
 /** On the home and account pages while the account waits to be deleted: the day, and the way back. */
 export function DeletionNotice({ due, onCancelled }: { due: string; onCancelled: () => void }) {
   const { t, lang } = useI18n();
+  const words = useWords();
   const { api } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -28,11 +37,11 @@ export function DeletionNotice({ due, onCancelled }: { due: string; onCancelled:
   };
   return (
     <section className="card section" aria-labelledby="deletion-title">
-      <h2 id="deletion-title">{t("del.waiting", { date: formatDate(due, lang) })}</h2>
+      <h2 id="deletion-title">{words("waiting", { date: formatDate(due, lang) })}</h2>
       <p>{t("del.waitingBody")}</p>
       <ErrorNote error={error} />
       <div className="actions">
-        <button type="button" className="btn-primary" disabled={busy} onClick={cancel}>{t("del.cancel")}</button>
+        <button type="button" className="btn-primary" disabled={busy} onClick={cancel}>{words("cancel")}</button>
         <Link className="btn" to="/patient/more">{t("more.export")}</Link>
       </div>
     </section>
@@ -42,6 +51,7 @@ export function DeletionNotice({ due, onCancelled }: { due: string; onCancelled:
 /** Asking for the deletion (server: erasure.py): what goes, what ends today, the file first, then the password. */
 export function DeleteAccount({ onAsked }: { onAsked: () => void }) {
   const { t, lang } = useI18n();
+  const words = useWords();
   const { api, claims } = useSession();
   const terms = useLoad(() => api.request<DeletionTerms>("GET", "/me/deletion"), []);
   const [open, setOpen] = useState(false);
@@ -69,23 +79,23 @@ export function DeleteAccount({ onAsked }: { onAsked: () => void }) {
   const days = terms.data ? formatNumber(terms.data.days, lang) : "";
   return (
     <section className="card section" aria-labelledby="delete-title">
-      <h2 id="delete-title">{t("del.title")}</h2>
-      {!open ? <><p className="muted">{t("del.intro")}</p>
+      <h2 id="delete-title">{words("title")}</h2>
+      {!open ? <><p className="muted">{words("intro")}</p>
         <button type="button" disabled={!terms.data} onClick={() => setOpen(true)}>{t("del.open")}</button>
         <ErrorNote error={terms.error} onRetry={terms.reload} /></> : (
         <form onSubmit={submit}>
           <h3>{t("del.now")}</h3>
-          <p>{t("del.nowBody")}</p>
+          <p>{words("nowBody")}</p>
           <h3>{t("del.after", { days })}</h3>
-          <p>{t("del.afterBody")}</p>
-          <p>{t("del.kept")}</p>
-          <p>{t("del.exportFirst")} <Link to="/patient/more">{t("more.export")}</Link></p>
+          <p>{words("afterBody")}</p>
+          <p>{words("kept")}</p>
+          <p>{words("exportFirst")} <Link to="/patient/more">{t("more.export")}</Link></p>
           <div className="field">
             <label htmlFor="delete-password">{t(claims?.guardian ? "fam.password" : "account.current")}</label>
             <input id="delete-password" type="password" autoComplete="current-password" required maxLength={128} value={password}
                    onChange={(e) => setPassword(e.target.value)} />
           </div>
-          <label className="check"><input type="checkbox" required checked={sure} onChange={(e) => setSure(e.target.checked)} /> {t("del.sure", { days })}</label>
+          <label className="check"><input type="checkbox" required checked={sure} onChange={(e) => setSure(e.target.checked)} /> {words("sure", { days })}</label>
           <Problem error={error} />
           {error instanceof ApiError && error.code === "has_dependents" && <p><Link to="/patient/family">{t("fam.title")}</Link></p>}
           <div className="actions">

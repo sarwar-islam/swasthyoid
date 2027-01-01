@@ -813,11 +813,11 @@ def _fhir(conn, a):
 @router.post("/me/export/zip")
 def export_zip(body: CurrentPasswordBody, request: Request, conn=Depends(get_conn), a: Actor = Depends(require("patient"))):
     """Both files above and the original photos, as one ZIP (swasthyoid/takeout.py). It asks for the password again, because an unattended phone
-    would otherwise hand over every paper at once. The answer is the file itself: there is no link to keep or to share. Audited first."""
+    would otherwise hand over every paper at once. The answer is the file itself: there is no link to keep or to share. Audited first.
+    The page names the file: with a Content-Disposition, Internet Download Manager takes the answer away and the page waits in vain."""
     _recheck(conn, request, a, body.current_password)
     audit.append(conn, action="patient.export", result="allow", reason="zip", actor_id=a.id, actor_role=a.role, patient_id=a.id,
                  device_id=a.device_id, **client_info(request))
     files = [(name, json.dumps(data, ensure_ascii=False, indent=1).encode()) for name, data in (
         ("swasthyoid-export.json", _record(conn, a, not_included=[])), ("swasthyoid-fhir.json", _fhir(conn, a)))]
-    return StreamingResponse(takeout.zipped(files, documents.originals(conn, a.id)), media_type="application/zip", headers={
-        "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="swasthyoid-export.zip"'})
+    return StreamingResponse(takeout.zipped(files, documents.originals(conn, a.id)), media_type="application/zip", headers={"Cache-Control": "no-store"})

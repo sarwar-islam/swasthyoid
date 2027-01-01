@@ -97,6 +97,36 @@ describe("a dependent's record", () => {
     localStorage.removeItem("swasthyoid.offline");
   });
 
+  for (const lang of ["bn", "en"] as const) {
+    it(`is deleted in words that leave no doubt whose record goes (${lang})`, async () => {
+      const { transport, child } = await withChild();
+      const say = (bn: string, en: string) => (lang === "bn" ? bn : en);
+      const own = say("আপনার অ্যাকাউন্ট|আমার সব তথ্য|আপনার সব রেকর্ড", "your account|my account|all my data|all your");
+      sessionStorage.setItem("swasthyoid.for", child.id);
+      const { container } = renderApp("/patient/account", { lang, token: PATIENT_TOKEN, transport });
+      const open = await screen.findByRole("button", { name: say("কীভাবে মুছবেন দেখুন", "See how it works") });
+      await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false));
+      expect(container.querySelector("main")!.textContent).not.toMatch(new RegExp(own, "i"));
+      fireEvent.click(open);
+      expect(container.querySelector("main")!.textContent).not.toMatch(new RegExp(own, "i"));
+      fill("delete-password", MOCK_PASSWORD);
+      fireEvent.click(screen.getByRole("checkbox", { name: say("বুঝেছি, ১৪ দিন পর তাঁর সব তথ্য মুছে যাবে", "I understand that all their data is deleted after 14 days") }));
+      click(say("মুছে ফেলার অনুরোধ করুন", "Ask for deletion"));
+      const waiting = say("^তাঁর রেকর্ড .* মুছে যাবে$", "^Their record will be deleted on ");
+      expect(await screen.findByRole("heading", { name: new RegExp(waiting) })).toBeTruthy();
+      cleanup();
+      for (const page of ["/patient", "/patient/inbox"]) { // what the guardian meets next, in the child's record
+        const view = renderApp(page, { lang, token: PATIENT_TOKEN, transport });
+        expect((await screen.findAllByText(page === "/patient" ? new RegExp(waiting) : new RegExp(say("তাঁর রেকর্ড মুছে ফেলার অনুরোধ", "Deletion of their record was requested"))))[0]).toBeTruthy();
+        expect(view.container.querySelector("main")!.textContent).not.toMatch(new RegExp(own, "i"));
+        cleanup();
+      }
+      sessionStorage.clear(); // and in the guardian's own list
+      renderApp("/patient/family", { lang, token: PATIENT_TOKEN, transport });
+      expect(await screen.findByText(new RegExp(waiting))).toBeTruthy();
+    });
+  }
+
   it("is handed over: the guardian's password gives the code, the person signs up with it, and the guardian is out", async () => {
     const { inner, transport, child } = await withChild();
     const { container } = renderApp("/patient/family", { lang: "en", token: PATIENT_TOKEN, transport });

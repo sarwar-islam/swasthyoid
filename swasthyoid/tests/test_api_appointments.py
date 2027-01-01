@@ -124,8 +124,9 @@ def test_limits_on_slots_and_requests(api, b5, booked):  # noqa: F811
     call(api, "POST", "", other, {"slot_id": slots[1]}, code=(409, "slot_not_open"))
     call(api, "POST", f"/{aid}/cancel", other, code=(404, "not_found"))
     past = (datetime.now(BD) - timedelta(days=1)).date().isoformat()
-    for bad in ({"date": past}, {"end": "10:10"}, {"minutes": 7}, {"date": "2099-01-01"}):
-        assert api.http.post(f"{V1}/appointments/slots", headers=b5.doctor, json={**HOUR, **bad}).status_code == 422
+    for bad, why in (({"date": past}, "slot_in_past"), ({"end": "10:10"}, "slot_end"), ({"end": "09:00"}, "slot_end"), ({"date": "2099-01-01"}, "slot_too_far"),
+                     ({"minutes": 7}, "invalid_request")):
+        call(api, "POST", "/slots", b5.doctor, {**HOUR, **bad}, code=(422, why))
 
 
 def test_a_request_nobody_answered_lapses_and_the_slot_end_closes_the_view(api, b5, booked):  # noqa: F811

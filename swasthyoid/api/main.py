@@ -3,6 +3,7 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from swasthyoid import db
@@ -70,6 +71,13 @@ app.include_router(ask.router, prefix="/api/v1")
 @app.exception_handler(ApiError)
 async def api_error(request, exc: ApiError):
     return JSONResponse({"code": exc.code, "message": exc.message, "details": exc.details}, status_code=exc.status)
+
+
+@app.exception_handler(RequestValidationError)
+async def refused_form(request, exc: RequestValidationError):
+    """In the same shape, so the page has words for it. FastAPI's own answer repeats what was typed, a password too; this names only the fields."""
+    fields = sorted({".".join(map(str, e["loc"])) for e in exc.errors()})
+    return JSONResponse({"code": "invalid_request", "message": "Check these fields.", "details": {"fields": fields}}, status_code=422)
 
 
 @app.get("/health")

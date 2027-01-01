@@ -46,7 +46,7 @@ export function Family() {
             <p className="muted">{t(`fam.rel.${d.relationship}`)} · {t("login.dob")}: {formatDate(d.dob, lang)}<br />
               {t("fam.hid")}: <span lang="en">{d.health_id}</span></p>
             {d.unread > 0 && <p className="notice">{t("fam.unread", { n: formatNumber(d.unread, lang) })}</p>}
-            {d.deletion_due_at && <p className="notice">{t("del.waiting", { date: formatDate(d.deletion_due_at, lang) })}</p>}
+            {d.deletion_due_at && <p className="notice">{t("fam.del.waiting", { date: formatDate(d.deletion_due_at, lang) })}</p>}
             <div className="actions">
               {claims?.sub === d.id ? <p className="ok-note">{t("fam.open")}</p>
                 : <button type="button" className="btn-primary" onClick={() => { careFor(d.id); navigate("/patient"); }}>{t("fam.see", { name: d.name })}</button>}

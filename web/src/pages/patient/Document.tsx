@@ -40,7 +40,7 @@ export function DocumentPage({ toTimeline = "/patient/timeline" }: { toTimeline?
   };
 
   if (doc.loading && !doc.data) return <Loading />;
-  if (!doc.data) return <ErrorNote error={doc.error} />;
+  if (!doc.data) return <><h1>{t("tl.docId")}</h1><ErrorNote error={doc.error} onRetry={reload} /></>;
   const d = doc.data;
   const ex = extraction.data;
   const review = d.status === "needs_review" && ex?.text ? ex : null; // null for a moment after the status changes

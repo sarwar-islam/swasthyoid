@@ -156,6 +156,27 @@ export function SessionProvider({ transport, initialToken = null, children }:
     if (account) settle(account);
   }, [setAccess, settle]);
 
+  // A sign-out this page did not see: in another tab it ends here too. And a page the browser kept whole in its memory comes back on
+  // Back with the record still on it: it starts as after a reload, with the session the cookie has now, or none.
+  useEffect(() => {
+    const elsewhere = (e: StorageEvent) => {
+      const role = readClaims(tokenRef.current)?.role;
+      if (role && e.key === sessionKey(accountOf(role)) && e.newValue === "0") end(accountOf(role));
+    };
+    const shownAgain = (e: PageTransitionEvent) => {
+      if (!e.persisted || !tokenRef.current) return;
+      careFor(caredFor());
+      setAccess(null);
+      setRestored({ patient: false, staff: false });
+    };
+    window.addEventListener("storage", elsewhere);
+    window.addEventListener("pageshow", shownAgain);
+    return () => {
+      window.removeEventListener("storage", elsewhere);
+      window.removeEventListener("pageshow", shownAgain);
+    };
+  }, [end, careFor, setAccess]);
+
   // a 401 on a signed-in request: renew once and send it again; if that fails the session is over, and RequireRole sends the
   // user to sign in again with a note saying why. The same when the second step is asked for and this token does not say so
   // (it is from before the step was switched on): the new one does, and RequireRole then asks for the code
