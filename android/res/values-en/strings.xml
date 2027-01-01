@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel">Medicine and task alarms</string>
+    <string name="offline">The page could not be opened. Check your internet and try again. Alarms you turned on ring without internet too.</string>
+    <string name="retry">Try again</string>
+    <string name="close">Close</string>
+    <string name="saved">The file was saved on your phone</string>
+    <string name="not_saved">The file could not be saved</string>
+    <string name="no_app">Your phone has no app that can open this</string>
+</resources>

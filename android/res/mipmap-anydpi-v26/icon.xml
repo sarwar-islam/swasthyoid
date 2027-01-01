@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/river" />
+    <!-- web/public/icon-maskable-512.png, copied here by build.ps1, on the part of the layer a launcher shows -->
+    <foreground><inset android:drawable="@drawable/boat" android:inset="16.7%" /></foreground>
+</adaptive-icon>

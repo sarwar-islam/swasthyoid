@@ -1,5 +1,6 @@
 import type { Client } from "./api/client";
 import type { Lang } from "./i18n/i18n";
+import { stopAlarms } from "./alarm";
 import { kept } from "./offline";
 
 // Reminders on the phone's own screen (Web Push; core/push.py on the server, public/sw.js shows them). Off until the patient turns it on
@@ -52,6 +53,7 @@ export async function turnOnPush(api: Client, publicKey: string, owner: string, 
 
 /** Ends it in this browser: the push service then refuses whatever is still sent. The worker goes too, unless the offline copy needs it. */
 export async function dropPush() {
+  stopAlarms();
   if (!mine()) return;
   localStorage.removeItem(KEY);
   if (!("serviceWorker" in navigator)) return;

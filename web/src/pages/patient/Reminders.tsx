@@ -1,6 +1,7 @@
 import { BellRing, Boxes, CalendarPlus, Check, Clock, ListChecks, Pause, Play, Plus, SkipForward, X } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
+import { syncAlarms } from "../../alarm";
 import type { Reminder, ReminderLogAction, ReminderStatus } from "../../api/types";
 import { AddToCalendar, dailyFile } from "../../components/AddToCalendar";
 import { ReportedAllergies } from "../../components/ReportedAllergies";
@@ -161,6 +162,8 @@ export function Reminders() {
   const { t, lang } = useI18n();
   const { api, claims } = useSession();
   const list = useLoad(() => api.request<Reminder[]>("GET", "/reminders"), []);
+  // a time changed here rings on this phone at once (the Android app); someone else's record never does
+  useEffect(() => { if (list.data && claims && !claims.guardian) syncAlarms(api, claims.sub, t).catch(setError); }, [list.data]);
   const [error, setError] = useState<unknown>(null);
   const [stopping, setStopping] = useState<Reminder | null>(null);
   const [params, setParams] = useSearchParams();

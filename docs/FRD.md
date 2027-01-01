@@ -585,7 +585,7 @@ flowchart TD
 
 ### M8 — Reminders and Follow-up
 - **Proposals** come only from verified events: medicine times from the written frequency and duration, follow-up visits, advised tests.
-- **Nothing activates until the patient confirms.** Delivery in the app's inbox, in Bangla, and through the phone's own calendar if the patient adds the times; no SMS, email or push (owner decision 2026-12-25).
+- **Nothing activates until the patient confirms.** Delivery in the app's inbox, in Bangla, and through the phone's own calendar if the patient adds the times; no SMS, email or push (owner decision 2026-12-25). Since then the owner added notices on the phone's own screen (Web Push) and, in the Android app, the phone's own alarm, which needs no internet (2027-01-01; `docs/DECISIONS.md`).
 - Log taken, skipped, snoozed. If an advised test has no result in its window, send a nudge.
 - Reminders repeat what the prescription says and never suggest a dose. A patient may create their own reminder, for a medicine with no paper or something to do such as "measure BP" (owner decision 2027-01-01). It is labelled as self-created, runs once the patient saves it with a time, and is not a record entry: no timeline, safety check or doctor gets it.
 

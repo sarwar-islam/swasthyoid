@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { Me, Reminder } from "../../api/types";
 import { ErrorNote, Loading } from "../../components/ui";
 import { formatDate, formatNumber, useI18n } from "../../i18n/i18n";
+import { printPage } from "../../save";
 import { useLoad, useSession } from "../../session";
 import { PrintHead } from "./HealthSummary";
 import { dhakaDay } from "./Timeline";
@@ -50,7 +51,7 @@ export function MedicineLog() {
           {skipped > 0 && <p>{t("ml.skippedOn", { dates: days.filter((d) => d.skipped).map((d) => formatDate(d.date, lang)).join(", ") })}</p>}
         </section>
       ))}
-      {rows.length > 0 && <div className="actions"><button type="button" className="btn-primary" disabled={!me.data} onClick={() => window.print()}>
+      {rows.length > 0 && <div className="actions"><button type="button" className="btn-primary" disabled={!me.data} onClick={printPage}>
         <Printer size={18} aria-hidden="true" />{t("hs.print")}</button></div>}
     </>
   );

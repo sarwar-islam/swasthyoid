@@ -1,12 +1,12 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1767 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1800 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
   (numbers are filled in at run time in Bangla digits); placeholders in braces, such as `{name}`, stay as they are.
 - **Clinical review (clinical reviewer, FRD question 7):** rows in the groups `emergency`, `vitals`, `triage`, `firstAid`,
-  `rem`, `al`, `th`, `reviewer` and any row that tells a patient what to do about their health. Clinical messages shown from the
+  `rem`, `alarm`, `al`, `th`, `reviewer` and any row that tells a patient what to do about their health. Clinical messages shown from the
   server (escalation, red flags, rule explanations, first-aid cards) are not here: they come from the reviewer-approved M6 registry and
   `web/src/content/reviewerPending.ts`, and stay REVIEWER-PENDING until signed off.
 - Brand and technical terms kept in Latin script on purpose: SwasthyoID, Health ID, SID, QR, SMS, OTP, BMDC, OCR, mmHg, mmol/L.
@@ -1653,6 +1653,21 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1767 strings).
 
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
+| `alarm.intro` | ওষুধের বা নিজের লেখা কাজের সময় হলে এই ফোন অ্যালার্মের মতো এক মিনিট পর্যন্ত বাজবে। ইন্টারনেট না থাকলেও, অ্যাপ বন্ধ থাকলেও বাজবে। সময়গুলো আপনি নিজে ঠিক করেন। | When it is time for your medicine or for something you wrote down, this phone rings like an alarm for up to a minute. It rings without internet and when the app is closed. You choose the times yourself. |  |
+| `alarm.limits` | বাজবেই, এমন নিশ্চয়তা নেই। ফোন বন্ধ থাকলে বা অ্যালার্মের আওয়াজ কমানো থাকলে শোনা যাবে না। কিছু ফোন ব্যাটারি বাঁচাতে অ্যালার্ম আটকে দেয়। অন্য ফোন বা কম্পিউটার থেকে সময় বদলালে এই ফোনে অ্যাপটি একবার খুলুন। জরুরি ওষুধের জন্য শুধু এটির ওপর ভরসা করবেন না। | It cannot be guaranteed to ring. You won't hear it when the phone is off or its alarm volume is down, and some phones hold alarms back to save battery. If you change a time on another phone or computer, open the app once on this phone. For a critical medicine, never rely on this alone. |  |
+| `alarm.family` | এখানে শুধু আপনার নিজের রিমাইন্ডার বাজে, পরিবারের অন্য কারও নয়। | Only your own reminders ring here, not those of a family member. |  |
+| `alarm.ask` | চালু করলে ফোন জানতে চাইবে, এই অ্যাপ বিজ্ঞপ্তি দেখাতে পারে কি না। "অনুমতি দিন" (Allow) চাপুন। | When you turn it on, your phone asks whether this app may show notifications. Press “Allow”. |  |
+| `alarm.off` | এই ফোনে অ্যালার্ম চালু নেই। | The alarm is not turned on for this phone. |  |
+| `alarm.turnOn` | অ্যালার্ম চালু করুন | Turn on the alarm |  |
+| `alarm.turnOff` | অ্যালার্ম বন্ধ করুন | Turn off the alarm |  |
+| `alarm.on` | অ্যালার্ম চালু আছে। দিনে {count} বার বাজবে। | The alarm is on. Times a day it rings: {count}. |  |
+| `alarm.onNone` | অ্যালার্ম চালু আছে, কিন্তু এখন বাজার মতো কোনো সময় নেই। | The alarm is on, but there is no time for it to ring at yet. |  |
+| `alarm.trial` | একবার বাজিয়ে দেখুন | Ring it once to try |  |
+| `alarm.trialSaid` | ১০ সেকেন্ড পরে বাজবে। চাইলে এখন ফোন তালাবন্ধ করে দেখুন। | It rings in 10 seconds. You can lock your phone now to see how it looks. |  |
+| `alarm.trialTitle` | পরীক্ষার অ্যালার্ম | Trial alarm |  |
+| `alarm.trialBody` | সময় হলে এভাবেই বাজবে। | This is how it rings when it is time. |  |
+| `alarm.denied` | ফোনের সেটিংসে এই অ্যাপের বিজ্ঞপ্তি বন্ধ আছে, তাই অ্যালার্ম বাজতে পারে না। | Notifications from this app are turned off in your phone's settings, so the alarm cannot ring. |  |
+| `alarm.settings` | ফোনের সেটিংস খুলুন | Open the phone's settings |  |
 | `push.sw.dose` | ওষুধের সময় হয়েছে | It is time for your medicine |  |
 | `push.sw.open` | বিস্তারিত দেখতে অ্যাপ খুলুন। | Open the app to see more. |  |
 | `push.sw.taken` | খেয়েছি | Taken |  |

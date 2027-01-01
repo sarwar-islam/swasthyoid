@@ -6,3 +6,5 @@ __pycache__/
 data/
 # The owner's specimen pages for reading_eval.py stay on this computer
 /eval-cases/
+# Built by android/build.ps1
+/android/build/
