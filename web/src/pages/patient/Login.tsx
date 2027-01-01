@@ -4,7 +4,7 @@ import { ApiError } from "../../api/client";
 import { apiMode } from "../../api";
 import { MOCK_ADMIN_PHONE, MOCK_DOCTOR_PHONE, MOCK_PASSWORD, MOCK_PHONE, MOCK_REVIEWER_PHONE, MOCK_VERIFIER_PHONE } from "../../api/mockConstants";
 import type { PatientProfile, TakeOverBody, TokenPair } from "../../api/types";
-import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle } from "../../components/Controls";
+import { DisplayControls, SkipLink, usePageTitle } from "../../components/Controls";
 import { BirthDate, birthDate, FieldError, focusField, mobileNumber } from "../../components/Fields";
 import { BoatMark } from "../../components/River";
 import { ErrorNote } from "../../components/ui";
@@ -154,7 +154,7 @@ export function Login({ portal, signup = false, takeOver = false }: { portal: Po
       <SkipLink />
       <header className="topbar">
         <Link to={claims ? homeOf(claims.role) : "/"} className="brand"><BoatMark />{t("app.name")} <small>{t(`portal.${portal}`)}</small></Link>
-        <div className="controls"><LanguageToggle /><ThemeSelect /></div>
+        <div className="controls"><DisplayControls /></div>
       </header>
       <main id="main" className="content auth" tabIndex={-1}>
         <div className="card">

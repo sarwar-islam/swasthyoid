@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from "react";
-import { LanguageToggle, ThemeSelect, usePageTitle } from "../components/Controls";
+import { DisplayControls, usePageTitle } from "../components/Controls";
 import { BoatMark } from "../components/River";
 import { useI18n } from "../i18n/i18n";
 import type { Key } from "../i18n/strings";
@@ -12,7 +12,7 @@ function Problem({ title, body, children }: { title: Key; body: Key; children?: 
     <div className="shell" data-portal="patient">
       <header className="topbar">
         <a className="brand" href="/"><BoatMark />{t("app.name")}</a>
-        <div className="controls"><LanguageToggle /><ThemeSelect /></div>
+        <div className="controls"><DisplayControls /></div>
       </header>
       <main id="main" className="content">
         <h1>{t(title)}</h1>

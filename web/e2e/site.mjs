@@ -18,7 +18,7 @@ import { openChrome, until } from "./chrome.mjs";
 
 const WEB = fileURLToPath(new URL("..", import.meta.url)), DIST = join(WEB, "dist"), PORT = 5193;
 const SITE = "https://swasthyoid.vercel.app";
-const WIDTHS = [320, 375, 430, 600, 768, 960, 1024, 1100, 1159, 1160, 1200, 1280, 1440, 1920];
+const WIDTHS = [320, 375, 430, 600, 768, 960, 1024, 1100, 1160, 1239, 1240, 1280, 1440, 1920];
 const LIMIT_KB = 120;
 if (!existsSync(join(DIST, "app.html"))) throw new Error("build the site first: npm --prefix web run build");
 
@@ -135,6 +135,21 @@ try {
     await size(visitor, 390, 844);
   });
 
+  await step("with the largest words nothing runs off the page", async () => {
+    await visitor.run(() => localStorage.setItem("swasthyoid.text", "larger"));
+    for (const path of ["/bn", "/en", "/privacy", "/demo", "/patient/login", "/patient/register", "/doctor/register"]) {
+      await size(visitor, WIDTHS[0]);
+      await visitor.go(path);
+      await until(`${path} is drawn in the chosen size`, () => visitor.run((p) => location.pathname === p && !!document.querySelector("main h1") && getComputedStyle(document.documentElement).fontSize === "20.8px", path));
+      for (const width of WIDTHS) {
+        await size(visitor, width);
+        assert.equal(await visitor.run(fits), "", `${path} at ${width}`);
+      }
+    }
+    await visitor.run(() => localStorage.removeItem("swasthyoid.text"));
+    await size(visitor, 390, 844);
+  });
+
   await step("the language button goes between /bn and /en, and the choice stays", async () => {
     await visitor.go("/bn");
     await visitor.see(bn["land.hero"]);
@@ -158,16 +173,16 @@ try {
     await until("closed", () => visitor.run(() => document.querySelector(".menu-toggle").getAttribute("aria-expanded") === "false" && document.activeElement.className.includes("menu-toggle")));
   });
 
-  await step("no serious accessibility problem on the open pages, in both themes", async () => {
-    for (const theme of ["light", "dark"]) {
-      await visitor.run((t) => localStorage.setItem("swasthyoid.theme.v3", t), theme);
+  await step("no serious accessibility problem on the open pages, in both themes, also with stronger contrast", async () => {
+    for (const [theme, contrast] of [["light", "normal"], ["dark", "normal"], ["light", "more"], ["dark", "more"]]) {
+      await visitor.run((t, c) => { localStorage.setItem("swasthyoid.theme.v3", t); localStorage.setItem("swasthyoid.contrast", c); }, theme, contrast);
       for (const path of ["/bn", "/en", "/privacy", "/terms", "/demo", "/demo?step=check", "/demo?step=consent", "/demo?step=summary", "/patient/login", "/patient/register", "/doctor/register", "/verifier/register", "/patient/offline", "/no-such-page"]) {
         await visitor.go(path);
         await until(`${path} is drawn`, () => visitor.run((t) => !!document.querySelector("main h1") && document.documentElement.dataset.theme === t && document.title !== "SwasthyoID", theme));
-        await accessible(visitor, `${path} (${theme})`);
+        await accessible(visitor, `${path} (${theme}, contrast ${contrast})`);
       }
     }
-    await visitor.run(() => localStorage.setItem("swasthyoid.theme.v3", "light"));
+    await visitor.run(() => { localStorage.setItem("swasthyoid.theme.v3", "light"); localStorage.removeItem("swasthyoid.contrast"); });
   });
 
   await step("the registration form says what is wrong, at the field", async () => {

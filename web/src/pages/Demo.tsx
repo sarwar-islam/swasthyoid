@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, EyeOff, Info, RotateCcw, Stethoscope, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle } from "../components/Controls";
+import { DisplayControls, SkipLink, usePageTitle } from "../components/Controls";
 import { BoatMark } from "../components/River";
 import { ProvenanceBadge, StatusChip, type Mark } from "../components/ui";
 import { DEMO, type DemoWords } from "../content/demo";
@@ -92,7 +92,7 @@ export function Demo() {
       <SkipLink />
       <header className="topbar">
         <Link className="brand" to="/"><BoatMark />{t("app.name")}</Link>
-        <div className="controls"><LanguageToggle /><ThemeSelect /></div>
+        <div className="controls"><DisplayControls /></div>
       </header>
       <p className="demo-banner" role="note"><Info size={18} aria-hidden="true" /> {w.banner}</p>
       <main id="main" className="content demo" tabIndex={-1}>

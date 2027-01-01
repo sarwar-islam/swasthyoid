@@ -3,7 +3,7 @@ import { Activity, ArrowRight, ArrowUp, Camera, Check, ClipboardList, Eye, FileC
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { BoatMark, Scene } from "../components/River";
-import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle } from "../components/Controls";
+import { DisplayControls, SkipLink, usePageTitle } from "../components/Controls";
 import { ProvenanceBadge, StatusChip } from "../components/ui";
 import { flags } from "../flags";
 import { useHome } from "../session";
@@ -139,12 +139,12 @@ export function Landing() {
       <div className="scroll-progress" aria-hidden="true" style={{ "--progress": scrolled } as React.CSSProperties} />
       <header ref={top} className="topbar land-top">
         <Link to={home ?? "/"} className="brand"><BoatMark />{t("app.name")}</Link>
-        {/* one row from 1160px; below that the links, the language and the colours are behind the menu button */}
+        {/* one row from 1240px; below that the links, the language and the colours are behind the menu button */}
         <div id="land-menu" className={`land-menu${menu ? " open" : ""}`}>
           <nav aria-label={t("land.nav")} className="land-nav" onClick={() => setMenu(false)}>
             {SECTIONS.map(({ href, label }) => <a key={href} href={href}>{t(label)}</a>)}
           </nav>
-          <div className="controls"><LanguageToggle /><ThemeSelect /></div>
+          <div className="controls"><DisplayControls /></div>
         </div>
         <AccountLink home={home} className="btn" />
         <button ref={toggle} type="button" className="menu-toggle icon-btn" aria-expanded={menu} aria-controls="land-menu"

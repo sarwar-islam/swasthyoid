@@ -1,7 +1,7 @@
 import { AlarmClock, Bell, BriefcaseMedical, CalendarClock, ChartLine, ClipboardCheck, ClipboardList, FileSearch, FileText, FlaskConical, HeartHandshake, HeartPulse, IdCard, KeyRound, LifeBuoy, ListChecks, MessageSquareText, NotebookPen, Pill, Siren, Stethoscope, Syringe, UserRound, UserRoundPen, Users, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { FirstAidCard } from "../../api/types";
-import { LanguageToggle, ThemeSelect, useNarrow } from "../../components/Controls";
+import { DisplayControls, useNarrow } from "../../components/Controls";
 import { Sessions } from "../../components/Sessions";
 import { ErrorNote, RowLink, Section } from "../../components/ui";
 import { flags } from "../../flags";
@@ -128,7 +128,7 @@ export function More() {
   return (
     <>
       <h1>{t("more.title")}</h1>
-      {narrow && <div className="quick"><LanguageToggle /><ThemeSelect /><SignOut /></div>}
+      {narrow && <div className="quick"><DisplayControls /><SignOut /></div>}
       {GROUPS.map(({ id, title, tiles }) => <Section key={id} id={`more-${id}`} title={t(title)}><TileList tiles={tiles.filter(({ to }) => (to !== "/patient/first-aid" || cards.data?.length) && !(claims?.guardian && OWN_PAGES.includes(to)))} /></Section>)}
       <section className="card section" aria-labelledby="account-title">
         <h2 id="account-title">{t("more.account")}</h2>

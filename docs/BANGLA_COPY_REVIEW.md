@@ -1,6 +1,6 @@
 # Bangla UI copy for review
 
-Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1800 strings). Do not edit the strings here: reviewers mark the
+Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1808 strings). Do not edit the strings here: reviewers mark the
 **Review** column (OK, or the suggested Bangla), and the changes are made in `strings.ts`, then this file is generated again.
 
 - **Native-language review:** every row. Plain, polite Bangla (আপনি form) for patients with low literacy; no ASCII digits
@@ -27,6 +27,14 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1800 strings).
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
 | `a11y.skip` | মূল অংশে যান | Skip to main content |  |
+| `a11y.settings` | দেখার সুবিধা | Accessibility |  |
+| `a11y.text` | লেখার মাপ | Text size |  |
+| `a11y.text.normal` | সাধারণ | Normal |  |
+| `a11y.text.large` | বড় | Large |  |
+| `a11y.text.larger` | আরও বড় | Larger |  |
+| `a11y.contrast` | লেখা আরও স্পষ্ট করুন | Stronger contrast |  |
+| `a11y.kept` | যা বেছে নেবেন, এই ডিভাইসে তা মনে থাকবে। | Your choice is remembered on this device. |  |
+| `a11y.done` | হয়েছে | Done |  |
 | `a11y.mainNav` | প্রধান মেনু | Main menu |  |
 
 ## lang

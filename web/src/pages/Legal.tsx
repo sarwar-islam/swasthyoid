@@ -1,6 +1,6 @@
 import { Info } from "lucide-react";
 import { Link } from "react-router";
-import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle } from "../components/Controls";
+import { DisplayControls, SkipLink, usePageTitle } from "../components/Controls";
 import { BoatMark } from "../components/River";
 import { LEGAL, type LegalDoc } from "../content/legal";
 import { useI18n } from "../i18n/i18n";
@@ -17,7 +17,7 @@ export function Legal({ doc }: { doc: LegalDoc }) {
       <SkipLink />
       <header className="topbar">
         <Link className="brand" to="/"><BoatMark />{t("app.name")}</Link>
-        <div className="controls"><LanguageToggle /><ThemeSelect /></div>
+        <div className="controls"><DisplayControls /></div>
       </header>
       <main id="main" className="content legal" tabIndex={-1}>
         <h1>{title}</h1>
