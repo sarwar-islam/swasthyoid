@@ -166,7 +166,7 @@ export function OfflinePage() {
           </Section>
           <Section id="off-rem" title={t("rem.title")}>
             {copy.reminders.length === 0 ? <p className="muted">{t("off.empty")}</p> : (
-              <ul className="list">{copy.reminders.map((r) => <li key={r.id} className="card"><bdi>{r.as_written}</bdi>
+              <ul className="list">{copy.reminders.map((r) => <li key={r.id} className="card"><bdi>{r.as_written}</bdi>{!r.source_event_id && <><br /><span className="muted">{t("rem.own.label")}</span></>}
                 {r.times.length > 0 && <><br />{t("rem.times", { times: r.times.map((x) => localDigits(x, lang)).join(", ") })}</>}</li>)}</ul>
             )}
           </Section>

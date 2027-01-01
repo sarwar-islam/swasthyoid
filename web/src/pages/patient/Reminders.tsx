@@ -1,4 +1,4 @@
-import { BellRing, Boxes, CalendarPlus, Check, Clock, ListChecks, Pause, Play, SkipForward, X } from "lucide-react";
+import { BellRing, Boxes, CalendarPlus, Check, Clock, ListChecks, Pause, Play, Plus, SkipForward, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { Reminder, ReminderLogAction, ReminderStatus } from "../../api/types";
@@ -30,7 +30,7 @@ function Times({ r, onSave }: { r: Reminder; onSave: (times: string[]) => void }
             <X size={18} aria-hidden="true" /></button></li>))}</ul>}
       {r.times.length < 6 && (
         <form onSubmit={add}>
-          <label htmlFor={`time-${r.id}`}>{t("rem.pickTime")}</label>
+          <label htmlFor={`time-${r.id}`}>{t(r.kind === "task" ? "rem.own.time" : "rem.pickTime")}</label>
           <div className="actions">
             <input id={`time-${r.id}`} type="time" required value={time} onChange={(e) => setTime(e.target.value)} />
             <button type="submit"><Clock size={18} aria-hidden="true" />{t("rem.addTime")}</button>
@@ -87,8 +87,76 @@ function Stock({ r, onSave }: { r: Reminder; onSave: (stock: Reminder["stock"]) 
   );
 }
 
+/** What one press says: a medicine is taken, anything else is done. */
+export const logLabel = (r: Reminder, action: ReminderLogAction): Key => (r.kind === "task" && action === "taken" ? "rem.done" : `rem.${action}` as Key);
+
+/** A reminder in the patient's own words, for a medicine with no paper or something to do. Nothing is suggested, and it says what it is not. */
+function OwnReminder({ onSaved }: { onSaved: () => void }) {
+  const { t } = useI18n();
+  const { api } = useSession();
+  const empty = { kind: "", text: "", time: "" };
+  const [draft, setDraft] = useState<typeof empty | null>(null);
+  const [key, setKey] = useState(() => crypto.randomUUID()); // the same words sent twice make one reminder
+  const [bad, setBad] = useState<keyof typeof empty | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  if (!draft) return <>
+    {saved && <p className="ok-note" role="status">{t("rem.own.saved")}</p>}
+    <p className="actions"><button type="button" className="btn-primary" onClick={() => { setSaved(false); setDraft(empty); }}><Plus size={18} aria-hidden="true" />{t("rem.own.add")}</button></p>
+  </>;
+  const close = () => { setDraft(null); setBad(null); setError(null); };
+  const change = (part: Partial<typeof empty>) => { setDraft({ ...draft, ...part }); setKey(crypto.randomUUID()); };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const wrong = (["kind", "text", "time"] as const).find((k) => !draft[k].trim()) ?? null;
+    setBad(wrong);
+    setError(null);
+    if (wrong) return;
+    setBusy(true);
+    try {
+      await api.request("POST", "/reminders", { body: { kind: draft.kind, text: draft.text.trim(), times: [draft.time] }, idempotencyKey: key });
+      close();
+      setSaved(true);
+      onSaved();
+    } catch (x) {
+      setError(x);
+    }
+    setBusy(false);
+  };
+  const missing = (k: keyof typeof empty) => bad === k && <p id={`rem-own-${k}-bad`} className="error-note" role="alert">{t(`rem.own.${k}Missing`)}</p>;
+  return (
+    <form className="card section" noValidate onSubmit={submit} aria-label={t("rem.own.add")}>
+      <fieldset className="segmented" aria-describedby={bad === "kind" ? "rem-own-kind-bad" : undefined}>
+        <legend>{t("rem.own.kind")}</legend>
+        {(["medicine", "task"] as const).map((k) => (
+          <label key={k}><input type="radio" name="rem-own-kind" value={k} checked={draft.kind === k} onChange={() => change({ kind: k })} />{t(`rem.kind.${k}`)}</label>))}
+        {missing("kind")}
+      </fieldset>
+      {draft.kind === "medicine" && <p className="notice">{t("rem.own.unchecked")} <Link to="/patient/own-history">{t("own.title")}</Link></p>}
+      <div className="field">
+        <label htmlFor="rem-own-text">{t("rem.own.text")}</label>
+        <input id="rem-own-text" value={draft.text} maxLength={120} autoComplete="off" aria-invalid={bad === "text"}
+               aria-describedby={`rem-own-text-hint${bad === "text" ? " rem-own-text-bad" : ""}`} onChange={(e) => change({ text: e.target.value })} />
+        <span id="rem-own-text-hint" className="hint">{t("rem.own.textHint")}</span>
+        {missing("text")}
+      </div>
+      <div className="field">
+        <label htmlFor="rem-own-time">{t("rem.own.time")}</label>
+        <input id="rem-own-time" type="time" value={draft.time} aria-invalid={bad === "time"}
+               aria-describedby={`rem-own-time-hint${bad === "time" ? " rem-own-time-bad" : ""}`} onChange={(e) => change({ time: e.target.value })} />
+        <span id="rem-own-time-hint" className="hint">{t("rem.own.timeHint")}</span>
+        {missing("time")}
+      </div>
+      <ErrorNote error={error} />
+      <div className="actions"><button type="submit" className="btn-primary" disabled={busy} aria-busy={busy}>{t("rem.confirm")}</button>
+        <button type="button" disabled={busy} onClick={close}>{t("common.cancel")}</button></div>
+    </form>
+  );
+}
+
 /** M8: reminders proposed from verified events never run until the patient switches them on; they repeat what was written and
- * never suggest a dose. The patient pauses, resumes or stops them, and logs taken, skipped or snoozed. */
+ * never suggest a dose. One the patient wrote themself says so. The patient pauses, resumes or stops them, and logs taken, skipped or snoozed. */
 export function Reminders() {
   const { t, lang } = useI18n();
   const { api, claims } = useSession();
@@ -113,7 +181,7 @@ export function Reminders() {
 
   const logButtons = (r: Reminder, done?: () => void) => LOG.map(([action, Icon]) => (
     <button key={action} type="button" onClick={async () => { if (await call("POST", `/reminders/${r.id}/log`, { action, at: new Date().toISOString() })) done?.(); }}>
-      <Icon size={18} aria-hidden="true" />{t(`rem.${action}` as Key)}
+      <Icon size={18} aria-hidden="true" />{t(logLabel(r, action))}
     </button>
   ));
   // each answered medicine leaves the list; the last one takes it away
@@ -124,13 +192,14 @@ export function Reminders() {
   const dateOf = (r: Reminder) => (r.kind === "follow_up" && /^\d{4}-\d{2}-\d{2}$/.test(r.as_written) ? r.as_written : null);
   const card = (r: Reminder) => (
     <li key={r.id} className="card">
-      <p><strong>{t(`rem.kind.${r.kind}` as Key)}</strong> · {dateOf(r) ? formatDate(dateOf(r)!, lang) : r.as_written}</p>
+      <p><strong>{t(`rem.kind.${r.kind}` as Key)}</strong> · {dateOf(r) ? formatDate(dateOf(r)!, lang) : <bdi>{r.as_written}</bdi>}</p>
+      {!r.source_event_id && <p className="muted">{t("rem.own.label")}</p>}
       {dateOf(r) && <AddToCalendar date={dateOf(r)!} />}
-      {r.kind === "medicine" && r.status === "active" && <Times r={r} onSave={(times) => call("PATCH", `/reminders/${r.id}`, { times })} />}
+      {(r.kind === "medicine" || r.kind === "task") && r.status === "active" && <Times r={r} onSave={(times) => call("PATCH", `/reminders/${r.id}`, { times })} />}
       {r.kind === "medicine" && r.status === "active" && <Stock r={r} onSave={(stock) => call("PATCH", `/reminders/${r.id}`, { stock })} />}
       {r.status !== "active" && r.times.length > 0 && <p className="muted">{t("rem.times", { times: localDigits(r.times.join(", "), lang) })}</p>}
-      {r.log[0] && <p className="muted">{t("rem.last", { action: t(`rem.${r.log[0].action}` as Key), when: formatDate(r.log[0].at, lang) })}</p>}
-      <Link to="/patient/timeline">{t("rem.source")}</Link>
+      {r.log[0] && <p className="muted">{t("rem.last", { action: t(logLabel(r, r.log[0].action)), when: formatDate(r.log[0].at, lang) })}</p>}
+      {r.source_event_id && <Link to="/patient/timeline">{t("rem.source")}</Link>}
       <div className="actions">
         {r.status === "proposed" && <>
           <button type="button" className="btn-primary" onClick={() => setStatus(r, "active")}><Play size={18} aria-hidden="true" />{t("rem.confirm")}</button>
@@ -160,7 +229,7 @@ export function Reminders() {
       <h1>{t("rem.title")}</h1>
       {nowOn && <Section id="rem-now" title={t("rem.now")}>
         {nowOn.length === 0 ? <p className="muted">{t("rem.nowGone")}</p> : <>
-          <p>{t("rem.nowHint")}</p>
+          {nowOn.some((r) => r.kind === "medicine") && <p>{t("rem.nowHint")}</p>}
           <ul className="list">{nowOn.map((r) => <li key={r.id} className="card"><p><strong><bdi>{r.as_written}</bdi></strong></p>
             <div className="actions">{logButtons(r, () => answered(r.id))}</div></li>)}</ul>
         </>}
@@ -169,6 +238,7 @@ export function Reminders() {
       <p className="notice">{t("rem.notSent")}</p>
       <p className="actions"><Link className="btn" to={PHONE_PATH}><BellRing size={18} aria-hidden="true" />{t("ph.title")}</Link>
         <Link className="btn" to="/patient/medicine-log"><ListChecks size={18} aria-hidden="true" />{t("ml.title")}</Link></p>
+      <OwnReminder onSaved={list.reload} />
       <ReportedAllergies patientId={claims?.sub} matchesOnly />
       <ErrorNote error={error ?? list.error} />
       {list.loading && !list.data ? <Loading /> : <>{group("proposed", "rem.proposed")}{group("active", "rem.active")}{group("paused", "rem.paused")}</>}

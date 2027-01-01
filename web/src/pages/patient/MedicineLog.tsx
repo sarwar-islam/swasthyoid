@@ -41,6 +41,7 @@ export function MedicineLog() {
       {rows.map(({ r, days, taken, skipped, blank }) => (
         <section key={r.id} className="card section" aria-labelledby={`ml-${r.id}`}>
           <h2 id={`ml-${r.id}`}><bdi>{r.as_written}</bdi></h2>
+          {!r.source_event_id && <p className="muted">{t("rem.own.label")}</p>}
           <p>{t("rem.taken")}: <strong>{t("ml.times", { n: n(taken) })}</strong> · {t("rem.skipped")}: <strong>{t("ml.times", { n: n(skipped) })}</strong> · {t("ml.blank")}: <strong>{t("ml.days", { n: n(blank) })}</strong></p>
           {/* the same days as marks; the words above and below say it for a screen reader */}
           <ol className="med-days" aria-hidden="true">{days.map((d) => (

@@ -272,6 +272,36 @@ describe("M8 reminders", () => {
     expect(seen.find((r) => r.method === "PATCH")!.body).toEqual({ status: "active" });
   });
 
+  it("the patient writes one themself: it asks what is missing, says what it is not, and runs under their own words", async () => {
+    const { seen, transport } = spy();
+    open("/patient/reminders", "en", transport);
+    await screen.findByText("On");
+    click("Add a reminder yourself");
+    const form = within(screen.getByRole("form", { name: "Add a reminder yourself" }));
+    const save = () => fireEvent.click(form.getByRole("button", { name: "Switch on" }));
+    save();
+    expect(form.getByRole("alert").textContent).toBe("Choose medicine or something else.");
+    fireEvent.click(form.getByLabelText("Medicine"));
+    expect(form.getByText(/not compared with your allergies/)).toBeTruthy();
+    fireEvent.click(form.getByLabelText("Something else"));
+    expect(form.queryByText(/not compared with your allergies/)).toBeNull();
+    fireEvent.change(form.getByLabelText("What should we remind you of"), { target: { value: " Measure · blood pressure " } });
+    save();
+    expect(form.getByRole("alert").textContent).toBe("Give a time.");
+    expect(seen.some((r) => r.method === "POST" && r.path === "/reminders")).toBe(false);
+    fireEvent.change(form.getByLabelText("At what time"), { target: { value: "07:30" } });
+    save();
+    expect(await screen.findByText("The reminder is on.")).toBeTruthy();
+    expect(seen.find((r) => r.method === "POST" && r.path === "/reminders")!.body).toEqual({ kind: "task", text: "Measure · blood pressure", times: ["07:30"] });
+    const card = within((await screen.findByText("Measure · blood pressure")).closest("li")!);
+    expect(card.getByText("Written by you, not checked against a paper")).toBeTruthy();
+    expect(card.queryByRole("link", { name: "View where it came from" })).toBeNull();
+    expect(card.queryByRole("button", { name: "Taken" })).toBeNull(); // nobody takes a blood pressure
+    fireEvent.click(card.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(seen.some((r) => r.path.endsWith("/log"))).toBe(true));
+    expect(await screen.findByText(/Last: Done/)).toBeTruthy();
+  });
+
   it("stopping for good asks first", async () => {
     const { seen, transport } = spy();
     open("/patient/reminders", "en", transport);

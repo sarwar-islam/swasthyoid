@@ -108,13 +108,14 @@ export function MedicinesToday() {
       )}
       <ul className="stack-list">
         {active.map((r) => {
-          const [name, ...how] = r.as_written.split(" · "); // the server joins the written parts this way (reminders/service.py)
+          const [name, ...how] = r.source_event_id ? r.as_written.split(" · ") : [r.as_written]; // the server joins the written parts this way (reminders/service.py)
           const today = r.log.filter((l) => l.action !== "snoozed" && bdDay(l.at) === bdDay(new Date()));
           const gone = r.times.filter((x) => x <= now).length - today.length;
           const next = r.times.find((x) => x > now);
           return (
             <li key={r.id} className="card">
               <h3><bdi>{name}</bdi></h3>
+              {!r.source_event_id && <p className="muted">{t("rem.own.label")}</p>}
               {how.length > 0 && <p>{t("home.med.how")} <bdi>{how.join(" · ")}</bdi></p>}
               <p className="muted">{r.times.length === 0 ? <Link to="/patient/reminders">{t("home.med.setTime")}</Link>
                 : t(next ? "home.med.next" : "home.med.tomorrow", { time: localDigits(next ?? r.times[0], lang) })}</p>

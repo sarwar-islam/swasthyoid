@@ -42,6 +42,14 @@ DROP TRIGGER IF EXISTS reminder_logs_no_truncate ON reminder_logs;
 CREATE TRIGGER reminder_logs_no_truncate BEFORE TRUNCATE ON reminder_logs
     FOR EACH STATEMENT EXECUTE FUNCTION append_only();
 
+-- What the patient wrote themself (owner decision 2027-01-01): a medicine with no paper, or something to do. It has no source event, and that
+-- is what marks it; a follow-up or a test still needs its verified paper.
+ALTER TABLE reminders ALTER COLUMN source_event_id DROP NOT NULL;
+ALTER TABLE reminders DROP CONSTRAINT IF EXISTS reminders_kind_check;
+ALTER TABLE reminders ADD CONSTRAINT reminders_kind_check CHECK (kind IN ('medicine', 'follow_up', 'test', 'task'));
+ALTER TABLE reminders DROP CONSTRAINT IF EXISTS reminders_source;
+ALTER TABLE reminders ADD CONSTRAINT reminders_source CHECK (kind = 'medicine' OR (kind = 'task') = (source_event_id IS NULL));
+
 -- Reminders on the phone's own screen (core/push.py; owner request 2026-12-26). A device's address at its push service and its keys are
 -- encrypted; the hash finds a device again. Deleting a device deletes what was still to be sent to it.
 ALTER TABLE reminders ADD COLUMN IF NOT EXISTS push boolean NOT NULL DEFAULT true;

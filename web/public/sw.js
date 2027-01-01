@@ -52,10 +52,12 @@ self.addEventListener("fetch", (event) => {
 const SAY = {
   bn: { dose: "ওষুধের সময় হয়েছে", open: "বিস্তারিত দেখতে অ্যাপ খুলুন।", taken: "খেয়েছি", snoozed: "১০ মিনিট পরে",
     failed: "লেখা যায়নি", failedBody: "অ্যাপ খুলে আবার চেষ্টা করুন।", test: "পরীক্ষার বিজ্ঞপ্তি", testBody: "এই ফোনে রিমাইন্ডার আসছে।",
-    vaccine: "টিকার একটি তারিখ এসেছে", familyDose: "পরিবারের একজনের ওষুধের সময় হয়েছে", familyVaccine: "পরিবারের একজনের টিকার একটি তারিখ এসেছে" },
+    vaccine: "টিকার একটি তারিখ এসেছে", familyDose: "পরিবারের একজনের ওষুধের সময় হয়েছে", familyVaccine: "পরিবারের একজনের টিকার একটি তারিখ এসেছে",
+    task: "আপনার রিমাইন্ডারের সময় হয়েছে", familyTask: "পরিবারের একজনের রিমাইন্ডারের সময় হয়েছে", done: "করেছি" },
   en: { dose: "It is time for your medicine", open: "Open the app to see more.", taken: "Taken", snoozed: "In 10 minutes",
     failed: "That was not saved", failedBody: "Open the app and try again.", test: "Test notification", testBody: "Reminders reach this device.",
-    vaccine: "A vaccination date has come", familyDose: "It is time for a family member's medicine", familyVaccine: "A family member's vaccination date has come" },
+    vaccine: "A vaccination date has come", familyDose: "It is time for a family member's medicine", familyVaccine: "A family member's vaccination date has come",
+    task: "It is time for your reminder", familyTask: "It is time for a family member's reminder", done: "Done" },
 };
 const REMINDERS = "/patient/reminders";
 const FAMILY = "/patient/family"; // d.f: for someone this person looks after (Family.tsx); whose it is stays in the app
@@ -67,12 +69,12 @@ self.addEventListener("push", (event) => {
   const say = SAY[d.l] ?? SAY.bn;
   if (d.k === "test") return event.waitUntil(self.registration.showNotification(say.test, { ...LOOK, body: say.testBody, tag: "test", lang: d.l, data: { url: `${REMINDERS}/phone` } }));
   if (d.k === "vaccine") return event.waitUntil(self.registration.showNotification(d.f ? say.familyVaccine : say.vaccine, { ...LOOK, body: say.open, tag: d.g, lang: d.l, data: { url: d.f ? FAMILY : "/patient/vaccinations" } }));
-  // a medicine's name comes only when the patient chose to see it on the lock screen
+  // d.o: not only medicines, also something the patient wrote down to do. A name comes only when the patient chose to see it on the lock screen
   const names = (d.n ?? []).join(", ") + (d.c > (d.n ?? []).length && d.n ? " …" : "");
-  event.waitUntil(self.registration.showNotification(d.f ? say.familyDose : say.dose, { ...LOOK, body: names ? `${names}\n${say.open}` : say.open, tag: d.g, lang: d.l ?? "bn",
+  event.waitUntil(self.registration.showNotification(d.o ? (d.f ? say.familyTask : say.task) : d.f ? say.familyDose : say.dose, { ...LOOK, body: names ? `${names}\n${say.open}` : say.open, tag: d.g, lang: d.l ?? "bn",
     data: { url: d.f ? FAMILY : d.r ? `${REMINDERS}?now=${d.r.join(",")}` : REMINDERS, token: d.a, l: d.l },
     // one press cannot say that several medicines were taken
-    actions: !d.a ? [] : [...(d.c === 1 ? [{ action: "taken", title: say.taken }] : []), { action: "snoozed", title: say.snoozed }] }));
+    actions: !d.a ? [] : [...(d.c === 1 ? [{ action: "taken", title: d.o ? say.done : say.taken }] : []), { action: "snoozed", title: say.snoozed }] }));
 });
 
 self.addEventListener("notificationclick", (event) => {

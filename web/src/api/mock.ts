@@ -1718,6 +1718,16 @@ export function mockTransport(person?: NewDependent & { id: string; health_id: s
         lines: ["SYNTHETIC TEXT: a made-up description for the demo, not about a real test."] }] } : { title: null, parts: [], url: null }) satisfies LabTestInfo);
     }],
     ["GET", "/reminders", (r) => (authed(r) ? ok(s.reminders) : unauthenticated)],
+    ["POST", "/reminders", (r) => {
+      if (!authed(r)) return unauthenticated;
+      const { kind, text, times } = (r.body ?? {}) as { kind?: "medicine" | "task"; text?: string; times?: string[] };
+      if (!["medicine", "task"].includes(kind ?? "") || !text?.trim() || text.trim().length > 120) return error(422, "invalid_request", "Send kind, text and times.");
+      if (!times?.length || times.length > 6 || !times.every((x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x))) return error(422, "invalid_times", "Send up to 6 times as HH:MM.");
+      const made: Reminder = { id: `r-${crypto.randomUUID()}`, kind: kind!, status: "active", as_written: text.trim(), times: [...new Set(times)].sort(), push: true,
+                               source_event_id: null, stock: null, log: [] };
+      s.reminders.unshift(made);
+      return { status: 201, body: made };
+    }],
     ["PATCH", "/reminders/{id}", (r, p) => {
       if (!authed(r)) return unauthenticated;
       const rem = s.reminders.find((x) => x.id === p.id);
@@ -1736,7 +1746,7 @@ export function mockTransport(person?: NewDependent & { id: string; health_id: s
         return ok(rem);
       }
       if (times) {
-        if (rem.status !== "active" || rem.kind !== "medicine") return error(409, "not_allowed_state", "The reminder is not in a state that allows this.");
+        if (rem.status !== "active" || !["medicine", "task"].includes(rem.kind)) return error(409, "not_allowed_state", "The reminder is not in a state that allows this.");
         if (times.length > 6 || !times.every((x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x))) return error(422, "invalid_times", "Send up to 6 times as HH:MM.");
         rem.times = [...new Set(times)].sort();
         return ok(rem);

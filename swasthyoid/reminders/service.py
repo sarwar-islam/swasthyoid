@@ -1,8 +1,11 @@
 """M8 reminders: propose from verified events, switch on, pause, stop, and log (P8; FRD M8).
 
 - A proposal comes only from a current `document_verified` event and repeats its words; no dose or time is inferred.
+- The patient may also write one themself: a medicine with no paper, or something to do such as "measure blood pressure" (owner decision
+  2027-01-01). It repeats their words, has no source event, and is labelled as their own. It is no record entry: the safety checks, the
+  timeline and the doctor do not get it.
 - Nothing is active until the patient says so. A source that was corrected, or a follow-up day that has passed, ends it.
-- The patient picks the clock times of a medicine themself; fire_due() then writes an inbox notice at each one. No quiet hours:
+- The patient picks the clock times themself; fire_due() then writes an inbox notice at each one. No quiet hours:
   a notice comes only at a time the patient picked.
 - REVIEWER-PENDING: clock times for a written frequency, and when a written duration is over, so no time is ever suggested and
   a medicine reminder ends only when the patient stops it.
@@ -27,6 +30,8 @@ ALLOWED = {"proposed": ("active", "ended"), "active": ("paused", "ended"), "paus
 ACTIONS = ("taken", "skipped", "snoozed")
 MAX_TIMES = 6  # engineering limit, not a clinical value
 MAX_STOCK = 9999  # the same
+MAX_OWN = 30  # the same: self-written reminders that have not ended
+TIMED = ("medicine", "task")  # the kinds with clock times; a follow-up is a day
 KINDS = {"medication": "medicine", "follow_up": "follow_up"}  # event type -> reminder kind
 _MEDICINE_FIELDS = ("name_as_written", "strength", "form", "dose_instruction", "duration")
 
@@ -55,7 +60,7 @@ def _as_written(event):
 
 
 def _record(conn, action, reminder, patient_id, actor_id, actor_role, device_id=None, reason=None):
-    # reminder ids are text and resource_id is a uuid, so the entry points at the verified source event
+    # reminder ids are text and resource_id is a uuid, so the entry points at the verified source event; a self-written one has none
     audit.append(conn, action=action, result="allow", actor_id=actor_id, actor_role=actor_role, device_id=device_id,
                  patient_id=patient_id, resource_type="reminder", resource_id=reminder["source_event_id"], reason=reason)
 
@@ -103,6 +108,22 @@ def list_reminders(conn, patient_id):
            FROM reminders r WHERE r.patient_id = %s ORDER BY r.created_at DESC, r.id""", [patient_id]).fetchall()
 
 
+def create_own(conn, patient_id, kind, text, times, actor):
+    """A reminder the patient wrote themself, on at once: making it is their yes. Needs a time, or it would never come."""
+    times = _checked_times(times)
+    if not times:
+        raise Invalid("invalid_times")
+    with conn.transaction():
+        if conn.execute("SELECT count(*) FROM reminders WHERE patient_id = %s AND source_event_id IS NULL AND status <> 'ended'",
+                        [patient_id]).fetchone()[0] >= MAX_OWN:
+            raise Conflict("too_many_own")
+        new = f"r-{uuid4().hex}"
+        conn.execute("INSERT INTO reminders (id, patient_id, kind, status, as_written, times, next_fire_at) VALUES (%s, %s, %s, 'active', %s, %s, %s)",
+                     [new, patient_id, kind, text, Jsonb(times), _next_fire(times)])
+        _record(conn, "reminders.create", {"source_event_id": None}, patient_id, actor.id, actor.role, actor.device_id, kind)
+        return _view(conn, new, patient_id)
+
+
 def _locked(conn, reminder_id, patient_id):
     row = conn.cursor(row_factory=dict_row).execute(
         "SELECT * FROM reminders WHERE id = %s AND patient_id = %s FOR UPDATE", [reminder_id, patient_id]).fetchone()
@@ -140,17 +161,21 @@ def _next_fire(times, after=None):
     return min((s if s > after else s + timedelta(days=1) for s in slots), default=None)
 
 
+def _checked_times(times):
+    if not (isinstance(times, list) and len(times) <= MAX_TIMES
+            and all(isinstance(t, str) and re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", t) for t in times)):
+        raise Invalid("invalid_times")
+    return sorted(set(times))
+
+
 def set_times(conn, reminder_id, patient_id, times, actor):
-    """The clock times the patient picked for a medicine that is switched on; an empty list means no notices."""
+    """The clock times the patient picked for a reminder that is switched on; an empty list means no notices."""
     with conn.transaction():
         _end_outdated(conn, patient_id)
         row = _locked(conn, reminder_id, patient_id)
-        if row["status"] != "active" or row["kind"] != "medicine":
+        if row["status"] != "active" or row["kind"] not in TIMED:
             raise Conflict("not_allowed_state")
-        if not (isinstance(times, list) and len(times) <= MAX_TIMES
-                and all(isinstance(t, str) and re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", t) for t in times)):
-            raise Invalid("invalid_times")
-        times = sorted(set(times))
+        times = _checked_times(times)
         conn.execute("UPDATE reminders SET times = %s, next_fire_at = %s, updated_at = clock_timestamp() WHERE id = %s",
                      [Jsonb(times), _next_fire(times), reminder_id])
         _record(conn, "reminders.times_change", row, patient_id, actor.id, actor.role, actor.device_id)
@@ -244,7 +269,7 @@ def log_adherence(conn, reminder_id, patient_id, action, at, actor):
                      [reminder_id, patient_id, action, when])
         if action == "taken":
             _use_stock(conn, row, patient_id)
-        elif action == "snoozed" and row["kind"] == "medicine":
+        elif action == "snoozed" and row["kind"] in TIMED:
             # to the minute, so that two presses in a row give one notice
             again = (datetime.now(timezone.utc) + push.SNOOZE).replace(second=0, microsecond=0)
             push.enqueue(conn, patient_id, reminder_id, again, asked_for=True)

@@ -88,7 +88,7 @@ export function PhoneReminders() {
 
   const hours = quiet ?? { quiet_from: v?.quiet_from ?? "", quiet_to: v?.quiet_to ?? "" };
   const submitQuiet = (e: FormEvent) => { e.preventDefault(); save(hours); };
-  const medicines = (list.data ?? []).filter((r) => r.kind === "medicine" && r.status === "active");
+  const medicines = (list.data ?? []).filter((r) => (r.kind === "medicine" || r.kind === "task") && r.status === "active");
   const steps = STEPS[state];
 
   if (!v) return <><h1>{t("ph.title")}</h1><ErrorNote error={view.error} />{view.loading && <Loading />}</>;

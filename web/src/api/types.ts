@@ -385,19 +385,19 @@ export interface TriageState {
   suggestion: { department: ReviewedText; reason: ReviewedText } | null;
 }
 
-// ---- M8 reminders (FRD section 7: GET /reminders, PATCH /reminders/{id}, POST /reminders/{id}/log; shapes PROPOSED)
+// ---- M8 reminders (FRD section 7: GET /reminders, POST /reminders { kind: "medicine" | "task", text, times } for one the patient writes themself (201), PATCH /reminders/{id}, POST /reminders/{id}/log; shapes PROPOSED)
 
 export type ReminderStatus = "proposed" | "active" | "paused" | "ended";
 export type ReminderLogAction = "taken" | "skipped" | "snoozed";
 
 export interface Reminder {
   id: string;
-  kind: "medicine" | "follow_up" | "test";
+  kind: "medicine" | "follow_up" | "test" | "task"; // task: something to do, in the patient's own words
   status: ReminderStatus;
-  as_written: string; // repeats the verified prescription; never a suggested dose
+  as_written: string; // repeats the verified prescription, or what the patient typed; never a suggested dose
   times: string[]; // "08:00" in Bangladesh, picked by the patient; PATCH { times } while it is active
   push: boolean; // may its times come to the phones that are turned on (PushView)? PATCH { push }
-  source_event_id: string; // a document_verified event
+  source_event_id: string | null; // a document_verified event; null: the patient wrote it themself
   // the patient's own count, in tablets, spoons or puffs: every "taken" lowers `left` by `each`. PATCH { stock } while it is active; null stops
   stock: { left: number; each: number; warn_at: number } | null;
   log: Array<{ action: ReminderLogAction; at: string }>;
