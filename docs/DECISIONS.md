@@ -3754,3 +3754,7 @@ password recovery for patients stay out, by the same request.
 - **A rule is no medicine** (`structuring.only_rule`): when the words read as a medicine's name are only how to take it ("As required", "1+0+1"), the check page shows a medicine with no
   name and the rule under it, and the paper cannot be saved until the patient says whose it is or removes it. The code never picks the medicine. A second "as required" below a
   medicine that already has a rule is marked unclear for the same reason. The stored reading is not changed, and nor is a paper that was already confirmed.
+- **General advice is nobody's dose** (owner request 2026-12-30): below the medicines, a line that opens like advice to the patient ("Avoid ...", "Adequate ...", "বিশ্রাম") is shown as
+  advice, and printed words such as "not for treatment" under the notes (`_ADVICE` and `_NOTICE` in `capture/structuring.py`: sorting words, not clinical ones). A line that fits neither
+  stays with its medicine, because it can be a real instruction ("Shake well"); two or more such lines are marked unclear, and one press moves them to the advice. One misread line
+  alone is not marked. This holds for the server's own reading, not for what a cloud model puts into a medicine.

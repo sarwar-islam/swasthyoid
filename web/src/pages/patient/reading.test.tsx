@@ -339,6 +339,18 @@ describe("into the history", () => {
     expect(button("They match, save").disabled).toBe(false);
   });
 
+  it("general advice read as a medicine or as its rule goes to the notes in one press; not offered where a dose would go too", async () => {
+    const text = `${CLEAN}\n- Special instruction: SYNTH fluids; SYNTH dust [Unclear]\n\n2. SYNTH rest [Unclear]\n- Special instruction: SYNTH sleep\n\n3. SYNTH-THREE [Unclear]\n- How often: 0+0+1`;
+    open({ text: { bn: text, en: text } });
+    const area = await box();
+    const offered = () => screen.queryAllByRole("button", { name: /^This is general advice/ });
+    expect(offered()).toHaveLength(2);
+    fireEvent.click(offered()[1]);
+    fireEvent.click(offered()[0]);
+    expect(area.value).toBe(`${CLEAN}\n\n\n3. SYNTH-THREE [Unclear]\n- How often: 0+0+1\n\nAdditional Notes\nAdvice: SYNTH rest\nAdvice: SYNTH sleep\nAdvice: SYNTH fluids\nAdvice: SYNTH dust`);
+    expect(offered()).toHaveLength(0);
+  });
+
   it("a rule with no medicine's name asks whose it is", async () => {
     const text = `${CLEAN}\n\n2. [Unclear]\n- How often: As required`;
     open({ text: { bn: text, en: text } });

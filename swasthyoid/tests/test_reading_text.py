@@ -241,3 +241,33 @@ def test_as_required_below_a_medicine_is_its_rule_and_a_second_rule_is_asked_abo
                    for more in (["As required"], ["1+0+1", "As required"]))
     assert (alone["original_text"], alone["status"]) == ("As required", "present")
     assert (both["original_text"], both["status"]) == ("1+0+1; As required", "ambiguous")
+
+
+MED = ["Rx", "Tab. Synthol 500 mg", "1+0+1", "Synthol Nasal Spray"]
+NOTICE = "SAMPLE PRESCRIPTION - NOT FOR TREATMENT"
+
+
+def _texts(items, category):
+    return [i["original_text"] for i in items if i["category"] == category]
+
+
+@pytest.mark.parametrize("dose", [[], ["2 drops 3 times daily"]])
+@pytest.mark.parametrize("heading", [[], ["General Advice"], ["Advice & Instructions:"]])
+def test_general_advice_and_printed_words_are_not_the_last_medicines_rule(dose, heading):
+    items = items_of([*MED, *dose, *heading, "Adequate fluid intake", "Avoid dust and smoke", NOTICE])
+    assert [name for name, _ in medicines(items)] == ["Tab. Synthol 500 mg", "Synthol Nasal Spray"]
+    assert all("special_instruction" not in attributes for _, attributes in medicines(items))
+    assert " ".join(_texts(items, "advice")) == "Adequate fluid intake Avoid dust and smoke" and _texts(items, "other") == [NOTICE]
+    assert "smoke" in reading_map.to_fields("prescription", items)["advice_text"]
+
+
+def test_advice_that_was_misread_is_asked_about_and_one_line_stays_with_its_medicine():
+    rule = lambda *lines: next(i for i in items_of([*MED, *lines]) if "Spray" in i["label"])["attributes"]["special_instruction"]  # noqa: E731
+    assert rule("Adolatequate fluid intake", "Aund dist and smoke")["status"] == "ambiguous"
+    assert (rule("Shake well")["original_text"], rule("Shake well")["status"]) == ("Shake well", "present")
+
+
+def test_a_medicine_after_an_advice_line_is_still_a_medicine():
+    items = items_of(["Rx", "Tab. Synthol 500 mg", "1+0+1", "Avoid dust and smoke", "Tab. Madeup 20 mg", "0+0+1 after meal"])
+    assert medicines(items) == [("Tab. Synthol 500 mg", {"frequency": "1+0+1"}),
+                                ("Tab. Madeup 20 mg", {"frequency": "0+0+1", "food_instruction": "after meal"})]

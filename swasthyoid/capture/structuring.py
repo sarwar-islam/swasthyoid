@@ -18,7 +18,7 @@ import unicodedata
 
 from swasthyoid.capture import letterhead
 
-VERSION = "structuring/3"
+VERSION = "structuring/4"
 MODEL = "layout-rules"
 UNSURE = 0.8  # Orus's own advice: check a line below this confidence (its README); not a clinical threshold
 
@@ -51,7 +51,8 @@ _HEADINGS = {
     "examination": r"o/e|on examination|examination|physical examination|শারীরিক পরীক্ষা",
     "investigation": r"[il1]n[vs]|investigations?|ix|tests?|adv(?:ised?)? tests?|lab tests?|পরীক্ষা-নিরীক্ষা|পরীক্ষা নিরীক্ষা|পরীক্ষা",
     "diagnosis": r"dx|d/x|d/d|diagnosis|provisional diagnosis|রোগ নির্ণয়|রোগ",
-    "advice": r"advice|adv|advise|উপদেশ|পরামর্শ",
+    "advice": r"(?:(?:general|special|additional|other)\s+)?(?:advices?|advise)(?:\s*(?:&|and|/)\s*instructions?)?|general instructions?|adv|"
+              r"সাধারণ (?:উপদেশ|পরামর্শ)|উপদেশ|পরামর্শ",
     "follow_up": r"follow[ -]?up|next visit|পরবর্তী সাক্ষাৎ|পরবর্তী সাক্ষাত",
     "history": r"drug history|d/h|h/o|past history|medical history|history|special notes?|notes?|পূর্বের ওষুধ|পূর্ব ইতিহাস",
 }
@@ -83,6 +84,11 @@ _DOCTOR = _re(r"^(?:dr|prof|professor|assoc(?:iate)?\.? prof|asst\.? prof|ডা
 _FACILITY = letterhead.FACILITY
 _DELTA = _re(r"^[Δ∆]\s*[.:]?\s*(\S.*)$")  # the sign for a diagnosis
 _ALLERGY = _re(r"allerg|এলার্জি|অ্যালার্জি")
+# What a paper says to the patient and not about one medicine, and what is printed on a made-up paper. They only decide where a line is
+# shown; a line that is none of these stays with its medicine, and is asked about when there are several (_finish).
+_ADVICE = _re(r"^(?:avoid|adequate|plenty of|drink (?:plenty|enough|more)|(?:take )?(?:adequate |proper |enough |complete |bed )?rest\b|(?:no|stop|quit) smoking|"
+              r"maintain|balanced diet|eat (?:healthy|balanced|more|less))|বিশ্রাম|ধূমপান|ধুলাবালি|পরিহার কর|এড়িয়ে চল|বেশি (?:করে |বেশি )?পানি|পর্যাপ্ত পানি")
+_NOTICE = _re(r"not for (?:treatment|medical use|clinical use|real use)|(?:sample|specimen|dummy) (?:prescription|only)|নমুনা (?:প্রেসক্রিপশন|ব্যবস্থাপত্র)")
 _FOLLOW = _re(rf"{D}\s*(?:দিন|সপ্তাহ|মাস)\s*পর(?:ে)?\s*(?:আবার|পুনরায়|দেখা|আস|সাক্ষা)|পরবর্তী সাক্ষা[তৎ]|"
               rf"(?:come back|review|visit|see (?:me|again)|follow[ -]?up)\b.*{D}\s*(?:days?|weeks?|months?)")
 
@@ -275,6 +281,9 @@ class _Reader:
     def in_medicines(self, line):
         text, bare = line["text"], _bare(line["text"])
         starts = _form(bare, "medication")
+        if not starts and not _take(bare)[0] and _ADVICE.search(bare):
+            self.add("advice", bare, line)
+            return
         near = starts == "near"
         if not starts:
             left = _take(bare)[1]
@@ -315,7 +324,9 @@ class _Reader:
             if not text:
                 return
             line = {**line, "text": text}
-        if _ALLERGY.search(text):
+        if _NOTICE.search(text):
+            self.add("other", text, line)
+        elif _ALLERGY.search(text):
             self.add("allergy", text, line)
         elif letterhead.TEMPLATE.search(text):  # "১৫ দিন/সপ্তাহ/মাস পর": which of the units is meant is not for the code to say
             item = self.add("follow_up" if re.search(rf"{D}\s*(?:দিন|সপ্তাহ|মাস|days?|weeks?|months?)\s*/", text) else "other", text, line)
@@ -371,9 +382,10 @@ def _finish(item):
     """The item in the reading's shape (reading.validate checks it again)."""
     medicine = "rest" in item  # its dose lines have their own status; the name has its line's
     guessed = item.pop("guessed", False)  # the line above a schedule was taken as its medicine: the patient is asked
-    lines, attributes, extra, doubted = item.pop("lines"), {}, [], set()
-    for text, line in item.pop("rest", []):
+    lines, attributes, extra, doubted, loose = item.pop("lines"), {}, [], set(), 0
+    for n, (text, line) in enumerate(item.pop("rest", [])):
         found, left = _take(text)
+        loose += bool(n and not found and any(c.isalpha() for c in left))
         for name, value in found.items():
             before = attributes.get(name)
             if before and name == "frequency" and re.search(_nfc(_AS_NEEDED), value, re.IGNORECASE):
@@ -385,6 +397,8 @@ def _finish(item):
             doubted.add("special_instruction")
         if any(c.isalnum() for c in left) or (UNREAD in text and not found):  # whatever fits no box is still shown
             extra.append((left if any(c.isalnum() for c in left) else UNREAD, line))
+    if loose > 1:  # several lines with no dose in them are more like the paper's general advice: the patient is asked
+        doubted.add("special_instruction")
     if extra:
         attributes["special_instruction"] = ("; ".join(t for t, _ in extra), [line for _, line in extra])
     # a medicine with no word on how much or how often: more likely unread than unwritten, so the patient is asked to look
