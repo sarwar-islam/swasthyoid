@@ -532,6 +532,7 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1767 strings).
 | `err.invalid_content` | দুই ভাষার লেখা, উৎসের নাম আর তারিখ সব দিন। উৎসের ঠিকানা দিলে তা https দিয়ে শুরু হতে হবে। | Give the text in both languages, and the source's name and date. An address must start with https. |  |
 | `err.not_published` | শুধু অনুমোদিত লেখা তুলে নেওয়া যায়। | Only approved content can be withdrawn. |  |
 | `err.too_many_dependents` | আর কাউকে যোগ করা যাবে না। সর্বোচ্চ সংখ্যা পূর্ণ হয়েছে। | You can't add anyone else. You have reached the limit. |  |
+| `err.too_many_own` | নিজের লেখা আর রিমাইন্ডার যোগ করা যাবে না। আগে একটি পুরোপুরি বন্ধ করুন। | You can't add another reminder of your own. Stop one for good first. |  |
 | `err.deletion_waiting` | আপনার অ্যাকাউন্ট মুছে ফেলার অপেক্ষায় আছে, তাই নতুন কাউকে যোগ করা যাবে না। | Your account is waiting to be deleted, so you can't add anyone. |  |
 | `err.has_dependents` | আগে পরিবারের যাঁদের রেকর্ড রাখেন, তাঁদের রেকর্ড বুঝিয়ে দিন বা মুছে ফেলুন। | First hand over or delete the records of the family members you look after. |  |
 | `err.not_guardian` | এই রেকর্ড আর আপনার কাছে নেই। নিজের রেকর্ডে ফিরুন। | You no longer keep this record. Go back to your own. |  |
@@ -567,7 +568,7 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1767 strings).
 | `more.vitals` | হোম ভাইটালস | Home vitals |  |
 | `more.vitals.desc` | নিজে মাপা রক্তচাপ, শর্করা, নাড়ির গতি ও ওজন লিখুন | Log your own blood pressure, glucose, heart rate and weight |  |
 | `more.reminders` | রিমাইন্ডার | Reminders |  |
-| `more.reminders.desc` | ওষুধ ও ফলো-আপ মনে করানো | Medicine and follow-up reminders |  |
+| `more.reminders.desc` | ওষুধ, ফলো-আপ বা নিজের লেখা কাজ মনে করানো | Medicines, follow-ups, or anything you write yourself |  |
 | `more.help` | অসুস্থ বোধ করছেন? | Feeling unwell? |  |
 | `more.help.desc` | কোন বিভাগে যাবেন, সেই নির্দেশনা | Guidance on which department to see |  |
 | `more.firstAid` | প্রাথমিক চিকিৎসা | First aid |  |
@@ -1542,16 +1543,16 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1767 strings).
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
 | `rem.title` | রিমাইন্ডার | Reminders |  |
-| `rem.intro` | রিমাইন্ডার শুধু প্রেসক্রিপশনে যা লেখা আছে তা মনে করিয়ে দেয়, কোনো ডোজের পরামর্শ দেয় না। আপনি চালু না করলে কোনো রিমাইন্ডার চলে না। | Reminders only repeat what the prescription says and never suggest a dose. Nothing runs until you switch it on. |  |
+| `rem.intro` | প্রেসক্রিপশনে যা লেখা আছে বা আপনি নিজে যা লেখেন, রিমাইন্ডার শুধু তা-ই মনে করায়, কোনো ডোজের পরামর্শ দেয় না। আপনি চালু না করলে কোনো রিমাইন্ডার চলে না। | Reminders only repeat what the prescription says or what you write yourself, and never suggest a dose. Nothing runs until you switch it on. |  |
 | `rem.notSent` | সময় হলে অ্যাপের বিজ্ঞপ্তি পাতায় লেখা আসে। অ্যাপ বন্ধ থাকলেও মনে করাতে "ফোনে মনে করানো" চালু করুন, অথবা সময়গুলো ফোনের ক্যালেন্ডারে যোগ করুন। | At the time you pick, a notice appears in the app's inbox. To be reminded when the app is closed, turn on “Reminders on your phone”, or add the times to your phone's calendar. |  |
-| `rem.now` | এখনকার ওষুধ | Medicine for now |  |
+| `rem.now` | এখনকার রিমাইন্ডার | Reminders for now |  |
 | `rem.nowHint` | খেয়ে থাকলে "খেয়েছি" চাপুন। কোনো ডোজ বাদ গেলে কী করবেন, তা ডাক্তার বা ফার্মাসিস্টের কাছে জেনে নিন। | If you took it, press “Taken”. If you missed a dose, ask your doctor or pharmacist what to do. |  |
 | `rem.nowGone` | এই রিমাইন্ডার এখন চালু নেই। | This reminder is not running now. |  |
 | `rem.pickTime` | কয়টায় মনে করাব? ডাক্তার যেভাবে বলেছেন, সেভাবে সময় দিন | What time should we remind you? Follow what your doctor told you |  |
 | `rem.addTime` | সময় যোগ করুন | Add time |  |
 | `rem.removeTime` | {time} বাদ দিন | Remove {time} |  |
 | `rem.event` | SwasthyoID রিমাইন্ডার | SwasthyoID reminder |  |
-| `rem.calHint` | ফাইলটি খুললে প্রতিদিন এই সময়ে ফোন মনে করাবে। এতে ওষুধের নাম থাকে না। সময় বদলালে বা ওষুধ শেষ হলে ক্যালেন্ডার থেকে নিজে মুছে দিন। | Open the file and your phone will remind you at these times every day. It doesn't name the medicine. If you change the times or finish the medicine, delete it from your calendar yourself. |  |
+| `rem.calHint` | ফাইলটি খুললে প্রতিদিন এই সময়ে ফোন মনে করাবে। এতে ওষুধ বা কাজের নাম থাকে না। সময় বদলালে বা দরকার শেষ হলে ক্যালেন্ডার থেকে নিজে মুছে দিন। | Open the file and your phone will remind you at these times every day. It doesn't name the medicine or task. If you change the times or no longer need it, delete it from your calendar yourself. |  |
 | `rem.proposed` | প্রস্তাবিত (আপনার সম্মতি দরকার) | Suggested (needs your OK) |  |
 | `rem.active` | চালু | On |  |
 | `rem.paused` | বিরতিতে | Paused |  |
@@ -1559,6 +1560,20 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1767 strings).
 | `rem.kind.medicine` | ওষুধ | Medicine |  |
 | `rem.kind.follow_up` | ফলো-আপ | Follow-up |  |
 | `rem.kind.test` | পরীক্ষা | Test |  |
+| `rem.kind.task` | অন্য কাজ | Something else |  |
+| `rem.own.add` | নিজে রিমাইন্ডার যোগ করুন | Add a reminder yourself |  |
+| `rem.own.kind` | কীসের রিমাইন্ডার | What is it for |  |
+| `rem.own.kindMissing` | ওষুধ না অন্য কাজ, বেছে নিন। | Choose medicine or something else. |  |
+| `rem.own.text` | কী মনে করাব, লিখুন | What should we remind you of |  |
+| `rem.own.textHint` | যেমন ওষুধের নাম, বা প্রেশার মাপা। যা লিখবেন, হুবহু তা-ই দেখাব। | For example a medicine's name, or measuring blood pressure. We show exactly what you write. |  |
+| `rem.own.textMissing` | কী মনে করাব, লিখুন। | Write what to remind you of. |  |
+| `rem.own.time` | কয়টায় মনে করাব | At what time |  |
+| `rem.own.timeHint` | প্রতিদিন এই সময়ে মনে করাবে। চালু করার পর আরও সময় যোগ করা যাবে। | It comes every day at this time. You can add more times once it is on. |  |
+| `rem.own.timeMissing` | একটি সময় দিন। | Give a time. |  |
+| `rem.own.unchecked` | এই ওষুধ এলার্জি বা আপনার অন্য ওষুধের সাথে মিলিয়ে দেখা হয় না, আর ডাক্তার এখান থেকে এটি দেখতে পান না। ডাক্তারকে জানাতে চাইলে এখানেও লিখে রাখুন: | This medicine is not compared with your allergies or your other medicines, and a doctor cannot see it here. To let the doctor know, write it here too: |  |
+| `rem.own.label` | আপনার নিজের লেখা, কাগজে যাচাই করা নয় | Written by you, not checked against a paper |  |
+| `rem.own.saved` | রিমাইন্ডার চালু হয়েছে। | The reminder is on. |  |
+| `rem.done` | করেছি | Done |  |
 | `rem.times` | সময়: {times} | Times: {times} |  |
 | `rem.source` | যেখান থেকে এসেছে তা দেখুন | View where it came from |  |
 | `rem.confirm` | চালু করুন | Switch on |  |
@@ -1578,7 +1593,7 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1767 strings).
 | Key | Bangla | English (source meaning) | Review |
 |---|---|---|---|
 | `ph.title` | ফোনে মনে করানো | Reminders on your phone |  |
-| `ph.intro` | ওষুধের সময় হলে, অ্যাপ বন্ধ থাকলেও, এই ফোনের পর্দায় ছোট একটি বিজ্ঞপ্তি আসবে। সময়গুলো আপনি নিজে ঠিক করেন। | When it is time for your medicine, a short notification comes up on this device, even when the app is closed. You choose the times yourself. |  |
+| `ph.intro` | ওষুধের বা নিজের লেখা কাজের সময় হলে, অ্যাপ বন্ধ থাকলেও, এই ফোনের পর্দায় ছোট একটি বিজ্ঞপ্তি আসবে। সময়গুলো আপনি নিজে ঠিক করেন। | When it is time for your medicine or for something you wrote down, a short notification comes up on this device, even when the app is closed. You choose the times yourself. |  |
 | `ph.limits` | সব সময় সময়মতো আসবেই, এমন নিশ্চয়তা নেই: ইন্টারনেট না থাকলে বা ফোন ব্যাটারি বাঁচালে দেরি হতে পারে, না-ও আসতে পারে। জরুরি ওষুধের জন্য শুধু এর ওপর ভরসা করবেন না, অ্যালার্মও রাখুন। | It cannot be guaranteed to come, or to come on time: without internet, or when the phone saves its battery, it can be late or missing. For a critical medicine, never rely on this alone. Set an alarm too. |  |
 | `ph.here` | এই ফোন | This device |  |
 | `ph.off` | এই সার্ভারে ফোনে মনে করানো এখনো চালু হয়নি। | This server doesn't send reminders to phones yet. |  |
@@ -1605,8 +1620,8 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1767 strings).
 | `ph.fallback` | এটি চালু না করলেও সময় হলে বিজ্ঞপ্তি পাতায় লেখা আসে, আর সময়গুলো ফোনের ক্যালেন্ডারে যোগ করা যায়: | Without it, a notice still appears in the inbox at each time, and you can add the times to your phone's calendar: |  |
 | `ph.what` | কী দেখাবে | What it shows |  |
 | `ph.master` | ফোনে ওষুধের সময় মনে করাও | Remind me of my medicines on my phone |  |
-| `ph.names` | পর্দায় ওষুধের নাম দেখাও | Show the medicine's name on the screen |  |
-| `ph.namesWarn` | ফোন তালাবন্ধ থাকলেও পাশের যে কেউ ওষুধের নাম পড়তে পারবে, আর নাম দেখে রোগ আন্দাজ করা যায়। | Anyone near your phone can read the name even while it is locked, and a name can tell what illness you have. |  |
+| `ph.names` | পর্দায় ওষুধ বা কাজের নাম দেখাও | Show the name of the medicine or task on the screen |  |
+| `ph.namesWarn` | ফোন তালাবন্ধ থাকলেও পাশের যে কেউ নাম পড়তে পারবে, আর নাম দেখে রোগ আন্দাজ করা যায়। | Anyone near your phone can read the name even while it is locked, and a name can tell what illness you have. |  |
 | `ph.quiet` | নীরব সময় | Quiet hours |  |
 | `ph.quietIntro` | এই সময়ের মধ্যে ফোনে কিছু আসবে না। বিজ্ঞপ্তি পাতায় লেখা তখনও আসবে। | Nothing comes to your phone between these times. The notice in the inbox still appears. |  |
 | `ph.quietFrom` | শুরু | From |  |
@@ -1617,8 +1632,8 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1767 strings).
 | `ph.muteAsk` | ওষুধের সময়ও নীরব থাকবে? | Keep quiet at medicine times too? |  |
 | `ph.muteBody` | আপনার এই ওষুধের সময়গুলো নীরব সময়ের মধ্যে পড়ে: {times}। তখন ফোন মনে করাবে না। | These medicine times fall in the quiet hours: {times}. Your phone won't remind you then. |  |
 | `ph.muteYes` | হ্যাঁ, নীরব থাকুক | Yes, keep quiet |  |
-| `ph.meds` | কোন কোন ওষুধ | Which medicines |  |
-| `ph.medsNone` | কোনো ওষুধের রিমাইন্ডার চালু নেই। আগে চালু করে সময় দিন: | No medicine reminder is running. First switch one on and give it a time: |  |
+| `ph.meds` | কোন কোন রিমাইন্ডার | Which reminders |  |
+| `ph.medsNone` | কোনো রিমাইন্ডার চালু নেই। আগে চালু করে সময় দিন: | No reminder is running. First switch one on and give it a time: |  |
 | `ph.noTimes` | এখনো কোনো সময় দেওয়া হয়নি, তাই কিছু আসবে না। | No time is set yet, so nothing will come. |  |
 | `ph.muted` | নীরব সময়ের মধ্যে পড়ে, তাই ফোনে আসবে না: {times} | In the quiet hours, so not sent to your phone: {times} |  |
 | `ph.devices` | কোন কোন ফোন ও কম্পিউটারে | On which devices |  |
@@ -1649,6 +1664,9 @@ Generated from `web/src/i18n/strings.ts` and `strings.public.ts` (1767 strings).
 | `push.sw.familyDose` | পরিবারের একজনের ওষুধের সময় হয়েছে | It is time for a family member's medicine |  |
 | `push.sw.familyVaccine` | পরিবারের একজনের টিকার একটি তারিখ এসেছে | A family member's vaccination date has come |  |
 | `push.sw.vaccine` | টিকার একটি তারিখ এসেছে | A vaccination date has come |  |
+| `push.sw.task` | আপনার রিমাইন্ডারের সময় হয়েছে | It is time for your reminder |  |
+| `push.sw.familyTask` | পরিবারের একজনের রিমাইন্ডারের সময় হয়েছে | It is time for a family member's reminder |  |
+| `push.sw.done` | করেছি | Done |  |
 
 ## stk
 

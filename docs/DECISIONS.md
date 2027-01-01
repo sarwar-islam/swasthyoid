@@ -3758,3 +3758,15 @@ password recovery for patients stay out, by the same request.
   advice, and printed words such as "not for treatment" under the notes (`_ADVICE` and `_NOTICE` in `capture/structuring.py`: sorting words, not clinical ones). A line that fits neither
   stays with its medicine, because it can be a real instruction ("Shake well"); two or more such lines are marked unclear, and one press moves them to the advice. One misread line
   alone is not marked. This holds for the server's own reading, not for what a cloud model puts into a medicine.
+
+## A reminder the patient writes themself (owner decision 2027-01-01)
+
+- **Changes the rule "a medicine reminder comes only from a verified paper"** (FRD M8). `POST /reminders` takes a kind (`medicine`, or `task` for something to do), one line of text and at
+  least one clock time. Saving it is the patient's yes, so it is on at once. Proposals still come only from verified papers.
+- **It says what it is.** It has no source event, and every list shows it as "written by you, not checked against a paper". The words are shown as typed; no dose, time or
+  medicine is suggested, completed or corrected.
+- **It is no record entry.** The timeline, the safety checks, the summary and the doctor do not get it, and the form says so and links to "what I know about my health", where a medicine
+  without a paper can be told to the doctor. The patient's printed medicine record does show it, with the label.
+- **On the phone** a task is announced as a reminder, not as a medicine, with "Done" in place of "Taken". The name shows only where the patient chose names.
+- At most 30 that have not ended (an engineering limit). To change the words, stop it and write a new one. The release before this one runs on the changed table, but does not send
+  these reminders to phones.

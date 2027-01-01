@@ -584,10 +584,10 @@ flowchart TD
 ```
 
 ### M8 — Reminders and Follow-up
-- Proposals come only from verified events: medicine times from the written frequency and duration, follow-up visits, advised tests.
+- **Proposals** come only from verified events: medicine times from the written frequency and duration, follow-up visits, advised tests.
 - **Nothing activates until the patient confirms.** Delivery in the app's inbox, in Bangla, and through the phone's own calendar if the patient adds the times; no SMS, email or push (owner decision 2026-12-25).
 - Log taken, skipped, snoozed. If an advised test has no result in its window, send a nudge.
-- Reminders repeat what the prescription says and never suggest a dose. A patient may create their own "measure BP" reminder, labelled as self-created.
+- Reminders repeat what the prescription says and never suggest a dose. A patient may create their own reminder, for a medicine with no paper or something to do such as "measure BP" (owner decision 2027-01-01). It is labelled as self-created, runs once the patient saves it with a time, and is not a record entry: no timeline, safety check or doctor gets it.
 
 ```mermaid
 stateDiagram-v2
@@ -1079,7 +1079,7 @@ All endpoints need a bearer token except password sign-up, sign-in and reset, an
 | M5 | `GET /patients/{id}/summary` (with `new_since`, what was added after this doctor's last visit), `GET /patients/{id}/search?q=` | Doctor with consent |
 | M6 | `POST /safety/check` (run on M3 confirm of a prescription), `GET /patients/{id}/safety-alerts` (approved 2026-11-16), `POST /safety/alerts/{id}/ack` | System; treating doctor under consent covering `safety` |
 | M7 | `POST /triage/sessions`, `POST /triage/sessions/{id}/answer` | Patient |
-| M8 | `GET /reminders`, `PATCH /reminders/{id}` (also the patient's own `times` and `stock` count), `POST /reminders/{id}/log` | Patient |
+| M8 | `GET /reminders`, `POST /reminders` (self-created), `PATCH /reminders/{id}` (also the patient's own `times` and `stock` count), `POST /reminders/{id}/log` | Patient |
 | M10 | `PUT /me/emergency-profile`; `POST /emergency/access`; `GET /admin/emergency/reviews`, `POST .../{id}/review` | Patient; emergency doctor; reviewer |
 | M13 | `POST /vitals`, `GET /vitals`, `POST /vitals/{id}/correct`, `PUT /patients/{id}/vital-thresholds` | Patient; treating doctor |
 | Admin | `POST /rules`, `/rules/{id}/approve`, `POST /catalog/import`, `GET /audit` | Reviewer, admin |
@@ -1306,7 +1306,7 @@ gantt
 | **P6 Home Vitals** | 21 Jun – 11 Jul 2027 | M13 | Manual entry, validation, reviewer-approved thresholds, escalation messages, summary section | Vitals acceptance criteria pass. Escalation always shown for critical range |
 | **Prototype milestone** | 12 Jul 2027 | End-to-end scenario from section 1.4 on synthetic data | Demo | Scenario passes |
 | **P7** | — | Removed in v4 (was M11, e-prescription and pharmacist) | — | — |
-| **P8 Triage and Reminders** | 16 Aug – 12 Sep 2027 | M7, M8 | Red-flag triage, department guide, confirmed reminders, adherence log | Every red-flag case routes to emergency. No reminder without verified source and confirmation |
+| **P8 Triage and Reminders** | 16 Aug – 12 Sep 2027 | M7, M8 | Red-flag triage, department guide, confirmed reminders, adherence log | Every red-flag case routes to emergency. No proposed reminder without verified source and confirmation |
 | **P9 Emergency Access (conditional)** | 13 Sep – 10 Oct 2027 | M10, **only if** the clinical reviewer and lawyer approve the policy; otherwise skipped and the time moves to P10 | Emergency profile, break-glass, notifications, post-hoc review | Reason mandatory, patient always notified, nothing beyond the card returns |
 | **P10 Hardening and evaluation** | 11 Oct – 21 Nov 2027 | All modules. Evaluation of every integrated model against the gates in section 8.5 | All evaluation gates in section 8.5, security review, clinical review, backup and recovery drill, legal review of consent wording and data protection status | Every gate passes for the models that are integrated |
 | **Pilot** | 22 Nov 2027 – 20 Jan 2028 | Limited clinics, staff-assisted verification | Real-world metrics: correction rate, alert override rate, consent deny rate, notification failure rate | Pilot report with threshold tuning decisions |

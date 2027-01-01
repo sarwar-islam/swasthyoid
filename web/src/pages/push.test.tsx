@@ -150,10 +150,10 @@ describe("the switches", () => {
   it("the notification opens that medicine with the same choices, through the sign-in", async () => {
     const { transport, sent } = spy();
     open("/patient/reminders?now=r-active", transport);
-    const now = within(await screen.findByRole("region", { name: "Medicine for now" }));
+    const now = within(await screen.findByRole("region", { name: "Reminders for now" }));
     expect(now.getByText(/SYNTH-DRUG-001/)).toBeTruthy();
     fireEvent.click(now.getByRole("button", { name: "Taken" }));
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Medicine for now" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Reminders for now" })).toBeNull());
     expect(sent("POST", "/reminders/r-active/log")).toHaveLength(1);
     cleanup();
     open("/patient/reminders?now=r-gone", mockTransport());
@@ -185,8 +185,13 @@ describe("the service worker", () => {
     await w.push({ k: "vaccine", l: "bn", g: "tag-3" });
     await w.push({ k: "dose", l: "bn", c: 1, a: "token", g: "tag-4", r: ["r-1"], f: 1 }); // for someone this person looks after
     await w.push({ k: "vaccine", l: "en", g: "tag-5", f: 1 });
+    await w.push({ k: "dose", l: "en", c: 1, a: "token", g: "tag-6", r: ["r-1"], o: 1 }); // something to do, in the patient's own words
+    await w.push({ k: "dose", l: "bn", c: 1, a: "token", g: "tag-7", r: ["r-1"], o: 1, f: 1 });
     const said = (lang: "bn" | "en", key: string) => ({ bn, en })[lang][`push.sw.${key}` as Key];
-    const [one, two, test, broken, vaccine, ...family] = w.shown;
+    const [one, two, test, broken, vaccine, ...rest] = w.shown;
+    const [family, tasks] = [rest.slice(0, 2), rest.slice(2)];
+    expect(tasks.map((x) => x[0])).toEqual([said("en", "task"), said("bn", "familyTask")]);
+    expect(tasks[0][1].actions.map((a) => a.title)).toEqual([said("en", "done"), said("en", "snoozed")]);
     expect(family.map((x) => [x[0], x[1].data!.url])).toEqual([[said("bn", "familyDose"), "/patient/family"], [said("en", "familyVaccine"), "/patient/family"]]);
     expect([vaccine[0], vaccine[1].data]).toEqual([said("bn", "vaccine"), { url: "/patient/vaccinations" }]);
     expect(one[0]).toBe(said("bn", "dose"));

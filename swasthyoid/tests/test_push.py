@@ -159,6 +159,20 @@ def test_the_name_only_when_the_patient_chose_it_and_two_medicines_are_one_messa
     assert (r.status_code, r.json()["code"]) == (422, "invalid_action")
 
 
+@pytest.mark.parametrize("kind, names", [("task", False), ("task", True), ("medicine", True)])
+def test_what_the_patient_wrote_themself_reaches_the_phone_and_a_task_is_no_medicine(api, me, kind, names):  # noqa: F811
+    _on(api, me.headers, Browser(), show_names=names)
+    made = api.http.post(f"{V1}/reminders", headers=me.headers, json={"kind": kind, "text": "SYNTH-OWN-01", "times": ["08:00"]}).json()
+    api.conn.execute("UPDATE reminders SET next_fire_at = %s WHERE id = %s", [NOW().replace(second=0, microsecond=0), made["id"]])
+    assert service.fire_due(api.conn) == 1
+    post = Service()
+    assert push.send_due(api.conn, post) == 1
+    message = post.got[0][1]
+    assert message.get("o") == (1 if kind == "task" else None) and message.get("n") == (["SYNTH-OWN-01"] if names else None)
+    assert api.http.post(f"{V1}/push/answer", json={"token": message["a"], "action": "snoozed"}).json() == {"written": True}
+    assert _status(api) == ["sent", "pending"]  # once more in ten minutes
+
+
 def test_two_rounds_at_the_same_moment_send_nothing_twice(api, me, connect):  # noqa: F811
     _on(api, me.headers, Browser())
     _due(api, me, n=3)

@@ -236,7 +236,7 @@ backend on the Hugging Face Space `sarwarcss/swasthyoid-api`.
 |---|---|---|
 | In-app inbox | Complete | `core/notification.py` `INBOX_KINDS`: consent, caregiver, emergency, new device, vitals, appointments, a medicine running low, and password and number changes |
 | SMS, email, push | **Removed** | Owner decision 2026-12-25 (PR 64). Codes to read out show in the patient's own app |
-| Reminders (M8) | Partial | Proposals and confirmations (`reminders/`, `/reminders*`); the patient types their own clock times, and the app makes a calendar file for the phone (PRs 53, 62). No reminder comes from the app while it is closed |
+| Reminders (M8) | Partial | Proposals and confirmations (`reminders/`, `/reminders*`); the patient types their own clock times, and the app makes a calendar file for the phone (PRs 53, 62). Since then: reminders on the phone's own screen with the app closed (Web Push, PR 69; never tried on a real phone), and reminders the patient writes themself (2027-01-01) |
 | Delivery worker | Complete | `workers/deliver.py` (claim, record; to the inbox only) |
 
 ### I. Admin and reviewer console

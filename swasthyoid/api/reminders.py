@@ -1,19 +1,21 @@
 """M8 reminders routes (P8; FRD section 7): the patient's own reminders only.
 
-GET /reminders (also proposes from verified events), PATCH /reminders/{id} with a status, with the
+GET /reminders (also proposes from verified events), POST /reminders for one the patient writes themself, PATCH /reminders/{id} with a status, with the
 patient's own clock times, with their own count of the medicine or with whether it may come to the phone's screen (push), POST /reminders/{id}/log. Another patient's id is
 simply not found.
 """
-from typing import Any
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Request
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from swasthyoid.api.deps import Actor, ApiError, get_conn, require
+from swasthyoid.api.deps import Actor, ApiError, get_conn, idempotent, require
 from swasthyoid.reminders import service
 
 router = APIRouter()
 patient_only = require("patient")
 _TEXT = {"not_allowed_state": "The reminder is not in a state that allows this.",
+         "too_many_own": "End one of your own reminders first.",
          "invalid_times": "Send up to 6 times as HH:MM.",
          "invalid_stock": "Send left, each and warn_at as numbers from 0 to 9999, with each above 0; or null to stop counting.",
          "invalid_push": "Send push as true or false.",
@@ -36,6 +38,18 @@ def _call(fn, *args):
 def list_reminders(conn=Depends(get_conn), a: Actor = Depends(patient_only)):
     service.generate_proposals(conn, a.id)
     return service.list_reminders(conn, a.id)
+
+
+class OwnReminder(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["medicine", "task"]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120, pattern=r"^[^\x00-\x1f\x7f]+$")]  # one line, as typed
+    times: list[str]
+
+
+@router.post("/reminders", status_code=201)
+def create(request: Request, body: OwnReminder, conn=Depends(get_conn), a: Actor = Depends(patient_only)):
+    return idempotent(conn, request, a, body, lambda: _call(service.create_own, conn, a.id, body.kind, body.text, body.times, a))
 
 
 @router.patch("/reminders/{reminder_id}")
