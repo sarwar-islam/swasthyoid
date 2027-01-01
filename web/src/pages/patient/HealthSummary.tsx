@@ -5,6 +5,7 @@ import { AddToCalendar } from "../../components/AddToCalendar";
 import { byChw, ErrorNote, Loading, markOf, ProvenanceBadge } from "../../components/ui";
 import { formatDate, formatEventDate, useI18n } from "../../i18n/i18n";
 import type { Key } from "../../i18n/strings";
+import { printPage } from "../../save";
 import { useLoad, useSession } from "../../session";
 import { byDate, currentOf, kindKey } from "./Timeline";
 
@@ -69,7 +70,7 @@ export function HealthSummary() {
         <p>{t("hs.printWhy")}</p>
         <div className="actions">
           {/* never a sheet that does not say whose it is, or one with parts still missing */}
-          <button type="button" className="btn-primary" disabled={!me.data || !note.data || events.loading || !!events.error} onClick={() => window.print()}>
+          <button type="button" className="btn-primary" disabled={!me.data || !note.data || events.loading || !!events.error} onClick={printPage}>
             <Printer size={18} aria-hidden="true" />{t("hs.print")}</button>
           <Link className="btn" to="/patient/own-history">{t("own.title")}</Link>
           <Link className="btn" to="/patient/check">{t("rc.title")}</Link>

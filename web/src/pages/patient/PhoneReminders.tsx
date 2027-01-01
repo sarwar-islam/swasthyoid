@@ -1,6 +1,7 @@
-import { BellRing, Send, Smartphone, Trash2 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { AlarmClock, BellRing, Send, Smartphone, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
+import { alarmOwner, alarmsOf, isQuiet, phone, PHONE_CHANGED, startAlarms, stopAlarms, syncAlarms } from "../../alarm";
 import { ApiError } from "../../api/client";
 import type { PushDevice, PushView, Reminder } from "../../api/types";
 import { ConfirmDialog, ErrorNote, Loading, Section } from "../../components/ui";
@@ -11,23 +12,69 @@ import { useLoad, useSession } from "../../session";
 
 export const PHONE_PATH = "/patient/reminders/phone";
 
-/** In the patient's app: this browser's reminders stay this patient's (push.ts keepPush). Shows nothing. */
+/** In the patient's app: this browser's reminders stay this patient's (push.ts keepPush), and the phone's alarms follow what was changed
+ * on another device. Shows nothing. */
 export function PushKeeper() {
-  const { lang } = useI18n();
+  const { t, lang } = useI18n();
   const { api, claims } = useSession();
   const owner = claims?.sub;
   useEffect(() => { if (owner) keepPush(api, owner, lang).catch(() => {}); }, [api, owner, lang]); // the next opening tries again
+  useEffect(() => {
+    if (!owner || !phone()) return;
+    const sync = () => { if (!document.hidden) syncAlarms(api, owner, t).catch(() => {}); };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [api, owner, lang]);
   return null;
 }
-
-/** Is "HH:MM" inside the quiet hours, which may run over midnight? As core/push.py says it. */
-export const isQuiet = (at: string, { quiet_from: a, quiet_to: b }: Pick<PushView, "quiet_from" | "quiet_to">) =>
-  !!a && !!b && (a < b ? a <= at && at < b : at >= a || at < b);
 
 const STEPS: Partial<Record<PushState, Key[]>> = {
   install: ["ph.install.1", "ph.install.2", "ph.install.3", "ph.install.4"],
   denied: ["ph.denied.1", "ph.denied.2", "ph.denied.3"],
 };
+
+/** The Android app's own card: the phone's alarm, which needs no internet. */
+function AlarmHere({ owner, count, onChange }: { owner: string; count: number; onChange: () => void }) {
+  const { t, lang } = useI18n();
+  const [state, setState] = useState(() => phone()!.state());
+  const [starting, setStarting] = useState(false); // the phone is asking
+  const [said, setSaid] = useState(false);
+  useEffect(() => {
+    const look = () => {
+      setState(phone()!.state());
+      if (starting && phone()!.state() === "granted") { startAlarms(owner); onChange(); }
+      setStarting(false);
+    };
+    window.addEventListener(PHONE_CHANGED, look);
+    return () => window.removeEventListener(PHONE_CHANGED, look);
+  }, [starting, owner, onChange]);
+  const turnOn = () => {
+    if (state === "default") { setStarting(true); phone()!.ask(); return; }
+    startAlarms(owner);
+    onChange();
+  };
+  const trial = () => {
+    phone()!.trial(JSON.stringify({ title: t("alarm.trialTitle"), body: t("alarm.trialBody"), path: PHONE_PATH, later: t("push.sw.snoozed") }));
+    setSaid(true);
+  };
+  if (state === "denied") return <>
+    <p className="error-note">{t("alarm.denied")}</p>
+    <div className="actions"><button type="button" className="btn-primary" onClick={() => phone()!.settings()}>{t("alarm.settings")}</button></div>
+  </>;
+  if (alarmOwner() !== owner) return <>
+    <p>{t(state === "default" ? "alarm.ask" : "alarm.off")}</p>
+    <div className="actions"><button type="button" className="btn-primary" disabled={starting} onClick={turnOn}><AlarmClock size={18} aria-hidden="true" />{t("alarm.turnOn")}</button></div>
+  </>;
+  return <>
+    <p className="ok-note"><AlarmClock size={18} aria-hidden="true" /> {count ? t("alarm.on", { count: localDigits(String(count), lang) }) : t("alarm.onNone")}</p>
+    <div className="actions">
+      <button type="button" onClick={trial}>{t("alarm.trial")}</button>
+      <button type="button" onClick={() => { stopAlarms(); onChange(); }}>{t("alarm.turnOff")}</button>
+    </div>
+    <p role="status">{said && t("alarm.trialSaid")}</p>
+  </>;
+}
 
 /** Reminders on the phone's own screen: turn this phone on, what it may show and when, which medicines, which devices. */
 export function PhoneReminders() {
@@ -42,9 +89,14 @@ export function PhoneReminders() {
   const [quiet, setQuiet] = useState<{ quiet_from: string; quiet_to: string } | null>(null);
   const [muting, setMuting] = useState<string[] | null>(null);
   const [removing, setRemoving] = useState<PushDevice | null>(null);
+  const [alarm, setAlarm] = useState(() => alarmOwner() === claims?.sub);
+  const alarmChanged = useCallback(() => setAlarm(alarmOwner() === claims?.sub), [claims?.sub]);
   const v = view.data;
   const here = v?.devices.find((d) => d.current);
   const clock = (x: string) => localDigits(x, lang);
+  const shown = v && (v.devices.length > 0 || alarm); // the choices below count for the alarm too
+  // what was changed on this page reaches the phone at once
+  useEffect(() => { if (alarm && list.data && v) syncAlarms(api, claims!.sub, t).catch(setError); }, [alarm, list.data, v]);
 
   async function run(work: () => Promise<unknown>) {
     setBusy(true);
@@ -95,15 +147,15 @@ export function PhoneReminders() {
   return (
     <>
       <h1>{t("ph.title")}</h1>
-      <p>{t("ph.intro")}</p>
-      <p className="notice">{t("ph.limits")}</p>
-      <p>{t("ph.family")} <Link to="/patient/family">{t("fam.title")}</Link></p>
+      <p>{t(phone() ? "alarm.intro" : "ph.intro")}</p>
+      <p className="notice">{t(phone() ? "alarm.limits" : "ph.limits")}</p>
+      {phone() ? <p>{t("alarm.family")}</p> : <p>{t("ph.family")} <Link to="/patient/family">{t("fam.title")}</Link></p>}
       <ErrorNote error={error ?? view.error ?? list.error} />
       <div aria-live="polite">{said && <p className={said === "ph.test.failed" || said === "ph.test.gone" ? "error-note" : "ok-note"}>{t(said)}</p>}</div>
 
       <Section id="ph-here" title={t("ph.here")}>
         <div className="card stack">
-          {!v.public_key ? <p>{t("ph.off")}</p>
+          {phone() ? <AlarmHere owner={claims!.sub} count={alarmsOf(list.data ?? [], v, t).length} onChange={alarmChanged} /> : !v.public_key ? <p>{t("ph.off")}</p>
             : here && state === "granted" ? <>
               <p className="ok-note"><BellRing size={18} aria-hidden="true" /> {t("ph.on")}</p>
               <div className="actions">
@@ -123,11 +175,11 @@ export function PhoneReminders() {
         </div>
       </Section>
 
-      {v.devices.length > 0 && <>
+      {shown && <>
         <Section id="ph-what" title={t("ph.what")}>
           <div className="card stack">
-            <label className="switch"><input type="checkbox" role="switch" checked={v.enabled} disabled={busy} onChange={(e) => save({ enabled: e.target.checked })} />{t("ph.master")}</label>
-            <label className="switch"><input type="checkbox" role="switch" checked={v.show_names} disabled={busy || !v.enabled} aria-describedby="ph-names"
+            {v.devices.length > 0 && <label className="switch"><input type="checkbox" role="switch" checked={v.enabled} disabled={busy} onChange={(e) => save({ enabled: e.target.checked })} />{t("ph.master")}</label>}
+            <label className="switch"><input type="checkbox" role="switch" checked={v.show_names} disabled={busy || !(v.enabled || alarm)} aria-describedby="ph-names"
                                              onChange={(e) => save({ show_names: e.target.checked })} />{t("ph.names")}</label>
             <p id="ph-names" className="muted">{t("ph.namesWarn")}</p>
           </div>
@@ -156,7 +208,7 @@ export function PhoneReminders() {
               const muted = r.times.filter((x) => isQuiet(x, v));
               return (
                 <li key={r.id} className="card stack">
-                  <label className="switch"><input type="checkbox" role="switch" checked={r.push} disabled={busy || !v.enabled}
+                  <label className="switch"><input type="checkbox" role="switch" checked={r.push} disabled={busy || !(v.enabled || alarm)}
                     onChange={(e) => run(async () => { await api.request("PATCH", `/reminders/${r.id}`, { body: { push: e.target.checked } }); list.reload(); })} />
                     <bdi>{r.as_written}</bdi></label>
                   <p className="muted">{r.times.length ? t("rem.times", { times: clock(r.times.join(", ")) }) : t("ph.noTimes")}</p>
@@ -167,7 +219,7 @@ export function PhoneReminders() {
           )}
         </Section>
 
-        <Section id="ph-devices" title={t("ph.devices")}>
+        {v.devices.length > 0 && <Section id="ph-devices" title={t("ph.devices")}>
           <ul className="list">{v.devices.map((d) => (
             <li key={d.id} className="card stack">
               <p><strong>{d.label ?? t("ph.unknown")}</strong>{d.current && ` · ${t("ph.this")}`}</p>
@@ -177,7 +229,7 @@ export function PhoneReminders() {
                 <Trash2 size={18} aria-hidden="true" />{t("ph.remove")}</button></div>
             </li>
           ))}</ul>
-        </Section>
+        </Section>}
       </>}
 
       <ConfirmDialog open={!!muting} title={t("ph.muteAsk")} confirmLabel={t("ph.muteYes")} onCancel={() => setMuting(null)}

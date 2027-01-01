@@ -5,7 +5,7 @@ import type { ApiRequest, Transport } from "../api/client";
 import { MOCK_PATIENT_ID, mockTransport } from "../api/mock";
 import { bn, en, type Key } from "../i18n/strings";
 import { axeViolations, renderApp } from "../test-utils";
-import { isQuiet } from "./patient/PhoneReminders";
+import { isQuiet } from "../alarm";
 
 // Reminders on the phone's own screen: the permission, whose browser it is, the switches, and what the service worker shows and sends.
 const PAGE = "/patient/reminders/phone";

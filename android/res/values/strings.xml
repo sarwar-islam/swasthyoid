@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SwasthyoID</string>
+    <string name="channel">ওষুধ ও কাজের অ্যালার্ম</string>
+    <string name="offline">পাতাটি খোলা যায়নি। ইন্টারনেট আছে কি না দেখে আবার চেষ্টা করুন। চালু করা অ্যালার্ম ইন্টারনেট ছাড়াও বাজবে।</string>
+    <string name="retry">আবার চেষ্টা করুন</string>
+    <string name="close">বন্ধ করুন</string>
+    <string name="saved">ফাইলটি ফোনে রাখা হয়েছে</string>
+    <string name="not_saved">ফাইলটি রাখা যায়নি</string>
+    <string name="no_app">এটি খোলার মতো অ্যাপ ফোনে নেই</string>
+</resources>

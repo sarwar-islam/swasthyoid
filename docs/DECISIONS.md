@@ -3770,3 +3770,17 @@ password recovery for patients stay out, by the same request.
 - **On the phone** a task is announced as a reminder, not as a medicine, with "Done" in place of "Taken". The name shows only where the patient chose names.
 - At most 30 that have not ended (an engineering limit). To change the words, stop it and write a new one. The release before this one runs on the changed table, but does not send
   these reminders to phones.
+
+## An Android app with the phone's own alarm (owner decision 2027-01-01)
+
+- **Decision:** an APK for Android 8 and later, handed out as a file and not through a store (no fee, no card). It opens the live site in a window of its
+  own (`android/`) and adds only what a page cannot do: the phone's alarm, the camera, saving a file, printing. There is no second copy of the app's pages.
+- **Why an alarm:** the notice from the server needs internet and can come late. The alarm is set on the phone, so it rings without internet and with the
+  app closed, for up to a minute, and can be put off for ten minutes.
+- **What it holds:** the page hands over the times and the words (`web/src/alarm.ts`). They are kept in the app's own storage and not backed up. A name is in
+  them only when the patient chose to see names on the lock screen. Quiet hours and the switch of each reminder count as they do for notices.
+- **When it ends:** at sign-out, when the account is deleted, when somebody else signs in on the phone, and when the patient turns it off.
+- **Limits:** only one's own reminders, not a family member's. A change made on another device rings here after the app has been opened once. Postponing or
+  closing the alarm is not written to the record; "taken" is pressed in the app. Voice (reading aloud and dictation) is not available in the app's window.
+- **Only the live site** is opened inside; any other link goes to the phone's browser, because the page can reach the alarm.
+- **Signing key:** outside the repository, in the folder given to `android/build.ps1`. Without the same key a phone does not take a newer version over the old one.
