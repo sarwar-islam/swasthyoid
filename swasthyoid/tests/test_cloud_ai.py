@@ -161,26 +161,33 @@ def test_cloudflare_needs_both_settings_and_sends_the_photo_with_the_token_only_
     assert body["messages"][0]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
 
 
-def test_a_question_goes_to_the_text_models_and_rests_apart_from_the_papers(waits, monkeypatch):
+def test_a_question_goes_to_each_text_model_in_turn_and_rests_apart_from_the_papers(waits, monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "synthetic-key")
-    seen = []
+    second, third, first = openrouter.FREE_TEXT_MODELS
+    monkeypatch.setenv("OPENROUTER_CHAT_MODEL", first)
+    seen, busy = [], {first}
 
     def handle(request):
         seen.append(json.loads(request.content))
-        return httpx.Response(429 if len(seen) == 1 else 200, json={"model": "m", "choices": [{"message": {"content": '{"kind": "none"}'}}]})
+        model = seen[-1]["model"]
+        return httpx.Response(429 if model in busy else 200, json={"model": model, "choices": [{"message": {"content": '{"kind": "none"}'}}]})
     client = httpx.Client(transport=httpx.MockTransport(handle))
-    monkeypatch.setattr(cloud_ai, "CHAT_PROVIDERS", {"openrouter": lambda: openrouter.chat(client=client)})
-    asker = cloud_ai.asker()
-    with pytest.raises(ProviderError):
-        asker["ask"]("SYNTH question", dict)
-    assert seen[0]["models"] == list(openrouter.FREE_TEXT_MODELS) and all(m.endswith(":free") for m in seen[0]["models"])
+    monkeypatch.setattr(cloud_ai, "CHAT_PROVIDERS", {"openrouter": lambda: openrouter.chats(client=client)})
+    told, asker = [], cloud_ai.asker()
+    assert asker["ask"]("SYNTH question", dict, told.append)[:2] == ({"kind": "none"}, second)  # the first is busy: the next, at once
+    assert [s["model"] for s in seen] == [first, second] and told == ["openrouter"] * 2 and waits == []
+    assert not any("models" in s for s in seen) and all(m.endswith(":free") for m in openrouter.FREE_TEXT_MODELS)
     assert [p["type"] for p in seen[0]["messages"][0]["content"]] == ["text"]
-    with pytest.raises(ProviderError) as e:  # resting, so not asked again
+    busy.add(second)
+    assert asker["ask"]("SYNTH question", dict)[1] == third and [s["model"] for s in seen[2:]] == [second, third]  # only the busy one rests
+    busy.add(third)
+    with pytest.raises(ProviderError) as e:
         asker["ask"]("SYNTH question", dict)
-    assert e.value.args == ("all_resting",) and len(seen) == 1
+    assert e.value.args == ("status_429",) and len(seen) == 5
+    with pytest.raises(ProviderError) as e:  # all resting, so none is asked again
+        asker["ask"]("SYNTH question", dict)
+    assert e.value.args == ("all_resting",) and len(seen) == 5
     providers(monkeypatch, openrouter=[{"lines": []}])
     assert cloud_ai.reader()["read"]([JPEG], "prompt", usable)[2] == "openrouter"  # a paper is still read
-    cloud_ai._resting.clear()
-    monkeypatch.setattr(cloud_ai, "CHAT_PROVIDERS", {"openrouter": lambda: openrouter.chat(only="x/one:free", client=client)})
-    assert cloud_ai.asker()["ask"]("SYNTH question", dict)[0] == {"kind": "none"}
-    assert seen[1]["model"] == "x/one:free" and "models" not in seen[1]
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    assert openrouter.chats(client=client) == [] and cloud_ai.asker() is None
