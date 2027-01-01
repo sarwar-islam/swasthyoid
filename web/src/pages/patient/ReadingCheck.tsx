@@ -157,6 +157,12 @@ const without = (lines: string[], n: number) => {
   return [...lines.slice(0, n), ...lines.slice(end)];
 };
 
+/** The text with these lines under its last heading, "Additional Notes". */
+const withNotes = (text: string, added: string[], t: (key: Key) => string) => {
+  const under = /^(?:অন্যান্য তথ্য|Additional Notes)$/m.test(text) ? [] : ["", t("reading.notes")];
+  return [text.trimEnd(), ...under, ...added].join("\n");
+};
+
 /** The misread name with a registered one in its place. Form and strength stay as the paper has them; a form that was misread is left out. */
 const renamed = (shown: string, name: string) => {
   const form = /^(?:tab|cap|syp|syr|inj|susp)[a-z]*\.?\s+/i.exec(shown)?.[0] ?? "";
@@ -244,6 +250,12 @@ function Place({ n, lines, only, onText, onShow, medicine = false }: Edit & { n:
   const shown = line.replace(line.startsWith("- ") ? "- " : NUMBER, "").replace(UNCLEAR, "").trim();
   const put = (next: string) => onText(lines.map((x, i) => (i === n ? next : x)).join("\n"));
   const show = onShow(line.startsWith("- ") ? above(lines, n) : shown);
+  // general advice that was read as a medicine, or as the rule of the medicine above it; never offered where a dose would go with it
+  const kept = without(lines, n);
+  const gone = lines.slice(n, n + lines.length - kept.length);
+  const loose = medicine && marked(line) && !two && !!shown && gone.every((l, i) => (i === 0 && NUMBER.test(l)) || SORTED.test(l.replace("- ", "")));
+  const toAdvice = () => onText(withNotes(kept.join("\n"),
+    gone.flatMap((l) => parts(l)[2].split("; ")).filter(Boolean).map((words) => `${t("f.advice_text")}: ${words}`), t));
   return (
     <div className="choose">
       <p>{two ? shown.replace(DIFFERS, "").trim() : shown || "?"}</p>
@@ -256,6 +268,7 @@ function Place({ n, lines, only, onText, onShow, medicine = false }: Edit & { n:
         <NearNames key={shown} shown={shown} onPick={(name) => put(`${NUMBER.exec(line)?.[0] ?? ""}${renamed(shown, name)}`)} />
       )}
       <Fix line={line} medicine={medicine} onSave={put} />
+      {loose && <button type="button" aria-label={`${t("reading.toAdvice")}: ${shown}`} onClick={toAdvice}>{t("reading.toAdvice")}</button>}
       <button type="button" aria-label={`${t("reading.removeLine")}: ${shown}`} onClick={() => onText(without(lines, n).join("\n"))}>{t("reading.removeLine")}</button>
       {show && <button type="button" className="btn-link" aria-label={`${t("reading.show")}: ${shown}`} onClick={show}>{t("reading.show")}</button>}
       {(!shown || (!marked(line) && only.includes(line))) && <p className="hint">{t("reading.noOwner")}</p>}
@@ -309,10 +322,7 @@ function Unread({ items, text, onText, onFocus }: { items: ReadingItem[]; text: 
   const { t, lang } = useI18n();
   const left = items.filter((i) => i.category === "unread" && !text.split("\n").includes(i.original_text));
   if (!left.length) return null;
-  const add = (words: string) => {
-    const under = /^(?:অন্যান্য তথ্য|Additional Notes)$/m.test(text) ? "" : `\n${t("reading.notes")}\n`;
-    onText(`${text.trimEnd()}\n${under}${words}`);
-  };
+  const add = (words: string) => onText(withNotes(text, [words], t));
   return (
     <details className="read-lines unread">
       <summary>{t("reading.unread", { n: formatNumber(left.length, lang) })}</summary>

@@ -104,8 +104,9 @@ try {
     await who.tell("Input.dispatchKeyEvent", { type: "keyUp", key: name, code: name, windowsVirtualKeyCode: code });
   };
   const visitor = await person("visitor", 390, 844);
-  /** The served page is there before the app is: a press in between does nothing. */
-  const alive = () => until("the app has taken over", () => visitor.run(() => Object.keys(document.getElementById("root")).some((k) => k.startsWith("__reactContainer"))));
+  /** The served page is there before the app is: a press in between does nothing, and a focus is lost when the app draws its own page over it.
+   * So the heading itself must be the app's; the root is marked earlier, before anything is drawn. */
+  const alive = () => until("the app has taken over", () => visitor.run(() => Object.keys(document.querySelector("#root main h1") ?? {}).some((k) => k.startsWith("__reactFiber"))));
 
   await step("each page has its own tags in the served file, the portals are kept out of search", served);
 
