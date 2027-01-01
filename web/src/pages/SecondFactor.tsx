@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiMode } from "../api";
 import { MOCK_CODE } from "../api/mockConstants";
 import type { RecoveryCodes, SecondFactorState, TokenPair, TotpSecret } from "../api/types";
-import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle } from "../components/Controls";
+import { DisplayControls, SkipLink, usePageTitle } from "../components/Controls";
 import { BoatMark } from "../components/River";
 import { ErrorNote, Loading } from "../components/ui";
 import { formatNumber, toAsciiDigits, useI18n } from "../i18n/i18n";
@@ -100,7 +100,7 @@ export default function SecondFactor({ step }: { step: "enrol" | "verify" }) {
       <SkipLink />
       <header className="topbar">
         <span className="brand"><BoatMark />{t("app.name")}</span>
-        <div className="controls"><LanguageToggle /><ThemeSelect /></div>
+        <div className="controls"><DisplayControls /></div>
       </header>
       <main id="main" className="content auth" tabIndex={-1}>
         <div className="card">

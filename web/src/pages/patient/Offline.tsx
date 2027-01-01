@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } fro
 import { Link, useLocation } from "react-router";
 import type { Client } from "../../api/client";
 import type { Appointment, Me, Reminder, TimelineEvent } from "../../api/types";
-import { LanguageToggle, ThemeSelect, usePageTitle } from "../../components/Controls";
+import { DisplayControls, usePageTitle } from "../../components/Controls";
 import { BoatMark } from "../../components/River";
 import { ConfirmDialog, ErrorNote, Section } from "../../components/ui";
 import { formatDateTime, formatNumber, formatSlot, localDigits, toAsciiDigits, useI18n } from "../../i18n/i18n";
@@ -139,7 +139,7 @@ export function OfflinePage() {
     <div className="shell" data-portal="patient">
       <header className="topbar">
         <Link className="brand" to="/"><BoatMark />{t("app.name")}</Link>
-        <div className="controls"><LanguageToggle /><ThemeSelect /></div>
+        <div className="controls"><DisplayControls /></div>
       </header>
       <main id="main" className="content" tabIndex={-1}>
         <h1>{t("off.title")}</h1>

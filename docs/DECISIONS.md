@@ -3784,3 +3784,16 @@ password recovery for patients stay out, by the same request.
   closing the alarm is not written to the record; "taken" is pressed in the app. Voice (reading aloud and dictation) is not available in the app's window.
 - **Only the live site** is opened inside; any other link goes to the phone's browser, because the page can reach the alarm.
 - **Signing key:** outside the repository, in the folder given to `android/build.ps1`. Without the same key a phone does not take a newer version over the old one.
+
+## Bigger words and stronger contrast (owner request 2027-01-01)
+
+- **What it is:** one button beside the language and the colours, on every page (on a phone the signed-in patient finds it on the More page). Text in three
+  sizes (100, 115 and 130 %) and stronger contrast on or off. It takes effect at once and is kept on the device, like the theme; nothing is sent to the server.
+- **Built here, no outside widget:** such a widget is another company's script on a page with health data, and the CSP does not allow it.
+- **Size:** every size is in rem or em, so the root size moves them all. The bars that must stay one row (the phone's bottom bar, the name and 999, the first
+  page's header on a wide screen) keep their size. A printed sheet keeps its size too.
+- **Contrast:** other values for the same colour tokens (`tokens.css`), 7:1 or more for text and 3:1 or more for lines, in both themes. A device that asks for more
+  contrast gets it until the person chooses.
+- **First paint:** the small script in `web/scripts/prerender.mjs` sets both before anything is drawn; its CSP hash is in `web/vercel.json`, `deploy/vercel.json`
+  and `deploy/nginx.conf`.
+- **Not done:** no person with low vision and no screen reader user has tried it. An accessibility statement (audit L-08) still needs the owner's text.

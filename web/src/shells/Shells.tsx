@@ -11,7 +11,7 @@ import { OfflineKeeper } from "../pages/patient/Offline";
 import { PHONE_PATH, PushKeeper } from "../pages/patient/PhoneReminders";
 import { ConfirmDialog, Loading } from "../components/ui";
 import { leaveReasons } from "../leave";
-import { LanguageToggle, SkipLink, ThemeSelect, usePageTitle, useNarrow } from "../components/Controls";
+import { DisplayControls, SkipLink, usePageTitle, useNarrow } from "../components/Controls";
 import { flags } from "../flags";
 import { useI18n } from "../i18n/i18n";
 import { homeOf, useSession } from "../session";
@@ -110,7 +110,7 @@ function TopBar({ subtitle, commands, patient = false }: { subtitle?: Key; comma
     <header className="topbar">
       <Link to={claims ? homeOf(claims.role) : "/"} className="brand"><BoatMark />{t("app.name")}{subtitle && <> <small>{t(subtitle)}</small></>}</Link>
       {!(patient && narrow) && (
-        <div className="controls">{claims && <CommandMenu items={commands} />}<LanguageToggle /><ThemeSelect />{claims && <SignOut />}</div>
+        <div className="controls">{claims && <CommandMenu items={commands} />}<DisplayControls />{claims && <SignOut />}</div>
       )}
       {patient && <Emergency />}
       {patient && claims?.guardian && <CareBar key={claims.sub} />}

@@ -3,10 +3,13 @@ html { -webkit-text-size-adjust: 100%; background: var(--bg); scroll-padding-top
 :root { --accent: var(--primary); --accent-soft: var(--primary-soft); }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
-  font-family: var(--font-sans); font-size: 16px; line-height: var(--leading-body);
+  font-family: var(--font-sans); font-size: 1rem; line-height: var(--leading-body);
   text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased;
 }
-[data-portal="patient"] { font-size: 18px; }
+[data-portal="patient"] { font-size: 1.125rem; }
+/* the size chosen in the app (Controls.tsx); every other size is in rem or em, so it follows */
+:root[data-text="large"] { font-size: 115%; }
+:root[data-text="larger"] { font-size: 130%; }
 h1, h2, h3 { font-family: var(--font-heading); font-weight: var(--weight-bold); line-height: var(--leading-heading); margin: 0 0 var(--space-3); text-wrap: balance; }
 /* Bangla: taller lines so matras and conjuncts are never clipped, and NO letter-spacing or synthetic weight, which break
    Bengali shaping. html[lang] follows the toggle; :lang() also covers a Bangla phrase inside English. */
@@ -76,6 +79,7 @@ button[aria-busy="true"] { cursor: progress; }
 .sos { display: inline-flex; align-items: center; gap: 6px; min-height: var(--target); padding: 0 14px; border-radius: 22px; background: var(--emergency);
   color: #ffffff; font-weight: 700; font-size: 1rem; line-height: 1.4; text-decoration: none; white-space: nowrap; margin-left: auto; }
 .controls + .sos { margin-left: 0; }
+.controls .a11y-word { display: none; } /* a bar has room for the sign alone; the More page and the staff's side menu say it in words */
 .content { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: var(--space-3) max(16px, env(safe-area-inset-right))
   max(var(--space-6), env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 .content > h1 { padding-top: var(--space-1); }
@@ -107,7 +111,9 @@ button[aria-busy="true"] { cursor: progress; }
     background: var(--accent); color: var(--on-fill); box-shadow: 0 0 0 6px var(--surface); }
   .shell:has(.action-bar) .bottom-nav a[href="/patient/capture"] svg { width: 22px; height: 22px; padding: 0; margin: 0; background: none; color: inherit; box-shadow: none; }
 }
-@media (max-width: 359px) { .bottom-nav a { font-size: .8125rem; } }
+/* one row on a phone: these stay as they are when the words are made bigger; the icons and the page's own links say the same */
+@media (max-width: 1023px) { .bottom-nav a { font-size: min(.9375rem, 15px); } .topbar .brand { font-size: min(1.125rem, 18px); } .topbar .sos { font-size: min(1rem, 16px); } }
+@media (max-width: 359px) { .bottom-nav a { font-size: min(.8125rem, 13px); } .topbar .brand { font-size: min(1.05rem, 16.8px); } .topbar .sos { font-size: min(.95rem, 15.2px); } }
 /* wide screens: the bottom bar becomes a side menu */
 @media screen and (min-width: 1024px) {
   .shell[data-portal="patient"]:has(.bottom-nav) { display: grid; grid-template-columns: 236px minmax(0, 1fr); grid-template-rows: auto 1fr; }
@@ -143,6 +149,8 @@ button[aria-busy="true"] { cursor: progress; }
   .side-nav a { min-height: 46px; white-space: normal; }
   .side .controls { order: 2; margin: auto 0 0; flex-direction: column; align-items: stretch; }
   .side .controls select { width: 100%; max-width: none; }
+  .side .controls .a11y-word { display: inline; }
+  .side .icon-btn:has(.a11y-word) { justify-content: flex-start; }
   .shell:has(.side) .content { max-width: 1240px; padding: var(--space-5) var(--space-6) var(--space-6); }
 }
 
@@ -264,6 +272,11 @@ legend { font-weight: 700; padding: 0 var(--space-2); }
 .dialog-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); display: grid; place-items: center; padding: 16px; z-index: 40; }
 .dialog { max-width: 28rem; width: 100%; box-shadow: var(--shadow-2); background: var(--surface-3); }
 .dialog-title { font: 700 1.3rem/1.4 var(--font-heading); }
+.reading { margin: auto; max-width: min(28rem, calc(100vw - 32px)); padding: 0; color: var(--ink); text-align: start; }
+.reading > div { padding: var(--space-5); } /* so that a press on the dialog itself is a press beside it */
+.reading::backdrop { background: rgb(0 0 0 / 0.45); }
+html:has(.reading[open]) { overflow: hidden; }
+.reading .switch { margin-bottom: var(--space-4); }
 
 /* ---- F2 */
 .reviewer-pending { border: 1px dashed var(--muted); border-radius: var(--radius); padding: var(--space-1) var(--space-2); background: var(--surface-2); }
@@ -559,7 +572,7 @@ kbd { font: inherit; font-size: 0.875rem; border: var(--hairline) solid var(--li
 .landing h3 { font-size: 1.05rem; margin: 0 0 var(--space-1); }
 .landing .actions { gap: var(--space-3); }
 
-/* header: brand, links, controls and sign-in in one row from 1160px (the Bangla words need 1133, and a scroll bar 15); below that always one row too,
+/* header: brand, links, controls and sign-in in one row from 1240px (the Bangla words need 1210, and a scroll bar 15); below that always one row too,
    with the links, the language and the colours behind the menu button */
 .land-top { gap: var(--space-3); flex-wrap: nowrap; }
 .land-menu { display: none; }
@@ -568,13 +581,13 @@ kbd { font: inherit; font-size: 0.875rem; border: var(--hairline) solid var(--li
 .land-nav a:focus-visible { color: var(--ink); }
 @media (hover: hover) { .land-nav a:hover { color: var(--accent); background: var(--accent-soft); } }
 .land-top .controls { flex-wrap: nowrap; }
-.land-top > .btn { margin-left: auto; white-space: nowrap; }
+.land-top > .btn { margin-left: auto; white-space: nowrap; font-size: min(1.125rem, 18px); } /* one row: it stays as it is when the words are made bigger */
 /* two labels of which one shows: the button keeps the width of the wider one */
 .either { display: inline-grid; align-items: center; justify-items: center; }
 .either > span { grid-area: 1 / 1; }
 .either > [aria-hidden] { visibility: hidden; }
 .footer-links .either { justify-items: start; }
-@media not all and (min-width: 1160px) { /* the exact opposite of the rule below: a zoomed page can be 1159.5 wide */
+@media not all and (min-width: 1240px) { /* the exact opposite of the rule below: a zoomed page can be 1239.5 wide */
   .land-menu.open { display: flex; flex-direction: column; gap: var(--space-2); position: absolute; top: 100%; left: 0; right: 0;
     max-height: calc(100dvh - 60px); overflow-y: auto; padding: var(--space-2) max(16px, env(safe-area-inset-right)) var(--space-4) max(16px, env(safe-area-inset-left));
     background: var(--bg); border-top: var(--hairline) solid var(--line); border-bottom: var(--hairline) solid var(--line); box-shadow: var(--shadow-2); }
@@ -584,7 +597,8 @@ kbd { font: inherit; font-size: 0.875rem; border: var(--hairline) solid var(--li
 @media (max-width: 479px) { .menu-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 @media (max-width: 479px) { .land-top { gap: var(--space-2); } .land-top > .btn { padding: 0 var(--space-3); } }
 @media (max-width: 359px) { .land-top .brand svg { display: none; } } /* the name, sign-in and the menu share the smallest phones' one row */
-@media (min-width: 1160px) {
+@media (min-width: 1240px) {
+  .land-top .brand, .land-menu :is(a, button, select) { font-size: min(1.125rem, 18px); } /* the same */
   .land-menu { display: flex; flex: 1; align-items: center; gap: var(--space-3); }
   .land-nav { display: flex; gap: var(--space-1); margin: 0 auto; }
   .land-menu .controls { margin-left: 0; }
@@ -813,6 +827,7 @@ textarea.paper-text { width: 100%; min-height: 22rem; field-sizing: content; }
     --low-confidence: #7a4400 !important; --primary-soft: #e1e9f1 !important; --verified-soft: #ffffff !important; --reported-soft: #ffffff !important;
     --warn-soft: #ffffff !important; --danger-soft: #ffffff !important; --low-confidence-soft: #ffffff !important;
     color-scheme: light !important;
+    font-size: 100% !important; /* the sheet keeps its size, whatever size was chosen for the screen */
   }
   .topbar, .bottom-nav, .side-nav, .skip-link, .actions, button,
   .tl-find, .tl-panel, .tl-open, .tl-more, .tl-next, .tl-water, .tl-boat, .scene > svg, .bridge, .flow-water, .sheet::after { display: none !important; }

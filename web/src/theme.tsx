@@ -1,33 +1,55 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type Theme = "system" | "light" | "dark";
-// a display preference only. A new key: older builds saved "dark" for everyone, and light is now the default (owner, 2026-12-24).
-const THEME_KEY = "swasthyoid.theme.v3";
+export const TEXT_SIZES = ["normal", "large", "larger"] as const;
+export type TextSize = (typeof TEXT_SIZES)[number];
+// display preferences only, kept on this device. Theme has a new key: older builds saved "dark" for everyone, and light is now the
+// default (owner, 2026-12-24). scripts/prerender.mjs reads the same three before the first paint.
+const THEME_KEY = "swasthyoid.theme.v3", TEXT_KEY = "swasthyoid.text", CONTRAST_KEY = "swasthyoid.contrast";
 
-function readTheme(): Theme {
+function read<T extends string>(key: string, known: readonly T[]): T | null {
   try {
-    const saved = localStorage.getItem(THEME_KEY);
-    return saved === "dark" || saved === "system" ? saved : "light";
+    return known.find((value) => value === localStorage.getItem(key)) ?? null;
   } catch {
-    return "light";
+    return null;
   }
 }
+function keep(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* not remembered */
+  }
+}
+const deviceWantsContrast = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-contrast: more)").matches;
 
-const ThemeContext = createContext<{ theme: Theme; setTheme: (theme: Theme) => void } | null>(null);
+interface Display {
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+  text: TextSize;
+  setText: (text: TextSize) => void;
+  contrast: boolean;
+  setContrast: (more: boolean) => void;
+}
+const ThemeContext = createContext<Display | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(readTheme);
+  const [theme, setTheme] = useState<Theme>(() => read(THEME_KEY, ["dark", "system"]) ?? "light");
+  const [text, setTextState] = useState<TextSize>(() => read(TEXT_KEY, TEXT_SIZES) ?? "normal");
+  const [contrast, setContrastState] = useState(() => { const saved = read(CONTRAST_KEY, ["more", "normal"]); return saved ? saved === "more" : deviceWantsContrast(); });
   useEffect(() => {
     const root = document.documentElement;
     if (theme === "system") root.removeAttribute("data-theme");
     else root.setAttribute("data-theme", theme);
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      /* not remembered */
-    }
+    keep(THEME_KEY, theme);
   }, [theme]);
-  return <ThemeContext.Provider value={{ theme, setTheme }}>{children}</ThemeContext.Provider>;
+  useEffect(() => {
+    document.documentElement.setAttribute("data-text", text);
+    document.documentElement.setAttribute("data-contrast", contrast ? "more" : "normal");
+  }, [text, contrast]);
+  const setText = (value: TextSize) => { setTextState(value); keep(TEXT_KEY, value); };
+  const setContrast = (more: boolean) => { setContrastState(more); keep(CONTRAST_KEY, more ? "more" : "normal"); };
+  return <ThemeContext.Provider value={{ theme, setTheme, text, setText, contrast, setContrast }}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

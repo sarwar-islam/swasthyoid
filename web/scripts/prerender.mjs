@@ -17,9 +17,9 @@ try {
   const html = readFileSync("dist/index.html", "utf8");
   const root = '<div id="root"></div>', head = "<title>SwasthyoID</title>";
   if (!html.includes(root) || !html.includes(head)) throw new Error("dist/index.html has no empty #root or no place for the head");
-  // Before the first paint: the visitor's own colours, and no Bangla page for a visitor who chose English (the app then draws it; /bn and
+  // Before the first paint: the visitor's own colours and size of words, and no Bangla page for a visitor who chose English (the app then draws it; /bn and
   // /en stay what they say). Keep this script byte-identical: the hosts' CSP pins its hash.
-  const before = `<script>try{var d=document.documentElement,t=localStorage.getItem("swasthyoid.theme.v3");if(t==="dark")d.setAttribute("data-theme","dark");else if(t==="system")d.removeAttribute("data-theme");if(location.pathname==="/"&&localStorage.getItem("swasthyoid.lang")==="en")document.getElementById("root").innerHTML=""}catch(e){}</script>`;
+  const before = `<script>try{var d=document.documentElement,t=localStorage.getItem("swasthyoid.theme.v3");if(t==="dark")d.setAttribute("data-theme","dark");else if(t==="system")d.removeAttribute("data-theme");["text","contrast"].forEach(function(k){var v=localStorage.getItem("swasthyoid."+k);if(v)d.setAttribute("data-"+k,v)});if(location.pathname==="/"&&localStorage.getItem("swasthyoid.lang")==="en")document.getElementById("root").innerHTML=""}catch(e){}</script>`;
 
   const assets = readdirSync("dist/assets");
   const font = (name) => {

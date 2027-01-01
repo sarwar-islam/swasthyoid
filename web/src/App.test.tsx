@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ADMIN_TOKEN, renderApp, REVIEWER_TOKEN } from "./test-utils";
+import { ADMIN_TOKEN, axeViolations, renderApp, REVIEWER_TOKEN } from "./test-utils";
 
 afterEach(() => {
   cleanup();
@@ -73,6 +73,39 @@ describe("portal shells", () => {
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     fireEvent.change(select, { target: { value: "system" } });
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+  });
+
+  it("bigger words and stronger contrast are one press away, take effect at once, and stay", async () => {
+    // jsdom has the element but not its methods
+    Object.assign(HTMLDialogElement.prototype, { showModal(this: HTMLDialogElement) { this.open = true; }, close(this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event("close")); } });
+    const root = document.documentElement;
+    renderAt("/doctor", "en");
+    expect([root.dataset.text, root.dataset.contrast]).toEqual(["normal", "normal"]);
+    fireEvent.click(screen.getByRole("button", { name: "Accessibility" }));
+    const box = within(screen.getByRole("dialog", { name: "Accessibility" }));
+    fireEvent.click(box.getByRole("radio", { name: "Larger" }));
+    fireEvent.click(box.getByRole("switch", { name: "Stronger contrast" }));
+    expect([root.dataset.text, root.dataset.contrast]).toEqual(["larger", "more"]);
+    expect(await axeViolations(document.body)).toEqual([]);
+    fireEvent.click(box.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    renderAt("/patient/login", "en");
+    expect([root.dataset.text, root.dataset.contrast]).toEqual(["larger", "more"]);
+    cleanup();
+    localStorage.setItem("swasthyoid.text", "huge"); // not one of the sizes
+    renderAt("/doctor", "en");
+    expect(root.dataset.text).toBe("normal");
+  });
+
+  it("a device that asks for more contrast gets it until the person says otherwise", () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("contrast"), addEventListener: () => {}, removeEventListener: () => {} }));
+    renderAt("/doctor", "en");
+    expect(document.documentElement.dataset.contrast).toBe("more");
+    cleanup();
+    localStorage.setItem("swasthyoid.contrast", "normal");
+    renderAt("/doctor", "en");
+    expect(document.documentElement.dataset.contrast).toBe("normal");
   });
 
   it("console menus hold only each role's in-scope pages; the M10 review stays hidden while its flag is off", () => {

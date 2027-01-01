@@ -115,3 +115,26 @@
   --shadow-2: 0 2px 6px rgb(0 0 0 / .35), 0 16px 40px rgb(0 0 0 / .45);
   color-scheme: dark;
 }
+
+/* stronger contrast, a choice in the app (Controls.tsx): every text/background pair is >= 7:1, and every line >= 3:1. Dark twice, as above. */
+:root[data-contrast="more"] {
+  --bg: #ffffff; --ink: #000000; --muted: #2f3845; --line: #6b7280; --primary: #0f2442; --verified: #00442d; --verified-line: #00442d;
+  --reported: #4a1a6b; --reported-line: #4a1a6b; --warn: #4f2b00; --warn-line: #4f2b00; --low-confidence: #4f2b00; --low-confidence-line: #4f2b00;
+  --danger: #7a120c; --danger-line: #7a120c; --emergency: #8f1810; --focus: #0b36b0; --side: #0f2442; --side-muted: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-contrast="more"]:not([data-theme]) {
+    --bg: #000000; --surface: #0c0f13; --surface-2: #171b21; --surface-3: #171b21; --sand: #1a1d22; --ink: #ffffff; --muted: #dce1e8; --line: #98a2b0;
+    --primary: #cfe0f7; --primary-soft: #1a2738; --on-fill: #000000; --verified: #a9f0cd; --verified-soft: #0c241b; --verified-line: #a9f0cd;
+    --reported: #ecd9fb; --reported-soft: #20142a; --reported-line: #ecd9fb; --warn: #ffe0a0; --warn-soft: #291d06; --warn-line: #ffe0a0;
+    --low-confidence: #ffe0a0; --low-confidence-soft: #291d06; --low-confidence-line: #ffe0a0; --danger: #ffd0c9; --danger-soft: #32110d; --danger-line: #ffd0c9;
+    --emergency: #8f1810; --focus: #ffd84d; --side: #0c0f13; --side-ink: #ffffff; --side-muted: #dce1e8;
+  }
+}
+:root[data-contrast="more"][data-theme="dark"] {
+  --bg: #000000; --surface: #0c0f13; --surface-2: #171b21; --surface-3: #171b21; --sand: #1a1d22; --ink: #ffffff; --muted: #dce1e8; --line: #98a2b0;
+  --primary: #cfe0f7; --primary-soft: #1a2738; --on-fill: #000000; --verified: #a9f0cd; --verified-soft: #0c241b; --verified-line: #a9f0cd;
+  --reported: #ecd9fb; --reported-soft: #20142a; --reported-line: #ecd9fb; --warn: #ffe0a0; --warn-soft: #291d06; --warn-line: #ffe0a0;
+  --low-confidence: #ffe0a0; --low-confidence-soft: #291d06; --low-confidence-line: #ffe0a0; --danger: #ffd0c9; --danger-soft: #32110d; --danger-line: #ffd0c9;
+  --emergency: #8f1810; --focus: #ffd84d; --side: #0c0f13; --side-ink: #ffffff; --side-muted: #dce1e8;
+}

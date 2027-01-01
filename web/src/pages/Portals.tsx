@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { LanguageToggle, ThemeSelect } from "../components/Controls";
+import { DisplayControls } from "../components/Controls";
 import { BoatMark } from "../components/River";
 import { useI18n } from "../i18n/i18n";
 import type { Key } from "../i18n/strings";
@@ -18,7 +18,7 @@ export function PortalChooser() {
     <div className="shell" data-portal="patient">
       <header className="topbar">
         <span className="brand"><BoatMark />{t("app.name")}</span>
-        <div className="controls"><LanguageToggle /><ThemeSelect /></div>
+        <div className="controls"><DisplayControls /></div>
       </header>
       <main id="main" className="content">
         <h1>{t("portal.choose")}</h1>
